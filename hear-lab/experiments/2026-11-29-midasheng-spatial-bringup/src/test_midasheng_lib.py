@@ -70,8 +70,9 @@ class Parsing(unittest.TestCase):
         self.assertIsNone(ml.answer_letter("I cannot tell.", OPTIONS))
         self.assertIsNone(ml.answer_letter("", OPTIONS))
 
-    @unittest.skipUnless(os.environ.get("RELEASE_EVAL_PY"), "set RELEASE_EVAL_PY to the release's eval/starbench/eval.py to check the vendored parser")
     def test_vendored_parser_is_the_releases(self):
+        if not os.environ.get("RELEASE_EVAL_PY"):
+            self.skipTest("set RELEASE_EVAL_PY to the release's eval/starbench/eval.py to check the vendored parser")
         src = Path(os.environ["RELEASE_EVAL_PY"]).read_text(encoding="utf-8")
         a, b = src.index("def parse_multi_choice_response"), src.index("def _metrics")
         ns: dict = {}
