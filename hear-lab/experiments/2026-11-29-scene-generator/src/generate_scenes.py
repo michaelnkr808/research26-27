@@ -1,0 +1,466 @@
+#!/usr/bin/env python3
+"""Scene generator: the three test scenarios and their controls (item 3 of the baseline evaluation plan). Design:
+../PLAN.md. Parameters: ../config.yaml. Clips: ../clips.yaml. Runs on a rented Linux x64 machine (RLR ships Linux
+binaries only); --place-only runs anywhere the scene files are (no RLR).
+
+Per pair (one scenario, one scene, one listener pose; a hard variant and its control):
+  1. place: the pair's paths and layout in the listener's frame (scenelib.design_pair), then seeded rejection sampling
+     of the listener pose in the scene until every position is in free space and, at every step, in line of sight of
+     the ears (numpy test on the same mesh the engine gets). A scene with no valid pose in max_tries is skipped and
+     the next scene in scene_order.txt is used.
+  2. clips: chosen per the scenario's rule from clips.yaml; a variant the clip list cannot satisfy is not rendered,
+     and the reason is recorded. Nothing is synthesised.
+  3. render (RLR): one context per track, one impulse response per position; the engine's own line of sight
+     (RLRA_TraceRayAnyHit) recorded per position. A pair fails if a response is all zero or the engine sees an
+     obstruction the numpy test did not.
+  4. mix: each source's gated, looped clip through its per-step responses with Step 2's 0.05 s crossfade; sources
+     summed; two-ear clip and one-channel clip (mean of left and right). Ground truth per scene.
+
+Outputs under --out (results/<run>/ when copied back). Committed (allow list in results/.gitignore):
+run_config.json, preflight.json, pairs.jsonl, scenes.jsonl, timing.json, ground_truth/*.json, tracks/*.json.
+Local only (InteriorGS-derived): clips/, local/ (placements in scene coordinates, impulse responses), topdown/,
+generate.log.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import platform
+import sys
+import time
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from multiprocessing import get_context
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+EXP = HERE.parent
+sys.path.insert(0, str(HERE))
+import scenelib as sl  # noqa: E402
+import step2lib as s2  # noqa: E402  (path set by scenelib)
+
+COMMITTED = ("run_config.json", "preflight.json", "pairs.jsonl", "scenes.jsonl", "timing.json")
+
+
+# ----------------------------------------------------------------------------- config and inputs
+def refusals(cfg: dict) -> list:
+    """Reasons to refuse a run: any value still 'pending' (or 'pending_*'), or the PROPOSED values not confirmed."""
+    out = []
+
+    def walk(d, prefix=""):
+        for k, v in d.items():
+            if isinstance(v, dict):
+                walk(v, f"{prefix}{k}.")
+            elif isinstance(v, str) and (v == "pending" or v.startswith("pending_")):
+                out.append(f"{prefix}{k} is {v!r}")
+    walk(cfg)
+    return out
+
+
+def load_clips(clip_list: Path, clips_root: Path, sr: int, target_dbfs: float, purpose: str) -> tuple:
+    """The clip list with each file's sha256 checked, converted to mono at sr and RMS-normalised (Step 2's rule).
+    Returns (clips, info, problems)."""
+    import yaml
+    from math import gcd
+    from scipy.io import wavfile
+    from scipy.signal import resample_poly
+
+    entries = yaml.safe_load(clip_list.read_text(encoding="utf-8"))["clips"]
+    clips, info, problems = [], [], []
+    seen = set()
+    for e in entries:
+        for k in ("id", "class", "path", "sha256", "licence", "source", "use"):
+            if not e.get(k):
+                problems.append(f"clip {e.get('id')!r}: missing {k}")
+        if e["id"] in seen:
+            problems.append(f"clip {e['id']!r}: duplicate id")
+        seen.add(e["id"])
+        if e["use"] not in ("listening_only", "scored"):
+            problems.append(f"clip {e['id']!r}: use must be listening_only or scored")
+        if purpose == "scored" and e["use"] != "scored":
+            problems.append(f"clip {e['id']!r} is {e['use']}; a scored run may not use it")
+        p = clips_root / e["path"]
+        if not p.is_file():
+            problems.append(f"clip {e['id']!r}: file {e['path']} not found under --clips-root")
+            continue
+        h = sl.sha256_file(p)
+        if h != e["sha256"]:
+            problems.append(f"clip {e['id']!r}: sha256 {h} differs from the list")
+            continue
+        native_sr, data = wavfile.read(str(p))
+        x = s2.to_float_mono(data)
+        if native_sr != sr:
+            g = gcd(int(native_sr), int(sr))
+            x = resample_poly(x, sr // g, native_sr // g)
+        x, gain = s2.normalise_rms(x, target_dbfs)
+        clips.append(sl.Clip(e["id"], e["class"], e["licence"], e["use"], x))
+        info.append({"id": e["id"], "class": e["class"], "licence": e["licence"], "use": e["use"], "sha256": h,
+                     "native_rate_hz": int(native_sr), "samples": int(len(x)), "gain": gain,
+                     "peak_abs": float(np.abs(x).max()),
+                     "share_of_10ms_frames_below_minus40db": quiet_share(x, sr)})
+    return clips, info, problems
+
+
+def quiet_share(x: np.ndarray, sr: int) -> float:
+    """Share of 10 ms frames whose RMS is more than 40 dB below the loudest frame: the clip's own quiet parts, which
+    are not gaps in the ground truth (a source 'sounds' while its gate is open)."""
+    fr = max(1, int(0.01 * sr))
+    n = len(x) // fr
+    if n == 0:
+        return 0.0
+    e = np.sqrt(np.mean(np.asarray(x[: n * fr]).reshape(n, fr) ** 2, axis=1))
+    return float(np.mean(e < e.max() * 10 ** (-40 / 20)))
+
+
+# ----------------------------------------------------------------------------- one pair
+def build_mesh(scene_dir: Path, material_config: Path):
+    import geometry
+    return geometry.build_scene_mesh(scene_dir, material_config, lambda q: np.asarray(q, dtype=np.float64), [])
+
+
+def place(cfg: dict, scenario: str, pair_index: int, scene_dir: Path, material_config: Path) -> dict:
+    import geometry
+    t0 = time.perf_counter()
+    tm, pl = cfg["timing"], cfg["placement"]
+    design = sl.design_pair(scenario, cfg["scenarios"][scenario], tm["length_s"], tm["step_s"],
+                            float(pl["source_height_above_ears_m"]), sl.pair_rng(cfg["seed"], scenario, pair_index, "design"))
+    structure, labels = geometry.load_scene_files(scene_dir)
+    mesh = build_mesh(scene_dir, material_config)
+    free = sl.FreeSpace(structure, labels, pl["clearance_m"])
+    if pl["line_of_sight"] not in ("every_source_every_step", "not_required"):
+        raise ValueError(pl["line_of_sight"])
+    p = sl.place_pair(design, free, mesh.vertices, mesh.faces, cfg["listener"]["ear_height_m"],
+                      pl["line_of_sight"] == "every_source_every_step", pl["min_source_distance_m"],
+                      pl["los_end_margin_m"], int(pl["max_tries_per_scene"]),
+                      sl.pair_rng(cfg["seed"], scenario, pair_index, "place"))
+    return {"design": design, "placement": p, "mesh": mesh, "structure": structure, "labels": labels,
+            "place_s": time.perf_counter() - t0}
+
+
+def choose_clips(cfg: dict, scenario: str, pair_index: int, design: sl.PairDesign, clips) -> dict:
+    """Per variant: clips or an error. a_gap and b_cross use the same clips in both variants (they differ in timing
+    or paths only); c_same_class's control differs from its hard variant in the clips by design."""
+    rng = sl.pair_rng(cfg["seed"], scenario, pair_index, "clips")
+    nslots = len(design.variants["hard"])
+    if scenario in ("a_gap", "b_cross"):
+        r = sl.assign_clips(scenario, "hard", nslots, clips, cfg["clip_rules"], rng)
+        return {"hard": r, "control": r}
+    return {v: sl.assign_clips(scenario, v, nslots, clips, cfg["clip_rules"], rng) for v in sl.VARIANTS}
+
+
+def render_pair(job: dict) -> dict:
+    """RLR tracks, mixtures, files. Returns the pair record and the scene records (committed parts only)."""
+    import rlr_tracks
+    from scipy.io import wavfile
+
+    t_start = time.perf_counter()
+    cfg, out = job["cfg"], Path(job["out"])
+    scenario, pidx, pair_uid = job["scenario"], job["pair_index"], job["pair_uid"]
+    sr = int(cfg["rlr"]["sample_rate_hz"])
+    tm = cfg["timing"]
+    N = sr * float(tm["step_s"])
+    if abs(N - round(N)) > 1e-9:
+        raise RuntimeError("step is not a whole number of samples")
+    N, C = int(round(N)), int(round(float(tm["crossfade_s"]) * sr))
+    nst = sl.n_steps(tm["length_s"], tm["step_s"])
+    design, plc = job["design"], job["placement"]
+
+    # tracks
+    tracks, track_recs = {}, {}
+    for name, tr in design.tracks.items():
+        r = rlr_tracks.render_track(Path(job["rlr_root"]), cfg["rlr"]["overrides"], Path(job["hrtf"]),
+                                    job["vertices"], job["faces"], plc.eye, plc.fwd, plc.positions[name],
+                                    cfg["placement"]["los_end_margin_m"])
+        tracks[name] = r
+        track_recs[name] = {"moving": tr.moving, "n_positions": len(plc.positions[name]),
+                            "los_numpy": plc.los[name].tolist(), "los_engine": r["los_engine"].tolist(),
+                            "all_zero": r["all_zero"].tolist(), "ir_samples": [int(x.shape[1]) for x in r["irs"]],
+                            "simulate_s": r["simulate_s"], "setup_s": r["setup_s"], "total_s": r["total_s"]}
+    ldir = out / "local" / pair_uid
+    ldir.mkdir(parents=True, exist_ok=True)
+    for name, r in tracks.items():
+        padded, lens = s2.pad_irs(r["irs"])
+        np.save(ldir / f"irs_{name}.npy", padded)
+        np.save(ldir / f"irs_{name}_lengths.npy", lens)
+    (out / "tracks").mkdir(exist_ok=True)
+    (out / "tracks" / f"{pair_uid}.json").write_text(json.dumps(track_recs, default=float), encoding="utf-8")
+
+    problems = []
+    for name, r in tracks.items():
+        if r["all_zero"].any():
+            problems.append(f"track {name}: all-zero response at positions {np.flatnonzero(r['all_zero'])[:10].tolist()}")
+        if cfg["placement"]["line_of_sight"] == "every_source_every_step" and not r["los_engine"].all():
+            problems.append(f"track {name}: engine line of sight blocked at positions "
+                            f"{np.flatnonzero(~r['los_engine'])[:10].tolist()} (numpy test said clear)")
+    los_engine = {n: r["los_engine"] for n, r in tracks.items()}
+
+    scene_recs = []
+    off_rng = sl.pair_rng(cfg["seed"], scenario, pidx, "offset")
+    offset_u = off_rng.random(len(design.variants["hard"]))   # same per source in both variants
+    for variant in sl.VARIANTS:
+        uid = f"{pair_uid}-{variant}"
+        cc = job["clips"][variant]
+        rec = {"scene_uid": uid, "pair_uid": pair_uid, "scenario": scenario, "variant": variant,
+               "scene_id": job["scene_id"]}
+        if "error" in cc:
+            scene_recs.append(dict(rec, status="not_rendered", reason=cc["error"]))
+            continue
+        if problems:
+            scene_recs.append(dict(rec, status="failed", reason="; ".join(problems)))
+            continue
+        t0 = time.perf_counter()
+        sources, clips = design.variants[variant], cc["clips"]
+        n_samples = nst * N
+        mix = np.zeros((2, n_samples))
+        checks, offsets = [], []
+        for si, (sp, clip) in enumerate(zip(sources, clips)):
+            off = int(math.floor(offset_u[si] * len(clip.signal)))
+            offsets.append(off)
+            dry = sl.dry_signal(clip.signal, sp.intervals, n_samples, sr, off, cfg["sound"]["edge_ramp_s"])
+            irs = [tracks[sp.track_per_step[k]]["irs"][design.tracks[sp.track_per_step[k]].position_index(k)]
+                   for k in range(nst)]
+            y = sl.render_source(dry, irs, N, C)
+            mix += y
+            checks.append(sl.interval_check(dry, y, sp.intervals, sr, float(tm["length_s"])))
+        mono = s2.downmix(mix)
+        (out / "clips").mkdir(exist_ok=True)
+        wavfile.write(str(out / "clips" / f"{uid}_two_ear.wav"), sr, mix.T.astype(np.float32))
+        wavfile.write(str(out / "clips" / f"{uid}_one_channel.wav"), sr, mono.astype(np.float32))
+        gt = sl.ground_truth(uid, pair_uid, scenario, variant, job["scene_id"], sources, clips, plc, design,
+                             tm["length_s"], tm["step_s"], los_engine, offsets)
+        (out / "ground_truth").mkdir(exist_ok=True)
+        (out / "ground_truth" / f"{uid}.json").write_text(json.dumps(gt, indent=1), encoding="utf-8")
+        scene_recs.append(dict(rec, status="rendered", clip_ids=[c.clip_id for c in clips],
+                               classes=[c.cls for c in clips], repeated_clip=bool(cc.get("repeated_clip")),
+                               clip_duration_s=n_samples / sr, peak_abs=float(np.abs(mix).max()),
+                               rms_dbfs=s2.rms_dbfs(mix), interval_checks=checks,
+                               mix_s=time.perf_counter() - t0))
+    local = {"pair_uid": pair_uid, "scene_id": job["scene_id"], "eye_gs": plc.eye.tolist(),
+             "heading_deg": plc.heading_deg, "fwd_gs": plc.fwd.tolist(),
+             "positions_gs": {n: p.tolist() for n, p in plc.positions.items()}}
+    (ldir / "placement.json").write_text(json.dumps(local), encoding="utf-8")
+    sim = [s for r in tracks.values() for s in r["simulate_s"]]
+    timing = {"place_s": job["place_s"], "tracks_total_s": float(sum(r["total_s"] for r in tracks.values())),
+              "tracks_setup_s": float(sum(r["setup_s"] for r in tracks.values())),
+              "simulate_total_s": float(np.sum(sim)), "simulate_mean_s": float(np.mean(sim)),
+              "simulate_max_s": float(np.max(sim)), "n_positions": len(sim),
+              "mix_s": float(sum(r.get("mix_s", 0.0) for r in scene_recs)),
+              "pair_total_s": time.perf_counter() - t_start + job["place_s"]}
+    return {"pair_uid": pair_uid, "problems": problems, "timing_s": timing, "scenes": scene_recs}
+
+
+# ----------------------------------------------------------------------------- top-down picture (local only)
+def draw_topdown(path: Path, structure: dict, labels: list, plc: sl.Placement, title: str) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import geometry
+    fig, ax = plt.subplots(figsize=(7, 7), dpi=110)
+    for w in structure.get("walls", []):
+        (x0, y0), (x1, y1) = w["location"][0][:2], w["location"][1][:2]
+        ax.plot([x0, x1], [y0, y1], "k-", lw=2)
+    for e in labels:
+        if "bounding_box" in e and str(e.get("label", "")).strip().lower() not in geometry.STRUCTURAL_LABELS:
+            c = geometry.box_corners(e)[:4, :2]
+            ax.fill(c[:, 0], c[:, 1], color="0.8", ec="0.5", lw=0.5)
+    ax.plot(*plc.eye[:2], "o", color="tab:blue", ms=8, label="listener")
+    ax.arrow(plc.eye[0], plc.eye[1], 0.5 * plc.fwd[0], 0.5 * plc.fwd[1], width=0.03, color="tab:blue")
+    for (n, p), col in zip(plc.positions.items(), ("tab:red", "tab:green", "tab:orange", "tab:purple")):
+        ax.plot(p[:, 0], p[:, 1], "-" if len(p) > 1 else "*", color=col, ms=12, label=n)
+        if len(p) > 1:
+            ax.plot(p[0, 0], p[0, 1], "o", color=col, ms=5)
+    lo = np.min(np.concatenate([plc.eye[None, :2]] + [p[:, :2] for p in plc.positions.values()]), axis=0) - 2
+    hi = np.max(np.concatenate([plc.eye[None, :2]] + [p[:, :2] for p in plc.positions.values()]), axis=0) + 2
+    ax.set_xlim(lo[0], hi[0]); ax.set_ylim(lo[1], hi[1]); ax.set_aspect("equal")
+    ax.set_title(title, fontsize=9); ax.legend(fontsize=7, loc="lower right")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, bbox_inches="tight")
+    plt.close(fig)
+
+
+# ----------------------------------------------------------------------------- main
+def main(argv=None) -> int:
+    import yaml
+
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--config", type=Path, default=EXP / "config.yaml")
+    ap.add_argument("--scenes-root", type=Path, required=True, help="InteriorGS folder holding <scene>/structure.json")
+    ap.add_argument("--rlr-root", type=Path, required=True, help="rlr-audio-propagation clone (also holds the material config)")
+    ap.add_argument("--hrtf", type=Path, default=None)
+    ap.add_argument("--clips-root", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--workers", type=int, default=None)
+    ap.add_argument("--place-only", action="store_true", help="placements and clip choice only, no RLR, no audio")
+    ap.add_argument("--preflight-only", action="store_true")
+    a = ap.parse_args(argv)
+
+    cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
+    bad = refusals(cfg)
+    if bad:
+        print("REFUSED: " + "; ".join(bad), file=sys.stderr)
+        return 2
+    if a.out.exists():
+        ap.error(f"--out {a.out} exists; results are never overwritten")
+    order_txt = (EXP / cfg["scenes"]["order_file"]).read_text(encoding="utf-8")   # an absolute path is kept as is
+    if s2.sha256_text(order_txt) != cfg["scenes"]["order_sha256"]:
+        print("REFUSED: scene order sha256 differs from the config", file=sys.stderr)
+        return 2
+    order = order_txt.split()
+    sr = int(cfg["rlr"]["sample_rate_hz"])
+    clips, clip_info, problems = load_clips(EXP / cfg["sound"]["clip_list"], a.clips_root, sr,
+                                            float(cfg["sound"]["loudness"]["target_dbfs"]), cfg["batch"]["purpose"])
+    if problems:
+        print("REFUSED: " + "; ".join(problems), file=sys.stderr)
+        return 2
+    hashes = {}
+    if not a.place_only:
+        import rlr_binding as rlr
+        import rlr_tracks
+        if a.hrtf is None:
+            ap.error("--hrtf is needed unless --place-only")
+        hashes = {"library": sl.sha256_file(rlr_tracks.library_path(a.rlr_root)), "hrtf": sl.sha256_file(a.hrtf)}
+        want = {"library": cfg["pins"]["rlr_library_sha256"], "hrtf": cfg["rlr"]["hrtf"]["sha256"]}
+        mism = {k: (hashes[k], want[k]) for k in hashes if hashes[k] != want[k]}
+        if mism:
+            print(f"REFUSED: sha256 mismatch {mism}", file=sys.stderr)
+            return 2
+        if rlr.struct_sizes() != rlr.EXPECTED_SIZES:
+            print(f"REFUSED: ctypes struct sizes {rlr.struct_sizes()}", file=sys.stderr)
+            return 2
+    a.out.mkdir(parents=True)
+    def say(*x):
+        s = " ".join(str(v) for v in x)
+        print(s, flush=True)
+        with open(a.out / "generate.log", "a", encoding="utf-8") as log:
+            log.write(s + "\n")
+
+    import scipy
+    run_config = {"argv": sys.argv, "config": cfg, "config_sha256": sl.sha256_file(a.config),
+                  "clip_list_sha256": sl.sha256_file(EXP / cfg["sound"]["clip_list"]), "clips": clip_info,
+                  "order_sha256": s2.sha256_text(order_txt), "hashes": hashes, "place_only": a.place_only,
+                  "repo_commit": os.environ.get("REPO_COMMIT", "not set"), "python": sys.version,
+                  "numpy": np.__version__, "scipy": scipy.__version__, "platform": platform.platform(),
+                  "cpu_count": os.cpu_count(), "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    (a.out / "run_config.json").write_text(json.dumps(run_config, indent=2, default=float), encoding="utf-8")
+    t_run = time.perf_counter()
+    if not a.place_only:
+        import rlr_tracks
+        t0 = time.perf_counter()
+        pf = rlr_tracks.preflight(a.rlr_root, cfg["rlr"]["overrides"], a.hrtf, cfg["rlr"]["preflight"],
+                                  cfg["rlr"]["direction_check"], float(sr))
+        pf["wall_s"] = time.perf_counter() - t0
+        (a.out / "preflight.json").write_text(json.dumps(pf, indent=2, default=float), encoding="utf-8")
+        for c in pf["cases"]:
+            itd = "none" if c["itd_ms"] is None else f"{c['itd_ms']:+.3f} ms"
+            say(f"[preflight] heading {c['heading_deg']:>3} {c['source']:16s} itd {itd} {'PASS' if c['pass'] else 'FAIL'}")
+        if not pf["pass"]:
+            say("[preflight] FAIL: no scene rendered. Stop and tell the lead.")
+            return 3
+        if a.preflight_only:
+            return 0
+
+    # 1-2. placements and clips, in order (sequential: a skipped scene moves every later pair to the next scene)
+    material_config = a.rlr_root / cfg["rlr"]["material_config"]
+    pair_recs, jobs, cursor = [], [], 0
+    for scenario in sl.SCENARIOS:
+        for pidx in range(int(cfg["batch"]["pairs_per_scenario"])):
+            pair_uid = f"{scenario}-{pidx:02d}"
+            skipped = []
+            while True:
+                if cursor >= len(order):
+                    raise RuntimeError("scene order exhausted")
+                scene_id = order[cursor]
+                cursor += 1
+                pr = place(cfg, scenario, pidx, a.scenes_root / scene_id, material_config)
+                if pr["placement"] is not None:
+                    break
+                skipped.append({"scene_id": scene_id, "place_s": pr["place_s"]})
+                say(f"[place] {pair_uid}: no valid listener pose in {scene_id}; next scene")
+            plc = pr["placement"]
+            cc = choose_clips(cfg, scenario, pidx, pr["design"], clips)
+            rec = {"pair_uid": pair_uid, "scenario": scenario, "pair_index": pidx, "scene_id": scene_id,
+                   "scenes_skipped": skipped, "tries": plc.tries, "rejects": plc.rejects, "place_s": pr["place_s"],
+                   "n_mesh_faces": int(len(pr["mesh"].faces)), "design": pr["design"].params,
+                   "clips": {v: (c["error"] if "error" in c else [x.clip_id for x in c["clips"]]) for v, c in cc.items()}}
+            pair_recs.append(rec)
+            say(f"[place] {pair_uid}: {scene_id}, pose found after {plc.tries} tries ({pr['place_s']:.1f} s); clips {rec['clips']}")
+            draw_topdown(a.out / "topdown" / f"{pair_uid}.png", pr["structure"], pr["labels"], plc,
+                         f"{pair_uid} in {scene_id} (local only)")
+            if any("error" not in c for c in cc.values()):
+                jobs.append({"cfg": cfg, "scenario": scenario, "pair_index": pidx, "pair_uid": pair_uid,
+                             "scene_id": scene_id, "design": pr["design"], "placement": plc, "clips": cc,
+                             "vertices": pr["mesh"].vertices, "faces": pr["mesh"].faces, "place_s": pr["place_s"],
+                             "out": str(a.out), "rlr_root": str(a.rlr_root), "hrtf": str(a.hrtf)})
+            else:
+                rec["status"] = "not_rendered"
+    scene_recs, failed = [], {}
+    for r in pair_recs:
+        if r.get("status") == "not_rendered":
+            for v in sl.VARIANTS:
+                scene_recs.append({"scene_uid": f"{r['pair_uid']}-{v}", "pair_uid": r["pair_uid"], "scenario": r["scenario"],
+                                   "variant": v, "scene_id": r["scene_id"], "status": "not_rendered", "reason": r["clips"][v]})
+    t_place = time.perf_counter() - t_run
+    if not a.place_only and jobs:
+        workers = int(cfg["run"]["workers"]) if a.workers is None else a.workers
+        by_uid = {r["pair_uid"]: r for r in pair_recs}
+        def outcomes():
+            if workers == 0:                     # in this process, one pair after another (the Mac smoke test)
+                for j in jobs:
+                    try:
+                        yield j["pair_uid"], render_pair(j), None
+                    except Exception as exc:  # noqa: BLE001
+                        yield j["pair_uid"], None, exc
+                return
+            with ProcessPoolExecutor(max_workers=min(workers, len(jobs)), mp_context=get_context("spawn")) as ex:
+                futs = {ex.submit(render_pair, j): j["pair_uid"] for j in jobs}
+                for f in as_completed(futs):
+                    try:
+                        yield futs[f], f.result(), None
+                    except Exception as exc:  # noqa: BLE001
+                        yield futs[f], None, exc
+        for uid, res, exc in outcomes():
+            if exc is not None:          # recorded, the run goes on
+                failed[uid] = repr(exc)
+                by_uid[uid]["status"] = "error"
+                p = by_uid[uid]
+                for v in sl.VARIANTS:
+                    scene_recs.append({"scene_uid": f"{uid}-{v}", "pair_uid": uid, "scenario": p["scenario"], "variant": v,
+                                       "scene_id": p["scene_id"], "status": "error", "reason": repr(exc)})
+                say(f"[render] {uid}: ERROR {exc!r}")
+                continue
+            by_uid[uid].update({"problems": res["problems"], "timing_s": res["timing_s"],
+                                "status": "failed" if res["problems"] else "rendered"})
+            scene_recs += res["scenes"]
+            say(f"[render] {uid}: {res['timing_s']['n_positions']} positions, "
+                f"{res['timing_s']['pair_total_s']:.1f} s; " + ", ".join(f"{s['variant']} {s['status']}" for s in res["scenes"]))
+    elif a.place_only:
+        for j in jobs:
+            for v in sl.VARIANTS:
+                c = j["clips"][v]
+                scene_recs.append({"scene_uid": f"{j['pair_uid']}-{v}", "pair_uid": j["pair_uid"], "scenario": j["scenario"],
+                                   "variant": v, "scene_id": j["scene_id"],
+                                   "status": "placed_only" if "error" not in c else "not_rendered",
+                                   **({"reason": c["error"]} if "error" in c else {})})
+    scene_recs.sort(key=lambda r: r["scene_uid"])
+    with open(a.out / "pairs.jsonl", "w", encoding="utf-8") as fh:
+        for r in pair_recs:
+            fh.write(json.dumps(r, default=float) + "\n")
+    with open(a.out / "scenes.jsonl", "w", encoding="utf-8") as fh:
+        for r in scene_recs:
+            fh.write(json.dumps(r, default=float) + "\n")
+    wall = time.perf_counter() - t_run
+    timing = {"wall_s": wall, "placement_phase_s": t_place, "errors": failed,
+              "per_pair_total_s": {r["pair_uid"]: r.get("timing_s", {}).get("pair_total_s") for r in pair_recs},
+              "n_scenes_by_status": {s: sum(1 for r in scene_recs if r["status"] == s)
+                                     for s in sorted({r["status"] for r in scene_recs})},
+              "finished_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    (a.out / "timing.json").write_text(json.dumps(timing, indent=2, default=float), encoding="utf-8")
+    say(f"[done] {timing['n_scenes_by_status']} in {wall:.1f} s; {len(failed)} pair errors")
+    return 1 if failed or any(r["status"] == "failed" for r in scene_recs) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

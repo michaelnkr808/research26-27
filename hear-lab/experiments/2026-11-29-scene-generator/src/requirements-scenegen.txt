@@ -1,0 +1,9 @@
+# Environment for generate_scenes.py on the rented machine (Python 3.11 venv on the pinned Miniconda base, RUN.md 3b).
+# Same versions as Step 2's step2audio environment (its committed results/batch1-v1/env/step2audio-pip-freeze.txt)
+# and the Mac interpreter the unit tests ran on (/opt/homebrew/bin/python3.11, 2026-11-29).
+numpy==1.26.4
+scipy==1.16.3
+pyyaml==6.0.3
+pillow==12.0.0
+matplotlib==3.10.8
+huggingface_hub==0.36.2   # the hf CLI for the scene download; the version Step 2's bae environment ran (bae-pip-freeze.txt)

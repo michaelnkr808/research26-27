@@ -1,0 +1,14 @@
+# Sound clips the generator may use. Each clip: id, class label, local path (relative to --clips-root, never in git),
+# sha256 (checked before use), licence, where it came from, and use: "listening_only" or "scored".
+# Clips are an input: the literature session proposes sources; the lead chooses and downloads. Nothing here is
+# synthesised.
+clips:
+  - id: ss_telephone
+    class: telephone
+    path: telephone.wav                 # the lead's copy: hear-lab/experiments/2026-11-26-step2-audio-check/results/inputs/telephone.wav
+    sha256: 3522b2ebadc2893d09bcff02755bee6471029579897eec750745a711673fe9bd
+    source: SoundSpaces sounds.tar.xz, sounds/1s_all/telephone.wav (SoundSpaces 287184f README); see data/README.md
+    licence: none stated (SoundSpaces README calls its sounds "copyright-free"; no origin given)
+    # The experiment lead, 2026-11-29 (relayed): no stated licence or origin, so internal checks and listening samples
+    # only; scored scenes are not built on it.
+    use: listening_only
