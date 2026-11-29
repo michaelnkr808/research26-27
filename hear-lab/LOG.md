@@ -1102,3 +1102,16 @@ Also the lead, 2026-11-29: "my PI gave me $100 more to work with on vast.ai".
 **Next:** the experiment specialist confirms the five settings by commit, posts the offer and runs the first batch; it reports the direction check verdict, the per-step simulate time and the cost. Then the hand-over of the evaluation plan's items 2 to 5. The lead takes the section 9 questions to the PI on 2026-12-03. Decision record `004` after his answer on navigation.
 
 **Open questions:** the evaluation plan's section 9; a stage 1 budget once the batch gives a timed cost.
+
+## 2026-11-29 [agent, lead, experiment] (Step 2 first batch run: PASS; PR #95)
+**Did:** confirmed the five settings by commit (the lead's "yes to all five", passed on by the planning lead). Rented one RTX 3090 on Vast.ai on the lead's "yes" in the experiment window (the permission check refused a relayed OK for spending), set it up, re-rendered the reference-path videos with recorded camera poses, rendered the telephone ring at the target for 12 GN-Bench train_seen episodes and ran the direction check; copied back, checked the manifest, destroyed the instance. Two fixes on the way, both before any episode result: a one-digit typo in the sound engine's pinned commit; and the free-field preflight, where the engine returns silence for a source exactly on a world axis from the listener, so the test source moved 1 degree toward the front (the lead's "go"; experiment PLAN amendment).
+
+**Found** (`verified`, `experiments/2026-11-26-step2-audio-check/results/batch1-v1/render/summary.json`): PASS. Where the target is in line of sight and clearly to one side, the left/right timing cue points the right way in 223 of 229 steps (bar 90 percent on at least 200). The re-rendered videos are byte-identical to route A's, so sound and picture share one viewpoint. Not part of the bar: in 7 of the 12 episodes the target is never in acoustic line of sight, and in 6 of those its centre lies inside another object's box (furniture boxes enclose it); behind obstacles the cue points the right way only about a third of the time. Rendering is cheap: about 0.06 s of engine time per step for one source and one listener, about 10 s per episode.
+
+**Compute:** Vast.ai, RTX 3090 (Oregon), on-demand, 0.2033 USD/h, 1.26 h, about 0.29 USD by the credit read (245.28 to 244.99 USD). No instances remain.
+
+**PR:** #95 open (new commits since its review: RUN.md fixes, the pin typo, the preflight amendment, the run's records). This entry and `PLAN.md`: direct.
+
+**Not verified:** the lead's own listen and look at the clips and pictures (local only).
+
+**Next:** a fresh read-only review of PR #95's new commits, then the lead's merge OK. The rentals ledger and the rest of the storage follow-up under PR #88. Planning hands over the evaluation plan's items 2 to 5.
