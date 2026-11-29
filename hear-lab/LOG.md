@@ -1115,3 +1115,26 @@ Also the lead, 2026-11-29: "my PI gave me $100 more to work with on vast.ai".
 **Not verified:** the lead's own listen and look at the clips and pictures (local only).
 
 **Next:** a fresh read-only review of PR #95's new commits, then the lead's merge OK. The rentals ledger and the rest of the storage follow-up under PR #88. Planning hands over the evaluation plan's items 2 to 5.
+
+## 2026-11-29 [agent, lead, planning] (Step 2 report taken in; items 2 and 3 handed over; sound clips asked of the literature specialist)
+**Did:**
+- Took in the experiment specialist's report on the Step 2 first batch and read its direction entry above on main (not its `summary.json`, which is on the PR #95 branch; the clips and pictures are local only).
+- Handed items 2 and 3 of the order of work to the experiment specialist as direction: bring up MiDashengLM-Spatial (its own example or number first, then a known-answer test on our renders), and the scene generator for the three scenarios and their controls at 10 s. Asked it to propose the positions per second for a moving source and to report the inference cost per clip. Told it that running the fresh reviewer on PR #95 is its own under `_standards/05`.
+- Asked the literature specialist for sound clip sources with clear licences per class, and for the MIT KEMAR licence, by pull request. This is `PLAN.md` Next item 2 started before the PI names the classes, because the generator needs clips either way.
+- Told the lead in plain words what the batch showed and what was started.
+
+**Found** (the experiment specialist's, `verified` by it in its `summary.json`; not re-read here): PASS, 223 of 229 counted steps with the correct left/right sign; about 0.06 s of engine time per step for one source and one listener; about 0.29 USD for the rental. Not part of the bar: in 7 of 12 episodes the target was never in acoustic line of sight, in 6 of those its centre lies inside another object's box, and behind obstacles the cue was right only about a third of the time.
+
+**The planning lead's reading** (`speculative`): the simulator's direction cue can be used for stage 1 when sources are in line of sight, and render cost will not limit scene counts or lengths; model inference cost is the open cost. The scene generator should place sources in free space and record line of sight per source per step, with line of sight as the default, so a wrong answer is not the cue failing behind furniture; the lead has not decided this, it is fixed in the scored run's `PLAN.md`. For the parked Steps 3 and 4 the obstacle result needs an explanation first (asked of the experiment specialist: how many of those steps have no cue, how many the wrong side, and whether the source is inside a box).
+
+**Correction to the entry above (new team):** that entry's edits to `STANDARDS.md` (the budget of 300, who manages compute, the ledger wording) were pushed to main directly, and as a plain commit, not a merge. `_standards/05` asks for a pull request for edits to a direction `STANDARDS.md`, and for chores to land by a merge commit. The edits state facts the lead gave; the lead is told, and decides whether they stay.
+
+**PR:** #95 open (the experiment specialist's). This entry, `PLAN.md` and the `README.md` status: direct.
+
+**Not approved:** any rental for items 2 or 3; the 100-episode full set; access requests; training.
+
+**Not verified:** that the two messages were read.
+
+**Next:** the experiment specialist's plans for items 2 and 3 and its rental ask in its window; the literature specialist's clip survey; the lead's questions to the PI on 2026-12-03; then the scored run's `PLAN.md` (item 4) with the lead.
+
+**Open questions:** the evaluation plan's section 9; why the cue fails behind obstacles; the stage 1 budget once the model's inference cost is measured.
