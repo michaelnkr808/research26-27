@@ -460,12 +460,17 @@ class RunGate(unittest.TestCase):
         import render_audio as ra
         import yaml
         cfg = yaml.safe_load((HERE.parent / "config.yaml").read_text())
-        pend = ra.pending_values(cfg)
-        # the sound hashes were filled in from the lead's download; the lead's confirmation is still pending
-        self.assertEqual(pend, ["direction_check.proposals_confirmed_by_lead"])
+        # the lead confirmed the PROPOSED values on 2026-11-29 (PLAN.md amendment): nothing is pending in the real file
+        self.assertEqual(ra.pending_values(cfg), [])
         self.assertEqual(ra.pending_values({"a": {"b": "x"}, "c": 1}), [])
+        # the gate itself: the same config with the confirmation set back to pending is refused before any work
+        cfg["direction_check"]["proposals_confirmed_by_lead"] = "pending"
+        self.assertEqual(ra.pending_values(cfg), ["direction_check.proposals_confirmed_by_lead"])
         with tempfile.TemporaryDirectory() as td:
-            rc = ra.main(["--n", "1", "--poses-dir", td, "--scenes-root", td, "--rlr-root", td, "--hrtf", td,
+            pending_cfg = Path(td) / "config-pending.yaml"
+            pending_cfg.write_text(yaml.safe_dump(cfg))
+            rc = ra.main(["--config", str(pending_cfg), "--order", str(HERE.parent / cfg["episodes"]["order_file"]),
+                          "--n", "1", "--poses-dir", td, "--scenes-root", td, "--rlr-root", td, "--hrtf", td,
                           "--sound", td, "--out", str(Path(td) / "out")])
             self.assertEqual(rc, 2)
             self.assertFalse((Path(td) / "out").exists())

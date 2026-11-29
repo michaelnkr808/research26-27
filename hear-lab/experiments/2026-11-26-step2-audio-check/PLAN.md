@@ -65,3 +65,6 @@ Each run goes to `results/<what>-v<N>/` (`batch1-v1`, then `full-v1`). Committed
 
 ## Amendments
 <!-- ### YYYY-MM-DD: what changed, why, and whether any results had been seen yet -->
+
+### 2026-11-29: the PROPOSED values confirmed (before any run; no result seen)
+The lead answered "yes to all five" in the planning window on 2026-11-29, passed on by the planning lead (the workspace `CLAUDE.md` lets the project's lead pass on the owner's OK). Confirmed unchanged: the 20-degree lateral rule, TOO_FEW under 200 counted steps, the full set of the first 100 ids (running it needs its own rental OK), ears at 1.3 m, the alignment gate (median at most 2.0, maximum at most 10.0). `config.yaml` `direction_check.proposals_confirmed_by_lead` is set to that date. Nothing in the design changed.

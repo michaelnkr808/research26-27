@@ -105,7 +105,7 @@ direction_check:
   # The lead confirms (or changes) the PROPOSED values (direction_check.min_lateral_deg,
   # direction_check.min_counted_steps_pooled, episodes.full_set_n, poses.alignment) by a commit that sets this to the
   # date of the confirmation; until then the run refuses.
-  proposals_confirmed_by_lead: pending
+  proposals_confirmed_by_lead: "2026-11-29"   # the lead, planning window, relayed by the planning lead: "yes to all five"
 
 run:
   workers: 8                            # episodes rendered in parallel processes, each with threadCount 1
