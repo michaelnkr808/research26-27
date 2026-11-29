@@ -33,7 +33,7 @@ Get the RMS-AQA benchmark running (`chen2026rmsaqa` in `literature/references.bi
 ## Ownership
 - Lead: the repo owner.
 - PI: Dongheon Lee, Assistant Professor at PKNU, previously at Meta.
-- Work is done mostly by AI agents under the lead's direction (`../_standards/05-ai-assisted-work.md`): a planning lead session (`hear-lab-planning`) and an experiment lead session (`hear-lab-experiment`).
+- Work is done mostly by AI agents under the lead's direction (`../_standards/05-ai-assisted-work.md`): a planning lead (`hear-planning`) and, since 2026-11-29, three specialists it hands work to: experiment (`hear-experiment`), literature (`hear-literature`) and presentations (`hear-presentations`). Before that: a planning lead session (`hear-lab-planning`) and an experiment lead session (`hear-lab-experiment`).
 
 ## Key files
 - `STANDARDS.md`: topic rules, including where experiments run and the compute budget
