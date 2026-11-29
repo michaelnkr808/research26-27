@@ -1,0 +1,270 @@
+{
+ "check": "first-frame feature check",
+ "pins": {
+  "plan": "experiments/2026-11-15-pretrained-start-pairings/diagnosis/2026-11-25-first-frame-check-plan.md",
+  "src_git_commit": "b9bdccf2b3ca8f2a919f8e0766fd27ff15366d1e",
+  "image": "pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime",
+  "libero_plus_commit": "4976dc30028e805ff8094b55501d532c48fec182",
+  "data_root": "/mnt/proxy/data/lerobot_v30",
+  "feats": "/mnt/proxy/feats",
+  "tasks_file": "/mnt/proxy/lp_tasks.json",
+  "tasks_file_sha256": "d942cc1f697e12c44ef36cfd1153b221578da3d232c0c887c0d4a57fbcbc9a73",
+  "vae_path": "/mnt/proxy/models/Wan2.2_VAE.safetensors",
+  "checkpoints": {
+   "dinov3": {
+    "path": "/mnt/runs/runs/pairings-dinov3-s0/model.pt",
+    "sha256_checked_in_pod": "81356eb8c77e99cd5fb8bfe6264e3df57c849a5b28f0627a58e66d988d4d59fa",
+    "config": {
+     "config": "dinov3",
+     "seed": 0,
+     "sources": [
+      "vae",
+      "dinov3"
+     ],
+     "git_commit": "c2a2e1644573b126b0a083bbdccaabd02474525a",
+     "feature_stats_keys": [
+      "dinov3"
+     ]
+    }
+   },
+   "c-radiov4": {
+    "path": "/mnt/runs/runs/pairings-c-radiov4-s0/model.pt",
+    "sha256_checked_in_pod": "3a6ce690e34d1123fb9ff32d9b4519ed3cc52450ac5fc181c61ca24f9ed8adab",
+    "config": {
+     "config": "c-radiov4",
+     "seed": 0,
+     "sources": [
+      "vae",
+      "c-radiov4"
+     ],
+     "git_commit": "c2a2e1644573b126b0a083bbdccaabd02474525a",
+     "feature_stats_keys": [
+      "c-radiov4"
+     ]
+    }
+   },
+   "siglip2": {
+    "path": "/mnt/runs/runs/pairings-siglip2-s0/model.pt",
+    "sha256_checked_in_pod": "d916ba2fc6b53bc33b7558310170514644fb2f091bbf0df4ce640ebddd2e9fca",
+    "config": {
+     "config": "siglip2",
+     "seed": 0,
+     "sources": [
+      "vae",
+      "siglip2"
+     ],
+     "git_commit": "c2a2e1644573b126b0a083bbdccaabd02474525a",
+     "feature_stats_keys": [
+      "siglip2"
+     ]
+    }
+   }
+  },
+  "encoder_revisions": {
+   "dinov3": "ea8dc2863c51be0a264bab82070e3e8836b02d51",
+   "c-radiov4": "c0457f5dc26ca145f954cd4fc5bb6114e5705ad8",
+   "siglip2": "e8e487298228002f3d8a82e0cd5c8ea9c567f57f"
+  },
+  "enc_dtype": {
+   "dinov3": "torch.float32",
+   "c-radiov4": "torch.float16",
+   "siglip2": "torch.float16"
+  },
+  "gpu": "NVIDIA L4",
+  "torch": "2.7.1+cu128",
+  "eval_seed": 41,
+  "init_states": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "mode": "dry-run",
+  "python": "3.11.13",
+  "encoder_loaded_commits": {
+   "dinov3": "ea8dc2863c51be0a264bab82070e3e8836b02d51",
+   "c-radiov4": "c0457f5dc26ca145f954cd4fc5bb6114e5705ad8",
+   "siglip2": "e8e487298228002f3d8a82e0cd5c8ea9c567f57f"
+  }
+ },
+ "pipeline_checks": {
+  "live_shapes": {
+   "vae": [
+    48,
+    14,
+    28
+   ],
+   "dinov3": [
+    1024,
+    14,
+    28
+   ],
+   "c-radiov4": [
+    1152,
+    14,
+    28
+   ],
+   "siglip2": [
+    1152,
+    14,
+    28
+   ]
+  },
+  "frame0_decode": {
+   "libero_spatial ep0": {
+    "observation.images.image": {
+     "pixels_equal": true,
+     "to_224_equal": true
+    },
+    "observation.images.wrist_image": {
+     "pixels_equal": true,
+     "to_224_equal": true
+    }
+   },
+   "libero_object ep0": {
+    "observation.images.image": {
+     "pixels_equal": true,
+     "to_224_equal": true
+    },
+    "observation.images.wrist_image": {
+     "pixels_equal": true,
+     "to_224_equal": true
+    }
+   },
+   "libero_goal ep0": {
+    "observation.images.image": {
+     "pixels_equal": true,
+     "to_224_equal": true
+    },
+    "observation.images.wrist_image": {
+     "pixels_equal": true,
+     "to_224_equal": true
+    }
+   },
+   "libero_10 ep0": {
+    "observation.images.image": {
+     "pixels_equal": true,
+     "to_224_equal": true
+    },
+    "observation.images.wrist_image": {
+     "pixels_equal": true,
+     "to_224_equal": true
+    }
+   }
+  },
+  "train_episodes": {
+   "libero_spatial": 434,
+   "libero_object": 457,
+   "libero_goal": 433,
+   "libero_10": 388
+  },
+  "train_episodes_matched": {
+   "libero_spatial": {
+    "suite_total": 434,
+    "matched_to_clean_tasks": 434,
+    "per_task": {
+     "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate": 45,
+     "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate": 46,
+     "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate": 42,
+     "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate": 47,
+     "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate": 46,
+     "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate": 45,
+     "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate": 45,
+     "pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate": 38,
+     "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate": 36,
+     "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate": 44
+    }
+   },
+   "libero_object": {
+    "suite_total": 457,
+    "matched_to_clean_tasks": 457,
+    "per_task": {
+     "pick_up_the_alphabet_soup_and_place_it_in_the_basket": 47,
+     "pick_up_the_bbq_sauce_and_place_it_in_the_basket": 43,
+     "pick_up_the_butter_and_place_it_in_the_basket": 45,
+     "pick_up_the_chocolate_pudding_and_place_it_in_the_basket": 50,
+     "pick_up_the_cream_cheese_and_place_it_in_the_basket": 46,
+     "pick_up_the_ketchup_and_place_it_in_the_basket": 42,
+     "pick_up_the_milk_and_place_it_in_the_basket": 45,
+     "pick_up_the_orange_juice_and_place_it_in_the_basket": 47,
+     "pick_up_the_salad_dressing_and_place_it_in_the_basket": 47,
+     "pick_up_the_tomato_sauce_and_place_it_in_the_basket": 45
+    }
+   },
+   "libero_goal": {
+    "suite_total": 433,
+    "matched_to_clean_tasks": 433,
+    "per_task": {
+     "open_the_middle_drawer_of_the_cabinet": 42,
+     "open_the_top_drawer_and_put_the_bowl_inside": 33,
+     "push_the_plate_to_the_front_of_the_stove": 39,
+     "put_the_bowl_on_the_plate": 50,
+     "put_the_bowl_on_the_stove": 50,
+     "put_the_bowl_on_top_of_the_cabinet": 47,
+     "put_the_cream_cheese_in_the_bowl": 39,
+     "put_the_wine_bottle_on_the_rack": 38,
+     "put_the_wine_bottle_on_top_of_the_cabinet": 45,
+     "turn_on_the_stove": 50
+    }
+   },
+   "libero_10": {
+    "suite_total": 388,
+    "matched_to_clean_tasks": 388,
+    "per_task": {
+     "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it": 43,
+     "KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it": 35,
+     "KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it": 32,
+     "KITCHEN_SCENE8_put_both_moka_pots_on_the_stove": 33,
+     "LIVING_ROOM_SCENE1_put_both_the_alphabet_soup_and_the_cream_cheese_box_in_the_basket": 45,
+     "LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket": 38,
+     "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket": 46,
+     "LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate": 37,
+     "LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate_and_put_the_chocolate_pudding_to_the_right_of_the_plate": 38,
+     "STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy": 41
+    }
+   }
+  },
+  "train_episodes_total": {
+   "meta_total": 1712,
+   "matched_total": 1712,
+   "plan_expects": 1712,
+   "equals_plan": true
+  },
+  "frame0_decode_scope": "a sample: the first used episode of each suite (4 episodes), not every training episode",
+  "n_live_frames": 20,
+  "n_tasks": 4
+ },
+ "timing": {
+  "live_frames_s": 35.58390140533447,
+  "live_frame_wall_s": {
+   "n": 20,
+   "median": 3.575106978416443,
+   "p90": 12.243645477294923
+  },
+  "featurizer_load_s": 95.89013671875,
+  "live_featurize_s": 3.396099805831909,
+  "train_s": 262.1771492958069,
+  "train_episodes": 177,
+  "total_s": 692.6150043010712
+ },
+ "dry_run_note": "statistics computed end to end and withheld (plan Hand-off: no number of this check is read before the full run)",
+ "statistics_keys": [
+  "R",
+  "R_dinov3_without_757",
+  "bootstrap",
+  "dinov3_757_live_z",
+  "frames",
+  "left_out_tasks",
+  "m",
+  "n_live_frames",
+  "n_tasks",
+  "outcome",
+  "per_task",
+  "per_task_ratio",
+  "r_quantiles",
+  "ranges",
+  "reading",
+  "vae_single_vs_clip"
+ ]
+}
