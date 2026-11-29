@@ -127,7 +127,6 @@ class Designs(unittest.TestCase):
         for k in range(100):                              # control: never crosses
             self.assertGreaterEqual(az("control", "s0", k), -1e-6)
             self.assertLessEqual(az("control", "s1", k), 1e-6)
-        self.assertEqual({s.clip_slot for s in d.variants["hard"]}, {0, 1})
 
     def test_angular_step(self):
         self.assertAlmostEqual(sl.angular_step_deg(0.4, 2.0, 0.1), math.degrees(0.02))

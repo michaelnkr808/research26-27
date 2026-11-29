@@ -46,9 +46,28 @@ COMMITTED = ("run_config.json", "preflight.json", "pairs.jsonl", "scenes.jsonl",
 
 
 # ----------------------------------------------------------------------------- config and inputs
+def confirmed_date(v) -> bool:
+    """True only for a real calendar date written YYYY-MM-DD (a string, or a date YAML already parsed)."""
+    import datetime
+    import re
+    if isinstance(v, datetime.date) and not isinstance(v, datetime.datetime):
+        return True
+    if not isinstance(v, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
+        return False
+    try:
+        datetime.date.fromisoformat(v)
+    except ValueError:
+        return False
+    return True
+
+
 def refusals(cfg: dict) -> list:
-    """Reasons to refuse a run: any value still 'pending' (or 'pending_*'), or the PROPOSED values not confirmed."""
+    """Reasons to refuse a run: any value still 'pending' (or 'pending_*'), or proposals_confirmed_by_lead not a real
+    YYYY-MM-DD date (blank, a typo, a word, an impossible date all refuse)."""
     out = []
+    if not confirmed_date(cfg.get("proposals_confirmed_by_lead")):
+        out.append(f"proposals_confirmed_by_lead is {cfg.get('proposals_confirmed_by_lead')!r}, not a YYYY-MM-DD date "
+                   "(the date of the lead's OK on the PROPOSED values)")
 
     def walk(d, prefix=""):
         for k, v in d.items():
@@ -383,10 +402,14 @@ def main(argv=None) -> int:
             cc = choose_clips(cfg, scenario, pidx, pr["design"], clips)
             rec = {"pair_uid": pair_uid, "scenario": scenario, "pair_index": pidx, "scene_id": scene_id,
                    "scenes_skipped": skipped, "tries": plc.tries, "rejects": plc.rejects, "place_s": pr["place_s"],
-                   "n_mesh_faces": int(len(pr["mesh"].faces)), "design": pr["design"].params,
+                   "design": pr["design"].params,
                    "clips": {v: (c["error"] if "error" in c else [x.clip_id for x in c["clips"]]) for v, c in cc.items()}}
             pair_recs.append(rec)
             say(f"[place] {pair_uid}: {scene_id}, pose found after {plc.tries} tries ({pr['place_s']:.1f} s); clips {rec['clips']}")
+            ldir = a.out / "local" / pair_uid      # mesh size is scene-derived: local only
+            ldir.mkdir(parents=True, exist_ok=True)
+            (ldir / "mesh.json").write_text(json.dumps({"n_faces": int(len(pr["mesh"].faces)),
+                                                        "n_vertices": int(len(pr["mesh"].vertices))}), encoding="utf-8")
             draw_topdown(a.out / "topdown" / f"{pair_uid}.png", pr["structure"], pr["labels"], plc,
                          f"{pair_uid} in {scene_id} (local only)")
             if any("error" not in c for c in cc.values()):

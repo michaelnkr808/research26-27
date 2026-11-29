@@ -111,6 +111,15 @@ The dry run places every pair and chooses clips without the engine (numpy only),
       --out $R/place-only --place-only 2>&1 | tee $R/place-only-console.log
     echo "exit ${PIPESTATUS[0]}"
 
+Copy the dry run to the main checkout (on the Mac; the results folder's `.gitignore` must be in place first, step 0a, as Step 2's RUN.md step 0-pre) and check that nothing in it shows as committable:
+
+    test -f <REPO>/$X/results/.gitignore && echo "gitignore OK"      # must print "gitignore OK"; otherwise do step 0a first
+    mkdir -p <REPO>/$X/results/<RUN>
+    rsync -av -e "ssh -p <port>" root@<host>:/workspace/scenegen/out/<RUN>/place-only root@<host>:/workspace/scenegen/out/<RUN>/place-only-console.log <REPO>/$X/results/<RUN>/
+    git -C <REPO> status --short $X/results/<RUN>/place-only         # must print nothing (all local only)
+
+**Stop here for the lead's look.** The lead reads `place-only/pairs.jsonl` (scenes, skipped scenes, tries, rejection reasons, clips per variant), `place-only/scenes.jsonl` (what will and will not be rendered, and why) and the pictures `place-only/topdown/*.png`. The render starts only after the lead says so; the instance waits meanwhile (it bills while idle).
+
 Then the render (preflight first; it stops before any scene if a side is wrong):
 
     REPO_COMMIT=<COMMIT> python src/generate_scenes.py --scenes-root /workspace/scenegen/scenes \

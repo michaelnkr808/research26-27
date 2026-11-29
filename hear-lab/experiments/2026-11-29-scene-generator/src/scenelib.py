@@ -82,7 +82,6 @@ class SourceSpec:
     source_id: str
     track_per_step: List[str]  # track name per step
     intervals: List[Tuple[float, float]]
-    clip_slot: int             # index into the scenario's clip slots (filled by assign_clips)
 
 
 @dataclass
@@ -124,8 +123,8 @@ def design_pair(scenario: str, scfg: dict, length_s: float, step_s: float, sourc
         g0, g1 = (float(x) for x in scfg["gap_s"])
         if not (0.0 < g0 < g1 < length_s):
             raise ValueError("gap must lie inside the scene")
-        hard = [SourceSpec("s0", ["path"] * n, [(0.0, g0), (g1, float(length_s))], 0)]
-        ctrl = [SourceSpec("s0", ["path"] * n, whole, 0)]
+        hard = [SourceSpec("s0", ["path"] * n, [(0.0, g0), (g1, float(length_s))])]
+        ctrl = [SourceSpec("s0", ["path"] * n, whole)]
         return PairDesign(scenario, {"path": tr}, {"hard": hard, "control": ctrl},
                           {"start_side": "left" if sgn > 0 else "right", "gap_s": [g0, g1]})
     if scenario == "b_cross":
@@ -137,16 +136,16 @@ def design_pair(scenario: str, scfg: dict, length_s: float, step_s: float, sourc
         if abs(km - round(km)) > 1e-9:
             raise ValueError("the meeting time must fall on a step boundary")
         km = int(round(km))
-        # which clip slot starts on the left: seeded
-        a_slot = int(rng.integers(2))
-        hard = [SourceSpec("s0", ["left_to_right"] * n, whole, a_slot),
-                SourceSpec("s1", ["right_to_left"] * n, whole, 1 - a_slot)]
+        # s0 starts on the left and s1 on the right in both variants; which clip each gets is the seeded clip
+        # choice (choose_clips), so no separate side draw is needed
+        hard = [SourceSpec("s0", ["left_to_right"] * n, whole),
+                SourceSpec("s1", ["right_to_left"] * n, whole)]
         # control: the two meet in the middle at the same moment and each goes back to its own side. From the
         # meeting step on, s0 uses the right_to_left path (which runs from the middle back to the left) and s1 the
         # left_to_right path: the occupied positions are the same as in the hard variant at every step, only who is
         # where after the meeting differs.
-        ctrl = [SourceSpec("s0", ["left_to_right"] * km + ["right_to_left"] * (n - km), whole, a_slot),
-                SourceSpec("s1", ["right_to_left"] * km + ["left_to_right"] * (n - km), whole, 1 - a_slot)]
+        ctrl = [SourceSpec("s0", ["left_to_right"] * km + ["right_to_left"] * (n - km), whole),
+                SourceSpec("s1", ["right_to_left"] * km + ["left_to_right"] * (n - km), whole)]
         return PairDesign(scenario, {"left_to_right": tl, "right_to_left": tr_}, {"hard": hard, "control": ctrl},
                           {"meeting_s": meet, "meeting_step": km})
     if scenario == "c_same_class":
@@ -162,8 +161,8 @@ def design_pair(scenario: str, scfg: dict, length_s: float, step_s: float, sourc
             h = math.sqrt(max(dist[i] ** 2 - source_u ** 2, 0.0))
             flu = np.array([[h * math.cos(math.radians(az[i])), h * math.sin(math.radians(az[i])), source_u]])
             tracks[f"pos{i}"] = Track(f"pos{i}", flu, False)
-            hard.append(SourceSpec(f"s{i}", [f"pos{i}"] * n, [ivs[int(order[i])]], i))
-            ctrl.append(SourceSpec(f"s{i}", [f"pos{i}"] * n, [ivs[int(order[i])]], i))
+            hard.append(SourceSpec(f"s{i}", [f"pos{i}"] * n, [ivs[int(order[i])]]))
+            ctrl.append(SourceSpec(f"s{i}", [f"pos{i}"] * n, [ivs[int(order[i])]]))
         return PairDesign(scenario, tracks, {"hard": hard, "control": ctrl},
                           {"azimuths_deg_design": [float(x) for x in az]})
     raise ValueError(scenario)

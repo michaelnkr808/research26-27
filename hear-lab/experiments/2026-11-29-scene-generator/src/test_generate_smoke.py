@@ -3,7 +3,7 @@ x64). The stand-in returns Step 2's synthetic KEMAR-like two-ear responses (test
 listener pose it was given (heading read back from the listener quaternion) and the source's current position, and
 answers line-of-sight queries with scenelib's numpy test. The scenes are made-up rooms and the clips are seeded noise
 written by the test: test inputs only, never results. This checks the code path end to end and that the ground-truth
-azimuth sign, the engine pose and the side cue agree through it; it says nothing about the real library's output
+azimuth sign, the engine pose and the side cue agree through it (test_three_classes_all_rendered_and_itd_side); it says nothing about the real library's output
 (the preflight on the rented machine checks that).
 """
 from __future__ import annotations
@@ -121,7 +121,7 @@ class GenerateSmoke(unittest.TestCase):
         self.clips = td / "clips"
         self.clips.mkdir()
         cfg = yaml.safe_load((HERE.parent / "config.yaml").read_text())
-        cfg["proposals_confirmed_by_lead"] = "test"
+        cfg["proposals_confirmed_by_lead"] = "2026-11-29"
         cfg["scenes"]["order_file"] = str(td / "order.txt")
         cfg["scenes"]["order_sha256"] = s2.sha256_text(order)
         cfg["batch"]["pairs_per_scenario"] = 1
@@ -170,7 +170,8 @@ class GenerateSmoke(unittest.TestCase):
         gt = json.loads((out / "ground_truth" / f"{uid}.json").read_text())
         for chk in sc["interval_checks"]:
             self.assertEqual(chk["dry_abs_max_outside_intervals"], 0.0)
-        # side cue of the response each source used, against the ground-truth azimuth (Step 2's ITD estimate)
+        # line of sight (numpy and engine) on steps clearly to one side; the side cue itself is checked against the
+        # stored responses in test_three_classes_all_rendered_and_itd_side
         n_checked = 0
         for src in gt["sources"]:
             for st in src["steps"][::7]:
@@ -188,6 +189,20 @@ class GenerateSmoke(unittest.TestCase):
                       "--out", str(out), "--place-only"])
         self.assertEqual(rc, 2)                  # the real config: proposals not confirmed
         self.assertFalse(out.exists())
+
+    def test_confirmation_must_be_a_real_date(self):
+        for v in ("", None, "pending", "yes", "2026-11-31", "2026-13-01", "2026-1-29", "29-11-2026", "2026-11-29x",
+                  "2026/11/29", 20261129):
+            self.assertTrue(gs.refusals(dict(self.cfg, proposals_confirmed_by_lead=v)), repr(v))
+        import datetime
+        for v in ("2026-11-29", datetime.date(2026, 11, 29)):
+            self.assertEqual(gs.refusals(dict(self.cfg, proposals_confirmed_by_lead=v)), [], repr(v))
+        cp = self.root / "typo_config.yaml"
+        cp.write_text(yaml.safe_dump(dict(self.cfg, proposals_confirmed_by_lead="2026-11-3O")))
+        rc = gs.main(["--config", str(cp), "--scenes-root", str(self.scenes), "--rlr-root", str(self.rlr),
+                      "--clips-root", str(self.clips), "--out", str(self.root / "typo"), "--place-only"])
+        self.assertEqual(rc, 2)
+        self.assertFalse((self.root / "typo").exists())
 
     def test_one_class_like_telephone(self):
         rc, out = self.run_gen(["ring"], "one")
@@ -216,6 +231,8 @@ class GenerateSmoke(unittest.TestCase):
         for f in ("run_config.json", "preflight.json", "timing.json", "tracks/a_gap-00.json"):
             self.assertTrue((out / f).is_file(), f)
         self.assertTrue((out / "local" / "a_gap-00" / "placement.json").is_file())
+        self.assertGreater(json.loads((out / "local" / "a_gap-00" / "mesh.json").read_text())["n_faces"], 0)
+        self.assertNotIn("n_mesh_faces", (out / "pairs.jsonl").read_text())
         self.assertTrue((out / "topdown" / "a_gap-00.png").is_file())
         tr = json.loads((out / "tracks" / "a_gap-00.json").read_text())
         self.assertEqual(tr["path"]["n_positions"], 100)
