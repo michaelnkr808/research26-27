@@ -1075,3 +1075,30 @@ The lead then: "1. go tell the experiment window that 2. tell literature window 
 **Next:** the lead says in the planning window whether Steps 3 and 4 stay parked until the PI answers, or come back now; the planning lead recommends asking the PI the one question first.
 
 **Open questions:** does the PI's direction replace the navigation work, sit beside it, or is navigation meant to be where the long-form audio reasoning gets used.
+
+## 2026-11-29 [agent, lead, planning] (new team of specialists; the lead's OKs for Step 2; PR #96 closed; budget now 300 US dollars)
+**Did:**
+- Team. The earlier experiment, literature and presentations sessions are gone (Arbor's team file listed only the planning lead on 2026-11-28). On the lead's "spin up those specialists" and "request to start them then i approve in the inbox", asked Arbor for specialists from the planning pane (`arbor specialist request`); the lead approved them in Arbor's inbox: `hear-experiment` and `hear-literature` (started 2026-11-29), then `hear-presentations` (the first request was refused because the presentations role was a one-task role; it went through on 2026-11-29 after the role became a standing one). No standing reviewer: the lead, 2026-11-28: "I dont think we need a reviewer because do we have pr reviews?" (pull request reviews cover it). Sent each specialist a note on where the work stands; the literature note was held in its window and then released.
+- Took in the experiment specialist's first report (its report; nothing run): it read PR #95 and says Step 2 can be run as written after one fix to `RUN.md` only (commit 224b6df: the code goes up with `git archive` of the run commit and the results `.gitignore` is placed first, because the main checkout sits on another session's branch); Step 2 tests rerun OK; no instances on the account; fresh RTX 3090 offers around 0.20 to 0.26 USD/h; Vast.ai credit read 245.28 USD; PR #96 superseded by PR #102. For sizing later scenes it expects cost to scale with sources times distinct positions, not with audio length (`speculative`, its label).
+- Read the Step 2 `PLAN.md` on the PR #95 branch and put its five proposed settings and the rental to the lead in plain words.
+- Passed the lead's OKs on to the experiment specialist (the root `CLAUDE.md` now allows an OK passed on by the project's lead) and closed PR #96 with a note (`gh pr close 96`; the branch is left in place).
+- Updated `README.md` (ownership), `STANDARDS.md` (who manages compute, the budget, the ledger wording), `PLAN.md` (Step 2 item, slides item, the parked note) and the Arbor brief.
+
+**Found:** nothing measured. The budget: 300 total with a read credit of 245.28 gives about 55 spent, which matches the earlier "about 54 spent".
+
+**Decided by the lead** (planning window, 2026-11-29: "1. yes to all five 2. yes 3. close 4. yes", to the four items as the planning lead put them):
+1. The five proposed settings of the Step 2 plan: the 20-degree lateral rule; TOO_FEW under 200 counted steps; the full set is the first 100 ids; ears at 1.3 m; the alignment gate at median 2.0 and maximum 10.0. Yes to all five.
+2. The rental, as asked: "One cheap RTX 3090 for the 12-episode batch", after the offers around 0.20 to 0.26 USD/h were named. Yes. Passed on as one on-demand RTX 3090 rental for the first batch in about that range, with the chosen offer, price and estimated total posted in the experiment window before it is created; anything else needs a new OK.
+3. PR #96: close.
+4. The navigation plan's Steps 3 and 4 stay parked until the lead has asked the PI at the next Thursday meeting (2026-12-03).
+Also the lead, 2026-11-29: "my PI gave me $100 more to work with on vast.ai".
+
+**PR:** #96 closed. This entry, `README.md`, `STANDARDS.md` and `PLAN.md`: direct.
+
+**Not approved:** the 100-episode full set's rental; any build beyond Step 2; access requests; training.
+
+**Not verified:** that the notes to `hear-experiment` (the OKs) and `hear-presentations` were read; the credit figure (the experiment specialist's reading, not re-read here).
+
+**Next:** the experiment specialist confirms the five settings by commit, posts the offer and runs the first batch; it reports the direction check verdict, the per-step simulate time and the cost. Then the hand-over of the evaluation plan's items 2 to 5. The lead takes the section 9 questions to the PI on 2026-12-03. Decision record `004` after his answer on navigation.
+
+**Open questions:** the evaluation plan's section 9; a stage 1 budget once the batch gives a timed cost.
