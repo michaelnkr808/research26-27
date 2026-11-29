@@ -9,7 +9,7 @@ What it does, in plain words: it gets the released MiDashengLM-Spatial model (Hu
 - `config.yaml`: pins (model revision, shard hashes, code hashes, authors' repo commit, benchmark revision), release settings, pass bars.
 - `RUN.md`: machine, setup with pinned versions and hashes, downloads, run, copy-off with a manifest, destroy.
 - `src/midasheng_lib.py`: the pure-Python parts (prompts in the release's form, the release's answer parser, the demo and known-answer scoring and verdicts, the position pick, the cost arithmetic). Tests: `src/test_midasheng_lib.py`, `src/test_pipeline_smoke.py` (the whole path with stand-ins for the RLR library and the model).
-- `src/render_known_answer.py` (Linux, CPU, the Step 2 audio environment): the 48 clips. `src/run_model.py` (GPU, the release's environment): Part 1A, Part 2 scoring, Part 3 cost. `src/summarize_bringup.py`: the verdicts. `src/check_pins.py`: sha256 check of the downloaded files against `config.yaml`.
+- `src/render_known_answer.py` (Linux, CPU, the Step 2 audio environment): the 48 clips. `src/run_model.py` (GPU, the release's environment): Part 1A, Part 2 scoring, Part 3 cost. `src/summarize_bringup.py`: the verdicts. `src/fetch.py`: the pinned downloads (model, STAR-Bench spatial subset, the scenes' two small files). `src/check_pins.py`: sha256 check of the downloaded files against `config.yaml`.
 - Reused, not copied: `../../src/` (RLR binding, geometry, poses, box helpers) and `../2026-11-26-step2-audio-check/src/` (`step2lib.py`, `render_audio.py` preflight and source loader, `make_manifest.py`).
 
 ## Outputs and what is in git

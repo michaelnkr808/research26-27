@@ -34,6 +34,7 @@ pins:
     commit: f314b3455e7fd94c60ad078655a39d69bcd05232            # HEAD of the default branch on 2026-11-29 (GitHub API); 2026-10-15
     license: apache-2.0
     demo_manifest: example/demo/demo_manifest.jsonl
+    demo_manifest_sha256: 1d2ffcf71628ef441d0490de93320942fb6a090aba01107d3c08de6b598b1a10
   star_bench:
     repo: internlm/STAR-Bench                                   # dataset, not gated, cc-by-nc-4.0 (Hugging Face API, 2026-11-29)
     revision: fb8ed547f760b1d2fdc01d3a8f8b1dade07793d0
