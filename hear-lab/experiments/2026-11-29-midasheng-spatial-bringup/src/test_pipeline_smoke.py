@@ -330,10 +330,17 @@ class Smoke(unittest.TestCase):
     def test_the_run_refuses_while_proposals_are_pending(self):
         with tempfile.TemporaryDirectory() as td:
             td = Path(td)
-            self.assertEqual(yaml.safe_load((EXP / "config.yaml").read_text())["proposals_confirmed_by_lead"], "pending")   # as committed
-            self.assertEqual(rk.main(["--scenes-root", str(td), "--rlr-root", str(td), "--hrtf", str(td / "h"), "--sound", str(td / "s"),
+            cfg = yaml.safe_load((EXP / "config.yaml").read_text())
+            # the lead confirmed the PROPOSED values on 2026-11-29 (PLAN amendment); the gate is tested on a pending copy
+            self.assertRegex(str(cfg["proposals_confirmed_by_lead"]), r"^\d{4}-\d{2}-\d{2}$")
+            cfg["proposals_confirmed_by_lead"] = "pending"
+            pend = td / "config-pending.yaml"
+            pend.write_text(yaml.safe_dump(cfg))
+            self.assertEqual(rk.main(["--config", str(pend), "--scenes-root", str(td), "--rlr-root", str(td), "--hrtf", str(td / "h"),
+                                      "--sound", str(td / "s"), "--out", str(td / "o")]), 2)
+            self.assertEqual(rm.main(["--config", str(pend), "--model-dir", str(td), "--repo-dir", str(td), "--clips-dir", str(td),
                                       "--out", str(td / "o")]), 2)
-            self.assertEqual(rm.main(["--model-dir", str(td), "--repo-dir", str(td), "--clips-dir", str(td), "--out", str(td / "o")]), 2)
+            self.assertFalse((td / "o").exists())
 
 
 if __name__ == "__main__":
