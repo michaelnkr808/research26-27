@@ -109,8 +109,11 @@ def preflight(cfg: dict, rlr_root: Path, hrtf: Path) -> dict:
             fwd = np.array([math.cos(math.radians(h)), math.sin(math.radians(h)), 0.0])
             _f, left, _r, _u = s2.listener_axes(fwd)
             q = poses.listener_quat_from_forward(fwd, ctx.config_used)
+            # 1 degree toward the front (PLAN amendment 2026-11-29): a source exactly on a world axis from the listener
+            # gave an all-zero response from the library at headings 90 and 270 on the first try
+            tf = math.radians(float(pf.get("source_toward_front_deg", 0.0)))
             for name, sgn in (("left", 1.0), ("right", -1.0)):
-                src = eye + sgn * float(pf["distance_m"]) * left
+                src = eye + float(pf["distance_m"]) * (sgn * math.cos(tf) * left + math.sin(tf) * fwd)
                 ctx.clear_sources()
                 ctx.clear_listeners()
                 si = ctx.add_source(src)
@@ -303,8 +306,10 @@ def main(argv=None) -> int:
     pf["wall_s"] = time.perf_counter() - t_pf
     (a.out / "preflight.json").write_text(json.dumps(pf, indent=2, default=float), encoding="utf-8")
     for c in pf["cases"]:
-        say(f"[preflight] heading {c['heading_deg']:>3} source {c['source']:5s}: itd {c['itd_ms']:+.3f} ms, "
-            f"ild {c['ild_db']:+.1f} dB, {'PASS' if c['pass'] else 'FAIL'}")
+        itd = "none" if c["itd_ms"] is None else f"{c['itd_ms']:+.3f} ms"
+        ild = "none" if c["ild_db"] is None else f"{c['ild_db']:+.1f} dB"
+        say(f"[preflight] heading {c['heading_deg']:>3} source {c['source']:5s}: itd {itd}, "
+            f"ild {ild}, {'PASS' if c['pass'] else 'FAIL'}")
     run_config = {
         "argv": sys.argv, "config": cfg, "config_sha256": s2.sha256_file(a.config), "order_sha256": s2.sha256_text(order_txt),
         "n": a.n, "episode_ids": ids, "hashes": hashes, "source": src_info,

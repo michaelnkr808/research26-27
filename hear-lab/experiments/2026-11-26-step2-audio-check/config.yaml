@@ -86,6 +86,7 @@ rlr:
   preflight:                            # free field, direct sound only, real library and HRTF, before any episode
     distance_m: 2.0
     headings_deg: [0, 90, 180, 270]
+    source_toward_front_deg: 1.0        # PLAN amendment 2026-11-29: off the exact world axis (all-zero response there)
 
 clips:
   crossfade_s: 0.05                     # SoundSpaces 2.0 continuous_simulator.py crossfade(): int(0.05 * sr) samples
