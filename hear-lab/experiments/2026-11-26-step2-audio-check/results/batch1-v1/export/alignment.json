@@ -1,0 +1,28 @@
+{
+  "0863_841785_155": {
+    "reference_frames": 25,
+    "new_frames": 25,
+    "poses": 25,
+    "frame_counts_equal": true,
+    "mean_abs_pixel_diff_max": 0.0,
+    "mean_abs_pixel_diff_median": 0.0,
+    "thresholds": {
+      "max_median_frame_mad": 2.0,
+      "max_frame_mad": 10.0
+    },
+    "pass": true
+  },
+  "0863_841785_205": {
+    "reference_frames": 134,
+    "new_frames": 134,
+    "poses": 134,
+    "frame_counts_equal": true,
+    "mean_abs_pixel_diff_max": 0.0,
+    "mean_abs_pixel_diff_median": 0.0,
+    "thresholds": {
+      "max_median_frame_mad": 2.0,
+      "max_frame_mad": 10.0
+    },
+    "pass": true
+  }
+}
