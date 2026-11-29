@@ -4,9 +4,16 @@ What this does, in one breath: on one rented Linux machine with a GPU, it render
 
 Renting, the hourly price and destroying the instance are the experiment lead's (`../../STANDARDS.md`, "Where experiments run"); each rental needs the lead's own OK. Nothing here rents anything.
 
-Placeholders: `<REPO>` the research26-27 main checkout on the Mac (not a worktree: `git worktree remove` deletes gitignored files), `<COMMIT>` the commit of this folder that is run, `<host>` and `<port>` the instance's SSH address, `<RUN>` the run folder name (`batch1-v1` for the first batch, `full-v1` for the full set; a rerun gets the next `-v<N>`), `<N>` the number of episodes (12 for batch 1, `config.yaml` `episodes.full_set_n` for the full set), `<W>` the worker count (the machine's CPU cores, at most `<N>`).
+Placeholders: `<REPO>` the research26-27 main checkout on the Mac (not a worktree: `git worktree remove` deletes gitignored files; it may have any branch checked out, because the code is sent with `git archive <COMMIT>` and the results folder gets this experiment's `results/.gitignore` from `<COMMIT>` first, step 0), `<COMMIT>` the commit of this folder that is run, `<host>` and `<port>` the instance's SSH address, `<RUN>` the run folder name (`batch1-v1` for the first batch, `full-v1` for the full set; a rerun gets the next `-v<N>`), `<N>` the number of episodes (12 for batch 1, `config.yaml` `episodes.full_set_n` for the full set), `<W>` the worker count (the machine's CPU cores, at most `<N>`).
 
 ## 0. On the Mac, before renting
+
+**0-pre. The results folder in the main checkout** (added 2026-11-29: the main checkout may be on another session's branch, where this folder and its `.gitignore` do not exist; without the allow list, rendered audio would show as untracked files there):
+
+    D=<REPO>/hear-lab/experiments/2026-11-26-step2-audio-check/results
+    mkdir -p $D
+    [ -f $D/.gitignore ] || git -C <REPO> show <COMMIT>:hear-lab/experiments/2026-11-26-step2-audio-check/results/.gitignore > $D/.gitignore
+    git -C <REPO> check-ignore -q $D/inputs/telephone.wav && git -C <REPO> check-ignore -q $D/<RUN>/render/clips/x.wav && echo "ignored OK"   # must print "ignored OK"
 
 **0a. The telephone ring** (third-party file, not in git). Done by the lead on 2026-11-26; the hashes are in `config.yaml` (`sound.archive_sha256`, `sound.wav_sha256`). The file name is the AudioGoal default, `telephone.wav` under `sounds/1s_all/` (SoundSpaces README tree, lines 51 to 53, at `287184f`). The archive is 671 MB, not the 13 MB the README says, and it is a plain GNU tar despite the `.xz` name, so it is listed and extracted with `tar -tf` / `tar -xf` (no `-J`). To repeat or check it:
 
@@ -38,12 +45,10 @@ One Linux x64 instance with one NVIDIA GPU whose driver supports CUDA 12.4 (rout
 ## 2. Upload the code, the inputs and the token (from the Mac)
 
     ssh -p <port> root@<host> mkdir -p /workspace/step2/repo/hear-lab/experiments /workspace/step2/inputs /workspace/step2/reference_videos
-    cd <REPO> && git rev-parse HEAD                      # must be <COMMIT>; record it in LOG.md
-    rsync -av -e "ssh -p <port>" --exclude __pycache__ hear-lab/src root@<host>:/workspace/step2/repo/hear-lab/
-    rsync -av -e "ssh -p <port>" --exclude __pycache__ --exclude results \
-      hear-lab/experiments/2026-11-26-step2-audio-check root@<host>:/workspace/step2/repo/hear-lab/experiments/
-    rsync -av -e "ssh -p <port>" --exclude __pycache__ --exclude results --exclude env \
-      hear-lab/experiments/2026-11-20-route-a-checks root@<host>:/workspace/step2/repo/hear-lab/experiments/    # for step 3e only
+    cd <REPO> && git cat-file -t <COMMIT>                # "commit"; record <COMMIT> in LOG.md
+    git archive --format=tar <COMMIT> hear-lab/src hear-lab/experiments/2026-11-26-step2-audio-check \
+      hear-lab/experiments/2026-11-20-route-a-checks | ssh -p <port> root@<host> 'tar -x -C /workspace/step2/repo'   # route A for step 3e only
+    ssh -p <port> root@<host> 'ls /workspace/step2/repo/hear-lab/src/rlr_binding.py /workspace/step2/repo/hear-lab/experiments/2026-11-26-step2-audio-check/src/render_audio.py'
     rsync -av -e "ssh -p <port>" hear-lab/experiments/2026-11-26-step2-audio-check/results/inputs/telephone.wav root@<host>:/workspace/step2/inputs/
     rsync -av -e "ssh -p <port>" hear-lab/experiments/2026-11-20-route-a-checks/results/check2-render/render_train_seen_48/ root@<host>:/workspace/step2/reference_videos/
 
