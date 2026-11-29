@@ -1,0 +1,33 @@
+# Run outputs: rendered audio and everything derived from InteriorGS stay out of git (hear-lab/data/README.md, the
+# user's answer of 2026-11-24; hear-lab/STANDARDS.md "Results storage"). Everything is ignored except the files listed
+# below. Folders are un-ignored so git can reach the listed files. Do not force-add anything.
+*
+!*/
+!.gitignore
+# sha256 manifest of every file of a run, committed or not
+!*/manifest.sha256
+# run settings, versions, hashes, GPU
+!*/run_config.json
+# verdicts and tallies of the four parts
+!*/summary.json
+# Part 1A: the repo's worked examples (model text answers on the authors' demo clips; not InteriorGS)
+!*/demo/demo_results.jsonl
+!*/demo/demo_summary.json
+# Part 1B: scores only (performance.json, the L/R swap report); the per-item answers repeat the benchmark's questions (cc-by-nc-4.0): local only
+!*/starbench/standard/sr/performance.json
+!*/starbench/lrswap/lrswap_runs.jsonl.report.json
+!*/starbench/starbench_summary.json
+# Part 2: per-run answers (scene id, position index, azimuth, condition, rotation, answer text) and the tally; no coordinates
+!*/known_answer/ka_runs.csv
+!*/known_answer/ka_summary.json
+!*/known_answer/clips.csv
+!*/known_answer/preflight.json
+!*/known_answer/render_config.json
+# Part 3: cost
+!*/cost/cost.json
+# environment lists and pin checks
+!*/env/*.txt
+!*/env/*.sha256
+# NOT listed (local only): known_answer/clips/ (rendered audio), known_answer/local/ (listener and source positions, per-clip
+# impulse-response records: InteriorGS-derived), known_answer/ka_runs.jsonl (same as the csv, plus the options text),
+# starbench/**/infer_results.jsonl and lrswap_runs.jsonl (the benchmark's questions and options), logs, inputs/.
