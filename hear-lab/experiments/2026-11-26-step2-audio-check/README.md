@@ -1,6 +1,16 @@
 # Step 2: make the sound and check it
 
-**Results:** none yet. Design and pass bar in `PLAN.md`, run steps in `RUN.md`, parameters in `config.yaml`, progress in `LOG.md`.
+**Results:** first batch (`batch1-v1`, 12 episodes, 2026-11-29) **PASS**: 223 of 229 counted steps (line of sight, at least 20 degrees off the median plane) have the correct left/right sign (0.974; bar 0.90 on at least 200). The full set (100 episodes) is not run. Design and pass bar in `PLAN.md` (two amendments of 2026-11-29, both before any episode result), run steps in `RUN.md`, parameters in `config.yaml`, the run in `LOG.md` (entry 2026-11-29).
+
+## batch1-v1 (2026-11-29)
+- Where and cost: Vast.ai, 1x RTX 3090 (Oregon, instance 63220208), on-demand, 0.2033 USD/h, 1.26 h, 0.256 USD by the rate (0.287 USD by the credit read before and after). Estimate beforehand: 2 to 3 h.
+- Code: branch `hear-lab-step2-audio-check`, audio at 715476d (`results/batch1-v1/render/run_config.json`); setup and pose export at b0efc35.
+- Alignment: the re-rendered reference videos are byte-identical to route A check 2's (pixel difference 0).
+- Preflight: 8 of 8 right after moving the test source 1 degree toward the front (first try: all-zero responses for an exactly axis-aligned path; PLAN amendment).
+- Direction check: 1440 steps; 271 in line of sight; 229 counted; 223 correct; the 6 wrong are steps with no cue in one episode. Occluded steps: 0.33 agree with the true side (no bar). 7 of 12 episodes have no line-of-sight step; in 6 of them the source point is inside another object's box.
+- Timing: simulate 0.063 s per step (one source, one binaural listener, threadCount 1 per worker), scene load 0.5 s, about 10 s of audio work per episode; pose export about 1 s per episode.
+- Outputs: `results/batch1-v1/` in the main checkout (688 MB, manifest checked); in git only the allow-listed text files. Clips and top-down pictures for the lead's own listen and look: `render/clips/`, `render/topdown/` (local only).
+- Regenerate the local files: `RUN.md` steps 2 to 5 at 715476d into a new run folder.
 
 What it is: a ringing telephone at the target object of GN-Bench train_seen episodes, rendered with RLR and a measured head (MIT KEMAR) at the camera pose of every frame of the episode's reference-path video, with a check that the left/right timing cue points to the true side.
 

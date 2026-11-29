@@ -1,0 +1,40 @@
+287184fd7067a0385558492716355c54875500ee
+== continuous_simulator.py 115-126: audio sensor (materials, threadCount, indirectRayCount, temporalCoherence, transmission)
+    def add_acoustic_config(self):        
+        audio_sensor_spec = habitat_sim.AudioSensorSpec()
+        audio_sensor_spec.uuid = "audio_sensor"
+        audio_sensor_spec.enableMaterials = False
+        audio_sensor_spec.channelLayout.type = habitat_sim.sensor.RLRAudioPropagationChannelLayoutType.Binaural
+        audio_sensor_spec.channelLayout.channelCount = 2
+        audio_sensor_spec.acousticsConfig.sampleRate = self.config.AUDIO.RIR_SAMPLING_RATE
+        audio_sensor_spec.acousticsConfig.threadCount = 1
+        audio_sensor_spec.acousticsConfig.indirectRayCount = 500
+        audio_sensor_spec.acousticsConfig.temporalCoherence = True
+        audio_sensor_spec.acousticsConfig.transmission = True
+        self._sim.add_sensor(audio_sensor_spec)
+== continuous_simulator.py 47-53: crossfade()
+def crossfade(x1, x2, sr):
+    crossfade_samples = int(0.05 * sr)  # 30 ms
+    x2_weight = np.arange(crossfade_samples + 1) / crossfade_samples
+    x1_weight = np.flip(x2_weight)
+    x3 = [x1[:, :crossfade_samples+1] * x1_weight + x2[:, :crossfade_samples+1] * x2_weight, x2[:, crossfade_samples+1:]]
+
+    return np.concatenate(x3, axis=1)
+== continuous_simulator.py 341-344: source height offset, random start index
+        audio_sensor.setAudioSourceTransform(np.array(self.config.AGENT_0.GOAL_POSITION) + np.array([0, 1.5, 0]))
+        self._episode_step_count = 0
+        self._last_rir = None
+        self._current_sample_index = np.random.randint(self.config.AUDIO.RIR_SAMPLING_RATE * self.config.STEP_TIME)
+== ss_baselines/av_nav/config/default.py 116, 121, 127 and 219-222: STEP_TIME, SOURCE_SOUND_DIR, CROSSFADE
+_TC.SIMULATOR.STEP_TIME = 1.0
+_TC.SIMULATOR.AUDIO.SOURCE_SOUND_DIR = "data/sounds/1s_all"
+_TC.SIMULATOR.AUDIO.CROSSFADE = False
+        config.TASK_CONFIG.SIMULATOR.USE_RENDERED_OBSERVATIONS = False
+        config.TASK_CONFIG.SIMULATOR.STEP_TIME = 0.25
+        config.TASK_CONFIG.SIMULATOR.AUDIO.CROSSFADE = True
+        config.TASK_CONFIG.DATASET.CONTINUOUS = True
+== soundspaces/README.md 14 and 51-53: sounds download and folder
+wget http://dl.fbaipublicfiles.com/SoundSpaces/datasets.tar.xz && tar xvf datasets.tar.xz
+    │   └── 1s_all
+    │       └── [sound].wav
+    ├── scene_datasets                            # scene_datasets

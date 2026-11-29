@@ -1,0 +1,403 @@
+{
+  "bar": {
+    "share_correct_at_least": 0.9,
+    "min_counted_steps_pooled": 200,
+    "min_lateral_deg": 20.0,
+    "counted": "line of sight and |lateral angle| >= min_lateral_deg"
+  },
+  "n_episodes": 12,
+  "pooled": {
+    "n_steps": 1440,
+    "n_los": 271,
+    "n_occluded": 1169,
+    "n_counted": 229,
+    "n_correct": 223,
+    "n_occluded_with_side": 1169,
+    "n_occluded_correct": 383,
+    "n_counted_no_cue": 6,
+    "share_correct": 0.9737991266375546,
+    "occluded_share_correct": 0.32763045337895635,
+    "wilson95_share_correct": [
+      0.9440268178483754,
+      0.9879377948931499
+    ]
+  },
+  "verdict": "PASS",
+  "episodes_expected": 12,
+  "episodes_missing": [],
+  "episodes_unexpected": [],
+  "visible_starts": {
+    "n_steps": 526,
+    "n_los": 115,
+    "n_occluded": 411,
+    "n_counted": 106,
+    "n_correct": 100,
+    "n_occluded_with_side": 411,
+    "n_occluded_correct": 135,
+    "n_counted_no_cue": 6,
+    "share_correct": 0.9433962264150944,
+    "occluded_share_correct": 0.3284671532846715,
+    "wilson95_share_correct": [
+      0.8819764940905073,
+      0.9738023803820739
+    ]
+  },
+  "not_visible_starts": {
+    "n_steps": 914,
+    "n_los": 156,
+    "n_occluded": 758,
+    "n_counted": 123,
+    "n_correct": 123,
+    "n_occluded_with_side": 758,
+    "n_occluded_correct": 248,
+    "n_counted_no_cue": 0,
+    "share_correct": 1.0,
+    "occluded_share_correct": 0.32717678100263853,
+    "wilson95_share_correct": [
+      0.9697144856546903,
+      0.9999999999999999
+    ]
+  },
+  "per_scene": {
+    "0168_840093": {
+      "n_steps": 346,
+      "n_los": 0,
+      "n_occluded": 346,
+      "n_counted": 0,
+      "n_correct": 0,
+      "n_occluded_with_side": 346,
+      "n_occluded_correct": 71,
+      "n_counted_no_cue": 0,
+      "share_correct": null,
+      "occluded_share_correct": 0.20520231213872833,
+      "wilson95_share_correct": null,
+      "n_episodes": 2
+    },
+    "0180_840102": {
+      "n_steps": 128,
+      "n_los": 0,
+      "n_occluded": 128,
+      "n_counted": 0,
+      "n_correct": 0,
+      "n_occluded_with_side": 128,
+      "n_occluded_correct": 27,
+      "n_counted_no_cue": 0,
+      "share_correct": null,
+      "occluded_share_correct": 0.2109375,
+      "wilson95_share_correct": null,
+      "n_episodes": 1
+    },
+    "0198_840131": {
+      "n_steps": 120,
+      "n_los": 47,
+      "n_occluded": 73,
+      "n_counted": 47,
+      "n_correct": 47,
+      "n_occluded_with_side": 73,
+      "n_occluded_correct": 2,
+      "n_counted_no_cue": 0,
+      "share_correct": 1.0,
+      "occluded_share_correct": 0.0273972602739726,
+      "wilson95_share_correct": [
+        0.9244423958360037,
+        1.0
+      ],
+      "n_episodes": 1
+    },
+    "0280_840772": {
+      "n_steps": 126,
+      "n_los": 0,
+      "n_occluded": 126,
+      "n_counted": 0,
+      "n_correct": 0,
+      "n_occluded_with_side": 126,
+      "n_occluded_correct": 69,
+      "n_counted_no_cue": 0,
+      "share_correct": null,
+      "occluded_share_correct": 0.5476190476190477,
+      "wilson95_share_correct": null,
+      "n_episodes": 1
+    },
+    "0284_840761": {
+      "n_steps": 104,
+      "n_los": 0,
+      "n_occluded": 104,
+      "n_counted": 0,
+      "n_correct": 0,
+      "n_occluded_with_side": 104,
+      "n_occluded_correct": 35,
+      "n_counted_no_cue": 0,
+      "share_correct": null,
+      "occluded_share_correct": 0.33653846153846156,
+      "wilson95_share_correct": null,
+      "n_episodes": 1
+    },
+    "0358_840577": {
+      "n_steps": 105,
+      "n_los": 72,
+      "n_occluded": 33,
+      "n_counted": 72,
+      "n_correct": 66,
+      "n_occluded_with_side": 33,
+      "n_occluded_correct": 27,
+      "n_counted_no_cue": 6,
+      "share_correct": 0.9166666666666666,
+      "occluded_share_correct": 0.8181818181818182,
+      "wilson95_share_correct": [
+        0.8298764477932348,
+        0.9612475750430503
+      ],
+      "n_episodes": 1
+    },
+    "0561_840937": {
+      "n_steps": 47,
+      "n_los": 0,
+      "n_occluded": 47,
+      "n_counted": 0,
+      "n_correct": 0,
+      "n_occluded_with_side": 47,
+      "n_occluded_correct": 0,
+      "n_counted_no_cue": 0,
+      "share_correct": null,
+      "occluded_share_correct": 0.0,
+      "wilson95_share_correct": null,
+      "n_episodes": 1
+    },
+    "0575_840970": {
+      "n_steps": 70,
+      "n_los": 18,
+      "n_occluded": 52,
+      "n_counted": 2,
+      "n_correct": 2,
+      "n_occluded_with_side": 52,
+      "n_occluded_correct": 49,
+      "n_counted_no_cue": 0,
+      "share_correct": 1.0,
+      "occluded_share_correct": 0.9423076923076923,
+      "wilson95_share_correct": [
+        0.34238022750665303,
+        1.0
+      ],
+      "n_episodes": 1
+    },
+    "0682_841506": {
+      "n_steps": 316,
+      "n_los": 91,
+      "n_occluded": 225,
+      "n_counted": 74,
+      "n_correct": 74,
+      "n_occluded_with_side": 225,
+      "n_occluded_correct": 103,
+      "n_counted_no_cue": 0,
+      "share_correct": 1.0,
+      "occluded_share_correct": 0.4577777777777778,
+      "wilson95_share_correct": [
+        0.950650220603614,
+        1.0000000000000002
+      ],
+      "n_episodes": 1
+    },
+    "0710_841546": {
+      "n_steps": 32,
+      "n_los": 0,
+      "n_occluded": 32,
+      "n_counted": 0,
+      "n_correct": 0,
+      "n_occluded_with_side": 32,
+      "n_occluded_correct": 0,
+      "n_counted_no_cue": 0,
+      "share_correct": null,
+      "occluded_share_correct": 0.0,
+      "wilson95_share_correct": null,
+      "n_episodes": 1
+    },
+    "0754_840890": {
+      "n_steps": 46,
+      "n_los": 43,
+      "n_occluded": 3,
+      "n_counted": 34,
+      "n_correct": 34,
+      "n_occluded_with_side": 3,
+      "n_occluded_correct": 0,
+      "n_counted_no_cue": 0,
+      "share_correct": 1.0,
+      "occluded_share_correct": 0.0,
+      "wilson95_share_correct": [
+        0.8984854458466761,
+        0.9999999999999999
+      ],
+      "n_episodes": 1
+    }
+  },
+  "low_wall_share_scenes_in_set": [],
+  "low_wall_share_scenes": null,
+  "per_episode": {
+    "0754_840890_138": {
+      "n_steps": 46,
+      "n_los": 43,
+      "n_occluded": 3,
+      "n_counted": 34,
+      "n_correct": 34,
+      "n_occluded_with_side": 3,
+      "n_occluded_correct": 0,
+      "n_counted_no_cue": 0,
+      "share_correct": 1.0,
+      "occluded_share_correct": 0.0
+    },
+    "0180_840102_232": {
+      "n_steps": 128,
+      "n_los": 0,
+      "n_occluded": 128,
+      "n_counted": 0,
+      "n_correct": 0,
+      "n_occluded_with_side": 128,
+      "n_occluded_correct": 27,
+      "n_counted_no_cue": 0,
+      "share_correct": null,
+      "occluded_share_correct": 0.2109375
+    },
+    "0168_840093_498": {
+      "n_steps": 170,
+      "n_los": 0,
+      "n_occluded": 170,
+      "n_counted": 0,
+      "n_correct": 0,
+      "n_occluded_with_side": 170,
+      "n_occluded_correct": 39,
+      "n_counted_no_cue": 0,
+      "share_correct": null,
+      "occluded_share_correct": 0.22941176470588234
+    },
+    "0168_840093_53": {
+      "n_steps": 176,
+      "n_los": 0,
+      "n_occluded": 176,
+      "n_counted": 0,
+      "n_correct": 0,
+      "n_occluded_with_side": 176,
+      "n_occluded_correct": 32,
+      "n_counted_no_cue": 0,
+      "share_correct": null,
+      "occluded_share_correct": 0.18181818181818182
+    },
+    "0358_840577_406": {
+      "n_steps": 105,
+      "n_los": 72,
+      "n_occluded": 33,
+      "n_counted": 72,
+      "n_correct": 66,
+      "n_occluded_with_side": 33,
+      "n_occluded_correct": 27,
+      "n_counted_no_cue": 6,
+      "share_correct": 0.9166666666666666,
+      "occluded_share_correct": 0.8181818181818182
+    },
+    "0198_840131_34": {
+      "n_steps": 120,
+      "n_los": 47,
+      "n_occluded": 73,
+      "n_counted": 47,
+      "n_correct": 47,
+      "n_occluded_with_side": 73,
+      "n_occluded_correct": 2,
+      "n_counted_no_cue": 0,
+      "share_correct": 1.0,
+      "occluded_share_correct": 0.0273972602739726
+    },
+    "0710_841546_440": {
+      "n_steps": 32,
+      "n_los": 0,
+      "n_occluded": 32,
+      "n_counted": 0,
+      "n_correct": 0,
+      "n_occluded_with_side": 32,
+      "n_occluded_correct": 0,
+      "n_counted_no_cue": 0,
+      "share_correct": null,
+      "occluded_share_correct": 0.0
+    },
+    "0575_840970_111": {
+      "n_steps": 70,
+      "n_los": 18,
+      "n_occluded": 52,
+      "n_counted": 2,
+      "n_correct": 2,
+      "n_occluded_with_side": 52,
+      "n_occluded_correct": 49,
+      "n_counted_no_cue": 0,
+      "share_correct": 1.0,
+      "occluded_share_correct": 0.9423076923076923
+    },
+    "0561_840937_153": {
+      "n_steps": 47,
+      "n_los": 0,
+      "n_occluded": 47,
+      "n_counted": 0,
+      "n_correct": 0,
+      "n_occluded_with_side": 47,
+      "n_occluded_correct": 0,
+      "n_counted_no_cue": 0,
+      "share_correct": null,
+      "occluded_share_correct": 0.0
+    },
+    "0682_841506_233": {
+      "n_steps": 316,
+      "n_los": 91,
+      "n_occluded": 225,
+      "n_counted": 74,
+      "n_correct": 74,
+      "n_occluded_with_side": 225,
+      "n_occluded_correct": 103,
+      "n_counted_no_cue": 0,
+      "share_correct": 1.0,
+      "occluded_share_correct": 0.4577777777777778
+    },
+    "0280_840772_165": {
+      "n_steps": 126,
+      "n_los": 0,
+      "n_occluded": 126,
+      "n_counted": 0,
+      "n_correct": 0,
+      "n_occluded_with_side": 126,
+      "n_occluded_correct": 69,
+      "n_counted_no_cue": 0,
+      "share_correct": null,
+      "occluded_share_correct": 0.5476190476190477
+    },
+    "0284_840761_85": {
+      "n_steps": 104,
+      "n_los": 0,
+      "n_occluded": 104,
+      "n_counted": 0,
+      "n_correct": 0,
+      "n_occluded_with_side": 104,
+      "n_occluded_correct": 35,
+      "n_counted_no_cue": 0,
+      "share_correct": null,
+      "occluded_share_correct": 0.33653846153846156
+    }
+  },
+  "episodes_with_no_counted_step": [
+    "0168_840093_498",
+    "0168_840093_53",
+    "0180_840102_232",
+    "0280_840772_165",
+    "0284_840761_85",
+    "0561_840937_153",
+    "0710_841546_440"
+  ],
+  "one_channel": "interaural difference zero by construction: both ears of the one-channel clip are the same signal, the mean of the two-ear render's left and right",
+  "front_back": "not tested",
+  "timing": {
+    "episode_total_s_sum": 121.45848017995013,
+    "episode_total_s_mean": 10.121540014995844,
+    "simulate_s_per_step_mean": 0.06311534369625507,
+    "scene_load_s_mean": 0.5108202757352652,
+    "pose_export_render_s_mean": 1.057260886678705,
+    "steps_total": 1440,
+    "wall_s_all_episodes": 27.28164442803245,
+    "usd_per_hour": 0.2033,
+    "usd_per_episode_audio_wall": 0.00012838792389395826
+  },
+  "failed_episodes": {}
+}
