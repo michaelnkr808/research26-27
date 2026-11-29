@@ -4,7 +4,7 @@ seed: 20261129
 
 # PROPOSED choices (PLAN.md section "PROPOSED choices"): the lead confirms or changes them by a commit that sets this to the
 # date of the confirmation (as Step 2's direction_check.proposals_confirmed_by_lead).
-proposals_confirmed_by_lead: pending
+proposals_confirmed_by_lead: "2026-11-29"   # the lead, experiment window: "yes to all"
 
 pins:
   model:

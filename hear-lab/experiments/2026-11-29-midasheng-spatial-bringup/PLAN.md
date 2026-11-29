@@ -98,3 +98,6 @@ planned. Not run. The model, the benchmark and the RLR library were not touched 
 
 ## Amendments
 <!-- ### YYYY-MM-DD: what changed, why, and whether any results had been seen yet -->
+
+### 2026-11-29: the PROPOSED values confirmed (before any run; no result seen)
+The lead answered "yes to all" in the experiment window on 2026-11-29 to the PROPOSED choices P1 to P8, unchanged, including Part 1B (STAR-Bench spatial rerun). `config.yaml` `proposals_confirmed_by_lead` is set to that date. Nothing in the design changed.
