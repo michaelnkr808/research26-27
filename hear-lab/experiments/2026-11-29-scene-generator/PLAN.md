@@ -72,3 +72,6 @@ This is a build-and-listen item; there is no pass bar on audio quality. The run 
 
 ## Amendments
 <!-- ### YYYY-MM-DD: what changed, why, and whether any results had been seen yet -->
+
+### 2026-11-29: the PROPOSED values confirmed (before any run; no result seen)
+The lead answered "yes to all" in the experiment window on 2026-11-29 to the PROPOSED choices, unchanged (positions per second, free-space placement, line of sight to every source at every step, ear height, scenario geometry, the crossing clip rule, gating, the scene pool, the listening batch), and to committing the per-step listener-relative ground truth and response lengths (PLAN section 8). `config.yaml` `proposals_confirmed_by_lead` is set to that date. The listening-batch rental waits for licensed clips (the experiment lead's recommendation in the same message). Nothing in the design changed.

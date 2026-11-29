@@ -2,7 +2,7 @@
 # use is read from here. Values marked PROPOSED are the worker's or the planning lead's proposals, not decided by the
 # lead; generate_scenes.py refuses to run until proposals_confirmed_by_lead holds the date of the lead's OK (a commit).
 seed: 20261129
-proposals_confirmed_by_lead: pending
+proposals_confirmed_by_lead: "2026-11-29"   # the lead, experiment window: "yes to all"
 
 pins:
   rlr_audio_propagation: 4fd446b4abb5c71fb7a232a083bbddd65f25fc6f   # as Step 2 (data/README.md code pins)
