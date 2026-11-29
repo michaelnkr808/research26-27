@@ -1,0 +1,357 @@
+{
+ "shards": {
+  "0": {
+   "log": "stacking-encoders-pairings-lp-dinov3-siglip2-s0-0-hrm99.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard0of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "1": {
+   "log": "stacking-encoders-pairings-lp-dinov3-siglip2-s0-1-vhncw.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard1of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "2": {
+   "log": "stacking-encoders-pairings-lp-dinov3-siglip2-s0-2-p7zkq.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard2of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "3": {
+   "log": "pairings-lp-dinov3-siglip2-s0-shard3of16-try1-20261127-123745.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard3of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "4": {
+   "log": "stacking-encoders-pairings-lp-dinov3-siglip2-s0-4-jv2k9.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard4of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "5": {
+   "log": "stacking-encoders-pairings-lp-dinov3-siglip2-s0-5-f4lxl.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard5of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "6": {
+   "log": "pairings-lp-dinov3-siglip2-s0-shard6of16-try1-20261127-190657.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard6of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "7": {
+   "log": "pairings-lp-dinov3-siglip2-s0-shard7of16-try1-20261127-173001.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard7of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "8": {
+   "log": "pairings-lp-dinov3-siglip2-s0-shard8of16-try1-20261127-210613.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard8of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "9": {
+   "log": "stacking-encoders-pairings-lp-dinov3-siglip2-s0-9-bwkr5.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard9of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "10": {
+   "log": "stacking-encoders-pairings-lp-dinov3-siglip2-s0-10-mc5pr.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard10of16-try1.jsonl",
+   "lines": 1880,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "11": {
+   "log": "stacking-encoders-pairings-lp-dinov3-siglip2-s0-11-7hvmk.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard11of16-try1.jsonl",
+   "lines": 1880,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "12": {
+   "log": "pairings-lp-dinov3-siglip2-s0-shard12of16-try1-20261128-065116.log",
+   "attempt_logs": 3,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: resume (records file exists, 405 lines already)",
+   "no_errors_file": true,
+   "file": "lp-shard12of16-try1.jsonl",
+   "lines": 1880,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "13": {
+   "log": "pairings-lp-dinov3-siglip2-s0-shard13of16-try1-20261128-065124.log",
+   "attempt_logs": 3,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: resume (records file exists, 217 lines already)",
+   "no_errors_file": true,
+   "file": "lp-shard13of16-try1.jsonl",
+   "lines": 1880,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "14": {
+   "log": "pairings-lp-dinov3-siglip2-s0-shard14of16-try1-20261128-065129.log",
+   "attempt_logs": 3,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: resume (records file exists, 18 lines already)",
+   "no_errors_file": true,
+   "file": "lp-shard14of16-try1.jsonl",
+   "lines": 1880,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "15": {
+   "log": "stacking-encoders-pairings-lp-dinov3-siglip2-s0-15-6sfnx.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard15of16-try1.jsonl",
+   "lines": 1880,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  }
+ },
+ "cross_checks": [
+  [
+   12,
+   "same full body in",
+   [
+    "pairings-lp-dinov3-siglip2-s0-shard12of16-try1-20261128-065116.log",
+    "stacking-encoders-pairings-lp-dinov3-siglip2-s0-12-gtr8w.log"
+   ]
+  ],
+  [
+   12,
+   "partial body (interrupted attempt) is a prefix of the final: 405 lines",
+   "pairings-lp-dinov3-siglip2-s0-shard12of16-try1-20261128-044355.log"
+  ],
+  [
+   13,
+   "same full body in",
+   [
+    "pairings-lp-dinov3-siglip2-s0-shard13of16-try1-20261128-065124.log",
+    "stacking-encoders-pairings-lp-dinov3-siglip2-s0-13-5445x.log"
+   ]
+  ],
+  [
+   13,
+   "partial body (interrupted attempt) is a prefix of the final: 217 lines",
+   "pairings-lp-dinov3-siglip2-s0-shard13of16-try1-20261128-052437.log"
+  ],
+  [
+   14,
+   "same full body in",
+   [
+    "pairings-lp-dinov3-siglip2-s0-shard14of16-try1-20261128-065129.log",
+    "stacking-encoders-pairings-lp-dinov3-siglip2-s0-14-jkvw2.log"
+   ]
+  ],
+  [
+   14,
+   "partial body (interrupted attempt) is a prefix of the final: 18 lines",
+   "pairings-lp-dinov3-siglip2-s0-shard14of16-try1-20261128-061727.log"
+  ]
+ ],
+ "n_shards": 16,
+ "all_ok": true,
+ "tally": {
+  "rows": 30090,
+  "unique_keys": 30090,
+  "dup_keys": 0,
+  "meta": {
+   "('libero_plus', 'dinov3+siglip2', 0, '/mnt/runs/runs/pairings-dinov3-siglip2-s0')": 30090
+  },
+  "by_eval_seed": {
+   "41": [
+    4812,
+    10030,
+    47.976
+   ],
+   "42": [
+    4458,
+    10030,
+    44.447
+   ],
+   "43": [
+    4607,
+    10030,
+    45.932
+   ]
+  },
+  "Y": 46.118,
+  "sd_eval_seed": 1.772,
+  "by_suite": {
+   "libero_10": [
+    2426,
+    7557,
+    32.103
+   ],
+   "libero_goal": [
+    3402,
+    7773,
+    43.767
+   ],
+   "libero_object": [
+    4144,
+    7554,
+    54.858
+   ],
+   "libero_spatial": [
+    3905,
+    7206,
+    54.191
+   ]
+  },
+  "by_category": {
+   "Background Textures": [
+    1187,
+    3228,
+    36.772
+   ],
+   "Camera Viewpoints": [
+    1208,
+    4797,
+    25.182
+   ],
+   "Language Instructions": [
+    2293,
+    4611,
+    49.729
+   ],
+   "Light Conditions": [
+    2415,
+    3426,
+    70.49
+   ],
+   "Objects Layout": [
+    2791,
+    4575,
+    61.005
+   ],
+   "Robot Initial States": [
+    1933,
+    4650,
+    41.57
+   ],
+   "Sensor Noise": [
+    2050,
+    4803,
+    42.682
+   ]
+  }
+ }
+}

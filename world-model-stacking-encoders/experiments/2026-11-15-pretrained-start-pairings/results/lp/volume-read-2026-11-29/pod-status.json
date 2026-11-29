@@ -1,0 +1,265 @@
+{
+    "apiVersion": "v1",
+    "kind": "Pod",
+    "metadata": {
+        "annotations": {
+            "cni.projectcalico.org/containerID": "2b5640b3246c435ea79b858404e91d7efa23be7dc515bdaa4ba9c709ce3b15a7",
+            "cni.projectcalico.org/podIP": "",
+            "cni.projectcalico.org/podIPs": "",
+            "kubernetes.io/limit-ranger": "LimitRanger plugin set: ephemeral-storage request for container main; ephemeral-storage limit for container main",
+            "nrp.ai/username": "http://cilogon.org/serverE/users/436081"
+        },
+        "creationTimestamp": "2026-11-29T19:24:22Z",
+        "generateName": "stacking-encoders-pairings-lp-pairs-volume-read-",
+        "generation": 1,
+        "labels": {
+            "batch.kubernetes.io/controller-uid": "999f4326-971a-4895-b04e-a209af546f5a",
+            "batch.kubernetes.io/job-name": "stacking-encoders-pairings-lp-pairs-volume-read",
+            "controller-uid": "999f4326-971a-4895-b04e-a209af546f5a",
+            "job-name": "stacking-encoders-pairings-lp-pairs-volume-read"
+        },
+        "name": "stacking-encoders-pairings-lp-pairs-volume-read-jzkjg",
+        "namespace": "aria-world",
+        "ownerReferences": [
+            {
+                "apiVersion": "batch/v1",
+                "blockOwnerDeletion": true,
+                "controller": true,
+                "kind": "Job",
+                "name": "stacking-encoders-pairings-lp-pairs-volume-read",
+                "uid": "999f4326-971a-4895-b04e-a209af546f5a"
+            }
+        ],
+        "resourceVersion": "15720931806",
+        "uid": "9b757ab3-d460-4190-9fd7-7b04ba7ccf2a"
+    },
+    "spec": {
+        "affinity": {
+            "nodeAffinity": {
+                "requiredDuringSchedulingIgnoredDuringExecution": {
+                    "nodeSelectorTerms": [
+                        {
+                            "matchExpressions": [
+                                {
+                                    "key": "feature.node.kubernetes.io/pci-10de.present",
+                                    "operator": "NotIn",
+                                    "values": [
+                                        "true"
+                                    ]
+                                },
+                                {
+                                    "key": "topology.kubernetes.io/region",
+                                    "operator": "In",
+                                    "values": [
+                                        "us-west"
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        },
+        "containers": [
+            {
+                "args": [
+                    "set -uo pipefail\necho \"=== start $(date -u) node=${NODE_NAME:-?}\"\nPO=$(awk '$2==\"/mnt/proxy\"{o=$4} END{print o}' /proc/mounts)\ncase \",$PO,\" in *,ro,*) ;; *) echo \"ABORT (20): /mnt/proxy is not mounted read-only (options: '$PO')\"; exit 20 ;; esac\nL=/mnt/proxy/logs\necho \"=== LISTING\"\nfor f in $L/pairings-lp-dinov3-c-radiov4-s0-* $L/pairings-lp-dinov3-siglip2-s0-*; do\n  [ -f \"$f\" ] || continue\n  echo \"@@@ LIST $(basename \"$f\") bytes $(stat -c %s \"$f\") sha256 $(sha256sum \u003c \"$f\" | cut -d' ' -f1)\"\ndone\nWANT=\"\"\nfor s in 0 1 2 6 7 12; do WANT=\"$WANT $(ls $L/pairings-lp-dinov3-c-radiov4-s0-shard${s}of16-* 2\u003e/dev/null)\"; done\nfor s in 3 6 7 8 12 13 14; do WANT=\"$WANT $(ls $L/pairings-lp-dinov3-siglip2-s0-shard${s}of16-* 2\u003e/dev/null)\"; done\nfor k in c-radiov4:0 c-radiov4:1 c-radiov4:2 c-radiov4:6 c-radiov4:7 siglip2:3 siglip2:6 siglip2:7 siglip2:8; do\n  c=${k%%:*}; s=${k##*:}\n  ls $L/pairings-lp-dinov3-$c-s0-shard${s}of16-try1-2*.log \u003e/dev/null 2\u003e\u00261 || { echo \"ABORT (30): no log for $c shard $s\"; exit 30; }\ndone\ntot=0; for f in $WANT; do n=$(gzip -9 -c \"$f\" | base64 -w 76 | wc -c); tot=$((tot+n)); done\necho \"=== total base64 bytes $tot for $(echo $WANT | wc -w) files\"\n[ \"$tot\" -le 8388608 ] || { echo \"ABORT (31): output $tot bytes over 8 MB\"; exit 31; }\nfor f in $WANT; do\n  echo \"@@@ BEGIN $f sha256 $(sha256sum \u003c \"$f\" | cut -d' ' -f1) bytes $(stat -c %s \"$f\")\"\n  gzip -9 -c \"$f\" | base64 -w 76\n  echo \"@@@ END $f\"\ndone\necho \"=== exit 0 $(date -u)\"\n"
+                ],
+                "command": [
+                    "bash",
+                    "-c"
+                ],
+                "env": [
+                    {
+                        "name": "NODE_NAME",
+                        "valueFrom": {
+                            "fieldRef": {
+                                "apiVersion": "v1",
+                                "fieldPath": "spec.nodeName"
+                            }
+                        }
+                    },
+                    {
+                        "name": "NVIDIA_VISIBLE_DEVICES",
+                        "value": "void"
+                    }
+                ],
+                "image": "pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime",
+                "imagePullPolicy": "IfNotPresent",
+                "name": "main",
+                "resources": {
+                    "limits": {
+                        "cpu": "600m",
+                        "ephemeral-storage": "50Gi",
+                        "memory": "600Mi"
+                    },
+                    "requests": {
+                        "cpu": "500m",
+                        "ephemeral-storage": "0",
+                        "memory": "512Mi"
+                    }
+                },
+                "terminationMessagePath": "/dev/termination-log",
+                "terminationMessagePolicy": "File",
+                "volumeMounts": [
+                    {
+                        "mountPath": "/mnt/proxy",
+                        "name": "proxy",
+                        "readOnly": true
+                    }
+                ]
+            }
+        ],
+        "dnsPolicy": "ClusterFirst",
+        "enableServiceLinks": true,
+        "nodeName": "fiona-dtn-1.calit2.uci.edu",
+        "preemptionPolicy": "PreemptLowerPriority",
+        "priority": 0,
+        "restartPolicy": "Never",
+        "schedulerName": "default-scheduler",
+        "securityContext": {},
+        "serviceAccount": "default",
+        "serviceAccountName": "default",
+        "terminationGracePeriodSeconds": 30,
+        "tolerations": [
+            {
+                "effect": "NoExecute",
+                "key": "node.kubernetes.io/not-ready",
+                "operator": "Exists",
+                "tolerationSeconds": 300
+            },
+            {
+                "effect": "NoExecute",
+                "key": "node.kubernetes.io/unreachable",
+                "operator": "Exists",
+                "tolerationSeconds": 300
+            },
+            {
+                "effect": "PreferNoSchedule",
+                "key": "nvidia.com/gpu",
+                "operator": "Exists"
+            }
+        ],
+        "volumes": [
+            {
+                "name": "proxy",
+                "persistentVolumeClaim": {
+                    "claimName": "stacking-encoders-proxy"
+                }
+            }
+        ]
+    },
+    "status": {
+        "conditions": [
+            {
+                "lastProbeTime": null,
+                "lastTransitionTime": "2026-11-29T19:27:25Z",
+                "observedGeneration": 1,
+                "status": "False",
+                "type": "PodReadyToStartContainers"
+            },
+            {
+                "lastProbeTime": null,
+                "lastTransitionTime": "2026-11-29T19:24:22Z",
+                "observedGeneration": 1,
+                "reason": "PodCompleted",
+                "status": "True",
+                "type": "Initialized"
+            },
+            {
+                "lastProbeTime": null,
+                "lastTransitionTime": "2026-11-29T19:27:24Z",
+                "observedGeneration": 1,
+                "reason": "PodCompleted",
+                "status": "False",
+                "type": "Ready"
+            },
+            {
+                "lastProbeTime": null,
+                "lastTransitionTime": "2026-11-29T19:27:24Z",
+                "observedGeneration": 1,
+                "reason": "PodCompleted",
+                "status": "False",
+                "type": "ContainersReady"
+            },
+            {
+                "lastProbeTime": null,
+                "lastTransitionTime": "2026-11-29T19:24:22Z",
+                "observedGeneration": 1,
+                "status": "True",
+                "type": "PodScheduled"
+            }
+        ],
+        "containerStatuses": [
+            {
+                "allocatedResources": {
+                    "cpu": "500m",
+                    "ephemeral-storage": "0",
+                    "memory": "512Mi"
+                },
+                "containerID": "containerd://4f0ae3ed175c5607adf914912744032ebe223a45555a0ae43afa90d1249791e5",
+                "image": "docker.io/pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime",
+                "imageID": "docker.io/pytorch/pytorch@sha256:c16f4c749e2d9e96878875cdf6cc45cddda1d1a36fddd371dd6f2360f1b6e2a2",
+                "lastState": {},
+                "name": "main",
+                "ready": false,
+                "resources": {
+                    "limits": {
+                        "cpu": "600m",
+                        "ephemeral-storage": "50Gi",
+                        "memory": "600Mi"
+                    },
+                    "requests": {
+                        "cpu": "500m",
+                        "ephemeral-storage": "0",
+                        "memory": "512Mi"
+                    }
+                },
+                "restartCount": 0,
+                "started": false,
+                "state": {
+                    "terminated": {
+                        "containerID": "containerd://4f0ae3ed175c5607adf914912744032ebe223a45555a0ae43afa90d1249791e5",
+                        "exitCode": 0,
+                        "finishedAt": "2026-11-29T19:27:23Z",
+                        "reason": "Completed",
+                        "startedAt": "2026-11-29T19:27:06Z"
+                    }
+                },
+                "user": {
+                    "linux": {
+                        "gid": 0,
+                        "supplementalGroups": [
+                            0
+                        ],
+                        "uid": 0
+                    }
+                },
+                "volumeMounts": [
+                    {
+                        "mountPath": "/mnt/proxy",
+                        "name": "proxy",
+                        "readOnly": true,
+                        "recursiveReadOnly": "Disabled"
+                    }
+                ]
+            }
+        ],
+        "hostIP": "192.5.19.136",
+        "hostIPs": [
+            {
+                "ip": "192.5.19.136"
+            }
+        ],
+        "observedGeneration": 1,
+        "phase": "Succeeded",
+        "podIP": "10.244.213.202",
+        "podIPs": [
+            {
+                "ip": "10.244.213.202"
+            }
+        ],
+        "qosClass": "Burstable",
+        "startTime": "2026-11-29T19:24:22Z"
+    }
+}
