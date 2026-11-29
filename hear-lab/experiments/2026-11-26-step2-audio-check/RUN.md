@@ -99,7 +99,7 @@ Shell in `/workspace/step2`. `EXP=/workspace/step2/repo/hear-lab/experiments/202
     pip install -r $EXP/src/requirements-step2.txt
     pip freeze > /workspace/step2/out/<RUN>/env/step2audio-pip-freeze.txt
     git clone https://github.com/facebookresearch/rlr-audio-propagation.git
-    git -C rlr-audio-propagation checkout 4fd446b5abb5c71fb7a232a083bbddd65f25fc6f
+    git -C rlr-audio-propagation checkout 4fd446b4abb5c71fb7a232a083bbddd65f25fc6f
     L=rlr-audio-propagation/RLRAudioPropagationPkg/libs/linux/x64/libRLRAudioPropagation.so
     file $L                                  # "ELF 64-bit LSB shared object, x86-64" (ASCII text = a Git LFS pointer: stop)
     sha256sum $L                             # 31e948eef4908d8cbb403b5f445d9d0eab59fc81b05a658538f8795984f9bfb4

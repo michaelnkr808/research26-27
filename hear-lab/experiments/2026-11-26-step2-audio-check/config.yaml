@@ -4,7 +4,7 @@
 seed: 20261126
 
 pins:
-  rlr_audio_propagation: 4fd446b5abb5c71fb7a232a083bbddd65f25fc6f   # data/README.md code pins
+  rlr_audio_propagation: 4fd446b4abb5c71fb7a232a083bbddd65f25fc6f   # data/README.md code pins (one-digit typo 4fd446b5... fixed 2026-11-29 at setup; git refused it)
   rlr_library_sha256: 31e948eef4908d8cbb403b5f445d9d0eab59fc81b05a658538f8795984f9bfb4
   gn0: c92778118542bf1dd7d437855d06e0d822e8361d
   gn_bench_tools: 0ce83677532591c582b0c8a2879ab431a1efff18
