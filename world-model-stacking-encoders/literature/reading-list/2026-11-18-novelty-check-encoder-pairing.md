@@ -3,7 +3,7 @@
 **Owner:** literature lead session. Requested by planning (user's question, 2026-11-17: "is predicting what visual encoders will work together and why a novel research direction"), user OK in the literature window 2026-11-18.
 **Status:** leads, not citations (nothing here has been read in full by the user). Absence claims are speculative.
 **Method:** a sonnet searcher ran 25 searches (Part B, abstract-level mostly); a separate opus reviewer re-opened every hit, checked quotes against the arXiv HTML full text, ran 36 more searches of its own and a full-text scan of 147 WAM/video-policy papers since 2026-10-09 for citations of liu2026what (Part A, which supersedes Part B wherever they disagree). Planning ran its own search blind; compare at the end.
-**Pending:** per the PR rule, this verdict goes to main by pull request with a fresh fact-check reviewer before anything cites it. Not committed yet.
+**Pending:** per the PR rule, this verdict goes to main by pull request with a fresh fact-check reviewer before anything cites it. Committed on the PR #103 branch; awaiting the merge.
 
 **Plain-words verdicts (full text in Part A, section "Part 3. Verdicts")**
 - Q1 prediction: done in nearby fields (set-level scores before training in image classification and segmentation, pair-level alignment prediction, a frequency-based pair pick in video diffusion). Not found for pairs or sets of frozen visual encoders in a robot policy or world action model. In world action models, only single-backbone predictors exist (Chun, S2).
@@ -207,12 +207,12 @@ Bottom line (labels: verified = page opened this session):
 - Authors: Yizhou Wang, Song Mao, Yang Chen, et al. (11 authors). 2025, ICLR 2026. https://arxiv.org/abs/2507.03262 . Read: abstract page only.
 - Finding: challenges the assumption that "diverse pretraining objectives yield complementary visual signals"; "we show this assumption often fails in practice." Masking some encoders gave up to 16% higher accuracy on one task category.
 - Q1: single-encoder metrics (Conditional Utilization Rate, Information Gap) from systematic masking of TRAINED models, diagnostic, not pre-training. (A search-engine summary said predicting performance before training is "an open challenge" in this paper; I did not verify that sentence on the page.)
-- Q2: observational only (encoders with negative CUR, task-specific specialisation); no mechanism stated on the abstract page.
+- Q2: observational only (encoders with negative CUR, task-specific specialisation); no mechanism stated on the abstract page. **[CORRECTED in Part A: "no mechanism" is too strong; full text has a speculative conflicting-signals explanation and an attention-KL analysis, see H4 in Part A]**
 
-### H5. A Strong Baseline for Evaluating Vision Encoders in MLLMs (RAVEL / CKA-X)
+### H5. A Strong Baseline for Evaluating Vision Encoders in MLLMs (RAVEL) **[CORRECTED in Part A: "CKA-X" is not in the paper; drop it]**
 - Authors: Yilin Yang, Jun-Tao Tang, Kengyi Wang, Siyuan Su, Gaoyong Luo, Mingda Chen. 4 Oct 2026. https://arxiv.org/abs/2610.05413 . Read: abstract page only.
 - Finding: "RAVEL, a training-free method based on cross-modal nearest-neighbor retrieval" to predict downstream MLLM performance.
-- Q1: single encoders, training-free (computed before MLLM training), VLM setting. No pairs on the page. (Search summary says a supervised variant maps CKA to reference encoders + cross-modal compatibility to predicted performance with a gradient-boosted ensemble; that detail not confirmed on the abstract page.)
+- Q1: single encoders, training-free (computed before MLLM training), VLM setting. No pairs on the page. (Search summary says a supervised variant maps CKA to reference encoders + cross-modal compatibility to predicted performance with a gradient-boosted ensemble; that detail not confirmed on the abstract page.) **[CORRECTED in Part A: the "supervised variant / gradient-boosted ensemble" remark is not in the paper (no "gradient" or "boost" in the full text); drop it]**
 - Q2: none.
 
 ### H6. Transferability Metrics for Selecting Source Model Ensembles
@@ -223,7 +223,7 @@ Bottom line (labels: verified = page opened this session):
 ### H7. Not All Models Are Equal: Predicting Model Transferability in a Self-challenging Fisher Space (SFDA)
 - Authors: Wenqi Shao, Xun Zhao, Yixiao Ge, Zhaoyang Zhang, Lei Yang, Xiaogang Wang, Ying Shan, Ping Luo. 2022 (ECCV). https://arxiv.org/abs/2207.03036 . Abstract only.
 - Finding: "SFDA can easily select multiple pre-trained models for the model ensemble."
-- Q1: scores single models (frozen features, before fine-tuning), claims extension to ensembles; abstract does not say how the set score works. Image classification. Q2: only a diversity rationale (self-challenging on hard examples). (The search-engine summary mentioned a complementarity score; not confirmed on the abstract page.)
+- Q1: scores single models (frozen features, before fine-tuning), claims extension to ensembles; abstract does not say how the set score works. Image classification. Q2: only a diversity rationale (self-challenging on hard examples). (The search-engine summary mentioned a complementarity score; not confirmed on the abstract page.) **[CORRECTED in Part A: SFDA does define a complementarity score (Sec. 4.3, Eq. 8: drop in nuclear norm when a model is masked), now confirmed]**
 
 ### H8. Deep Ensembles for Low-Data Transfer Learning
 - Authors: Basil Mustafa, Carlos Riquelme, Joan Puigcerver, André Susano Pinto, Daniel Keysers, Neil Houlsby. 2020. https://arxiv.org/abs/2010.06866 . Abstract only.
@@ -233,7 +233,7 @@ Bottom line (labels: verified = page opened this session):
 ### H9. What Matters for World Modeling in Vision-Language-Action Models?
 - Authors: Qisen Ma, Yixiang Chen, Yuan Xu, et al. (13 authors). 14 Oct 2026. https://arxiv.org/abs/2610.19825 (HTML full text partly read).
 - Finding: "2D semantic representations offer robust, cross-paradigm gains" and effectiveness "is paradigm-dependent."
-- Q3 (closest to our setting): six frozen encoders (ImageVAE, WanVAE, DINOv3, SigLIP, VGGT, V-JEPA 2.1) in four integration paradigms on a VLA. No concatenation of encoders in the visible text. A factorial ablation (Table B.3) pairs an INPUT encoder with a different TARGET encoder: homogeneous pairings were best for WM-MoT, mixed pairings lowered OOD success (e.g. DINOv3 input with V-JEPA 2.1 target 0.6 points below matched; V-JEPA 2.1 input with DINOv3 target 2.9 below matched). Seeds not stated in visible text.
+- Q3 (closest to our setting): six frozen encoders (ImageVAE, WanVAE, DINOv3, SigLIP, VGGT, V-JEPA 2.1) in four integration paradigms on a VLA. No concatenation of encoders in the visible text. A factorial ablation (Table B.3) pairs an INPUT encoder with a different TARGET encoder: homogeneous pairings were best for WM-MoT, mixed pairings lowered OOD success (e.g. DINOv3 input with V-JEPA 2.1 target 0.6 points below matched; V-JEPA 2.1 input with DINOv3 target 2.9 below matched). Seeds not stated in visible text. **[CORRECTED in Part A: seeds ARE stated: Table B.3 is a 3-seed replication and App. B.1 uses seeds 42, 100, 2024]**
 - Q2: partial: "a predictive world model naturally operates within a homogeneous semantic feature space"; "distinct architectures route predictive gradients through different submodules" (appendix). Q1: no predictor. Does not cite 2610.13024 (visible text).
 
 ### H10. ST-WAM, OpenWAM, LeWAM, Rethinking Representations (ReWAM), Robust-WAM, AGRA, GeoSem-WAM, RepWAM, ALPS, Flex-pi, ResWAM, Compact Robot Policies (all abstract pages, Q3 context)
@@ -249,10 +249,10 @@ None score or predict combinations; none mention liu2026what on the page (no ref
 
 ### H11. Peripheral, opened, not close
 - Unbundling Multimodal Vision Encoding (Brown et al., 12 Nov 2026) https://arxiv.org/abs/2611.17334 : no predictor; encoder trained from scratch matches pretrained one. Abstract only.
-- What Matters for Cross-Modal Alignment (Sun et al., 15 Nov 2026) https://arxiv.org/abs/2611.20000 : zero-pair alignment of two frozen encoders; shared-subspace variance fraction "predicts whether paired data is needed"; about aligning modalities, not combining encoders. Abstract only.
+- What Matters for Cross-Modal Alignment (Sun et al., 15 Nov 2026) https://arxiv.org/abs/2611.20000 : zero-pair alignment of two frozen encoders; shared-subspace variance fraction "predicts whether paired data is needed" **[CORRECTED in Part A: this phrase is not in the paper, so it is not a quote; the abstract says random-matrix theory predicts how many pairs are needed]**; about aligning modalities, not combining encoders. Abstract only.
 - Harnessing Frozen Unimodal Encoders for Flexible Multimodal Alignment (Maniparambil et al., CVPR 2025) https://arxiv.org/abs/2409.19425 : CKA-style similarity to select encoder pairs for alignment (vision-text). Abstract does not say how scored; I did not verify the search summary's claim that CKA predicts alignment before training.
 - Improving Video Diffusion Transformer Training by Multi-Feature Fusion and Alignment from Self-Supervised Vision Encoders (Lee et al., 2025) https://arxiv.org/abs/2509.09547 : new metric scoring single encoders (discriminability, temporal consistency) for video diffusion alignment; abstract only.
-- WorldStream https://arxiv.org/abs/2610.28827 : opened because an API-summary listed it as a citer of 2610.13024; page is unrelated (3D world planner). Treat as noise.
+- WorldStream https://arxiv.org/abs/2610.28827 : opened because an API-summary listed it as a citer of 2610.13024; page is unrelated (3D world planner). Treat as noise. **[CORRECTED in Part A: WRONG on the citation point; WorldStream cites 2610.13024 as ref [11] in a list citation in Sec. 1]**
 
 ## Seen in search results, NOT opened (do not cite without opening)
 SigLino 2512.20157 (SigLIP2+DINOv3 multi-teacher; search summary quoted multi-teacher beating single-teacher, unverified), ACTok (ECCV 2026), GRAFT 2610.02597, RADIOv2.5, FastPID 2509.20840 (modality-competition scheduling), CKA-frozen-encoder-selection GitHub repo (pathology logit fusion), What Matters / DINO-world 2507.19468, SenseFuse 2609.20475, Can World Models Benefit VLMs 2510.00855 (DINO-SigLIP combined vs DINOv2 in a VLM).
@@ -277,7 +277,7 @@ SigLino 2512.20157 (SigLIP2+DINOv3 multi-teacher; search summary quoted multi-te
 17. "What Visual Representations..." cited: RepWAM, ReWAM, Awesome lists; not confirmed citers.
 18. WAM frozen encoder concat DINOv3 SigLIP LIBERO: H9, ALPS, Flex-pi, ResWAM, MiniWAM (not opened).
 19. CKA predicts encoder pairs fusion robot: H1, Maniparambil; no robot study.
-20. multi-seed replication encoder choice robot policy: nothing relevant (absence). Nothing found on seed-to-seed variation of encoder rankings.
+20. multi-seed replication encoder choice robot policy: nothing relevant (absence). Nothing found on seed-to-seed variation of encoder rankings. **[CORRECTED in Part A: the absence claim is withdrawn; 2610.19825 App. B.1 has three-seed results (see line 12)]**
 21. multiple VFMs fused into video diffusion world model: DINO-world, SigLino, 2509.09547.
 22. information-theoretic complementarity (PID) of encoders: H3 appendix is the only encoder-pair hit.
 23. agglomerative multi-teacher which combination helps: SigLino/RADIO/ACTok; no predictive study found.
