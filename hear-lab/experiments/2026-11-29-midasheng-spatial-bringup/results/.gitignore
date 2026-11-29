@@ -17,7 +17,8 @@
 !*/starbench/standard/sr/performance.json
 !*/starbench/lrswap/lrswap_runs.jsonl.report.json
 !*/starbench/starbench_summary.json
-# Part 2: per-run answers (scene id, position index, azimuth, condition, rotation, answer text) and the tally; no coordinates
+# Part 2: per-run answers (scene id, position index, azimuth, condition, rotation, answer text) and the tally; no coordinates;
+# render_config.json keeps scene id, positions picked, error and wall time only (room, box and mesh counts: local/scene_info.json)
 !*/known_answer/ka_runs.csv
 !*/known_answer/ka_summary.json
 !*/known_answer/clips.csv

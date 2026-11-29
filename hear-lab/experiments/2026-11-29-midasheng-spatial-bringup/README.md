@@ -20,4 +20,7 @@ Runs go to `results/<run>/` in the main checkout. `results/.gitignore` ignores e
 - STAR-Bench: cc-by-nc-4.0 (dataset card). Per-item outputs stay local.
 - MIT KEMAR HRTF and the SoundSpaces telephone ring: as Step 2 (`../2026-11-26-step2-audio-check/README.md`); RLR is CC BY-NC 4.0; InteriorGS: `../../data/README.md`.
 
+## Regenerate the files that are not committed
+Rendered clips, positions, per-run answer files and the STAR-Bench per-item outputs are local only. To regenerate them: `RUN.md` steps 2 to 7 with the same commit and a new run folder name; the committed `manifest.sha256` lists every file with its size and sha256 so a loss is visible.
+
 <!-- After the run: command to run, commit hash, outcome, where the outputs are, and links to the LOG entries. -->

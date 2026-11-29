@@ -49,6 +49,10 @@ def main(argv=None) -> int:
     ap.add_argument("--token-file", type=Path, default=Path("/dev/shm/hft"))
     a = ap.parse_args(argv)
     cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
+    pend = ml.gate_problems(cfg)
+    if pend:
+        print(f"REFUSED: config values not confirmed: {pend}", file=sys.stderr)
+        return 2
     pins = cfg["pins"]
     from huggingface_hub import snapshot_download
 

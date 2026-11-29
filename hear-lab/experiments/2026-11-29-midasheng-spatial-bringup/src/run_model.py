@@ -112,13 +112,15 @@ def stage_demo(model, cfg: dict, repo_dir: Path, out: Path) -> dict:
         arr = model.load_audio(path)
         resp, secs = timed_generate(model, str(path), item["prompt"], int(cfg["release_settings"]["max_new_tokens"]["demo"]))
         row = ml.demo_row(item, resp)
-        row.update({"gen_s": secs, "audio_s": arr.shape[-1] / SR_MODEL, "level_dbfs": level_dbfs(arr),
+        row.update({"gen_s": secs, "gen_s_includes_file_load": True, "audio_s": arr.shape[-1] / SR_MODEL, "level_dbfs": level_dbfs(arr),
+                    "level_dbfs_ch0": level_dbfs(arr[0]), "level_dbfs_ch1": level_dbfs(arr[1]),
                     "n_audio_tokens": ml.n_audio_tokens(arr.shape[-1])})
         rows.append(row)
         ml.jsonl_append(d / "demo_results.jsonl", row)
         print(f"[demo] {item['filename']}: {'match' if row.get('match_authors') else ('open' if not row['closed_choice'] else 'DIFFERENT')}", flush=True)
     summ = ml.demo_verdict(rows, float(cfg["part1a"]["min_share_match_authors"]), int(cfg["part1a"]["expected_closed_choice"]))
-    summ["gen_s"] = ml.timing_stats([r["gen_s"] for r in rows])
+    summ["gen_s"] = ml.timing_stats([r["gen_s"] for r in rows])        # includes the release's file load (path form), demo only
+    summ["channel_level_check"] = ml.channel_level_check(rows)         # reported, no bar
     (d / "demo_summary.json").write_text(json.dumps(summ, indent=2, default=float), encoding="utf-8")
     print(f"[demo] verdict {summ['verdict']}: {summ['n_match_authors']} of {summ['n_closed_choice']} closed-choice items match the authors' option", flush=True)
     return summ
@@ -135,7 +137,7 @@ def stage_known_answer(model, cfg: dict, clips_dir: Path, out: Path) -> dict:
     if not clips:
         raise RuntimeError("clips.csv is empty")
     options = list(p2["options"])
-    runs, n_parse, n_parse_diff = [], 0, 0
+    runs, n_parse, n_parse_diff, n_lead_diff = [], 0, 0, 0
     for c in clips:
         clip = {"clip_id": c["clip_id"], "scene": c["scene"], "position_index": int(c["position_index"]),
                 "azimuth_deg": float(c["azimuth_deg"]), "true_side": c["true_side"]}
@@ -153,7 +155,9 @@ def stage_known_answer(model, cfg: dict, clips_dir: Path, out: Path) -> dict:
                 theirs = model.release_parse(resp, rot["options"])
                 n_parse += 1
                 n_parse_diff += int(theirs != ml.parse_multi_choice_response(resp, rot["options"]))
-                rec.update({"gen_s": secs, "prompt": prompt, "release_parse": theirs})
+                lead_differs = rec["letter"] != ml.to_letter(theirs)     # scoring takes a leading letter first; log where it differs
+                n_lead_diff += int(lead_differs)
+                rec.update({"gen_s": secs, "prompt": prompt, "release_parse": theirs, "leading_letter_differs_from_release_parse": lead_differs})
                 runs.append(rec)
                 ml.jsonl_append(d / "ka_runs.jsonl", rec)
         print(f"[known-answer] {clip['clip_id']}: " + " ".join(
@@ -163,7 +167,7 @@ def stage_known_answer(model, cfg: dict, clips_dir: Path, out: Path) -> dict:
     verdict = ml.ka_verdict(tally, p2["bar"])
     if n_parse_diff:
         verdict = {"verdict": "INVALID", "reason": f"the vendored parser and the release's disagree on {n_parse_diff} of {n_parse} responses", "was": verdict}
-    summ = {"verdict": verdict, "tally": tally, "parser_check": {"n_checked": n_parse, "n_different": n_parse_diff},
+    summ = {"verdict": verdict, "tally": tally, "parser_check": {"n_checked": n_parse, "n_different": n_parse_diff, "n_leading_letter_differs_from_release_parse": n_lead_diff},
             "n_clips": len(clips), "n_runs": len(runs), "gen_s_10s_clips": ml.timing_stats([r["gen_s"] for r in runs])}
     with open(d / "ka_runs.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
@@ -217,9 +221,9 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
 
     cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
-    pend = ml.pending_values(cfg)
+    pend = ml.gate_problems(cfg)
     if pend:
-        print(f"REFUSED: config values still pending: {pend}", file=sys.stderr)
+        print(f"REFUSED: config values not confirmed: {pend}", file=sys.stderr)
         return 2
     import hashlib
     man = a.repo_dir / cfg["pins"]["authors_repo"]["demo_manifest"]

@@ -7,8 +7,9 @@ Design and pass rules: ../PLAN.md. Every parameter: ../config.yaml.
 Conventions (as Step 2, ../../2026-11-26-step2-audio-check/src/step2lib.py):
 - InteriorGS frame, right-handed, z up, metres. Azimuth is measured from the listener's forward direction,
   positive to the LEFT (counter-clockwise seen from above), so a source at azimuth +60 is 60 degrees to the left.
-- Two-ear audio is (2, T) with channel 0 the left ear, channel 1 the right ear (Step 2; the release's own left/right
-  swap test exchanges channel 0 and 1, eval/starbench/test_lrswap.py).
+- Two-ear audio is (2, T) with channel 0 the left ear, channel 1 the right ear (Step 2). The release never names the
+  channels (its left/right swap test exchanges channel 0 and 1 and scores the same either way); the channel order rule in
+  PLAN.md covers the case that the model's order is the opposite of ours.
 """
 from __future__ import annotations
 
@@ -37,6 +38,26 @@ def pending_values(cfg) -> list:
             elif v == "pending":
                 out.append(prefix + k)
     walk(cfg)
+    return out
+
+
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def gate_problems(cfg) -> list:
+    """What stops a run: any "pending" value, and proposals_confirmed_by_lead not being a YYYY-MM-DD date string (a blank,
+    a null or a typo does not pass)."""
+    out = pending_values(cfg)
+    v = cfg.get("proposals_confirmed_by_lead")
+    ok = isinstance(v, str) and bool(DATE_RE.match(v))
+    if ok:
+        import datetime
+        try:
+            datetime.date.fromisoformat(v)
+        except ValueError:
+            ok = False
+    if not ok and "proposals_confirmed_by_lead" not in out:
+        out.append("proposals_confirmed_by_lead")
     return out
 
 
@@ -195,7 +216,8 @@ def demo_row(item: dict, response: str) -> dict:
         gt = leading_letter(item["ground-truth"])
         if gt is None:
             gt = next((k for k in letters if opts[k].strip().lower() == item["ground-truth"].strip().lower()), None)
-        row.update({"letter_model": mine, "letter_authors": theirs, "letter_truth": gt,
+        td = direction_of_option(opts.get(gt, "")) if gt else None
+        row.update({"truth_direction": td, "letter_model": mine, "letter_authors": theirs, "letter_truth": gt,
                     "match_authors": mine is not None and mine == theirs,
                     "correct": mine is not None and mine == gt,
                     "authors_correct": theirs is not None and theirs == gt})
@@ -435,10 +457,26 @@ def ka_verdict(tally: dict, bar: dict) -> dict:
     if miss:
         return {"verdict": "INCOMPLETE", "missing": miss}
     s = {c: tally[c]["share_correct"] for c in CONDITIONS}
+    # PLAN.md "Channel order rule": a separate verdict, not a PASS
+    if s["two_ear"] <= bar["reversed_max"] and s["swapped"] <= bar["reversed_max"] and \
+            bar["reversed_one_channel_lo"] <= s["one_channel"] <= bar["reversed_one_channel_hi"]:
+        return {"verdict": "CHANNEL_ORDER_REVERSED", "shares": s, "bar": bar}
     checks = {"two_ear": s["two_ear"] >= bar["two_ear_min"] - 1e-12,
               "swapped": s["swapped"] >= bar["swapped_min"] - 1e-12,
               "one_channel": s["one_channel"] <= bar["one_channel_max"] + 1e-12}
     return {"verdict": "PASS" if all(checks.values()) else "FAIL", "checks": checks, "shares": s, "bar": bar}
+
+
+def channel_level_check(rows: Sequence[dict]) -> dict:
+    """Reported, no bar: on demo items whose ground truth is left or right, which channel is louder (needs level_dbfs_ch0 and
+    level_dbfs_ch1 on the rows). If channel 0 is the left ear, left-truth items tend to have the louder channel 0."""
+    n = {"left": [0, 0], "right": [0, 0]}      # [channel 0 louder, channel 1 louder]
+    for r in rows:
+        d = r.get("truth_direction")
+        if d in n and "level_dbfs_ch0" in r:
+            n[d][0 if r["level_dbfs_ch0"] > r["level_dbfs_ch1"] else 1] += 1
+    return {"left_truth_ch0_louder_ch1_louder": n["left"], "right_truth_ch0_louder_ch1_louder": n["right"],
+            "note": "weak evidence on channel order, level only; no bar"}
 
 
 def part1_verdict(v1a: Optional[dict], v1b: Optional[dict], part1b_enabled: bool) -> dict:

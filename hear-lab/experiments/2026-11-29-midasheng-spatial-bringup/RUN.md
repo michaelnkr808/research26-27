@@ -52,15 +52,16 @@ The Hugging Face token (InteriorGS is gated; the model and STAR-Bench are not) g
 
 Shell in `/workspace/bringup`. Any hash, `file` or version result that differs from what is written here: stop and tell the lead.
 
-**3a. System packages, conda, GPU**
+**3a. System packages, conda, GPU.** The Miniconda installer is pinned by version and sha256 (`config.yaml` `environment.miniconda_installer`; the value was read from the repo.anaconda.com/miniconda/ listing on 2026-11-29, and **the lead checks it against that page before the run**). The `midasheng` Python is pinned to 3.13.5 (listed on api.anaconda.org for the anaconda channel; its linux-64 build was not checked: if conda cannot find it, stop and tell the lead). `step2audio` stays at `python=3.11` as in Step 2. Not pinned, and recorded afterwards by `pip freeze` and the saved package lists: the apt packages, numpy, soundfile, tqdm, pandas and pyarrow (the release does not pin them).
 
     export EXP=/workspace/bringup/repo/hear-lab/experiments/2026-11-29-midasheng-spatial-bringup
     export EXP2=/workspace/bringup/repo/hear-lab/experiments/2026-11-26-step2-audio-check
     export R=/workspace/bringup/out/<RUN>
     apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git wget curl file binutils libgl1 libglib2.0-0 libsndfile1
     cd /workspace/bringup
-    wget -q https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh
-    bash Miniconda3-latest-Linux-x86_64.sh -b -p /workspace/bringup/miniconda3
+    wget -q https://repo.anaconda.com/miniconda/Miniconda3-py313_25.11.1-1-Linux-x86_64.sh
+    sha256sum Miniconda3-py313_25.11.1-1-Linux-x86_64.sh     # e0b10e050e8928e2eb9aad2c522ee3b5d31d30048b8a9997663a8a460d538cef; stop if different
+    bash Miniconda3-py313_25.11.1-1-Linux-x86_64.sh -b -p /workspace/bringup/miniconda3
     source /workspace/bringup/miniconda3/etc/profile.d/conda.sh
     nvidia-smi                                  # one 80 GB GPU; header shows "CUDA Version: 12.8" or higher
     mkdir -p $R/env && nvidia-smi > $R/env/nvidia-smi.txt && free -g > $R/env/free.txt && df -h /workspace > $R/env/df.txt && nproc > $R/env/nproc.txt
@@ -72,7 +73,7 @@ Shell in `/workspace/bringup`. Any hash, `file` or version result that differs f
     git -C midashenglm-spatial checkout f314b3455e7fd94c60ad078655a39d69bcd05232
     git -C midashenglm-spatial rev-parse HEAD     # f314b3455e7fd94c60ad078655a39d69bcd05232
     sha256sum midashenglm-spatial/example/demo/demo_manifest.jsonl   # 1d2ffcf71628ef441d0490de93320942fb6a090aba01107d3c08de6b598b1a10
-    conda create -n midasheng python=3.13 -y && conda activate midasheng
+    conda create -n midasheng python=3.13.5 -y && conda activate midasheng
     pip install -r midashenglm-spatial/requirements.txt
     pip install pyyaml==6.0.3
     python -c "import torch, transformers, torchaudio; print(torch.__version__, torchaudio.__version__, transformers.__version__, torch.version.cuda, torch.cuda.get_device_name(0))"   # 2.8.0 2.8.0 4.57.6 and the GPU
@@ -89,7 +90,7 @@ Shell in `/workspace/bringup`. Any hash, `file` or version result that differs f
 
 `check_pins.py` verifies the 7 weight shards (the Hugging Face LFS sha256 of each) and the 9 code and config files that `trust_remote_code` runs (hashes computed on the Mac from the files at the pinned revision).
 
-**3d. STAR-Bench spatial subset** (only if `part1b.enabled`; 2.7 GB tarball, not gated, cc-by-nc-4.0)
+**3d. STAR-Bench spatial subset** (only if `part1b.enabled`; 2.7 GB tarball, not gated, cc-by-nc-4.0). `fetch.py` refuses while `proposals_confirmed_by_lead` is not a date; the release's script in step 6 has no such gate, so the lead commits the date (step 0a) before renting.
 
     python $EXP/src/fetch.py starbench --dest /workspace/bringup/STAR-Bench | tee $R/env/starbench-fetch.txt
     python $EXP/src/check_pins.py --star-bench-dir /workspace/bringup/STAR-Bench | tee $R/env/starbench-pins.txt   # must end in "pins OK"
@@ -156,6 +157,8 @@ The first 8 lines are Step 2's free-field preflight (ITD about +0.7 ms for a lef
 Watch `nvidia-smi` in a second shell once, 5 to 10 minutes in (memory about 34 GB after the load, utilisation above zero while generating); an idle GPU 15 minutes into a new job type is a stop (`LOG.md` of earlier rentals: pilot idled 2 h). Exit 5: Part 1A is not PASS, so Parts 2 and 3 were not run: stop and tell the lead (the model or the setup does not behave as released). Exit 2: refused (a pending value, a version, a hash, no GPU). The three stages write `$R/demo/`, `$R/known_answer/ka_*`, `$R/cost/`. Part 3 loads the model a second time in bfloat16; a failure there is recorded in `cost.json` as a result and does not stop the run.
 
 ## 6. Part 1B: STAR-Bench with the authors' own script (only if `part1b.enabled`)
+
+The authors' script has no gate of ours: run it only after the lead's date is committed (step 0a) and step 5 has passed Part 1A.
 
     conda activate midasheng && cd /workspace/bringup/midashenglm-spatial
     MODE=both CUDA_VISIBLE_DEVICES=0 MODEL_PATH=/workspace/bringup/model BENCH_ROOT=/workspace/bringup/STAR-Bench OUT_DIR=$R/starbench \

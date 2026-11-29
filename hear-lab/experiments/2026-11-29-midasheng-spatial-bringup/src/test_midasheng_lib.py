@@ -246,7 +246,8 @@ def fake_runs(clips, cond_share, rotations=3, seed=0):
 class KnownAnswer(unittest.TestCase):
     CLIPS = [{"clip_id": f"s{i % 2}_p0_az{a:+d}", "scene": f"s{i % 2}", "position_index": 0, "azimuth_deg": float(a),
               "true_side": "left" if a > 0 else "right"} for i, a in enumerate([30, -30, 60, -60, 90, -90] * 8)]
-    BAR = {"two_ear_min": 0.90, "swapped_min": 0.90, "one_channel_max": 0.60}
+    BAR = {"two_ear_min": 0.90, "swapped_min": 0.90, "one_channel_max": 0.60, "reversed_max": 0.10,
+           "reversed_one_channel_lo": 0.40, "reversed_one_channel_hi": 0.60}
 
     def test_record_scoring(self):
         clip = {"clip_id": "c", "scene": "s", "position_index": 0, "azimuth_deg": 60.0, "true_side": "left"}
@@ -276,6 +277,24 @@ class KnownAnswer(unittest.TestCase):
                              ({"two_ear": 0.90, "swapped": 0.90, "one_channel": 0.60}, "PASS")):
             self.assertEqual(ml.ka_verdict(ml.ka_tally(fake_runs(self.CLIPS, shares)), self.BAR)["verdict"], want, shares)
         self.assertEqual(ml.ka_verdict(ml.ka_tally(fake_runs(self.CLIPS, {"two_ear": 1.0})), self.BAR)["verdict"], "INCOMPLETE")
+
+    def test_channel_order_reversed_is_its_own_verdict(self):
+        bar = self.BAR
+        v = lambda s: ml.ka_verdict(ml.ka_tally(fake_runs(self.CLIPS, s)), bar)["verdict"]
+        self.assertEqual(v({"two_ear": 0.0, "swapped": 0.0, "one_channel": 0.5}), "CHANNEL_ORDER_REVERSED")
+        self.assertEqual(v({"two_ear": 0.10, "swapped": 0.10, "one_channel": 0.40}), "CHANNEL_ORDER_REVERSED")
+        self.assertEqual(v({"two_ear": 0.15, "swapped": 0.0, "one_channel": 0.5}), "FAIL")     # not both near zero
+        self.assertEqual(v({"two_ear": 0.0, "swapped": 0.0, "one_channel": 0.0}), "FAIL")      # one-channel not near 0.5
+        self.assertEqual(v({"two_ear": 1.0, "swapped": 1.0, "one_channel": 0.5}), "PASS")
+        cfg = yaml.safe_load((EXP / "config.yaml").read_text())["part2"]["bar"]
+        self.assertEqual((cfg["reversed_max"], cfg["reversed_one_channel_lo"], cfg["reversed_one_channel_hi"]), (0.10, 0.40, 0.60))
+
+    def test_channel_level_check(self):
+        rows = [{"truth_direction": "left", "level_dbfs_ch0": -10, "level_dbfs_ch1": -20},
+                {"truth_direction": "right", "level_dbfs_ch0": -20, "level_dbfs_ch1": -10},
+                {"truth_direction": "left", "level_dbfs_ch0": -20, "level_dbfs_ch1": -10}, {"truth_direction": None}]
+        c = ml.channel_level_check(rows)
+        self.assertEqual((c["left_truth_ch0_louder_ch1_louder"], c["right_truth_ch0_louder_ch1_louder"]), ([1, 1], [0, 1]))
 
     def test_wilson(self):
         lo, hi = ml.wilson(72, 144)
@@ -340,6 +359,14 @@ class Config(unittest.TestCase):
         self.assertEqual(self.cfg["part2"]["scenes_n"] * self.cfg["part2"]["positions_per_scene"] * 2 * len(self.cfg["part2"]["abs_azimuths_deg"]), 48)
         self.assertEqual(self.cfg["part2"]["clip_duration_s"] * 16000 / 160 // 4 // 5, 50.0 * self.cfg["part2"]["clip_duration_s"] / 10)
         self.assertEqual(ml.pending_values({"a": {"b": "pending", "c": 1}, "d": "x"}), ["a.b"])
+
+    def test_gate_needs_a_real_date(self):
+        ok = {"proposals_confirmed_by_lead": "2026-12-01"}
+        self.assertEqual(ml.gate_problems(ok), [])
+        for bad in (None, "", "   ", "yes", "pending", "2026-13-01", "2026-1-1", 20261201, True):
+            self.assertEqual(ml.gate_problems({"proposals_confirmed_by_lead": bad}), ["proposals_confirmed_by_lead"], bad)
+        self.assertEqual(ml.gate_problems({}), ["proposals_confirmed_by_lead"])
+        self.assertEqual(ml.gate_problems({"proposals_confirmed_by_lead": "2026-12-01", "x": {"y": "pending"}}), ["x.y"])
 
 
 if __name__ == "__main__":

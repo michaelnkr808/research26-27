@@ -146,6 +146,11 @@ class Smoke(unittest.TestCase):
             cfg, out, res = self.render(Path(td))
             info, rows, geom = res["info"], res["rows"], res["geometry"]
             self.assertNotIn("error", info)
+            for k in ("n_rooms", "n_boxes", "n_candidates", "mesh_faces"):
+                self.assertIn(k, info)                                   # kept for local/scene_info.json
+            kept = rk.committed_scene_info([info])
+            self.assertEqual(set(kept[0]), {"scene", "n_positions_picked", "wall_s"})
+            self.assertEqual(sorted(rk.committed_scene_info([{"scene": "s", "n_boxes": 5, "error": "e"}])[0]), ["error", "scene"])
             self.assertEqual(len(rows), 6)                                         # 1 position x (+-30, 60, 90)
             self.assertEqual(sorted(r["azimuth_deg"] for r in rows), [-90, -60, -30, 30, 60, 90])
             for r in rows:
@@ -225,6 +230,10 @@ class Smoke(unittest.TestCase):
             t = ka["tally"]
             self.assertEqual((t["two_ear"]["share_correct"], t["swapped"]["share_correct"], t["one_channel"]["share_correct"]), (1.0, 1.0, 0.0))
             self.assertEqual(ka["parser_check"]["n_different"], 0)
+            self.assertEqual(ka["parser_check"]["n_leading_letter_differs_from_release_parse"], 0)
+            dem = [json.loads(l) for l in (run / "demo" / "demo_results.jsonl").read_text().splitlines()]
+            self.assertTrue(all(r["gen_s_includes_file_load"] and "level_dbfs_ch0" in r for r in dem))
+            self.assertEqual(demo["channel_level_check"]["left_truth_ch0_louder_ch1_louder"], [1, 0])   # the test item a.wav: left truth, louder channel 0
             with open(ka_out / "known_answer" / "ka_runs.csv", newline="") as fh:
                 rows = list(csv.DictReader(fh))
             self.assertEqual(len(rows), 54)

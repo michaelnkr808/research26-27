@@ -19,7 +19,7 @@ Per scene (the first distinct scenes of Step 2's frozen order):
 If a scene cannot give its positions the run stops (exit 4) and nothing is substituted.
 
 Outputs under --out: clips/<clip_id>_{two_ear,one_channel}.wav (local only), local/clips_geometry.jsonl (positions, local only),
-clips.csv, preflight.json, render_config.json (committed; scene ids, azimuths and cue checks, no coordinates).
+clips.csv, preflight.json, render_config.json (committed; scene ids, azimuths and cue checks, no coordinates or box-derived counts; those are in local/scene_info.json).
 """
 from __future__ import annotations
 
@@ -54,6 +54,12 @@ CLIPS_CSV_FIELDS = ["clip_id", "scene", "position_index", "azimuth_deg", "true_s
 
 def _lib(rlr_root: Path):
     return ra._lib(rlr_root)           # looked up at call time so a test can replace it
+
+
+def committed_scene_info(infos) -> list:
+    """What render_config.json (committed) keeps per scene: id, positions picked, error, wall time. The room, box,
+    candidate and mesh counts are floor-plan and box derived and go to local/scene_info.json only."""
+    return [{k: i[k] for k in ("scene", "n_positions_picked", "error", "wall_s") if k in i} for i in infos]
 
 
 def clip_id(scene: str, position_index: int, azimuth_deg: float) -> str:
@@ -234,9 +240,9 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
 
     cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
-    pend = ml.pending_values(cfg)
+    pend = ml.gate_problems(cfg)
     if pend:
-        print(f"REFUSED: config values still pending: {pend}", file=sys.stderr)
+        print(f"REFUSED: config values not confirmed: {pend}", file=sys.stderr)
         return 2
     if a.out.exists():
         ap.error(f"--out {a.out} exists; results are never overwritten")
@@ -289,6 +295,8 @@ def main(argv=None) -> int:
         print(f"[scene] {scene}: {res['info']}", flush=True)
         if "error" in res["info"]:
             failed.append(scene)
+    # floor-plan and box-derived counts (rooms, boxes, candidates, mesh faces) stay local (hear-lab/data/README.md)
+    (a.out / "local" / "scene_info.json").write_text(json.dumps(infos, indent=2, default=float), encoding="utf-8")
     with open(a.out / "clips.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=CLIPS_CSV_FIELDS)
         w.writeheader()
@@ -296,7 +304,8 @@ def main(argv=None) -> int:
             w.writerow(r)
     import scipy
     (a.out / "render_config.json").write_text(json.dumps({
-        "argv": sys.argv, "config": cfg, "config_sha256": s2.sha256_file(a.config), "scenes": scenes, "scene_info": infos,
+        "argv": sys.argv, "config": cfg, "config_sha256": s2.sha256_file(a.config), "scenes": scenes,
+        "scene_info": committed_scene_info(infos),
         "failed_scenes": failed, "n_clips": len(rows), "hashes": hashes, "source": src_info,
         "python": sys.version, "numpy": np.__version__, "scipy": scipy.__version__, "platform": platform.platform(),
         "repo_commit": os.environ.get("REPO_COMMIT", "not set"), "wall_s": time.perf_counter() - t_all,

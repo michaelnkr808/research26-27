@@ -51,7 +51,8 @@ pins:
   interiorgs: {repo: spatialverse/InteriorGS, revision: 334dfeea4e0241033b4e5de97c01bc7c9c080530}
 
 environment:                                                    # the release's requirements.txt at the pinned commit (README: Python 3.13)
-  python: "3.13"
+  python: "3.13.5"                                              # patch version pinned: listed on api.anaconda.org for the anaconda channel 2026-11-29 (the linux-64 build was not checked)
+  miniconda_installer: {file: Miniconda3-py313_25.11.1-1-Linux-x86_64.sh, url: https://repo.anaconda.com/miniconda/Miniconda3-py313_25.11.1-1-Linux-x86_64.sh, sha256: e0b10e050e8928e2eb9aad2c522ee3b5d31d30048b8a9997663a8a460d538cef}   # read from the repo.anaconda.com/miniconda/ listing 2026-11-29; the lead checks it against that page before the run
   requirements_file: requirements.txt                           # in the cloned release repo; pip freeze is saved with the run
   torch: 2.8.0
   torchaudio: 2.8.0
@@ -62,7 +63,7 @@ environment:                                                    # the release's 
 
 release_settings:                                               # read from the model card and the release code at the pinned revisions
   sample_rate_hz: 16000
-  channels: 2                                                   # (2, T); channel 0 = left, channel 1 = right (the release's own L/R swap test exchanges them)
+  channels: 2                                                   # (2, T); channel 0 = left, channel 1 = right (the release never names the channels; its L/R swap test exchanges them and scores the same either way; PLAN.md channel order rule)
   mono_input: repeated to both channels by the processor
   audio_before_text: true                                       # "Put audio before text (the trained order)"
   system_prompt: default (omitted)                              # the chat template adds the Qwen default; a changed one warns and may reduce performance
@@ -106,6 +107,11 @@ part2:                                                          # known-answer t
     two_ear_min: 0.90
     swapped_min: 0.90
     one_channel_max: 0.60
+    # channel order rule (PLAN.md): two-ear and swapped both at or below reversed_max with one-channel inside [lo, hi]
+    # is a separate verdict, CHANNEL_ORDER_REVERSED (the model's channel order is the opposite of ours), not a PASS
+    reversed_max: 0.10
+    reversed_one_channel_lo: 0.40
+    reversed_one_channel_hi: 0.60
 
 part3:                                                          # inference cost
   lengths_s: [10, 30, 60, 120]                                  # 30, 60, 120 are the 10 s clip tiled end to end (a timing input, not scored)
