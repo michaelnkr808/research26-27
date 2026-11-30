@@ -2,7 +2,7 @@
 
 Item 3 of the baseline evaluation plan's order of work: a generator for the PI's three scenarios (a source stops and comes back; two sources cross; several sources of one class) and their one-difference controls, at 10 s, with a ground-truth record per scene, and one small rented run that renders a handful of scenes for the lead to listen to.
 
-**Results:** none yet. Design in `PLAN.md` (PROPOSED values not confirmed; the generator refuses to run until they are), how to run in `RUN.md`, progress in `LOG.md`. Parameters in `config.yaml`, clips in `clips.yaml`.
+**Results:** listen-v1 (2026-11-30, commit 25730d2): all 12 scenes of the six pairs rendered, 0 errors, preflight 8 of 8 PASS; for listening only, nothing scored. Rendered audio and pictures are local only in the main checkout `results/listen-v1/gen/{clips,topdown}/`; committed records under `results/listen-v1/`. The files are 32-bit float with peaks above full scale (by design, PLAN "mixing"); plain players clip them. Details and cost in `LOG.md` 2026-11-30. Design in `PLAN.md` (PROPOSED values not confirmed; the generator refuses to run until they are), how to run in `RUN.md`, progress in `LOG.md`. Parameters in `config.yaml`, clips in `clips.yaml`.
 
 Code (`src/`): `scenelib.py` (scenario geometry, free space, line of sight, clips, gating, mixing with Step 2's crossfade, ground truth; pure numpy), `rlr_tracks.py` (all RLR calls), `generate_scenes.py` (the command), `pick_scenes.py` (the frozen scene order). Tests run on the Mac: `cd src && /opt/homebrew/bin/python3.11 -m unittest -v test_scenelib test_generate_smoke`.
 
@@ -10,4 +10,4 @@ Reused, not copied: `hear-lab/src/{rlr_binding,geometry,poses,c3lib}.py` and Ste
 
 Clips: only the SoundSpaces telephone ring is in hand, and it is for internal checks and listening only (no stated licence or origin); scored scenes will not be built on it.
 
-<!-- After the run: command to run, commit hash, outcome, where the outputs are, the command that regenerates the local-only files, and links to the LOG entries. -->
+Rerun: RUN.md steps 2 to 5 with commit 25730d2, the same six clips and a new run name; placements are seeded, so the same scenes and poses come back (ray tracing may differ in detail).

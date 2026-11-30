@@ -1,0 +1,124 @@
+test_more_clips (test_scenelib.Clips.test_more_clips) ... ok
+test_telephone_only (test_scenelib.Clips.test_telephone_only) ... ok
+test_a_gap (test_scenelib.Designs.test_a_gap) ... ok
+test_angular_step (test_scenelib.Designs.test_angular_step) ... ok
+test_b_cross_positions_same_identity_differs (test_scenelib.Designs.test_b_cross_positions_same_identity_differs) ... ok
+test_c_layout (test_scenelib.Designs.test_c_layout) ... ok
+test_elevation_sign (test_scenelib.Frames.test_elevation_sign) ... ok
+test_engine_quaternion_left_is_ground_truth_left (test_scenelib.Frames.test_engine_quaternion_left_is_ground_truth_left)
+The RLR listener quaternion (poses.listener_quat_from_forward, what the engine is given) maps the library's ... ok
+test_listener_frame_azimuth_sign_matches_step2lib (test_scenelib.Frames.test_listener_frame_azimuth_sign_matches_step2lib) ... ok
+test_free_space (test_scenelib.FreeSpaceAndLos.test_free_space) ... ok
+test_place_pair (test_scenelib.FreeSpaceAndLos.test_place_pair) ... ok
+test_segments_blocked (test_scenelib.FreeSpaceAndLos.test_segments_blocked) ... ok
+test_record (test_scenelib.GroundTruth.test_record) ... ok
+test_order_and_mirror_rule (test_scenelib.SceneOrder.test_order_and_mirror_rule) ... ok
+test_constant_ir_matches_full_convolution_both_paths (test_scenelib.Signals.test_constant_ir_matches_full_convolution_both_paths) ... ok
+test_crossfade_is_linear_and_continuous (test_scenelib.Signals.test_crossfade_is_linear_and_continuous)
+Constant emitted signal 1, single-tap responses with gain 1 then gain 3: the output is 1 through step 0, ... ok
+test_dry_signal_loops_from_offset (test_scenelib.Signals.test_dry_signal_loops_from_offset) ... ok
+test_gate_exact_zero_outside (test_scenelib.Signals.test_gate_exact_zero_outside) ... ok
+test_matches_step2_synthesize (test_scenelib.Signals.test_matches_step2_synthesize)
+With the looped source as the emitted signal from long before t = 0, render_source equals Step 2's ... ok
+test_sounding_intervals_in_output_audio (test_scenelib.Signals.test_sounding_intervals_in_output_audio)
+A pure delay of D samples: the source is heard exactly in [start + D, end + D) of each interval and the ... /workspace/scenegen/venv/lib/python3.11/site-packages/numpy/core/fromnumeric.py:3504: RuntimeWarning: Mean of empty slice.
+  return _methods._mean(a, axis=axis, dtype=dtype,
+/workspace/scenegen/venv/lib/python3.11/site-packages/numpy/core/_methods.py:129: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+ok
+test_confirmation_must_be_a_real_date (test_generate_smoke.GenerateSmoke.test_confirmation_must_be_a_real_date) ... REFUSED: proposals_confirmed_by_lead is '2026-11-3O', not a YYYY-MM-DD date (the date of the lead's OK on the PROPOSED values)
+ok
+test_engine_blocked_line_of_sight_fails_the_pair (test_generate_smoke.GenerateSmoke.test_engine_blocked_line_of_sight_fails_the_pair) ... [preflight] heading   0 left             itd +0.680 ms PASS
+[preflight] heading   0 right_after_move itd -0.680 ms PASS
+[preflight] heading  90 left             itd +0.680 ms PASS
+[preflight] heading  90 right_after_move itd -0.680 ms PASS
+[preflight] heading 180 left             itd +0.680 ms PASS
+[preflight] heading 180 right_after_move itd -0.680 ms PASS
+[preflight] heading 270 left             itd +0.680 ms PASS
+[preflight] heading 270 right_after_move itd -0.680 ms PASS
+[place] a_gap-00: no valid listener pose in TINY_000001; next scene
+[place] a_gap-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['blocked_0'], 'control': ['blocked_0']}
+[place] b_cross-00: ROOM_000001, pose found after 2 tries (0.1 s); clips {'hard': 'needs 2 clips of different classes; the clip list has 1 class(es)', 'control': 'needs 2 clips of different classes; the clip list has 1 class(es)'}
+[place] c_same_class-00: ROOM_000002, pose found after 3 tries (0.0 s); clips {'hard': ['blocked_0', 'blocked_0', 'blocked_0'], 'control': 'needs 3 clips of different classes; the clip list has 1 class(es)'}
+[render] a_gap-00: 100 positions, 0.1 s; hard failed, control failed
+[render] c_same_class-00: 3 positions, 0.0 s; hard failed, control not_rendered
+[done] {'failed': 3, 'not_rendered': 3} in 1.7 s; 0 pair errors
+ok
+test_one_class_like_telephone (test_generate_smoke.GenerateSmoke.test_one_class_like_telephone) ... [preflight] heading   0 left             itd +0.680 ms PASS
+[preflight] heading   0 right_after_move itd -0.680 ms PASS
+[preflight] heading  90 left             itd +0.680 ms PASS
+[preflight] heading  90 right_after_move itd -0.680 ms PASS
+[preflight] heading 180 left             itd +0.680 ms PASS
+[preflight] heading 180 right_after_move itd -0.680 ms PASS
+[preflight] heading 270 left             itd +0.680 ms PASS
+[preflight] heading 270 right_after_move itd -0.680 ms PASS
+[place] a_gap-00: no valid listener pose in TINY_000001; next scene
+[place] a_gap-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['one_0'], 'control': ['one_0']}
+[place] b_cross-00: ROOM_000001, pose found after 2 tries (0.1 s); clips {'hard': 'needs 2 clips of different classes; the clip list has 1 class(es)', 'control': 'needs 2 clips of different classes; the clip list has 1 class(es)'}
+[place] c_same_class-00: ROOM_000002, pose found after 3 tries (0.0 s); clips {'hard': ['one_0', 'one_0', 'one_0'], 'control': 'needs 3 clips of different classes; the clip list has 1 class(es)'}
+[render] a_gap-00: 100 positions, 0.7 s; hard rendered, control rendered
+[render] c_same_class-00: 3 positions, 0.2 s; hard rendered, control not_rendered
+[done] {'not_rendered': 3, 'rendered': 3} in 2.1 s; 0 pair errors
+ok
+test_place_only (test_generate_smoke.GenerateSmoke.test_place_only) ... [place] a_gap-00: no valid listener pose in TINY_000001; next scene
+[place] a_gap-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['place_0'], 'control': ['place_0']}
+[place] b_cross-00: ROOM_000001, pose found after 2 tries (0.1 s); clips {'hard': 'needs 2 clips of different classes; the clip list has 1 class(es)', 'control': 'needs 2 clips of different classes; the clip list has 1 class(es)'}
+[place] c_same_class-00: ROOM_000002, pose found after 3 tries (0.0 s); clips {'hard': ['place_0', 'place_0', 'place_0'], 'control': 'needs 3 clips of different classes; the clip list has 1 class(es)'}
+[done] {'not_rendered': 3, 'placed_only': 3} in 1.1 s; 0 pair errors
+ok
+test_refuses_unconfirmed (test_generate_smoke.GenerateSmoke.test_refuses_unconfirmed) ... REFUSED: clip 'ss_telephone': file telephone.wav not found under --clips-root; clip 'ls_1272_135031_0024': file ls_1272_135031_0024.wav not found under --clips-root; clip 'ls_2277_149896_0032': file ls_2277_149896_0032.wav not found under --clips-root; clip 'ls_251_136532_0017': file ls_251_136532_0017.wav not found under --clips-root; clip 'esc_vacuum_181999': file 4-181999-A-36.wav not found under --clips-root; clip 'esc_alarm_169508': file 4-169508-A-37.wav not found under --clips-root
+ok
+test_three_classes_all_rendered_and_itd_side (test_generate_smoke.GenerateSmoke.test_three_classes_all_rendered_and_itd_side) ... [preflight] heading   0 left             itd +0.680 ms PASS
+[preflight] heading   0 right_after_move itd -0.680 ms PASS
+[preflight] heading  90 left             itd +0.680 ms PASS
+[preflight] heading  90 right_after_move itd -0.680 ms PASS
+[preflight] heading 180 left             itd +0.680 ms PASS
+[preflight] heading 180 right_after_move itd -0.680 ms PASS
+[preflight] heading 270 left             itd +0.680 ms PASS
+[preflight] heading 270 right_after_move itd -0.680 ms PASS
+[place] a_gap-00: no valid listener pose in TINY_000001; next scene
+[place] a_gap-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['three_0'], 'control': ['three_0']}
+[place] b_cross-00: ROOM_000001, pose found after 2 tries (0.1 s); clips {'hard': ['three_0', 'three_2'], 'control': ['three_0', 'three_2']}
+[place] c_same_class-00: ROOM_000002, pose found after 3 tries (0.0 s); clips {'hard': ['three_1', 'three_1', 'three_1'], 'control': ['three_1', 'three_2', 'three_0']}
+[render] a_gap-00: 100 positions, 0.7 s; hard rendered, control rendered
+[render] b_cross-00: 200 positions, 1.4 s; hard rendered, control rendered
+[render] c_same_class-00: 3 positions, 0.5 s; hard rendered, control rendered
+[done] {'rendered': 6} in 3.6 s; 0 pair errors
+ok
+test_worker_processes_receive_the_jobs (test_generate_smoke.GenerateSmoke.test_worker_processes_receive_the_jobs)
+With --workers 1 the pairs go to a spawned process, where the stand-in is not installed: the child loads ... [preflight] heading   0 left             itd +0.680 ms PASS
+[preflight] heading   0 right_after_move itd -0.680 ms PASS
+[preflight] heading  90 left             itd +0.680 ms PASS
+[preflight] heading  90 right_after_move itd -0.680 ms PASS
+[preflight] heading 180 left             itd +0.680 ms PASS
+[preflight] heading 180 right_after_move itd -0.680 ms PASS
+[preflight] heading 270 left             itd +0.680 ms PASS
+[preflight] heading 270 right_after_move itd -0.680 ms PASS
+[place] a_gap-00: no valid listener pose in TINY_000001; next scene
+[place] a_gap-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['spawned_0'], 'control': ['spawned_0']}
+[place] b_cross-00: ROOM_000001, pose found after 2 tries (0.1 s); clips {'hard': 'needs 2 clips of different classes; the clip list has 1 class(es)', 'control': 'needs 2 clips of different classes; the clip list has 1 class(es)'}
+[place] c_same_class-00: ROOM_000002, pose found after 3 tries (0.0 s); clips {'hard': ['spawned_0', 'spawned_0', 'spawned_0'], 'control': 'needs 3 clips of different classes; the clip list has 1 class(es)'}
+[render] a_gap-00: 100 positions, 0.7 s; hard rendered, control rendered
+[render] c_same_class-00: 3 positions, 0.3 s; hard rendered, control not_rendered
+[done] {'not_rendered': 3, 'rendered': 3} in 2.1 s; 0 pair errors
+[preflight] heading   0 left             itd +0.680 ms PASS
+[preflight] heading   0 right_after_move itd -0.680 ms PASS
+[preflight] heading  90 left             itd +0.680 ms PASS
+[preflight] heading  90 right_after_move itd -0.680 ms PASS
+[preflight] heading 180 left             itd +0.680 ms PASS
+[preflight] heading 180 right_after_move itd -0.680 ms PASS
+[preflight] heading 270 left             itd +0.680 ms PASS
+[preflight] heading 270 right_after_move itd -0.680 ms PASS
+[place] a_gap-00: no valid listener pose in TINY_000001; next scene
+[place] a_gap-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['spawned_0'], 'control': ['spawned_0']}
+[place] b_cross-00: ROOM_000001, pose found after 2 tries (0.1 s); clips {'hard': 'needs 2 clips of different classes; the clip list has 1 class(es)', 'control': 'needs 2 clips of different classes; the clip list has 1 class(es)'}
+[place] c_same_class-00: ROOM_000002, pose found after 3 tries (0.0 s); clips {'hard': ['spawned_0', 'spawned_0', 'spawned_0'], 'control': 'needs 3 clips of different classes; the clip list has 1 class(es)'}
+[render] a_gap-00: ERROR OSError('/tmp/tmpwpp_hptc/rlr/RLRAudioPropagationPkg/libs/linux/x64/libRLRAudioPropagation.so: file too short')
+[render] c_same_class-00: ERROR OSError('/tmp/tmpwpp_hptc/rlr/RLRAudioPropagationPkg/libs/linux/x64/libRLRAudioPropagation.so: file too short')
+[done] {'error': 4, 'not_rendered': 2} in 1.4 s; 2 pair errors
+ok
+
+----------------------------------------------------------------------
+Ran 27 tests in 13.191s
+
+OK
