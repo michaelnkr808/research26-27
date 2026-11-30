@@ -142,8 +142,10 @@ def render_scene(scene: str, scene_index: int, cfg: dict, args, source: np.ndarr
                 cand_room.append(ri)
     cand = np.asarray(cand, dtype=np.float64).reshape(-1, 2)
     room_of = {tuple(np.round(c, 6)): r for c, r in zip(cand, cand_room)}
-    if len(cand) == 0:
-        raise RuntimeError(f"{scene}: no candidate listener position")
+    if len(cand) == 0:                  # geometry only: no grid point clears the walls and boxes; the walk skips it (PLAN amendment 2026-11-29)
+        info = {"scene": scene, "n_rooms": len(rooms), "n_boxes": len(boxes), "n_candidates": 0, "n_candidates_tested": 0,
+                "n_positions_picked": 0, "error": "no candidate listener position"}
+        return {"info": info, "rows": [], "geometry": []}
 
     # one screening context: a simulate is needed before rays are traced (RLR header), the rays then test every candidate
     lib = _lib(Path(args.rlr_root))
