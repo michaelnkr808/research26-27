@@ -1169,3 +1169,32 @@ Also the lead, 2026-11-29: "my PI gave me $100 more to work with on vast.ai".
 **Open questions:** the evaluation plan's section 9; the stage 1 budget once the cost per clip is measured; which clips for the listening batch.
 
 **Addendum, same day (the lead's answer on the bring-up's scene order):** the experiment specialist's later message says its run record is pushed (commit 401836d on `hear-lab-midasheng-bringup`, PR #105) and gives the cost as 1.44 USD by the hourly rate and 2.93 USD by the credit read, the gap unexplained and logged by it. It asked for a yes or no on a `PLAN.md` amendment: keep the 48 clips and walk further down the same frozen scene order until 8 listener positions are found. The planning lead recommended yes to the lead (the order was fixed before any result; scenes are skipped for geometry only). The lead, 2026-11-29, in the planning window: "1. yes that sounds fine". Passed on to the specialist verbatim, to be written as a dated amendment in the experiment `PLAN.md` before any model answer on our renders is seen. Not asked of the lead: how far down the order, or a cap. Not approved: the second rental (the lead's yes in the experiment window).
+
+## 2026-11-29 [agent, lead, planning] (item 2 done: the first model hears left and right in our renders; inference cost measured; what it means for the scored run)
+Local date; the experiment specialist's entry for the same run is dated 2026-11-30 (UTC) in the experiment's `LOG.md`.
+
+**Did:**
+- Took in the experiment specialist's report on the second bring-up run (`bringup-v2`) and read its experiment `LOG.md` entry, the `README.md` results line and the scene-walk amendment on the branch `hear-lab-midasheng-bringup` (PR #105, head 0ca5b9d). Did not read `summary.json` or recompute anything; did not listen to clips.
+- Checked `vastai show instances` (read-only): none.
+
+**Found** (the experiment specialist's, from its experiment `LOG.md` entry of 2026-11-30; `verified` by it, read here):
+- Part 1A again PASS, 22 of 22. Part 1B stands from `bringup-v1` (AA 70.25, ACR 64.14 against the published 70.3 and 64.1).
+- Part 2 PASS on 48 clips: two-ear 143 of 144 runs correct; ears exchanged 139 of 144; one-channel 70 of 144, with the one-channel answers leaning left (105 left, 23 right, 16 ahead).
+- Part 3, float32 on one A100, tiled clip for the longer lengths: median 0.25 s for 10 s of audio, 0.40 s for 30 s, 0.59 s for 60 s, 1.02 s for 120 s; peak memory about 32 GiB. The bfloat16 timing failed with a dtype error, not looked into (the release evaluates in float32).
+- The scene walk kept 4 of the 21 scenes tried; 17 were skipped for geometry (listed in the experiment `LOG.md`). The cap of 24 scenes was the specialist's choice, stated in the amendment; the lead was not asked about a cap. One fix during the run (commit 1b02852): a scene with no candidate position is skipped like the others, not a crash.
+- Rental: A100 80 GB, New Jersey, 0.39 h, 0.57 USD by the credit read, on the lead's yes in the experiment window; destroyed.
+
+**The planning lead's reading** (`speculative`):
+- The two checks the evaluation plan asked of a model before any scored scene are met for MiDashengLM-Spatial: it behaves as released, and it reads direction from our simulator's two-ear audio, following the ears and not something else in the clip. A wrong answer on the long scenes can now be read as the model's, not the setup's.
+- Inference will not limit stage 1 for this model: a clip costs a fraction of a second, so thousands of questions fit in a short rental and the fixed cost per rental (setup and the model download) is the larger part. The timing at 30 to 120 s used a tiled clip and a 4-token answer, so real long scenes need their own reading. The other models are not sized by this.
+- For the scored run's `PLAN.md` (item 4): only about one scene in five could host two listener positions with a clear 2 m ring, so the scenes that pass placement are rooms with open floor, and the scene generator's rule (a clear stretch with line of sight) will select the same way; the plan states this as a limit of what stage 1 covers. The one-channel lean to "left" means the correct answers must be balanced across sides and reported per side, or a biased model looks better or worse than it is.
+
+**PR:** #105 open, the experiment specialist's (fresh review of the new commits and the merge are its, under `_standards/05`). This entry, `PLAN.md` and the `README.md` status: direct.
+
+**Not approved:** the scene generator's listening rental; the 100-episode Step 2 full set; access requests; training.
+
+**Not verified:** the figures against `summary.json`; why the credit read and the hourly rate differ on the first rental.
+
+**Next:** which clips to fetch for the scene generator's listening batch (the lead's decision); the listening batch; the lead's questions to the PI on 2026-12-03; then the scored run's `PLAN.md` (item 4) with the lead.
+
+**Open questions:** the evaluation plan's section 9; which clips; whether the direct `STANDARDS.md` edits of 2026-11-29 stay (the lead has not answered).
