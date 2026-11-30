@@ -1200,3 +1200,17 @@ Local date; the experiment specialist's entry for the same run is dated 2026-11-
 **Open questions:** the evaluation plan's section 9; which clips; whether the direct `STANDARDS.md` edits of 2026-11-29 stay (the lead has not answered).
 
 **Addendum, 2026-11-30 (PR #105 merged):** the experiment specialist reports PR #105 merged (2026-11-30T08:13:25Z, checked with `gh pr view`) after a fresh read-only review, on the lead's "merge 105" in the experiment window (its report). The review's one must-fix was wording: the Part 3 timings are for a 4-token answer. `PLAN.md` and `README.md` status updated with this addendum. Still owed by the experiment specialist: the rentals ledger and the storage follow-up under PR #88. Open with the lead: which clips to fetch for the scene generator's listening batch; whether the direct `STANDARDS.md` edits stay.
+
+## 2026-11-30 [agent, lead, planning] (the lead's two answers: the STANDARDS.md edits stay; the literature specialist picks the listening-batch clips)
+**Did:**
+- Asked the lead two open questions with a recommendation each. The lead, 2026-11-30, in the planning window: "yes push em to the standards file and yeah that sounds fine on the literature picking".
+- `STANDARDS.md`: the planning lead reads the first half as the answer to the open question of 2026-11-29 (whether the edits pushed directly to main in b9bdccf stay: the budget of 300 US dollars, who manages compute, the ledger wording). They stay. Checked on main today that the file carries them (`verified`: the budget line and the `hear-experiment` line are present). Nothing new was pushed to `STANDARDS.md`. The slip itself (a direct push where `_standards/05` asks for a pull request) stands as recorded on 2026-11-29; later edits to that file go by pull request.
+- Clips: asked the literature specialist for a short, specific clip list for the scene generator's listening batch from the sources of its survey (PR #104): three LibriSpeech speakers (the generator's scenario (c) wants three distinct clips of one class) and at least two other classes from ESC-50 or FSD50K with CC0 or CC-BY licences, per clip the file id, length, licence, attribution and whether it may be used in scored scenes; by pull request; no audio downloaded by it. The recommendation put to the lead said "two different speakers"; three is what the generator's `PLAN.md` needs, and the lead is told.
+
+**PR:** none. This entry and `PLAN.md`: direct.
+
+**Not approved:** the scene generator's listening rental; fetching the clips (follows the list); the 100-episode Step 2 full set; access requests; training.
+
+**Not verified:** that the literature specialist read the message.
+
+**Next:** the clip list (literature), then the fetch and the listening batch (experiment, the lead's yes in its window for the rental); the lead's questions to the PI on 2026-12-03; then the scored run's `PLAN.md` (item 4).
