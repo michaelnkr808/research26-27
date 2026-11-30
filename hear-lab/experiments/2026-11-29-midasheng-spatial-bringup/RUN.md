@@ -120,9 +120,9 @@ Shell in `/workspace/bringup`. Any hash, `file` or version result that differs f
 **3f. The four scenes' floor plans and boxes** (InteriorGS train_seen, revision `334dfeea4e0241033b4e5de97c01bc7c9c080530`; only `structure.json` and `labels.json` of each scene are needed: the audio does not use the splats)
 
     conda activate midasheng
-    python $EXP/src/fetch.py interiorgs --dest /workspace/bringup/InteriorGS      # prints ['0754_840890', '0180_840102', '0168_840093', '0358_840577'] and "8 of 8 scene files present"
+    python $EXP/src/fetch.py interiorgs --dest /workspace/bringup/InteriorGS      # prints the first 24 distinct scenes of the frozen order (scene walk, PLAN amendment 2026-11-29) and "48 of 48 scene files present"
     rm -f /dev/shm/hft
-    ls /workspace/bringup/InteriorGS/*/structure.json /workspace/bringup/InteriorGS/*/labels.json | wc -l     # 8
+    ls /workspace/bringup/InteriorGS/*/structure.json /workspace/bringup/InteriorGS/*/labels.json | wc -l     # 48
     ls ~/.cache/huggingface/token /dev/shm/hft 2>&1 | grep -v "No such file" && echo "TOKEN FILE PRESENT: delete it" || echo "no token file"
     conda deactivate
 
@@ -144,7 +144,7 @@ If the 429 rate limit of Hugging Face stops it, wait 5 minutes and run it again 
     echo "exit ${PIPESTATUS[0]}"
     conda deactivate
 
-The first 8 lines are Step 2's free-field preflight (ITD about +0.7 ms for a left source and -0.7 ms for a right one, 8 of 8 PASS). Exit 2: refused (a pending config value, a hash or struct-size mismatch); exit 3: the preflight failed (nothing rendered); exit 4: a scene could not give its positions (nothing is substituted; tell the lead); exit 1: a clip failed (for example an all-zero impulse response). In each case stop and tell the lead. Expected on success: 48 lines `[scene]` summaries (4 scenes), "48 clips", `$R/known_answer/clips.csv` with 48 rows and the interaural cue sign for each (not barred).
+The first 8 lines are Step 2's free-field preflight (ITD about +0.7 ms for a left source and -0.7 ms for a right one, 8 of 8 PASS). Exit 2: refused (a pending config value, a hash or struct-size mismatch); exit 3: the preflight failed (nothing rendered); exit 4: fewer than 4 of the first 24 scenes could give their positions (scene walk, PLAN amendment 2026-11-29; a scene that cannot is skipped and logged as "[skip]"; tell the lead); exit 1: a clip failed (for example an all-zero impulse response). In each case stop and tell the lead. Expected on success: 48 lines `[scene]` summaries (4 scenes), "48 clips", `$R/known_answer/clips.csv` with 48 rows and the interaural cue sign for each (not barred).
 
 ## 5. Model: Part 1A, Part 2, Part 3 (GPU, `midasheng` environment)
 

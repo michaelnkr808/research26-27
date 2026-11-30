@@ -189,6 +189,22 @@ class Geometry(unittest.TestCase):
         self.assertEqual(ml.first_distinct_scenes(ids, 4), ["0754_840890", "0180_840102", "0168_840093", "0358_840577"])
         self.assertEqual(ml.first_distinct_scenes(["a_1", "a_2", "b_3"], 5), ["a", "b"])
 
+    def test_walk_scenes_skips_and_keeps_order_index(self):
+        calls = []
+
+        def tryer(s, i):
+            calls.append((s, i))
+            return (s in ("c", "e", "f", "g"), {"scene": s}, None if s in ("c", "e", "f", "g") else "only 1 of 2 positions found")
+        w = ml.walk_scenes(["a", "b", "c", "d", "e", "f", "g", "h"], 3, tryer)
+        self.assertEqual(w["kept"], ["c", "e", "f"])
+        self.assertEqual([s["scene"] for s in w["skipped"]], ["a", "b", "d"])
+        self.assertEqual([s["order_index"] for s in w["skipped"]], [0, 1, 3])
+        self.assertTrue(w["complete"])
+        self.assertEqual(calls[-1], ("f", 5))                      # stops once enough are kept; g is never tried
+        short = ml.walk_scenes(["a", "c"], 3, tryer)
+        self.assertFalse(short["complete"])
+        self.assertEqual(short["kept"], ["c"])
+
     def test_select_positions(self):
         cand = np.array([[x, 0.0] for x in np.arange(0, 20, 0.25)])
         rng = np.random.default_rng(0)

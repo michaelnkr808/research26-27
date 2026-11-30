@@ -16,7 +16,9 @@ Per scene (the first distinct scenes of Step 2's frozen order):
   3. per kept position and azimuth: a fresh context, the listener and the source, one simulate, the two-ear impulse
      response, the interaural-time-difference check (not barred), the clip: the looped ring through that one response
      as if it had played for ever (step2lib.step_block), two-ear and one-channel (mean of the two ears).
-If a scene cannot give its positions the run stops (exit 4) and nothing is substituted.
+If a scene cannot give its positions it is skipped with its reason and the next distinct scene of the frozen order is
+tried (PLAN amendment 2026-11-29, scene walk), at most part2.scene_walk_max scenes; if fewer than scenes_n scenes give
+their positions the run stops (exit 4).
 
 Outputs under --out: clips/<clip_id>_{two_ear,one_channel}.wav (local only), local/clips_geometry.jsonl (positions, local only),
 clips.csv, preflight.json, render_config.json (committed; scene ids, azimuths and cue checks, no coordinates or box-derived counts; those are in local/scene_info.json).
@@ -281,20 +283,25 @@ def main(argv=None) -> int:
         return 0
 
     ids = [x for x in order_txt.split() if x]
-    scenes = ml.first_distinct_scenes(ids, int(cfg["part2"]["scenes_n"]))
-    rows, infos, failed = [], [], []
+    tried = ml.first_distinct_scenes(ids, int(cfg["part2"]["scene_walk_max"]))
+    rows, infos = [], []
     (a.out / "local").mkdir()
     t_all = time.perf_counter()
-    for i, scene in enumerate(scenes):
+
+    def try_scene(scene, i):
         res = render_scene(scene, i, cfg, a, source, a.out)
         infos.append(res["info"])
-        rows += res["rows"]
+        rows.extend(res["rows"])
         with open(a.out / "local" / "clips_geometry.jsonl", "a", encoding="utf-8") as fh:
             for g in res["geometry"]:
                 fh.write(json.dumps(g, default=float) + "\n")
-        print(f"[scene] {scene}: {res['info']}", flush=True)
-        if "error" in res["info"]:
-            failed.append(scene)
+        print(f"[scene] {scene} (order index {i}): {res['info']}", flush=True)
+        return ("error" not in res["info"], res["info"], res["info"].get("error"))
+
+    walk = ml.walk_scenes(tried, int(cfg["part2"]["scenes_n"]), try_scene)
+    scenes, failed = walk["kept"], [s["scene"] for s in walk["skipped"]]
+    for s in walk["skipped"]:
+        print(f"[skip] {s['scene']} (order index {s['order_index']}): {s['reason']}", flush=True)
     # floor-plan and box-derived counts (rooms, boxes, candidates, mesh faces) stay local (hear-lab/data/README.md)
     (a.out / "local" / "scene_info.json").write_text(json.dumps(infos, indent=2, default=float), encoding="utf-8")
     with open(a.out / "clips.csv", "w", newline="", encoding="utf-8") as fh:
@@ -305,6 +312,7 @@ def main(argv=None) -> int:
     import scipy
     (a.out / "render_config.json").write_text(json.dumps({
         "argv": sys.argv, "config": cfg, "config_sha256": s2.sha256_file(a.config), "scenes": scenes,
+        "scenes_tried_in_order": [i["scene"] for i in infos], "skipped_scenes": walk["skipped"],
         "scene_info": committed_scene_info(infos),
         "failed_scenes": failed, "n_clips": len(rows), "hashes": hashes, "source": src_info,
         "python": sys.version, "numpy": np.__version__, "scipy": scipy.__version__, "platform": platform.platform(),
@@ -312,8 +320,10 @@ def main(argv=None) -> int:
         "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, indent=2, default=float), encoding="utf-8")
     n_ok = sum(1 for r in rows if r["itd_sign_matches"])
     print(f"[done] {len(rows)} clips; interaural cue sign matches the true side on {n_ok} (not barred)", flush=True)
-    if failed:
-        print(f"[stop] scenes that could not give their positions: {failed}. Tell the lead; nothing is substituted.", file=sys.stderr)
+    print(f"[walk] kept {scenes}; skipped {failed}", flush=True)
+    if not walk["complete"]:
+        print(f"[stop] only {len(scenes)} of {cfg['part2']['scenes_n']} scenes gave their positions within the first "
+              f"{len(tried)} of the frozen order. Tell the lead; nothing is substituted.", file=sys.stderr)
         return 4
     return 0
 

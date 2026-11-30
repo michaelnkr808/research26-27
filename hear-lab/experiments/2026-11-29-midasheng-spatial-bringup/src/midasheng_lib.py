@@ -355,6 +355,24 @@ def first_distinct_scenes(order_ids: Iterable[str], n: int) -> List[str]:
     return seen
 
 
+def walk_scenes(scenes: Sequence[str], n_wanted: int, try_scene) -> dict:
+    """PLAN amendment 2026-11-29 (scene walk): go down the frozen distinct-scene order; try_scene(scene, index) returns
+    (ok, result, reason). A scene that cannot give its positions is skipped with its reason and the next one is tried,
+    until n_wanted scenes are kept or the list (config part2.scene_walk_max long) runs out. The index passed is the
+    scene's place in the frozen order, so a scene's seeded draw does not depend on which scenes before it were skipped."""
+    kept, skipped, results = [], [], []
+    for i, s in enumerate(scenes):
+        if len(kept) == n_wanted:
+            break
+        ok, res, reason = try_scene(s, i)
+        results.append(res)
+        if ok:
+            kept.append(s)
+        else:
+            skipped.append({"scene": s, "order_index": i, "reason": reason})
+    return {"kept": kept, "skipped": skipped, "results": results, "complete": len(kept) == n_wanted}
+
+
 def select_positions(candidates: np.ndarray, rng: np.random.Generator, n_wanted: int, min_separation_m: float,
                      accept, max_tests: int) -> tuple:
     """Pick n_wanted listener positions from candidates (shuffled by rng). accept(xy) -> dict or None is the caller's

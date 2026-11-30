@@ -31,7 +31,8 @@ def scene_patterns(scenes) -> list:
 
 def run_scenes(cfg: dict, config_dir: Path) -> list:
     order = (config_dir / cfg["step2"]["order_file"]).read_text(encoding="utf-8").split()
-    return ml.first_distinct_scenes(order, int(cfg["part2"]["scenes_n"]))
+    # PLAN amendment 2026-11-29: the render may walk down the frozen order, so every scene it may try is fetched
+    return ml.first_distinct_scenes(order, int(cfg["part2"]["scene_walk_max"]))
 
 
 def missing_audio(dest: Path, meta_file: Path) -> list:

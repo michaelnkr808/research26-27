@@ -317,7 +317,8 @@ class Smoke(unittest.TestCase):
         import fetch
         cfg = yaml.safe_load((EXP / "config.yaml").read_text())
         scenes = fetch.run_scenes(cfg, EXP)
-        self.assertEqual(scenes, ["0754_840890", "0180_840102", "0168_840093", "0358_840577"])
+        self.assertEqual(scenes[:4], ["0754_840890", "0180_840102", "0168_840093", "0358_840577"])   # the frozen order's start
+        self.assertEqual(len(scenes), cfg["part2"]["scene_walk_max"])                                  # every scene the walk may try
         self.assertEqual(fetch.scene_patterns(["a", "b"]), ["a/structure.json", "a/labels.json", "b/structure.json", "b/labels.json"])
         with tempfile.TemporaryDirectory() as td:
             td = Path(td)
