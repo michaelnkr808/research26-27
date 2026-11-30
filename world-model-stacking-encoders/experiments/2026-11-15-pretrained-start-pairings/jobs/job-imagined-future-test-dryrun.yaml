@@ -44,9 +44,9 @@
 #     loaded with torch.load(mmap=True), so its 6.8 GB file is read through the page cache, not held as anonymous memory;
 #     rollout.Policy.load's way of building the model used 2.5-3.7 GB main RSS in the smoke pods (with encoders loaded too,
 #     "main rss" lines); Data holds the T5 contexts of 40 tasks (40 x 128 x 4096 x 4 bytes = 84 MB) and the per-episode stats;
-#     a batch of 8 clips touches at most 8, usually 3, episodes, each source as (features, future means) float16: for
-#     dinov3+siglip2 about n x 392 x 2176 x 2 x 2 bytes = 3.4 MB per frame (1.7 GB for a 500-frame episode). Expected anon
-#     peak about 4-9 GB (speculative). If the dry run's memory.peak or anon comes near 14Gi, re-render with more memory before
+#     the current batch and the next one (read ahead by READ_THREADS threads) together touch at most 16, usually 5 or 6,
+#     episodes, each source as (features, future means) float16: for dinov3+siglip2 about n x 392 x 2176 x 2 x 2 bytes =
+#     3.4 MB per frame (1.7 GB for a 500-frame episode). Expected anon peak about 5-11 GB (speculative). If the dry run's memory.peak or anon comes near 14Gi, re-render with more memory before
 #     the full run (RUN step 6).
 #   ephemeral 50Gi / 58Gi, /work 58Gi, /dev/shm 4Gi: the env bundle + unzipped simulator assets, as the first-frame check.
 #   GPU 1 x L4 (23 GB): one checkpoint at a time, fp32 weights 6.8 GB plus batch-8 activations under bf16 autocast; the dry run
@@ -57,8 +57,9 @@
 #   (speculative).
 #   Dry run: one batch of 8 clips per checkpoint, 9 runs x 10 denoising steps plus 2 infer_actions checks: under a minute of
 #   GPU per checkpoint (speculative); the pod time is mostly loading: about 30-60 min (speculative). Caps: setup 2,700 s (the
-#   sha timeout), the test 3600 s.
-#   Pod activeDeadlineSeconds 7200 (2,700 + 3600 + 60 kill grace + trap, rounded up).
+#   sha timeout), the test 7200 s (twice the loading estimate, as the review asked: six checkpoint loads through CephFS are
+#   not measured).
+#   Pod activeDeadlineSeconds 10800 (2,700 + 7200 + 60 kill grace + trap, rounded up).
 #   Job activeDeadlineSeconds 79,200 (22 h, the first-frame check's: L4 queue included). ttlSecondsAfterFinished 86,400.
 # GPU USE (_standards/08): the test is batched inference back to back on the GPU, so utilization should be high while a
 #   checkpoint runs and low only while one loads (speculative; the dry run is mostly loading, so its whole-pod mean will be low; it ends far under the portal's 180-minute minimum runtime for the idle warning). The L4 hosts
@@ -96,7 +97,7 @@ spec:
       labels: {experiment: stacking-pairings, kind: imagined-future-test, mode: dryrun}
     spec:
       restartPolicy: Never
-      activeDeadlineSeconds: 7200
+      activeDeadlineSeconds: 10800
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -139,6 +140,13 @@ spec:
               echo "=== FILE result.json sha256 $(sha256sum < $f | cut -d' ' -f1) bytes $(stat -c %s $f) path $f"
               cat $f; echo
               echo "=== END result.json"
+            else              # no result (a late failure): print the per-checkpoint metrics already saved (full run only)
+              for m in $OUT/metrics-*.json; do
+                [ -f "$m" ] || continue
+                echo "=== FILE $(basename $m) sha256 $(sha256sum < $m | cut -d' ' -f1) bytes $(stat -c %s $m) path $m"
+                cat $m; echo
+                echo "=== END $(basename $m)"
+              done
             fi
             date -u; echo "=== exit $rc"
             exec 1>&- 2>&-; wait $TEE 2>/dev/null
@@ -146,7 +154,7 @@ spec:
           }
           trap finish EXIT
           echo "=== IMAGINED-FUTURE TEST ($MODE) on L4 -> $OUT"; date -u
-          echo "SRC_GIT_COMMIT=$SRC_GIT_COMMIT IMAGE=$IMAGE TRY=$TRY CHECK_CAP_S=$CHECK_CAP_S BATCH_SIZE=$BATCH_SIZE"
+          echo "SRC_GIT_COMMIT=$SRC_GIT_COMMIT IMAGE=$IMAGE TRY=$TRY CHECK_CAP_S=$CHECK_CAP_S BATCH_SIZE=$BATCH_SIZE READ_THREADS=$READ_THREADS"
           [[ "$SRC_GIT_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "ABORT: SRC_GIT_COMMIT is not a 40-hex commit (not filled at submit?)"; fail 10; }
           [[ "$MODE" = full || "$MODE" = dryrun ]] || { echo "ABORT: MODE '$MODE' is not full or dryrun"; fail 10; }
           for v in "$SHA_NONE" "$SHA_DINOV3" "$SHA_CRADIOV4" "$SHA_SIGLIP2" "$SHA_DCR" "$SHA_DSG"; do [[ "$v" =~ ^[0-9a-f]{64}$ ]] || { echo "ABORT: a pinned model.pt sha256 is not 64-hex"; fail 13; }; done
@@ -194,7 +202,7 @@ spec:
           echo "the six model.pt sha256 equal the pinned values"
           phase test
           DRY=""; [ "$MODE" = dryrun ] && DRY="--dry-run"
-          FLAGS="--feats $R/feats --t5 $R/feats/t5 --ckpt none=$CK_NONE --ckpt dinov3=$CK_DINOV3 --ckpt c-radiov4=$CK_CRADIOV4 --ckpt siglip2=$CK_SIGLIP2 --ckpt dinov3+c-radiov4=$CK_DCR --ckpt dinov3+siglip2=$CK_DSG --ckpt-sha none=$SHA_NONE --ckpt-sha dinov3=$SHA_DINOV3 --ckpt-sha c-radiov4=$SHA_CRADIOV4 --ckpt-sha siglip2=$SHA_SIGLIP2 --ckpt-sha dinov3+c-radiov4=$SHA_DCR --ckpt-sha dinov3+siglip2=$SHA_DSG --batch-size $BATCH_SIZE --device cuda --out-dir $OUT $DRY"
+          FLAGS="--feats $R/feats --t5 $R/feats/t5 --ckpt none=$CK_NONE --ckpt dinov3=$CK_DINOV3 --ckpt c-radiov4=$CK_CRADIOV4 --ckpt siglip2=$CK_SIGLIP2 --ckpt dinov3+c-radiov4=$CK_DCR --ckpt dinov3+siglip2=$CK_DSG --ckpt-sha none=$SHA_NONE --ckpt-sha dinov3=$SHA_DINOV3 --ckpt-sha c-radiov4=$SHA_CRADIOV4 --ckpt-sha siglip2=$SHA_SIGLIP2 --ckpt-sha dinov3+c-radiov4=$SHA_DCR --ckpt-sha dinov3+siglip2=$SHA_DSG --batch-size $BATCH_SIZE --read-threads $READ_THREADS --device cuda --out-dir $OUT $DRY"
           echo "FLAGS: python /src/imagined_future_test.py run $FLAGS"
           rc=0; T1=$SECONDS
           timeout --kill-after=60 $CHECK_CAP_S python /src/imagined_future_test.py run $FLAGS || rc=$?
@@ -212,8 +220,9 @@ spec:
         - {name: SRC_GIT_COMMIT, value: FILL_AT_SUBMIT}       # the merged commit holding diagnosis/imagined_future_test.py
         - {name: MODE, value: "dryrun"}
         - {name: TRY, value: "1"}                            # names the output folder and log; a new value for a resubmit
-        - {name: CHECK_CAP_S, value: "3600"}
+        - {name: CHECK_CAP_S, value: "7200"}
         - {name: BATCH_SIZE, value: "8"}                     # one fixed batch size; must divide 8 (the script checks)
+        - {name: READ_THREADS, value: "8"}                   # threads reading the next batch's episode files (CephFS scales with streams)
         - {name: IMAGE, value: "pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime"}   # recorded in result.json; = the image above
         - {name: CK_NONE, value: /mnt/proxy/runs/baseline-none-s0/model.pt}
         - {name: SHA_NONE, value: b25e63e61d6297d523eb75f9e334f179e5faac58c06aaa81da92d4ca3fcdc732}

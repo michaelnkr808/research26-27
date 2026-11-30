@@ -5,7 +5,8 @@ bit for bit (also through run_batch, the path run() takes); arms M and N writing
 video timestep the plan names, the action schedule unchanged and both scheduler steps called every step; the
 rollout-noise tensor shared by every clip; the action error masking and the gripper sign agreement; the imagination
 error sums; Q, Q_A, Q_B, G, Q_N and the task-level bootstrap; the reading-rule zones, firmness and step 2; the order of
-the outcome cases; the input check and the training data path on a synthetic cache in extract_fastwam.py's layout; the
+the outcome cases; the read-ahead host batches against the serial ones; the exact card name; the per-checkpoint metrics
+files; the input check and the training data path on a synthetic cache in extract_fastwam.py's layout; the
 correlate step on fake records.
 
 Fast-WAM is not installed on the Mac: its four modules are replaced by empty stand-ins before proxy_wam is imported
@@ -492,6 +493,46 @@ def _write_cache(root, suites, dims, seed=0):
     return t5
 
 
+def test_prefetched_batches_equal_serial_batches():
+    """The read-ahead path gives the same host batches, in the same order, as the serial one, and reads each
+    (episode, source) file the same number of times (batches that share an episode read it once)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        dims = {"dinov3": 4, "siglip2": 3}
+        suites = {"libero_goal": [(3, 20, "open the drawer"), (1, 18, "open the drawer"), (2, 25, "put the bowl"),
+                                  (5, 22, "put the bowl"), (4, 19, "put the bowl")],
+                  "libero_10": [(0, 30, "turn on the stove"), (7, 26, "turn on the stove")]}
+        t5 = _write_cache(tmp, suites, dims)
+        data = PW.Data(tmp, list(suites), ["dinov3", "siglip2"], t5)
+        _, clips = T.draw_clips(data.episodes, data.tasks)
+        srcs = [PW.VAE] + data.sources
+
+        class Counting:
+            def __init__(self, d):
+                self.d, self.calls = d, {}
+
+            def load_file(self, key, src):
+                self.calls[key, src] = self.calls.get((key, src), 0) + 1
+                return self.d.load_file(key, src)
+
+            def assemble(self, windows, cache):
+                return self.d.assemble(windows, cache)
+
+        for bs in (1, 2, 4):                    # batch boundaries inside and between episodes
+            batches = [clips[b:b + bs] for b in range(0, len(clips) - len(clips) % bs, bs)]
+            cs, cp = Counting(data), Counting(data)
+            ser = list(T.serial_host_batches(cs, batches, srcs))
+            for threads, ahead in ((4, 1), (2, 2)):
+                cp.calls = {}
+                pre = list(T.prefetched_host_batches(cp, batches, srcs, threads=threads, ahead=ahead))
+                assert len(pre) == len(ser) == len(batches)
+                for a, b in zip(ser, pre):
+                    assert sorted(a) == sorted(b)
+                    for k in a:
+                        assert a[k].dtype == b[k].dtype and np.array_equal(a[k], b[k]), (bs, k)
+                assert cp.calls == cs.calls, (bs, threads, ahead)
+            assert all(v == 1 for v in cs.calls.values())          # clips of an episode are consecutive
+
+
 def test_data_path_input_check_and_run_batch():
     with tempfile.TemporaryDirectory() as tmp:
         dims = {"dinov3": 4, "siglip2": 3}
@@ -558,7 +599,7 @@ def test_run_end_to_end_on_fake_checkpoints():
     saved_build, saved_ntasks = PW.build_model, T.N_TASKS
     try:
         torch.cuda.is_available = lambda: True
-        torch.cuda.get_device_name = lambda i=0: "NVIDIA L4 (test stand-in)"
+        torch.cuda.get_device_name = lambda i=0: "NVIDIA L4"
         torch.cuda.reset_peak_memory_stats = torch.cuda.synchronize = torch.cuda.empty_cache = lambda *a, **k: None
         torch.cuda.max_memory_allocated = lambda *a, **k: 0
         PW.build_model = lambda in_dim, device, **kw: FakeModel(seed=kw.get("seed_for_test", 0))
@@ -607,10 +648,28 @@ def test_run_end_to_end_on_fake_checkpoints():
                     assert set(st["pairs_descriptive"]) == set(T.PAIRS)
                     assert len(st["per_clip"]["none"]["I_A"]["e10_6"]) == 12
                     assert len(pc["arm_I_vs_infer_actions"]["none"]["checked"]) == 2           # first batch only
+                # per-checkpoint metrics files: full run only, the same values as result.json
+                saved_files = sorted(p.name for p in out.glob("metrics-*.json"))
+                if mode == "dry":
+                    assert saved_files == []
+                else:
+                    assert saved_files == sorted(f"metrics-{c.replace('+', '-')}.json" for c in T.CONFIGS)
+                    for c in T.CONFIGS:
+                        mj = json.loads(T.checkpoint_metrics_path(out, c).read_text())
+                        assert mj["per_clip"] == st["per_clip"][c] and mj["config"] == c
+                        assert set(mj["imagination_sums"]) == {"I_A", "I_B"}
                 # nothing is overwritten
                 buf = io.StringIO()
                 with contextlib.redirect_stdout(buf):
                     assert T.main(argv) == 3
+            # the card check is exact: an L40S (its name contains "L4") is refused before anything is written
+            torch.cuda.get_device_name = lambda i=0: "NVIDIA L40S"
+            out = Path(tmp) / "out-l40s"
+            argv = ["run", "--feats", tmp, "--t5", str(t5), *ck, *sha, "--out-dir", str(out), "--device", "cpu"]
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                assert T.main(argv) == 3
+            assert "NVIDIA L40S" in buf.getvalue() and not out.exists()
     finally:
         for k, v in saved.items():
             setattr(torch.cuda, k, v)

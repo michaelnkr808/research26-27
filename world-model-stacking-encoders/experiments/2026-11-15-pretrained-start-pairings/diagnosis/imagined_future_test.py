@@ -11,8 +11,8 @@ What it does, per checkpoint (seed 0 of none, dinov3, c-radiov4, siglip2, dinov3
   clips (plan "Clips"): tasks ordered by (suite, instruction); one numpy default_rng(0) over the tasks in that order,
     rng.permutation(n episodes)[:5] per task, sorted by episode id; windows at frames 0, n // 3, 2n // 3; 600 clips.
   inputs (plan "Inputs"): what a training step receives, built by proxy_wam.Data (the checkpoint's own suites and
-    sources), Data.load_file + Data.assemble (the training Loader's path) and proxy_wam.to_device, data.context_dev set
-    as train() sets it; Data's action, state and feature statistics must equal the checkpoint's config.
+    sources), Data.load_file + Data.assemble (the training Loader's path; the next batch's files read by a thread pool
+    while the GPU runs the current one) and proxy_wam.to_device, data.context_dev set as train() sets it; Data's action, state and feature statistics must equal the checkpoint's config.
   arms (plan "Three arms"), under bf16 autocast as rollout.Policy.act, eager, one batch size, clip-index order:
     I  proxy_wam.infer_actions as it is (denoise(arm="I") repeats it op for op; checked bit for bit);
     M  latent steps 1 and 2 set to train_video_scheduler.add_noise(x, z, tv[k]) before every step, timestep tv[k];
@@ -26,6 +26,7 @@ What it does, per checkpoint (seed 0 of none, dinov3, c-radiov4, siglip2, dinov3
   statistics (plan "Statistics"): Q, Q_A, Q_B, G, Q_N; 1,000 task-level bootstrap draws (seed 0) for Q and G.
   reading rule and outcome case (plan "Reading rule", "What each outcome leads to"), computed in code.
   descriptive items (plan "Also reported"), including the rollout-noise draws (rollout.request_noise, s = 41, 42, 43).
+  partial results: in the full run each checkpoint's per-clip metrics go to <out-dir>/metrics-<cfgk>.json as it ends.
 
 Commands:
   run        on the cluster (torch, Fast-WAM, the caches, the six checkpoints, an NVIDIA L4).
@@ -37,7 +38,7 @@ Commands:
 Exit codes (run): 0 done; 3 a pipeline check failed (a checkpoint config that is not the expected seed 0 run, Data
 statistics that differ from the config, a clip list that differs between checkpoints, not 40 tasks, a batch size that
 does not divide the clip count, arm I differing from proxy_wam.infer_actions, an input that differs from its cache
-file, not an L4, an existing output folder); 2 the script failed (an exception or bad arguments). 1 is not used.
+file, a card that is not exactly "NVIDIA L4", an existing output folder); 2 the script failed (an exception or bad arguments). 1 is not used.
 
 The pure parts (clip draw, error masking, statistics, bootstrap, reading rule, outcome case, Spearman) need only numpy;
 the noise generators and the arm loop need torch only, with any object that has FastWAMJoint's inference interface.
@@ -90,6 +91,7 @@ AWAY, STAYS, ATTR_UNCLEAR = "goes away with the true future", "stays with the tr
 BETTER_LABEL = "better than none"
 QN_LABEL = "also present with no future information"
 N_BOOT, BOOT_SEED, CI = 1000, 0, (2.5, 97.5)
+GPU_NAME = "NVIDIA L4"                                    # torch.cuda.get_device_name of the evaluation card
 # PLAN READING: an input differing from its cache file by more than this is a wiring error (exit 3); smaller
 # differences are printed and recorded (the plan says "compared", with no tolerance).
 INPUT_TOL = 1e-4
@@ -658,6 +660,70 @@ def correlate(result, records=None):
 
 
 # ---------------------------------------------------------------------------
+# Host batches, read one batch ahead (as proxy_wam.Loader reads ahead of the training step)
+# ---------------------------------------------------------------------------
+
+def batch_keys(cb):
+    """The (suite, episode id) files a batch of clips needs, in first-use order."""
+    out = []
+    for x in cb:
+        k = (x["suite"], x["episode_id"])
+        if k not in out:
+            out.append(k)
+    return out
+
+
+def batch_windows(cb):
+    return np.array([[x["ep_index"], x["t"]] for x in cb], np.int64)
+
+
+def serial_host_batches(data, batches, srcs):
+    """The reference path: each batch's files read with Data.load_file in the main thread, files kept only while the
+    current batch needs them, then Data.assemble. Yields one host batch per entry of batches, in order."""
+    cache = {}
+    for cb in batches:
+        keys = batch_keys(cb)
+        for k in [k for k in cache if k not in keys]:
+            del cache[k]
+        for k in keys:
+            if k not in cache:
+                cache[k] = {src: data.load_file(k, src) for src in srcs}
+        yield data.assemble(batch_windows(cb), cache)
+
+
+def prefetched_host_batches(data, batches, srcs, threads=8, ahead=1):
+    """The same host batches as serial_host_batches, in the same order, with the files of the next 'ahead' batches read
+    by a pool of 'threads' threads (Data.load_file per (episode, source), as proxy_wam.Loader's reader pool) while the
+    caller runs the current batch on the GPU. A file is dropped once neither the current nor the next 'ahead' batches
+    need it, so at most 1 + ahead batches' episodes are held. Reads change only when files are read, not what is read
+    or how a batch is assembled."""
+    from concurrent.futures import ThreadPoolExecutor
+    keys = [batch_keys(cb) for cb in batches]
+    pool = ThreadPoolExecutor(max_workers=max(1, int(threads)))
+    files = {}
+    try:
+        def submit(j):
+            if j < len(batches):
+                for k in keys[j]:
+                    for src in srcs:
+                        if (k, src) not in files:
+                            files[k, src] = pool.submit(data.load_file, k, src)
+        for j in range(min(len(batches), 1 + ahead)):
+            submit(j)
+        for i, cb in enumerate(batches):
+            submit(i + ahead)
+            cache = {k: {src: files[k, src].result() for src in srcs} for k in keys[i]}
+            hb = data.assemble(batch_windows(cb), cache)
+            del cache
+            need = {k for j in range(i + 1, min(len(batches), i + 1 + ahead)) for k in keys[j]}
+            for fk in [fk for fk in files if fk[0] not in need]:
+                del files[fk]
+            yield hb
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
+
+
+# ---------------------------------------------------------------------------
 # One batch of one checkpoint: every arm, both noise seeds, the rollout-noise runs
 # ---------------------------------------------------------------------------
 
@@ -812,6 +878,26 @@ def schedule_check(model, x, z, steps):
             "add_noise_at_t0_max_abs_diff_future": float((at0[:, :, 1:] - x[:, :, 1:]).abs().max())}
 
 
+def checkpoint_metrics_path(out_dir, config):
+    return Path(out_dir) / f"metrics-{config.replace('+', '-')}.json"
+
+
+def save_checkpoint_metrics(out_dir, config, clips, m, imag_c, pad10, padf, arm_chk):
+    """One checkpoint's per-clip metrics and imagination sums, written (tmp + rename) as soon as the checkpoint ends.
+    Full run only: the dry run writes no number of the test. The same values go into result.json at the end; this file
+    only keeps them if the pod is lost before that."""
+    obj = {"config": config, "clips": [[x["clip"], x["suite"], x["episode_id"], x["t"]] for x in clips],
+           "no_valid_step_in_first_10": pad10, "padded_future": padf, "arm_I_vs_infer_actions": arm_chk,
+           "per_clip": {r: {mt: m[r][mt] for mt in METRICS} for r in m},
+           "imagination_sums": {r: {g: {"sq": v[0], "n": v[1], "true_sq": v[2]} for g, v in d.items()}
+                                for r, d in imag_c.items()}}
+    p = checkpoint_metrics_path(out_dir, config)
+    tmp = p.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(clean_json(obj), allow_nan=False))
+    tmp.replace(p)
+    return p
+
+
 def run(args):
     import gc
     import torch
@@ -832,8 +918,8 @@ def run(args):
         raise CheckFailed("proxy_wam / rollout constants differ from this script's")
     device = args.device
     gpu = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none"
-    if "L4" not in gpu:
-        raise CheckFailed(f"GPU {gpu!r}: the manifests pin an NVIDIA L4 (one card model for all six checkpoints)")
+    if gpu != GPU_NAME:            # exact: "NVIDIA L40" and "NVIDIA L40S" contain "L4" and are refused
+        raise CheckFailed(f"GPU {gpu!r}: the manifests pin {GPU_NAME!r} (one card model for all six checkpoints)")
     bs = int(args.batch_size)
     if bs < 1 or DRY_CLIPS % bs:
         raise CheckFailed(f"batch size {bs} must divide the dry run's {DRY_CLIPS} clips (one fixed batch size)")
@@ -898,20 +984,16 @@ def run(args):
         m = {r: {mt: np.full(n, np.nan) for mt in METRICS} for r in run_names()}
         im = {f"I_{s}": {g: [np.zeros(n), np.zeros(n), np.zeros(n)] for g in slices} for s, _ in NOISE_SEEDS}
         pad10, padf = np.zeros(n, bool), np.zeros(n, bool)
-        arm_chk, cache, t_batches = [], {}, []
+        arm_chk, t_batches = [], []
         if torch.cuda.is_available():
             torch.cuda.reset_peak_memory_stats()
-        for b0 in range(0, n, bs):
-            tb = time.time()
-            cb = clips[b0:b0 + bs]
-            keys = {(x_["suite"], x_["episode_id"]) for x_ in cb}
-            for k in [k for k in cache if k not in keys]:
-                del cache[k]
-            for k in keys:
-                if k not in cache:          # the training Loader's read: Data.load_file per (episode, source)
-                    cache[k] = {src: data.load_file(k, src) for src in [PW.VAE] + sources}
-            windows = np.array([[x_["ep_index"], x_["t"]] for x_ in cb], np.int64)
-            bt = PW.to_device(data.assemble(windows, cache), data, device)
+        batches = [clips[b0:b0 + bs] for b0 in range(0, n, bs)]
+        # the training Loader's read (Data.load_file per (episode, source)), the next batch read while this one runs
+        hosts = prefetched_host_batches(data, batches, [PW.VAE] + sources, threads=args.read_threads)
+        tb = time.time()
+        for b0, cb, hb in zip(range(0, n, bs), batches, hosts):
+            bt = PW.to_device(hb, data, device)
+            del hb
             B = len(cb)
             is_pad = bt["action_is_pad"].cpu().numpy()
             pad10[b0:b0 + B] = ~(~is_pad[:, :FIRST]).any(1)
@@ -940,7 +1022,8 @@ def run(args):
                         im[r_][g][q][b0:b0 + B] = v[q]
             if torch.cuda.is_available():
                 torch.cuda.synchronize()
-            t_batches.append(time.time() - tb)
+            t_batches.append(time.time() - tb)          # includes waiting for this batch's reads
+            tb = time.time()
             if (b0 // bs) % 10 == 0 or b0 + bs >= n:
                 log(f"{c}: batch {b0 // bs + 1}/{n // bs} in {t_batches[-1]:.1f}s")
         checks["arm_I_vs_infer_actions"][c] = {"checked": arm_chk,
@@ -951,6 +1034,8 @@ def run(args):
             raise CheckFailed(f"{c}: padding masks differ from {CONFIGS[0]}'s")
         metrics[c] = m
         imag[c] = {r_: {g: tuple(v) for g, v in d.items()} for r_, d in im.items()}
+        if not args.dry_run:      # kept on the volume as each checkpoint ends, so a late pod loss keeps the earlier ones
+            save_checkpoint_metrics(out_dir, c, clips, m, imag[c], pad10, padf, arm_chk)
         timing["configs"][c] = {"load_s": t_load, "batches": len(t_batches),
                                 "batch_s_median": float(np.median(t_batches)), "batch_s_total": float(np.sum(t_batches)),
                                 "total_s": time.time() - tc,
@@ -958,7 +1043,7 @@ def run(args):
                                                           if torch.cuda.is_available() else None)}
         log(f"{c}: done in {timing['configs'][c]['total_s']:.0f}s "
             f"(median batch {timing['configs'][c]['batch_s_median']:.1f}s)")
-        del model, data, cache, bt
+        del model, data, bt, hosts
         gc.collect()
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
@@ -1071,6 +1156,8 @@ def main(argv=None):
     r.add_argument("--out-dir", required=True, help="new folder (refused if it exists)")
     r.add_argument("--batch-size", type=int, default=8,
                    help="one fixed batch size for every arm and checkpoint; must divide 8 (default 8)")
+    r.add_argument("--read-threads", type=int, default=8,
+                   help="threads reading the next batch's episode files while the GPU runs (default 8)")
     r.add_argument("--dry-run", action="store_true", help="clips 0-7 only; done checks printed; no statistic written")
     r.add_argument("--device", default="cuda")
     c = sp.add_parser("correlate", help="Mac: Spearman of per-task Q(e) against the committed clean records")
