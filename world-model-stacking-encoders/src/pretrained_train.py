@@ -549,7 +549,9 @@ def _main(args, t0, log, wd):
     stop = min(total, args.max_steps) if args.max_steps else total
     args.horizon = math.ceil(args.buffer_episodes * np.mean(lengths) / args.global_batch) + 1
     mk = model_kw_of(args, keep)
-    cfg = {**{k: v for k, v in vars(args).items() if k != "horizon"}, "sources": [P.VAE] + data.sources,
+    # --action-mask is written only when it is not the default, so a default run's config is byte for byte as before
+    skip = {"horizon"} | ({"action_mask"} if getattr(args, "action_mask", "all") == "all" else set())
+    cfg = {**{k: v for k, v in vars(args).items() if k not in skip}, "sources": [P.VAE] + data.sources,
            "dims": data.dims, "in_dim": data.in_dim, "n_episodes": len(data.episodes), "n_frames": int(sum(lengths)),
            "steps": total, "steps_this_run": stop, "tasks": data.tasks, "model_kw": mk["model_kw"],
            "git_commit": git_commit(), "torch": torch.__version__, "fastwam_commit": S.FASTWAM_COMMIT,

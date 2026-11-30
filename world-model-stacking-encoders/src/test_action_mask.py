@@ -176,12 +176,16 @@ def check4():
         assert rc == 0, log[-3000:]
         rc0, log0 = run(argv(d, "D", "--max-steps", "2"))
         assert rc0 == 0, log0[-3000:]
-        losses = [json.loads(l)["loss"] for l in log.splitlines() if l.startswith("{") and '"loss"' in l]
+        losses = [json.loads(l[l.index("{"):])["loss"] for l in log.splitlines()
+                  if l.startswith("[train") and '{"step"' in l and '"loss"' in l]
         assert losses and all(np.isfinite(losses)), losses
         M, D = model_pt(d, "M"), model_pt(d, "D")
         cfg = M["config"]
         assert cfg["model_kw"].get("action_mask") == "first_frame", cfg["model_kw"]
         assert "action_mask" not in D["config"]["model_kw"], D["config"]["model_kw"]
+        assert "action_mask" not in D["config"] and cfg.get("action_mask") == "first_frame"
+        cj = (d / "M" / "config.json").read_text()
+        assert '"action_mask": "first_frame"' in cj and "action_mask" not in (d / "D" / "config.json").read_text()
         model = P.build_model(cfg["in_dim"], "cpu", **cfg["model_kw"])
         model.load_state_dict(M["model"], strict=True)
         assert model.action_mask == "first_frame"
