@@ -34,7 +34,7 @@ Attribution to give (credit string): "LibriSpeech ASR corpus (Panayotov, Chen, P
 
 - Pinned source: repository karolpiczak/ESC-50 at commit `33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6` (master on 2026-11-30; verified via the GitHub API). Download URL pattern: `https://raw.githubusercontent.com/karolpiczak/ESC-50/33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6/audio/<file>`.
 - Checksum published: only the git blob SHA-1 (from the commit's tree listing, verified) and the size; check with `git hash-object <file>`. sha256 has to be recorded on the machine.
-- Licence: the whole dataset is CC BY-NC 3.0; each clip carries its own tag in the repo's LICENSE file (the 2020-clip tags: CC0, CC-BY, CC-BY-NC, Sampling+). I use only clips tagged CC0 **and** whose Freesound page says CC0 today. For CC0 the sound's author asks for nothing; the whole-dataset NC licence is a reading question (does it bind CC0 clips taken from the set?). To stay clear of it the clips can be fetched from the ESC-50 file but treated under their own CC0 tag; the lead can ask to tighten this to Freesound downloads if wanted (a download I have not asked for).
+- Licence: the whole dataset is CC BY-NC 3.0; each clip carries its own tag in the repo's LICENSE file (the tags are CC0, CC-BY, CC-BY-NC and Sampling+; two of the 2000 clips have no matching entry in the file by my parse). I use only clips tagged CC0 **and** whose Freesound page says CC0 today. For CC0 the sound's author asks for nothing; the whole-dataset NC licence is a reading question (does it bind CC0 clips taken from the set?). I treat each clip under its own CC0 tag (the repo's per-clip tags exist for that reason), which is a reading, not a settled point. Downloading the same sounds from Freesound itself would avoid the question; that is a separate download I have not asked for.
 - Class names from `meta/esc50.csv`; the class has no relation to speech or music.
 - Quiet stretches: **unknown**. ESC-50 clips are manual 5 s excerpts of longer Freesound files (source durations read on the Freesound pages: see the table); whether the excerpt contains silence is not in the metadata. Expectation (**speculative**, from the sound type): a running vacuum cleaner is continuous; an alarm clock rings in bursts with gaps; a dog bark is a few short events with long gaps.
 
@@ -56,7 +56,7 @@ Attribution to give (credit string): "LibriSpeech ASR corpus (Panayotov, Chen, P
 
 All six: licence CC0 in the ESC-50 LICENSE file (verified) and CC0 on the Freesound page (verified 2026-11-30). Attribution required: none. Courtesy credit I suggest: "ESC-50 (Piczak, doi 10.7910/DVN/YDEPUT), Freesound user <author>, CC0". May be used in scored scenes: licence yes. May be shared outside the lab: licence yes (reading above).
 
-Rejected: `5-231551-A-36` (see the short answer). The classes with no clear-licence clip found: none among these; no telephone source exists (still true from the first survey), so nothing in this list stands in for the telephone.
+Rejected: `5-231551-A-36` (see the short answer). Every class listed has clear-licence clips. There is still no telephone source with a clear licence (from the first survey), and nothing here stands in for it.
 
 ## Paste-ready entries for clips.yaml
 
