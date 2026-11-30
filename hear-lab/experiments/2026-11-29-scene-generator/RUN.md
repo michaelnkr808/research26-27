@@ -22,6 +22,15 @@ Placeholders: `<REPO>` the research26-27 main checkout on the Mac (not a worktre
 
 New clips (from the literature session's list, chosen and downloaded by the lead) are added to `clips.yaml` by a commit, with class, sha256, licence, source and `use`; the generator refuses a clip whose file or hash does not match.
 
+The five clips of 2026-11-30 (PLAN amendment of that date), each into its own new download folder <DL>:
+
+    curl -fsSL -O https://www.openslr.org/resources/12/dev-clean.tar.gz && md5 -q dev-clean.tar.gz     # 42e2234ba48799c1f50f24a7926300a1
+    tar -xzf dev-clean.tar.gz LibriSpeech/SPEAKERS.TXT LibriSpeech/dev-clean/1272/135031/1272-135031-0024.flac \
+      LibriSpeech/dev-clean/2277/149896/2277-149896-0032.flac LibriSpeech/dev-clean/251/136532/251-136532-0017.flac
+    ffmpeg -nostdin -i <utt>.flac -map_metadata -1 -fflags +bitexact -flags:a +bitexact -c:a pcm_s16le $D/inputs/clips/ls_<speaker>_<chapter>_<n>.wav   # per file
+    for f in 4-181999-A-36.wav 4-169508-A-37.wav; do curl -fsSL -o $D/inputs/clips/$f https://raw.githubusercontent.com/karolpiczak/ESC-50/33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6/audio/$f; git hash-object $D/inputs/clips/$f; done   # blob SHA-1 in clips.yaml
+    shasum -a 256 $D/inputs/clips/*.wav     # each equals clips.yaml
+
 **0c. Unit tests and the scene order** (Mac interpreter with numpy and scipy):
 
     cd <REPO>/$X/src && /opt/homebrew/bin/python3.11 -m unittest -v test_scenelib test_generate_smoke 2>&1 | tail -3      # must end in OK

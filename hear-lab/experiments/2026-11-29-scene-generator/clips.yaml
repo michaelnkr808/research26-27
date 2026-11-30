@@ -12,3 +12,41 @@ clips:
     # The experiment lead, 2026-11-29 (relayed): no stated licence or origin, so internal checks and listening samples
     # only; scored scenes are not built on it.
     use: listening_only
+  # 2026-11-30: the literature session's core list (hear-lab/literature/survey/2026-11-30-listening-batch-clip-list.md,
+  # PR #110), on the lead's "yeah that sounds fine on the literature picking" (relayed by planning). Fetched on the Mac,
+  # hashes checked against what each source publishes. Spares not fetched; the 163459 dog clip is advised against.
+  - id: ls_1272_135031_0024
+    class: speech
+    path: ls_1272_135031_0024.wav                 # ffmpeg 8.0.1 FLAC -> 16-bit PCM WAV, 16 kHz mono, lossless (decoded-audio md5 equal)
+    sha256: cde8e39408c5ede394eb122cf95a2a5d0d24da1c5ca01336af5341c3526cde43
+    source: LibriSpeech dev-clean 1272-135031-0024, speaker 1272 (M, John Rose) per the archive's SPEAKERS.TXT; 14.47 s; flac sha256 f1359484fb8e3647248cc1f6fd978d331f83fbfe20e173e287110c087c45d967; archive dev-clean.tar.gz md5 42e2234ba48799c1f50f24a7926300a1 (published, matched 2026-11-30)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored        # licence allows it; which classes are scored waits for the PI (2026-12-03)
+  - id: ls_2277_149896_0032
+    class: speech
+    path: ls_2277_149896_0032.wav                 # ffmpeg 8.0.1 FLAC -> 16-bit PCM WAV, 16 kHz mono, lossless (decoded-audio md5 equal)
+    sha256: fd1ef8864b5fdf0f75cc7d33ec93266709843447183f5883e98dda8686110821
+    source: LibriSpeech dev-clean 2277-149896-0032, speaker 2277 (F, zinniz) per the archive's SPEAKERS.TXT; 10.77 s; flac sha256 56b640a079f27f9473478a20f068b8bd8af3afa7030d7a07cbbc7b3f19211689; archive dev-clean.tar.gz md5 42e2234ba48799c1f50f24a7926300a1 (published, matched 2026-11-30)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored        # licence allows it; which classes are scored waits for the PI (2026-12-03)
+  - id: ls_251_136532_0017
+    class: speech
+    path: ls_251_136532_0017.wav                 # ffmpeg 8.0.1 FLAC -> 16-bit PCM WAV, 16 kHz mono, lossless (decoded-audio md5 equal)
+    sha256: 4741eb0e8596243f3a3862e60e96f77208f36b36409dc775c65872014266ba9b
+    source: LibriSpeech dev-clean 251-136532-0017, speaker 251 (M, Mark Nelson) per the archive's SPEAKERS.TXT; 15.37 s; flac sha256 13f658f3efb3f95462abcf79a04fccd50dbbed743759d48c28c381cc957b9d72; archive dev-clean.tar.gz md5 42e2234ba48799c1f50f24a7926300a1 (published, matched 2026-11-30)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored        # licence allows it; which classes are scored waits for the PI (2026-12-03)
+  - id: esc_vacuum_181999
+    class: vacuum_cleaner
+    path: 4-181999-A-36.wav
+    sha256: 10fdd12ca0a1d4dde025138f18da53c290e853e652d54691254bbee3f2bd40a5   # git blob sha1 1102ab0255ddb5dc203eb1e89acd4c67a5725d18 and 441044 bytes matched 2026-11-30
+    source: ESC-50 commit 33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6 audio/4-181999-A-36.wav; Freesound 181999 by ohrpilot
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-11-30)
+    use: scored
+  - id: esc_alarm_169508
+    class: clock_alarm
+    path: 4-169508-A-37.wav
+    sha256: 1b78f0e61352c9d8d4c95987ba852cc3f9e84c3d6a4f3be7424e2704057570a2   # git blob sha1 6ad6ed87ff689ff72fb93e25faa15e8b009a469d and 441044 bytes matched 2026-11-30
+    source: ESC-50 commit 33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6 audio/4-169508-A-37.wav; Freesound 169508 by Olalr
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-11-30)
+    use: scored
