@@ -42,7 +42,7 @@
 #     Data.load_file (one episode file per source at a time).
 #   memory 16Gi / 19Gi (was 12Gi / 14Gi, the first-frame check's; dry run try 1 was OOMKilled at 14Gi, LOG 2026-11-30).
 #     Why: one checkpoint holds about 7 GB of host memory during its load (try 1, verified, public Prometheus: RSS 7.0 GB
-#     while none was loaded, with 6.7 GB on the GPU), and try 1 kept it after that checkpoint ended (7.7 GB, despite del and
+#     once none's model had loaded, with 6.7 GB on the GPU), and try 1 kept it after that checkpoint ended (7.7 GB, despite del and
 #     gc.collect), so the second load on top of it passed 14Gi. The script now runs each checkpoint in its own child
 #     process, one at a time, so that memory is returned when the child exits; 16Gi / 19Gi leaves a margin over one
 #     checkpoint's load plus the parent (torch imported), Data (the T5 contexts of 40 tasks, 84 MB, and the per-episode
@@ -219,7 +219,7 @@ spec:
           echo "[test] rc $rc, $(( SECONDS - T1 )) s wall"
           case $rc in
             0) ;;
-            2) echo "ABORT: imagined_future_test.py failed (traceback above; deterministic)"; fail 2 ;;
+            2) echo "ABORT: imagined_future_test.py failed (traceback above, or a checkpoint child that ended with exit code -9: killed, most likely host OOM; see the [ift] lines)"; fail 2 ;;
             3) echo "ABORT: a pipeline check failed (CHECK FAILED line above)"; fail 3 ;;
             124) echo "ABORT: the test hit its $CHECK_CAP_S s cap"; exit 16 ;;
             137) if [ $(( SECONDS - T1 )) -ge $CHECK_CAP_S ]; then echo "ABORT: the test hit its $CHECK_CAP_S s cap (killed after the grace)"; exit 16; fi; exit 137 ;;

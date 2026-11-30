@@ -81,7 +81,7 @@ Written 2026-11-30 by a worker on the Mac. Nothing here has been run on the clus
 |---|---|---|
 | 0 | done | steps 5 to 9 |
 | 3 | a pipeline check failed (`CHECK FAILED` line): a checkpoint config that is not the expected seed 0 run of its config, Data statistics that differ from the config, a clip list or padding mask that differs between checkpoints, not 40 tasks, a batch size that does not divide the clips, arm I differing from `infer_actions`, an input differing from its cache file by more than 1e-4, not an L4, an existing output folder | read the line; stop and ask the user; change nothing on the PVC |
-| 2 | the script failed (traceback, or bad arguments) | read the traceback, fix by PR, ask before resubmitting |
+| 2 | the script failed (traceback, or bad arguments), or a checkpoint's child process was killed (the log says "ended with exit code -9": most likely host OOM; no retry) | read the traceback, fix by PR, ask before resubmitting |
 | 10 | not rendered, or MODE wrong | re-render (step 4) |
 | 13 | a model.pt sha256 differs from the pin | stop and ask the user |
 | 15 | a model.pt is missing | stop and ask |
