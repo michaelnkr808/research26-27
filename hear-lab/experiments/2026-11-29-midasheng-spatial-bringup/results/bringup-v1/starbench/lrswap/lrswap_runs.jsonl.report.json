@@ -1,0 +1,44 @@
+{
+  "Total": {
+    "per_run": {
+      "run_0": {
+        "accuracy": 79.32,
+        "n": 266
+      },
+      "run_1": {
+        "accuracy": 80.08,
+        "n": 266
+      }
+    },
+    "AA": 79.7,
+    "ACR": 72.56,
+    "total_runs": 532,
+    "unique_samples": 266
+  },
+  "By Category": {
+    "Single-Source Static Localization": {
+      "per_run": {
+        "run_0": {
+          "accuracy": 79.32,
+          "n": 266
+        },
+        "run_1": {
+          "accuracy": 80.08,
+          "n": 266
+        }
+      },
+      "AA": 79.7,
+      "ACR": 72.56,
+      "total_runs": 532,
+      "unique_samples": 266
+    }
+  },
+  "config": {
+    "n_runs": 2,
+    "mode": "lr_channel_swap",
+    "subset": "sr",
+    "n_scoreable_items": 266,
+    "n_skipped": 0,
+    "scoring": "regex"
+  }
+}

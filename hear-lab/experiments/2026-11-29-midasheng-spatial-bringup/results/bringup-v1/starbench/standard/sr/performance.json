@@ -1,0 +1,28 @@
+{
+    "Total": {
+        "AA": "70.25%",
+        "ACR": "64.14%",
+        "total_runs": 1506,
+        "unique_samples": 502
+    },
+    "By Category": {
+        "Dynamic Trajectory Tracking": {
+            "AA": "70.75%",
+            "ACR": "64.15%",
+            "total_runs": 318,
+            "unique_samples": 106
+        },
+        "Multi-Source Spatial Relation": {
+            "AA": "56.34%",
+            "ACR": "46.90%",
+            "total_runs": 339,
+            "unique_samples": 113
+        },
+        "Single-Source Static Localization": {
+            "AA": "75.62%",
+            "ACR": "71.02%",
+            "total_runs": 849,
+            "unique_samples": 283
+        }
+    }
+}

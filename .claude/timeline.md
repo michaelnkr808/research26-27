@@ -475,3 +475,11 @@
 - Result written to the experiment LOG and README plus a direction LOG entry; reviewer checked every number (wording fixes only); merged as PR #86 with the user's OK. Result sent to the planning lead.
 - Open loops: rung 2 (render and check the audio on a small set) waits for the planning lead's hand-over; no instances or Jobs running.
 - See: hear-lab/experiments/2026-11-21-rung1-wnm3d-baseline/LOG.md (2026-11-23 entry), hear-lab/experiments/2026-11-21-rung1-wnm3d-baseline/results/main/runs/main/summary.json (gitignored; raw outputs moved off the Desktop into the experiment results/ folders on 2026-11-24)
+
+## 2026-11-29: hear-lab experiment session, Step 2 batch, model bring-up started, scene generator built
+
+- Step 2 audio check run on one RTX 3090 (about 0.29 USD): direction check PASS; PR #95 reviewed and merged on the user's OK.
+- Planning handed over items 2 and 3: MiDashengLM-Spatial bring-up (PR #105) and the scene generator (PR #106), both built by workers, reviewed, settings confirmed by the user ("yes to all").
+- Bring-up rental on one A100 (about 2.9 USD by credit): the model reproduced its own demo answers and its published STAR-Bench spatial scores; the left/right test on our renders stopped because 3 of 4 rooms could not give two clear listener spots. Instance destroyed.
+- Open loops: the user's yes to walking further down the frozen scene order for listener positions (PLAN amendment), then a new rental for Part 2 and Part 3; push the bring-up branch commit of this close; scene generator rental waits for licensed clips (PR #104); rentals ledger and the PR #88 storage follow-up still owed; tell the planning lead the bring-up results.
+- See: hear-lab/experiments/2026-11-29-midasheng-spatial-bringup/LOG.md, hear-lab/experiments/2026-11-26-step2-audio-check/LOG.md, hear-lab/experiments/2026-11-29-scene-generator/PLAN.md
