@@ -1198,3 +1198,5 @@ Local date; the experiment specialist's entry for the same run is dated 2026-11-
 **Next:** which clips to fetch for the scene generator's listening batch (the lead's decision); the listening batch; the lead's questions to the PI on 2026-12-03; then the scored run's `PLAN.md` (item 4) with the lead.
 
 **Open questions:** the evaluation plan's section 9; which clips; whether the direct `STANDARDS.md` edits of 2026-11-29 stay (the lead has not answered).
+
+**Addendum, 2026-11-30 (PR #105 merged):** the experiment specialist reports PR #105 merged (2026-11-30T08:13:25Z, checked with `gh pr view`) after a fresh read-only review, on the lead's "merge 105" in the experiment window (its report). The review's one must-fix was wording: the Part 3 timings are for a 4-token answer. `PLAN.md` and `README.md` status updated with this addendum. Still owed by the experiment specialist: the rentals ledger and the storage follow-up under PR #88. Open with the lead: which clips to fetch for the scene generator's listening batch; whether the direct `STANDARDS.md` edits stay.
