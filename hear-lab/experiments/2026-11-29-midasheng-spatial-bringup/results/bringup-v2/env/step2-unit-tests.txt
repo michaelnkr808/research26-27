@@ -1,0 +1,44 @@
+test_gate_allows_a_smoothed_corner (test_step2lib.CameraAndHeading.test_gate_allows_a_smoothed_corner) ... ok
+test_gate_last_frame_and_not_moving (test_step2lib.CameraAndHeading.test_gate_last_frame_and_not_moving) ... ok
+test_gate_passes_forward_along_the_path (test_step2lib.CameraAndHeading.test_gate_passes_forward_along_the_path) ... ok
+test_gate_skips_start_blend_and_fails_a_sideways_camera (test_step2lib.CameraAndHeading.test_gate_skips_start_blend_and_fails_a_sideways_camera) ... ok
+test_left_point_lands_on_the_left_half_of_the_image (test_step2lib.CameraAndHeading.test_left_point_lands_on_the_left_half_of_the_image) ... ok
+test_wrong_quaternion_order_is_caught (test_step2lib.CameraAndHeading.test_wrong_quaternion_order_is_caught) ... ok
+test_committed_order_is_balanced_and_matches_the_config (test_step2lib.EpisodePick.test_committed_order_is_balanced_and_matches_the_config) ... ok
+test_mirrored_rule (test_step2lib.EpisodePick.test_mirrored_rule) ... ok
+test_pick_script_end_to_end (test_step2lib.EpisodePick.test_pick_script_end_to_end) ... ok
+test_split_balance_and_exclusion (test_step2lib.EpisodePick.test_split_balance_and_exclusion) ... ok
+test_wrong_split_or_tolerance_refused (test_step2lib.EpisodePick.test_wrong_split_or_tolerance_refused) ... ok
+test_counting_rule (test_step2lib.Frames.test_counting_rule) ... ok
+test_facing_back_plus_y (test_step2lib.Frames.test_facing_back_plus_y) ... ok
+test_facing_minus_x_and_minus_y (test_step2lib.Frames.test_facing_minus_x_and_minus_y) ... ok
+test_facing_plus_x (test_step2lib.Frames.test_facing_plus_x) ... ok
+test_forward_vector_from_a_frame_map (test_step2lib.Frames.test_forward_vector_from_a_frame_map) ... ok
+test_lateral_and_elevation (test_step2lib.Frames.test_lateral_and_elevation) ... ok
+test_pose_export_records_under_a_gnbench_style_map (test_step2lib.Frames.test_pose_export_records_under_a_gnbench_style_map) ... ok
+test_rlr_listener_quaternion (test_step2lib.Frames.test_rlr_listener_quaternion) ... ok
+test_roundtrip (test_step2lib.Manifest.test_roundtrip) ... ok
+test_pending_values_block_the_run (test_step2lib.RunGate.test_pending_values_block_the_run) ... REFUSED: config values still pending: ['direction_check.proposals_confirmed_by_lead']
+ok
+test_equal_ears_give_no_side (test_step2lib.SideSign.test_equal_ears_give_no_side) ... ok
+test_known_answer_many_headings (test_step2lib.SideSign.test_known_answer_many_headings) ... ok
+test_lag_limit (test_step2lib.SideSign.test_lag_limit) ... ok
+test_late_opposite_reflection_outside_window_is_ignored (test_step2lib.SideSign.test_late_opposite_reflection_outside_window_is_ignored) ... ok
+test_left_ear_first_means_positive_itd (test_step2lib.SideSign.test_left_ear_first_means_positive_itd) ... ok
+test_crossfade (test_step2lib.Signals.test_crossfade) ... ok
+test_downmix_is_the_mean_and_has_no_interaural_difference (test_step2lib.Signals.test_downmix_is_the_mean_and_has_no_interaural_difference) ... ok
+test_looping (test_step2lib.Signals.test_looping) ... ok
+test_normalise_and_wav_conversion (test_step2lib.Signals.test_normalise_and_wav_conversion) ... ok
+test_pad_irs (test_step2lib.Signals.test_pad_irs) ... ok
+test_synthesis_delay_uses_the_sound_before_the_episode (test_step2lib.Signals.test_synthesis_delay_uses_the_sound_before_the_episode) ... ok
+test_synthesis_with_a_delta_is_the_looped_source (test_step2lib.Signals.test_synthesis_with_a_delta_is_the_looped_source) ... ok
+test_summary (test_step2lib.TallyAndBar.test_summary) ... ok
+test_tally_and_verdict (test_step2lib.TallyAndBar.test_tally_and_verdict) ... ok
+test_episode_summary_picture (test_render_smoke.RenderSmoke.test_episode_summary_picture) ... ok
+
+----------------------------------------------------------------------
+Ran 36 tests in 1.038s
+
+OK
+wrote /tmp/tmpab7slpva/manifest.sha256
+verdict TOO_FEW: 13 of 13 counted steps have the correct sign (bar 0.9); 0 occluded steps reported, no bar

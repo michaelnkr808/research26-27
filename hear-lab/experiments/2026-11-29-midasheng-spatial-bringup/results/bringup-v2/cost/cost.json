@@ -1,0 +1,98 @@
+{
+  "base_clip": "0168_840093_p0_az+30",
+  "dtypes": {
+    "float32": {
+      "gpu": "NVIDIA A100-SXM4-80GB",
+      "weights_allocated_bytes": 33744355840,
+      "lengths": {
+        "10": {
+          "audio_s": 10.0,
+          "n_audio_tokens": 50,
+          "tiled_from_10s_clip": false,
+          "seconds": {
+            "n": 5,
+            "mean_s": 0.2505181489512324,
+            "median_s": 0.25043219793587923,
+            "min_s": 0.2502890368923545,
+            "max_s": 0.25079863402061164,
+            "stdev_s": 0.00021021705198249696
+          },
+          "new_tokens_per_run": [
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "peak_allocated_bytes": 33839512064
+        },
+        "30": {
+          "audio_s": 30.0,
+          "n_audio_tokens": 150,
+          "tiled_from_10s_clip": true,
+          "seconds": {
+            "n": 5,
+            "mean_s": 0.4043986120261252,
+            "median_s": 0.404357009800151,
+            "min_s": 0.40409020613878965,
+            "max_s": 0.4047617681790143,
+            "stdev_s": 0.00026697847201027593
+          },
+          "new_tokens_per_run": [
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "peak_allocated_bytes": 33916568064
+        },
+        "60": {
+          "audio_s": 60.0,
+          "n_audio_tokens": 300,
+          "tiled_from_10s_clip": true,
+          "seconds": {
+            "n": 5,
+            "mean_s": 0.5865085965488106,
+            "median_s": 0.5863946189638227,
+            "min_s": 0.5863051970954984,
+            "max_s": 0.5870809198822826,
+            "stdev_s": 0.0003220842720375154
+          },
+          "new_tokens_per_run": [
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "peak_allocated_bytes": 34035591680
+        },
+        "120": {
+          "audio_s": 120.0,
+          "n_audio_tokens": 600,
+          "tiled_from_10s_clip": true,
+          "seconds": {
+            "n": 5,
+            "mean_s": 1.017871345207095,
+            "median_s": 1.0182276209816337,
+            "min_s": 1.0161678320728242,
+            "max_s": 1.0201178840361536,
+            "stdev_s": 0.0016068084875652114
+          },
+          "new_tokens_per_run": [
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "peak_allocated_bytes": 34286014976
+        }
+      }
+    },
+    "bfloat16": {
+      "error": "RuntimeError: expected mat1 and mat2 to have the same dtype, but got: float != c10::BFloat16"
+    }
+  }
+}

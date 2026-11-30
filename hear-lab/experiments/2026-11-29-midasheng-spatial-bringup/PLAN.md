@@ -94,7 +94,7 @@ The tokenizer files and `model.safetensors.index.json` are covered by the model 
 - Part 3: a guess, not a measurement: float32 weights are 33.5 GB, so peak memory is above that; one 10 s answer takes a few seconds or less on an 80 GB A100 or H100 (the weights are read once per generated token, and the answer is about 5 to 10 tokens). The run replaces the guess.
 
 ## Status
-planned. Not run. The model, the benchmark and the RLR library were not touched on any machine; the unit tests run on the Mac against stand-ins named in the test files.
+done 2026-11-30: bringup-v1 (Part 1A, 1B reproduced; Part 2 stopped at placement) and bringup-v2 (after the scene-walk amendment: Part 1A PASS, Part 2 PASS, Part 3 float32 timed, bfloat16 failed). Record in `LOG.md`.
 
 ## Amendments
 <!-- ### YYYY-MM-DD: what changed, why, and whether any results had been seen yet -->
