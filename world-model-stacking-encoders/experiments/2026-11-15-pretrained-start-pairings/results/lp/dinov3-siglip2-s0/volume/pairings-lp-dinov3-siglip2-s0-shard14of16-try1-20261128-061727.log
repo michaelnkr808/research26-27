@@ -1,0 +1,155 @@
+=== STAGE 2 LIBERO-PLUS EVALUATION (test-set use): config dinov3+siglip2 seed 0, shard 14/16 of the 30,090 rollouts (10,030 episodes x eval seeds 41, 42, 43), checkpoint /mnt/runs/runs/pairings-dinov3-siglip2-s0/model.pt -> /mnt/proxy/rollouts/pairings/dinov3-siglip2-s0/lp-shard14of16-try1.jsonl
+Sat Nov 28 06:17:27 UTC 2026
+SRC_GIT_COMMIT=2a9c058312efc14a3d65d9563007627c1243a82b SHARD=14 NSHARDS=16 EVAL_TRY=1 ENVS=4 CUDA_GRAPH=1 ROLLOUT_CAP_S=99600
+/src = ConfigMap stacking-encoders-pairings-eval-src; checking its 11 keys against the hashes rendered into this manifest (RUN-stage2-eval.md step 4):
+rollout.py: OK
+lp_eval.py: OK
+proxy_wam.py: OK
+t5_cache.py: OK
+diagnostics.py: OK
+extract_fastwam.py: OK
+extract_features.py: OK
+fastwam_data.py: OK
+setup_env.sh: OK
+setup_sim.sh: OK
+env_bundle.sh: OK
+env bundle key: 9182f8131559 (the prebuilt bundle is 9182f8131559)
+-rw-r--r-- 1 root root 6938551854 Nov 22 19:59 /mnt/runs/runs/pairings-dinov3-siglip2-s0/model.pt
+MODE: fresh
+Sat Nov 28 06:17:27 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 615.71.09              KMD Version: 615.71.09     CUDA UMD Version: 13.4     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA L4                      On  |   00000000:A9:00.0 Off |                    0 |
+| N/A   32C    P8             18W /   72W |       0MiB /  23034MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+39
+Filesystem                                                                                                                                                      Size  Used Avail Use% Mounted on
+csi-cephfs-node@90a5afad-c313-4e49-9b5f-317100c6930e.nautilusfs=/volumes/csi/csi-vol-9fc6b0fe-e947-4528-a5c5-c5e80fc7d70d/9f0765b7-9592-498f-ae6c-7f42cf4c5f62  1.0T  835G  190G  82% /mnt/proxy
+/dev/mapper/ubuntu--vg-k8s                                                                                                                                      4.3T  3.3T 1022G  77% /work
+=== PHASE model-sha 06:17:27
+=== MODEL 7b04361bddf6df816f4086fb95520708b6ec00f9d300b0a73d03af6960de3176  /mnt/runs/runs/pairings-dinov3-siglip2-s0/model.pt
+model.pt sha256 equals the pinned value
+/work/full-subset.json: OK
+=== PHASE restore 06:22:26
+[gpu] 2026/11/28 06:22:26.869, 0 %, 0 MiB
+[gpu] 2026/11/28 06:22:56.879, 0 %, 0 MiB
+[gpu] 2026/11/28 06:23:26.879, 0 %, 0 MiB
+[gpu] 2026/11/28 06:23:56.885, 0 %, 0 MiB
+[gpu] 2026/11/28 06:24:26.885, 0 %, 0 MiB
+debconf: delaying package configuration, since apt-utils is not installed
+[gpu] 2026/11/28 06:24:56.887, 0 %, 0 MiB
+[gpu] 2026/11/28 06:25:26.888, 0 %, 0 MiB
+[gpu] 2026/11/28 06:25:56.890, 0 %, 0 MiB
+[gpu] 2026/11/28 06:26:26.891, 0 %, 0 MiB
+[gpu] 2026/11/28 06:26:56.891, 0 %, 0 MiB
+[gpu] 2026/11/28 06:27:26.892, 0 %, 0 MiB
+[gpu] 2026/11/28 06:27:56.893, 0 %, 0 MiB
+[gpu] 2026/11/28 06:28:26.894, 0 %, 0 MiB
+[gpu] 2026/11/28 06:28:56.895, 0 %, 0 MiB
+[gpu] 2026/11/28 06:29:26.897, 0 %, 0 MiB
+[gpu] 2026/11/28 06:29:56.898, 0 %, 0 MiB
+[gpu] 2026/11/28 06:30:26.900, 0 %, 0 MiB
+articulated_objects
+new_objects
+scenes
+serving_region.xml
+stable_hope_objects
+stable_scanned_objects
+textures
+turbosquid_objects
+wall.xml
+wall_frames.stl
+[robosuite WARNING] No private macro file found! (__init__.py:7)
+[robosuite WARNING] It is recommended to use a private macro file (__init__.py:8)
+[robosuite WARNING] To setup, run: python /work/venv/lib/python3.11/site-packages/robosuite/scripts/setup_macros.py (__init__.py:9)
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+sim ok: numpy 1.26.4 mujoco 3.3.2 robosuite 1.4.0
+TIMING restore: untar 120 s, debs + assets unzip + checks 383 s (/mnt/proxy/env/env-9182f8131559.tar)
+fastwam ok, torch 2.7.1+cu128 cuda True
+=== PHASE rollout-envs4 06:30:51
+FLAGS: python /src/rollout.py run --run-dir /mnt/runs/runs/pairings-dinov3-siglip2-s0 --t5 /mnt/proxy/feats/t5 --vae-path /mnt/proxy/models/Wan2.2_VAE.safetensors --tasks /mnt/proxy/lp_tasks.json --subset /work/full-subset.json --eval-seeds 41,42,43 --clean 0 --order-seed 0 --cuda-graph --monitor-s 600 --shard 14/16 --envs 4 --out /mnt/proxy/rollouts/pairings/dinov3-siglip2-s0/lp-shard14of16-try1.jsonl
+[gpu] 2026/11/28 06:30:56.900, 0 %, 3 MiB
+[gpu] 2026/11/28 06:31:26.901, 0 %, 9342 MiB
+Using a slow image processor as `use_fast` is unset and a slow processor was saved with this model. `use_fast=True` will be the default behavior in v4.52, even if the model was saved with a slow processor. This will result in minor differences in outputs. You'll still be able to use a slow processor with `use_fast=False`.
+[rollout      39s] checkpoint /mnt/runs/runs/pairings-dinov3-siglip2-s0: config dinov3+siglip2 seed 0 commit c2a2e1644573b126b0a083bbdccaabd02474525a; 1880 jobs in shard 14/16, order seed 0; torch threads 4, cuda graph True, timing only False
+[rollout      39s] 1880 jobs, 0 already in /mnt/proxy/rollouts/pairings/dinov3-siglip2-s0/lp-shard14of16-try1.jsonl, 1880 to run on 4 envs
+[robosuite WARNING] No private macro file found! (__init__.py:7)
+[robosuite WARNING] It is recommended to use a private macro file (__init__.py:8)
+[robosuite WARNING] To setup, run: python /work/venv/lib/python3.11/site-packages/robosuite/scripts/setup_macros.py (__init__.py:9)
+[robosuite WARNING] No private macro file found! (__init__.py:7)
+[robosuite WARNING] It is recommended to use a private macro file (__init__.py:8)
+[robosuite WARNING] To setup, run: python /work/venv/lib/python3.11/site-packages/robosuite/scripts/setup_macros.py (__init__.py:9)
+[robosuite WARNING] No private macro file found! (__init__.py:7)
+[robosuite WARNING] It is recommended to use a private macro file (__init__.py:8)
+[robosuite WARNING] To setup, run: python /work/venv/lib/python3.11/site-packages/robosuite/scripts/setup_macros.py (__init__.py:9)
+[robosuite WARNING] No private macro file found! (__init__.py:7)
+[robosuite WARNING] It is recommended to use a private macro file (__init__.py:8)
+[robosuite WARNING] To setup, run: python /work/venv/lib/python3.11/site-packages/robosuite/scripts/setup_macros.py (__init__.py:9)
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+/work/sim/LIBERO-plus/libero/libero/benchmark/__init__.py:242: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  init_states = torch.load(init_states_path)
+/work/sim/LIBERO-plus/libero/libero/benchmark/__init__.py:242: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  init_states = torch.load(init_states_path)
+/work/sim/LIBERO-plus/libero/libero/benchmark/__init__.py:242: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+[gpu] 2026/11/28 06:31:56.964, 100 %, 17210 MiB
+[gpu] 2026/11/28 06:32:26.965, 100 %, 17082 MiB
+[gpu] 2026/11/28 06:32:56.966, 92 %, 17224 MiB
+[gpu] 2026/11/28 06:33:26.967, 100 %, 17220 MiB
+[gpu] 2026/11/28 06:33:56.972, 100 %, 17262 MiB
+[gpu] 2026/11/28 06:34:26.972, 100 %, 17149 MiB
+[gpu] 2026/11/28 06:34:56.973, 61 %, 17296 MiB
+[gpu-summary] restore: 17 samples, mean 0.0%
+[gpu-summary] rollout-envs4: 9 samples, mean 72.6%
+[gpu-summary] all: 26 samples, mean 25.1%
+[cgroup] memory.peak 35436818432 bytes, memory.current 35041705984 bytes
+[cgroup] anon 12460752896 (bytes, at exit); file 21311754240 (page cache)
+=== FILE lp-shard14of16-try1.jsonl sha256 41d6e8948186b8876bc4a6ec6afdef382650d325685765cbf12a6417ac12f46d bytes 9125 lines 18
+{"benchmark": "libero_plus", "suite": "libero_spatial", "episode_id": 283, "category": "Robot Initial States", "config": "dinov3+siglip2", "train_seed": 0, "eval_seed": 42, "checkpoint": "/mnt/runs/runs/pairings-dinov3-siglip2-s0", "subset_id": "91072e5da8499c99", "success": 1, "steps": 114, "instruction": "pick up the black bowl between the plate and the ramekin and place it on the plate", "wall_s": 32.53, "final_state": [0.015391, 0.212305, 0.939733, 2.919539, -1.807394, 0.212182, 0.002446, -0.001873], "worker_peak_rss_mb": 2421}
+{"benchmark": "libero_plus", "suite": "libero_goal", "episode_id": 81, "category": "Background Textures", "config": "dinov3+siglip2", "train_seed": 0, "eval_seed": 41, "checkpoint": "/mnt/runs/runs/pairings-dinov3-siglip2-s0", "subset_id": "91072e5da8499c99", "success": 1, "steps": 141, "instruction": "push the plate to the front of the stove", "wall_s": 38.08, "final_state": [-0.026122, 0.280157, 0.912882, 3.070252, 0.052714, -0.297311, 0.040139, -0.03863], "worker_peak_rss_mb": 2200}
+{"benchmark": "libero_plus", "suite": "libero_spatial", "episode_id": 1631, "category": "Sensor Noise", "config": "dinov3+siglip2", "train_seed": 0, "eval_seed": 42, "checkpoint": "/mnt/runs/runs/pairings-dinov3-siglip2-s0", "subset_id": "91072e5da8499c99", "success": 1, "steps": 177, "instruction": "pick up the black bowl on the stove and place it on the plate", "wall_s": 43.07, "final_state": [0.068633, 0.22014, 0.9595, 3.224453, -0.954597, 0.231985, 0.002357, -0.002116], "worker_peak_rss_mb": 2440}
+{"benchmark": "libero_plus", "suite": "libero_object", "episode_id": 2066, "category": "Objects Layout", "config": "dinov3+siglip2", "train_seed": 0, "eval_seed": 42, "checkpoint": "/mnt/runs/runs/pairings-dinov3-siglip2-s0", "subset_id": "91072e5da8499c99", "success": 1, "steps": 166, "instruction": "pick up the milk and place it in the basket", "wall_s": 25.11, "final_state": [-0.004428, 0.301549, 0.181936, 3.206199, -0.435002, 0.302071, 0.030002, -0.027167], "worker_peak_rss_mb": 2895}
+{"benchmark": "libero_plus", "suite": "libero_goal", "episode_id": 1605, "category": "Sensor Noise", "config": "dinov3+siglip2", "train_seed": 0, "eval_seed": 42, "checkpoint": "/mnt/runs/runs/pairings-dinov3-siglip2-s0", "subset_id": "91072e5da8499c99", "success": 1, "steps": 119, "instruction": "put the wine bottle on top of the cabinet", "wall_s": 18.52, "final_state": [-0.045778, -0.19764, 1.206828, 2.982217, -0.307605, -0.951167, 0.015642, -0.014659], "worker_peak_rss_mb": 2440}
+{"benchmark": "libero_plus", "suite": "libero_object", "episode_id": 385, "category": "Robot Initial States", "config": "dinov3+siglip2", "train_seed": 0, "eval_seed": 43, "checkpoint": "/mnt/runs/runs/pairings-dinov3-siglip2-s0", "subset_id": "91072e5da8499c99", "success": 0, "steps": 430, "instruction": "pick up the bbq sauce and place it in the basket", "wall_s": 78.64, "final_state": [-0.091534, 0.206334, 0.154396, 2.672818, -1.160388, -0.330027, 0.039715, -0.040023], "worker_peak_rss_mb": 2530}
+{"benchmark": "libero_plus", "suite": "libero_10", "episode_id": 1139, "category": "Language Instructions", "config": "dinov3+siglip2", "train_seed": 0, "eval_seed": 42, "checkpoint": "/mnt/runs/runs/pairings-dinov3-siglip2-s0", "subset_id": "91072e5da8499c99", "success": 1, "steps": 324, "instruction": "for proper organization we should put both the alphabet soup and the tomato sauce in the basket", "wall_s": 47.39, "final_state": [0.006626, 0.243111, 0.615136, 3.140923, -0.62406, 0.226907, 0.032424, -0.032108], "worker_peak_rss_mb": 3007}
+{"benchmark": "libero_plus", "suite": "libero_object", "episode_id": 1525, "category": "Sensor Noise", "config": "dinov3+siglip2", "train_seed": 0, "eval_seed": 41, "checkpoint": "/mnt/runs/runs/pairings-dinov3-siglip2-s0", "subset_id": "91072e5da8499c99", "success": 1, "steps": 142, "instruction": "pick up the bbq sauce and place it in the basket", "wall_s": 32.81, "final_state": [0.024186, 0.267323, 0.160416, 3.126642, -0.031829, 0.05845, 0.0191, -0.020074], "worker_peak_rss_mb": 2943}
+{"benchmark": "libero_plus", "suite": "libero_spatial", "episode_id": 2312, "category": "Light Conditions", "config": "dinov3+siglip2", "train_seed": 0, "eval_seed": 42, "checkpoint": "/mnt/runs/runs/pairings-dinov3-siglip2-s0", "subset_id": "91072e5da8499c99", "success": 1, "steps": 117, "instruction": "pick up the black bowl on the cookie box and place it on the plate", "wall_s": 18.3, "final_state": [0.063697, 0.245746, 0.934193, 2.893403, 0.056602, 0.514989, 0.002133, -0.003279], "worker_peak_rss_mb": 3165}
+{"benchmark": "libero_plus", "suite": "libero_goal", "episode_id": 716, "category": "Camera Viewpoints", "config": "dinov3+siglip2", "train_seed": 0, "eval_seed": 41, "checkpoint": "/mnt/runs/runs/pairings-dinov3-siglip2-s0", "subset_id": "91072e5da8499c99", "success": 0, "steps": 430, "instruction": "put the bowl on the stove", "wall_s": 62.55, "final_state": [-0.170328, 0.214336, 0.935643, 1.909675, -2.32784, -0.573884, 0.039655, -0.040014], "worker_peak_rss_mb": 2440}
+{"benchmark": "libero_plus", "suite": "libero_goal", "episode_id": 1695, "category": "Sensor Noise", "config": "dinov3+siglip2", "train_seed": 0, "eval_seed": 42, "checkpoint": "/mnt/runs/runs/pairings-dinov3-siglip2-s0", "subset_id": "91072e5da8499c99", "success": 0, "steps": 430, "instruction": "put the bowl on top of the cabinet", "wall_s": 64.74, "final_state": [-0.113756, 0.033593, 0.970911, 2.59277, -1.38605, -0.396771, 0.039726, -0.039753], "worker_peak_rss_mb": 2690}
+{"benchmark": "libero_plus", "suite": "libero_goal", "episode_id": 2198, "category": "Objects Layout", "config": "dinov3+siglip2", "train_seed": 0, "eval_seed": 43, "checkpoint": "/mnt/runs/runs/pairings-dinov3-siglip2-s0", "subset_id": "91072e5da8499c99", "success": 1, "steps": 163, "instruction": "put the wine bottle on the rack", "wall_s": 25.17, "final_state": [-0.221545, -0.257346, 1.213696, 2.015219, 1.9262, -0.265173, 0.012228, -0.012094], "worker_peak_rss_mb": 2440}
+{"benchmark": "libero_plus", "suite": "libero_object", "episode_id": 1902, "category": "Objects Layout", "config": "dinov3+siglip2", "train_seed": 0, "eval_seed": 43, "checkpoint": "/mnt/runs/runs/pairings-dinov3-siglip2-s0", "subset_id": "91072e5da8499c99", "success": 0, "steps": 430, "instruction": "pick up the bbq sauce and place it in the basket", "wall_s": 65.38, "final_state": [0.092455, 0.142483, 0.158165, 2.885774, -0.827123, 0.622009, 0.039327, -0.039844], "worker_peak_rss_mb": 3008}
+{"benchmark": "libero_plus", "suite": "libero_spatial", "episode_id": 830, "category": "Camera Viewpoints", "config": "dinov3+siglip2", "train_seed": 0, "eval_seed": 43, "checkpoint": "/mnt/runs/runs/pairings-dinov3-siglip2-s0", "subset_id": "91072e5da8499c99", "success": 0, "steps": 430, "instruction": "pick up the black bowl next to the cookie box and place it on the plate", "wall_s": 65.91, "final_state": [0.107923, 0.270004, 0.92728, 2.261272, -1.34597, 1.041523, 0.040067, -0.039938], "worker_peak_rss_mb": 3171}
+{"benchmark": "libero_plus", "suite": "libero_spatial", "episode_id": 1695, "category": "Sensor Noise", "config": "dinov3+siglip2", "train_seed": 0, "eval_seed": 41, "checkpoint": "/mnt/runs/runs/pairings-dinov3-siglip2-s0", "subset_id": "91072e5da8499c99", "success": 1, "steps": 159, "instruction": "pick up the black bowl on the wooden cabinet and place it on the plate", "wall_s": 24.65, "final_state": [0.031334, 0.267856, 0.92527, 2.746536, 0.053315, 0.232156, 0.002469, -0.002922], "worker_peak_rss_mb": 3111}
+{"benchmark": "libero_plus", "suite": "libero_10", "episode_id": 1169, "category": "Language Instructions", "config": "dinov3+siglip2", "train_seed": 0, "eval_seed": 41, "checkpoint": "/mnt/runs/runs/pairings-dinov3-siglip2-s0", "subset_id": "91072e5da8499c99", "success": 1, "steps": 265, "instruction": "switch on the burner and place the espresso maker atop it", "wall_s": 39.06, "final_state": [-0.012084, 0.149834, 1.041494, 2.510493, 2.395322, 0.234862, 0.006857, -0.007397], "worker_peak_rss_mb": 2479}
+{"benchmark": "libero_plus", "suite": "libero_spatial", "episode_id": 712, "category": "Camera Viewpoints", "config": "dinov3+siglip2", "train_seed": 0, "eval_seed": 42, "checkpoint": "/mnt/runs/runs/pairings-dinov3-siglip2-s0", "subset_id": "91072e5da8499c99", "success": 1, "steps": 186, "instruction": "pick up the black bowl on the cookie box and place it on the plate", "wall_s": 28.19, "final_state": [0.059339, 0.193112, 0.999598, 3.024058, -0.075273, 0.696859, 0.010642, -0.0108], "worker_peak_rss_mb": 3171}
+{"benchmark": "libero_plus", "suite": "libero_spatial", "episode_id": 1251, "category": "Language Instructions", "config": "dinov3+siglip2", "train_seed": 0, "eval_seed": 42, "checkpoint": "/mnt/runs/runs/pairings-dinov3-siglip2-s0", "subset_id": "91072e5da8499c99", "success": 0, "steps": 430, "instruction": "lift the darkcolored container located on the cooking appliance and set it on the dish", "wall_s": 65.56, "final_state": [-0.085812, 0.33025, 0.918259, 2.832418, -1.825573, -0.316008, 0.033985, -0.033875], "worker_peak_rss_mb": 2875}
+=== END lp-shard14of16-try1.jsonl
+[errors] no .errors.jsonl for this shard
+Sat Nov 28 06:35:08 UTC 2026
+=== exit 0

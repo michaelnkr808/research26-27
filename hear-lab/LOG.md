@@ -933,3 +933,268 @@ The lead then: "1. go tell the experiment window that 2. tell literature window 
 **Next:** the experiment session's implementation plan to the lead, a worker, then a rental only on the lead's OK in its window. The lead's notes from the PI meeting of 2026-11-26 (the PI's answers on the research question, the sound engine condition, LoRA, "long-form").
 
 **Open questions:** the PI's answers; how Step 4 counts success given the source position.
+
+## 2026-11-26 [agent, lead, planning] (the PI's written direction after the 2026-11-26 meeting; the plan is under review)
+**Goal:** record the PI's direction and start what its first milestone needs.
+
+**Did:**
+- The lead gave the planning lead the PI's written message after the 2026-11-26 meeting, with one figure. The paste ends mid-sentence. The full text and the figure are kept outside this public repo (the Arbor project folder for hear-lab, `pi-direction-2026-11-26.md` and `pi-direction-2026-11-26-figure.png`) until the lead says whether they go in: the message sketches a method idea that is the PI's and unpublished.
+- Asked the literature session for one survey file for the first milestone: released models that answer questions about spatial audio and the input each expects; benchmarks for spatial audio question answering, long recordings and moving sources; where identity and localization metrics for sound sources are defined; whether "world audio model" is an established term; how prior datasets simulate moving and intermittent sources.
+- Told the experiment session, as planning's recommendation and not the lead's decision: do not start the Step 2 worker or a rental until the lead says what happens to Steps 2 to 4.
+
+**Found** (from the PI's message, the planning lead's summary; the method sketch is left out here):
+- The goal, quoted: "Our main goal is to improve long-form spatial audio reasoning using world audio model, particularly when understanding a scene requires tracking individual sound sources over time."
+- Three stages: measure where existing models fail, in "our simulation environment", on scenarios where source identity over time matters (a source stops and is heard again later; two sources cross; several sources of one class), against simpler controls and with growing audio length; then a method for the failures actually seen; then controlled experiments with question-answering accuracy plus identity switches, re-identification accuracy and localization error, with ablations.
+- First milestone, quoted: "please prepare a baseline evaluation plan covering the models, test scenarios, question types, and metrics."
+- The figure is question answering over a 60 second scene by a language model. It has no navigation, no video and no world action model in it.
+
+**The planning lead's reading** (`speculative`): this is a different project from decision `001` (three audio versions of a navigation world action model), which the PI never confirmed. The PI's earlier steps point the same way: RMS-AQA as the first task, the two linked question-answering papers, and "long-form processing" (`LOG.md` 2026-11-19, PI feedback), which decision `001` deferred. What probably carries over is the audio rendering side of route A (the sound engine in 3D scenes with a measured HRTF) and the survey of spatial audio language models; the Step 1 baseline and Steps 3 and 4 are not on the PI's path as written. Not known: whether the PI wants the navigation work dropped or kept beside this; what "world audio model" means; whether the task is audio only.
+
+**Decided by the lead:** nothing yet.
+
+**PR:** direct.
+
+**Not approved:** any rental; any Step 2 build; training.
+
+**Next:** the lead's answer on holding Step 2 and on where the PI's text goes; the lead's questions back to the PI; the literature survey; then the baseline evaluation plan (the planning lead writes it, by pull request).
+
+**Open questions:** as under "Not known"; whether Interspeech 2027 stays the target; what happens to decisions `001` to `003`.
+
+## 2026-11-26 [agent, lead, planning] (the experiment session's answer on the engine; Step 2 is built, not rented)
+**Did:** took in the experiment session's answer to the question in the entry above (its report; nothing was run for these cases, and the planning lead did not read the code). GitHub shows PR #95: 95 | OPEN | hear-lab: Step 2 audio check, built and ready for a rental (PLAN, render, direction check, shared code to src/) | hear-lab-step2-audio-check | 2026-11-26T21:59:32Z.
+
+**Found** (its report, with its own labels):
+- Several sources at once: yes. The binding (`src/rlr_binding.py` on the PR #95 branch) adds any number of sources to a scene and returns one two-ear impulse response per source; a mixture is each source's sound convolved with its response and summed (`verified` in code by the experiment session; summing as standard practice is `recalled`).
+- Moving sources: yes in the way Step 2 handles a moving listener: a source position per time step, one response per step, crossfade between steps as SoundSpaces 2.0 does. No Doppler shift (`speculative`, not checked in the engine).
+- A source that stops and restarts: silence in that source's signal, no engine change.
+- Minute-long recordings: cost grows with the number of positions per source (about 10 per second at Step 2's 0.1 s steps). The per-step render time is what Step 2's first batch would measure, so there is no cost figure yet.
+- Speech or animal sounds need clips with clear licences (the telephone ring is SoundSpaces').
+- Step 2 is built (PR #95, reviewed, fixes in) and not rented. The experiment session holds it until the lead decides in its window.
+
+**The planning lead's reading** (`speculative`): the first small Step 2 batch now serves the PI's stage 1 too: it shows whether the simulator's direction cue is right, and it gives the render time per step that sizes minute-long scenes. The entry above recommended holding the Step 2 build on the belief that it was not built; with it built, the open choice is only the small rental, which is the lead's in the experiment window.
+
+**PR:** direct.
+
+**Not approved:** any rental.
+
+**Next:** the lead's decision on the small Step 2 batch (experiment window); the literature survey; the baseline evaluation plan.
+
+**Open questions:** render cost per step; licensed sound clips for speech and other classes; the PI's answers (navigation kept or dropped, "world audio model", audio only or with video).
+
+## 2026-11-26 [agent, lead, planning] (the PI's text stays out of the repo; literature survey PR #98 taken in)
+**Did:**
+- The lead on the PI's message and figure: "yeah have it stay out of th epublic repo for now". They stay in the Arbor project folder; the repo carries short summaries only. The lead also asked how the direction changes; the planning lead answered in chat and asked whether to park Steps 3 and 4 (no answer yet).
+- Took in the literature session's report and read the survey file on the PR #98 branch (`literature/survey/2026-11-26-long-form-spatial-audio-qa-baselines.md`; not merged, the lead's OK in the literature window is pending; no fact-check reviewer has run, per the file). Asked the literature session for a fact-check of section A's model rows, ST-AudioLM's question families and the two "nothing found" sentences before the merge. Asked the experiment session whether the engine can return first-order ambisonics.
+
+**Found** (the survey's findings, read depth as stated in the file; none re-read by the planning lead against sources):
+- Released models that answer questions about spatial audio, weights and code available: MiDashengLM-Spatial (two-ear, up to 60 s), BAT (two-ear, 10 s), ST-AudioLM (first-order ambisonics, 10 s, gated weights), Spatial-Omni (first-order ambisonics, 20 s). Audio Flamingo 3 takes up to 10 min but one channel only. Hear You Are and HLR-LLM (the two papers the PI linked on 2026-11-19): no released model found.
+- No benchmark read tests the PI's three scenarios as spatial audio questions with identity ground truth; every spatial question answering benchmark read uses clips of at most 10 s (RMS-AQA cuts 60 s scenes into 10 s clips). RMS-AQA's trajectory question templates were not seen (gated card).
+- No spatial question answering paper read reports identity switches or re-identification. The metrics are defined in tracking papers (IDF1, HOTA, LOCATA swap and fragmentation rates); arXiv 2506.11145 adapts HOTA to intermittent, moving speakers.
+- Prior datasets make moving sources by time-variant convolution over per-position impulse responses (DCASE 2020, SpatialScaper); the same approach the experiment session described for our engine.
+- "World audio model" is not an established term.
+
+**The planning lead's reading for the evaluation plan** (`speculative`): models = the four released ones plus Audio Flamingo 3 as a one-channel control; a recording longer than a model's limit has to be fed in pieces, which is itself a choice to state; question types can follow RMS-AQA's six dimensions, with identity questions added by us; identity metrics have to be adapted by us from the tracking papers, since no question answering paper has done it. Two of the four models need first-order ambisonics, so the simulator has to produce both formats or the list shrinks.
+
+**Decided by the lead:** the PI's full text and figure stay out of the public repo for now.
+
+**PR:** #98 open (the literature session's). This entry: direct.
+
+**Next:** the fact-check on PR #98 and the lead's merge OK in the literature window; the experiment session's answer on ambisonics; the lead's answers (park Steps 3 and 4; the small Step 2 batch, in the experiment window); then the baseline evaluation plan by pull request.
+
+**Open questions:** for the PI: is feeding a long recording in pieces an acceptable baseline; navigation kept or dropped; "world audio model"; audio only or with video. Licensed sound clips for speech and other classes.
+
+## 2026-11-26 [agent, lead, planning] (the experiment session's answer on first-order ambisonics)
+**Did:** took in the experiment session's answer (its report from the engine's header and our binding; nothing run; not re-read by the planning lead).
+
+**Found** (its report, its labels):
+- The pinned RLR header (rlr-audio-propagation 4fd446b, `RLRAudioPropagation.h` lines 61 to 90) has an ambisonics channel layout; the order follows the channel count, so 4 channels is first order; N3D normalization, "the same coordinate convention as world space" (`verified`, header text).
+- One simulation can hold several listeners, so a two-ear (KEMAR) listener and a 4-channel ambisonic listener at the same pose could give both renders from the same ray tracing (several listeners `verified` in the binding; both in one call `speculative` until run).
+- Caveats: our binding (`src/rlr_binding.py`) wraps only one-channel and two-ear layouts, so the ambisonic layout is a small, untested code change; released first-order ambisonics models usually expect AmbiX (ACN order, SN3D), so the output needs a rescale and a channel and axis mapping per model (`recalled`), with its own known-answer test like Step 2's left/right test; whether the ambisonic output turns with the listener's heading or is fixed to the world is unchecked (`speculative`: world-fixed).
+
+**The planning lead's reading** (`speculative`): all four released models can stay on the evaluation plan's list, with the two ambisonic ones marked as needing a format check before any of their scores count.
+
+**PR:** direct.
+
+**Not approved:** any build or rental.
+
+**Next:** the fact-check on PR #98; the lead's answers (park Steps 3 and 4; the small Step 2 batch); then the baseline evaluation plan by pull request.
+
+**Open questions:** as in the entry above.
+
+## 2026-11-26 [agent, lead, planning] (PR #98 fact-check taken in; baseline evaluation plan drafted, PR #99)
+**Did:**
+- Took in the literature session's fact-check report on PR #98 and read the changed file on its branch (commit f6801ce). Changes that matter for the plan: BAT's encoder licence is non-commercial and LLaMA-2-7B has a manual-approval gate; ST-AudioLM's weights are an adapter on a separately fetched base, tested by its authors on one H100; Spatial-Omni's code is Apache-2.0, weights non-commercial; MiDashengLM-Spatial's 60 s is its training length, with no enforced cap. ST-AudioLM read in full covers none of the PI's three scenarios (they are its listed future work). Two corrections: SoundSpaces 2.0 is used with moving sources in ST-AudioQA, ST-OmniQA and Sonic-Bench; SonicWorld reports an "ID retention" number on two example clips, so "no identity metric" is a search result with that exception.
+- Wrote draft 1 of the baseline evaluation plan, `writing/2026-11-26-baseline-evaluation-plan.md`, and opened PR #99 for it. A fresh read-only reviewer is checking it against the survey file and the LOG entries. The lead has not read the draft yet; the planning lead gave its four main choices in chat beforehand.
+
+**Found:** nothing measured.
+
+**PR:** #99 open (the plan); #98 open (the survey, the literature session's; the lead's merge OK in its window). This entry: direct.
+
+**Not approved:** any build, rental or access request.
+
+**Next:** the reviewer's findings on PR #99 and the fixes; the lead reads the draft; the lead's answers (park Steps 3 and 4; the small Step 2 batch; merge OKs for #98 and #99). Then the questions in the draft's section 9 go to the PI.
+
+**Open questions:** the draft's section 9.
+
+## 2026-11-26 [agent, literature] (long-form spatial audio question answering: baselines, benchmarks, metrics; PR opened)
+**Goal:** answer the planning lead's (hear-lab-15) questions A to E for the baseline evaluation plan (the PI's 2026-11-26 direction, kept outside the repo).
+**Did:** three workers (one per question group) read papers, model cards, APIs and some code; the literature lead checked that all 15 core arXiv ids exist and match title and first author on the arXiv API, and did not re-read the papers. Wrote `literature/survey/2026-11-26-long-form-spatial-audio-qa-baselines.md`.
+**Found** (`verified` by the workers, see the file for read depth): four models with weights and code are usable as short-clip baselines (MiDashengLM-Spatial up to 60 s, BAT, ST-AudioLM, Spatial-Omni); Audio Flamingo 3 is mono only; Hear You Are and HLR-LLM are paper only as far as found. No benchmark tests the three scenarios; all spatial question answering clips are at most 10 s. No spatial question answering paper reports identity switches or re-identification; Iatariene et al. (arXiv 2506.11145) adapt HOTA to intermittent speakers. Moving sources in prior datasets are made by time-variant convolution over per-position impulse responses (DCASE 2020, SpatialScaper). "World audio model" is not an established term.
+**Fact-check (2026-11-27, two fresh reviewers, on the planning lead's request):** corrected in the file: Spatial-Omni code is Apache-2.0; Spatial-AST LICENSE file is CC BY-NC; LLaMA-2 is manually gated; ST-AudioLM adapter-only weights and H100 inference note; ST-AudioLM was read in full and covers none of the three scenarios (no crossing, no stop-and-return, no same-class); the claim that SoundSpaces sources are never moving was wrong (ST-AudioQA, ST-OmniQA, Sonic-Bench render moving sources with it); SonicWorld (arXiv 2610.17131) reports an "ID retention" number, so the "no identity metric" sentence was reworded; SAVVY-Bench has 30 to 300 s videos. Still not re-checked: sections B to E outside those claims; RMS-AQA question templates (gated).
+**PR:** opened, not merged.
+**Next:** the planning lead's baseline evaluation plan; the lead's OK to merge in this window.
+
+## 2026-11-26 [agent, lead, planning] (the lead's decisions: Steps 3 and 4 parked, Step 2 goes ahead; PRs #98 and #99 merged)
+**Did:**
+- The lead answered the four open items: "1. yes but we should still move forward with step 2 2. ill check there 3. ill tell it to merge 4. good to merge. So what changed in our plan?". That is: park the navigation plan's Steps 3 and 4, keep Step 2; the Step 2 rental is the lead's to decide in the experiment window; PR #98 merges in the literature window; PR #99 merges here.
+- Merged PR #99 (`gh pr merge --merge --delete-branch`, merge commit a8b499a) and pulled main. The literature session reported PR #98 merged on the lead's OK in its window (merge commit 93f46ac; checked here: on main, the survey file is there, no conflict markers in `LOG.md`).
+- Rewrote `PLAN.md` "Now", "Next" and "Parked": the baseline evaluation (stage 1 of the PI's direction) is the working plan, with the small Step 2 batch as its first item; Steps 3 and 4 and what went with them are parked with their state. `README.md` status line updated; the README question is left for decision `004`.
+- Told the experiment session (Step 2 goes ahead, the rental is the lead's OK in its window; what the evaluation plan needs from the batch; what follows as direction once it reports) and the presentations session (the direction change, for the next deck; the PI's figure stays off slides and out of the repo).
+
+**Decided by the lead:** Steps 3 and 4 parked; Step 2 continues; PR #99 merged; the PI's full text and figure stay out of the public repo for now (earlier today).
+
+**PR:** #99 merged; #98 merged (the literature session's). This entry, `PLAN.md` and the `README.md` status: direct.
+
+**Not approved:** any rental (the Step 2 batch is decided in the experiment window); any build beyond Step 2; access requests; training.
+
+**Not verified:** that the two messages were read.
+
+**Next:** the Step 2 batch (experiment window). Then the hand-over of the evaluation plan's items 2 to 5. The lead takes the plan's section 9 questions to the PI. Decision record `004` once the PI says whether navigation is dropped or kept.
+
+**Open questions:** the evaluation plan's section 9.
+
+## 2026-11-27 [agent, lead, planning] (relayed: the lead says navigation stays; the plan is unchanged until settled in the planning window)
+**Did:** took in a message from the experiment session quoting the lead in its window on 2026-11-27: "yeah i think navigation stays i dont think the PI meant to take out navigation", and earlier there: "i don't think we should move away from navigation at all". The Step 2 rental was not OK'd there yet (its report).
+
+**Found:** this does not match the entry above, where the lead answered "yes but we should still move forward with step 2" to parking the navigation plan's Steps 3 and 4. The PI's message of 2026-11-26 does not mention navigation in either direction (`verified`, the saved text); whether he meant to drop it is the open question already listed for him.
+
+**Decided:** nothing. `PLAN.md` is unchanged: a relayed quote is not the lead's decision in the planning window. What holds under either reading: the small Step 2 batch, and the baseline evaluation the PI asked for as the first milestone.
+
+**PR:** direct.
+
+**Next:** the lead says in the planning window whether Steps 3 and 4 stay parked until the PI answers, or come back now; the planning lead recommends asking the PI the one question first.
+
+**Open questions:** does the PI's direction replace the navigation work, sit beside it, or is navigation meant to be where the long-form audio reasoning gets used.
+
+## 2026-11-29 [agent, lead, planning] (new team of specialists; the lead's OKs for Step 2; PR #96 closed; budget now 300 US dollars)
+**Did:**
+- Team. The earlier experiment, literature and presentations sessions are gone (Arbor's team file listed only the planning lead on 2026-11-28). On the lead's "spin up those specialists" and "request to start them then i approve in the inbox", asked Arbor for specialists from the planning pane (`arbor specialist request`); the lead approved them in Arbor's inbox: `hear-experiment` and `hear-literature` (started 2026-11-29), then `hear-presentations` (the first request was refused because the presentations role was a one-task role; it went through on 2026-11-29 after the role became a standing one). No standing reviewer: the lead, 2026-11-28: "I dont think we need a reviewer because do we have pr reviews?" (pull request reviews cover it). Sent each specialist a note on where the work stands; the literature note was held in its window and then released.
+- Took in the experiment specialist's first report (its report; nothing run): it read PR #95 and says Step 2 can be run as written after one fix to `RUN.md` only (commit 224b6df: the code goes up with `git archive` of the run commit and the results `.gitignore` is placed first, because the main checkout sits on another session's branch); Step 2 tests rerun OK; no instances on the account; fresh RTX 3090 offers around 0.20 to 0.26 USD/h; Vast.ai credit read 245.28 USD; PR #96 superseded by PR #102. For sizing later scenes it expects cost to scale with sources times distinct positions, not with audio length (`speculative`, its label).
+- Read the Step 2 `PLAN.md` on the PR #95 branch and put its five proposed settings and the rental to the lead in plain words.
+- Passed the lead's OKs on to the experiment specialist (the root `CLAUDE.md` now allows an OK passed on by the project's lead) and closed PR #96 with a note (`gh pr close 96`; the branch is left in place).
+- Updated `README.md` (ownership), `STANDARDS.md` (who manages compute, the budget, the ledger wording), `PLAN.md` (Step 2 item, slides item, the parked note) and the Arbor brief.
+
+**Found:** nothing measured. The budget: 300 total with a read credit of 245.28 gives about 55 spent, which matches the earlier "about 54 spent".
+
+**Decided by the lead** (planning window, 2026-11-29: "1. yes to all five 2. yes 3. close 4. yes", to the four items as the planning lead put them):
+1. The five proposed settings of the Step 2 plan: the 20-degree lateral rule; TOO_FEW under 200 counted steps; the full set is the first 100 ids; ears at 1.3 m; the alignment gate at median 2.0 and maximum 10.0. Yes to all five.
+2. The rental, as asked: "One cheap RTX 3090 for the 12-episode batch", after the offers around 0.20 to 0.26 USD/h were named. Yes. Passed on as one on-demand RTX 3090 rental for the first batch in about that range, with the chosen offer, price and estimated total posted in the experiment window before it is created; anything else needs a new OK.
+3. PR #96: close.
+4. The navigation plan's Steps 3 and 4 stay parked until the lead has asked the PI at the next Thursday meeting (2026-12-03).
+Also the lead, 2026-11-29: "my PI gave me $100 more to work with on vast.ai".
+
+**PR:** #96 closed. This entry, `README.md`, `STANDARDS.md` and `PLAN.md`: direct.
+
+**Not approved:** the 100-episode full set's rental; any build beyond Step 2; access requests; training.
+
+**Not verified:** that the notes to `hear-experiment` (the OKs) and `hear-presentations` were read; the credit figure (the experiment specialist's reading, not re-read here).
+
+**Next:** the experiment specialist confirms the five settings by commit, posts the offer and runs the first batch; it reports the direction check verdict, the per-step simulate time and the cost. Then the hand-over of the evaluation plan's items 2 to 5. The lead takes the section 9 questions to the PI on 2026-12-03. Decision record `004` after his answer on navigation.
+
+**Open questions:** the evaluation plan's section 9; a stage 1 budget once the batch gives a timed cost.
+
+## 2026-11-29 [agent, lead, experiment] (Step 2 first batch run: PASS; PR #95)
+**Did:** confirmed the five settings by commit (the lead's "yes to all five", passed on by the planning lead). Rented one RTX 3090 on Vast.ai on the lead's "yes" in the experiment window (the permission check refused a relayed OK for spending), set it up, re-rendered the reference-path videos with recorded camera poses, rendered the telephone ring at the target for 12 GN-Bench train_seen episodes and ran the direction check; copied back, checked the manifest, destroyed the instance. Two fixes on the way, both before any episode result: a one-digit typo in the sound engine's pinned commit; and the free-field preflight, where the engine returns silence for a source exactly on a world axis from the listener, so the test source moved 1 degree toward the front (the lead's "go"; experiment PLAN amendment).
+
+**Found** (`verified`, `experiments/2026-11-26-step2-audio-check/results/batch1-v1/render/summary.json`): PASS. Where the target is in line of sight and clearly to one side, the left/right timing cue points the right way in 223 of 229 steps (bar 90 percent on at least 200). The re-rendered videos are byte-identical to route A's, so sound and picture share one viewpoint. Not part of the bar: in 7 of the 12 episodes the target is never in acoustic line of sight, and in 6 of those its centre lies inside another object's box (furniture boxes enclose it); behind obstacles the cue points the right way only about a third of the time. Rendering is cheap: about 0.06 s of engine time per step for one source and one listener, about 10 s per episode.
+
+**Compute:** Vast.ai, RTX 3090 (Oregon), on-demand, 0.2033 USD/h, 1.26 h, about 0.29 USD by the credit read (245.28 to 244.99 USD). No instances remain.
+
+**PR:** #95 open (new commits since its review: RUN.md fixes, the pin typo, the preflight amendment, the run's records). This entry and `PLAN.md`: direct.
+
+**Not verified:** the lead's own listen and look at the clips and pictures (local only).
+
+**Next:** a fresh read-only review of PR #95's new commits, then the lead's merge OK. The rentals ledger and the rest of the storage follow-up under PR #88. Planning hands over the evaluation plan's items 2 to 5.
+
+## 2026-11-29 [agent, lead, planning] (Step 2 report taken in; items 2 and 3 handed over; sound clips asked of the literature specialist)
+**Did:**
+- Took in the experiment specialist's report on the Step 2 first batch and read its direction entry above on main (not its `summary.json`, which is on the PR #95 branch; the clips and pictures are local only).
+- Handed items 2 and 3 of the order of work to the experiment specialist as direction: bring up MiDashengLM-Spatial (its own example or number first, then a known-answer test on our renders), and the scene generator for the three scenarios and their controls at 10 s. Asked it to propose the positions per second for a moving source and to report the inference cost per clip. Told it that running the fresh reviewer on PR #95 is its own under `_standards/05`.
+- Asked the literature specialist for sound clip sources with clear licences per class, and for the MIT KEMAR licence, by pull request. This is `PLAN.md` Next item 2 started before the PI names the classes, because the generator needs clips either way.
+- Told the lead in plain words what the batch showed and what was started.
+
+**Found** (the experiment specialist's, `verified` by it in its `summary.json`; not re-read here): PASS, 223 of 229 counted steps with the correct left/right sign; about 0.06 s of engine time per step for one source and one listener; about 0.29 USD for the rental. Not part of the bar: in 7 of 12 episodes the target was never in acoustic line of sight, in 6 of those its centre lies inside another object's box, and behind obstacles the cue was right only about a third of the time.
+
+**The planning lead's reading** (`speculative`): the simulator's direction cue can be used for stage 1 when sources are in line of sight, and render cost will not limit scene counts or lengths; model inference cost is the open cost. The scene generator should place sources in free space and record line of sight per source per step, with line of sight as the default, so a wrong answer is not the cue failing behind furniture; the lead has not decided this, it is fixed in the scored run's `PLAN.md`. For the parked Steps 3 and 4 the obstacle result needs an explanation first (asked of the experiment specialist: how many of those steps have no cue, how many the wrong side, and whether the source is inside a box).
+
+**Correction to the entry above (new team):** that entry's edits to `STANDARDS.md` (the budget of 300, who manages compute, the ledger wording) were pushed to main directly, and as a plain commit, not a merge. `_standards/05` asks for a pull request for edits to a direction `STANDARDS.md`, and for chores to land by a merge commit. The edits state facts the lead gave; the lead is told, and decides whether they stay.
+
+**PR:** #95 open (the experiment specialist's). This entry, `PLAN.md` and the `README.md` status: direct.
+
+**Not approved:** any rental for items 2 or 3; the 100-episode full set; access requests; training.
+
+**Not verified:** that the two messages were read.
+
+**Next:** the experiment specialist's plans for items 2 and 3 and its rental ask in its window; the literature specialist's clip survey; the lead's questions to the PI on 2026-12-03; then the scored run's `PLAN.md` (item 4) with the lead.
+
+**Open questions:** the evaluation plan's section 9; why the cue fails behind obstacles; the stage 1 budget once the model's inference cost is measured.
+
+## 2026-11-29 [agent, lead, planning] (clip sources and the KEMAR licence in; PR #95 merged; items 2 and 3 built; the bring-up rental ran in part)
+**Did:**
+- Took in the literature specialist's survey of clip sources and the MIT KEMAR licence (`literature/survey/2026-11-29-source-clips-and-kemar-licence.md`, PR #104, reviewed and merged by it). For it, listed the SoundSpaces `sounds.tar.xz` archive: 460 wav entries and no README or licence file (recorded in the survey, commit 0b0c399).
+- Passed on the lead's "yes go for it" (2026-11-29, in the planning window) to the literature specialist downloading the MIT KEMAR SOFA file (about 1 MB) to read its own licence attribute. Result: PR #107, reviewed and merged by it.
+- Took in the experiment specialist's breakdown of the occluded steps of the Step 2 batch (commit cb6ec7f, on main with PR #95).
+- When the lead said the experiment specialist's context was being refreshed (evening), read the state of its work, because its notes were older than its last rental: the pull requests, the two new experiment `PLAN.md` files on their branches, the local results folder of the bring-up run, and `vastai show instances` (read-only; nothing on Vast.ai was touched). Wrote the state into the project brief and sent it to the specialist. Its closing report arrived after that and is the record for the run.
+
+**Found:**
+- Clip sources (the literature specialist's, `verified` by it): LibriSpeech (CC BY 4.0) for speech; ESC-50 and FSD50K for other classes, keeping only CC0 and CC-BY clips; FMA or MTG-Jamendo for music. The SoundSpaces telephone ring has no stated licence: internal checks and listening only, no scored scene is built on it.
+- MIT KEMAR: settled. The owner's page and the SOFA file's own `License` attribute both say the data is provided without usage restrictions and ask for a citation of Gardner and Martin (the survey quotes both, section D). Redistributing the SOFA file itself is not spelled out; the lab does not need to.
+- Occluded steps of the Step 2 batch (the experiment specialist's count from the batch records, not recomputed here; its reading `speculative`): of 1169 occluded steps, 596 gave no cue, 190 the wrong side, 383 the right side. The wrong-side steps are mostly sources enclosed in another object's box; in the open but behind a wall the timing cue is mostly absent, seldom wrong. Only the timing cue of the first arrival was checked, not level differences.
+- Pull requests: #95 (Step 2) merged 2026-11-29. #105 (MiDashengLM-Spatial bring-up) and #106 (scene generator) open, each with a fresh reviewer's comment and the fixes; each `PLAN.md` has an amendment dated 2026-11-29 that the lead answered "yes to all" to its PROPOSED choices in the experiment window, before any run.
+- The bring-up run (the experiment specialist's closing report by message, 2026-11-29; its experiment LOG entry and run-record commit were not pushed when this was written): one A100 80 GB, 1.27 h, about 2.9 USD by its credit read, instance destroyed. Part 1 reproduced: 22 of 22 multiple-choice demo answers match the authors' recorded answers; the authors' STAR-Bench spatial script gave AA 70.25 and ACR 64.14 against the published 70.3 and 64.1. Part 2 (left or right on our renders) stopped by its own rule: 3 of the 4 rooms could not give two clear listener positions. Part 3 (cost per clip) not measured, since it needs the clips; the demo items took about 0.55 s (median) each in float32, file load included. Read by the planning lead in the local `results/bringup-v1/` before the report (`verified` as read, not recomputed): the same Part 1 figures in `demo/demo_summary.json` and `starbench/standard/sr/performance.json`; a first render attempt that ended with "free(): invalid pointer" (`render-try1-crash-console.log`); clips for one scene only.
+- Vast.ai (read-only, 2026-11-29 16:15 local): one instance listed (A100, Czechia, 1.13 USD/h, about 1.27 h up), and none 13 seconds later.
+
+**The planning lead's reading** (`speculative`): Part 1 says we run the model as its authors do, so a later failure on our audio cannot be blamed on the setup. Whether it hears left and right in our renders is still open, and that is the check that makes any stage 1 score readable. The Part 2 stop is about our placement rule in furnished rooms, not about the model. Going further down the same frozen scene order is a fair fix: the order was fixed before any result, a scene is skipped for geometry alone, and no model answer on our renders has been seen; it belongs in the experiment `PLAN.md` as a dated amendment before the next run. The lead decides it in the experiment window.
+
+**PR:** #104, #107 (literature) and #95 (experiment) merged by their owners; #105 and #106 open. This entry, `PLAN.md` and the `README.md` status: direct.
+
+**Not approved:** a second rental for the bring-up; the scene generator's listening rental; the 100-episode Step 2 full set; access requests; training.
+
+**Not verified:** the cause of the first render crash; the 2.9 USD (the specialist's credit read; the hourly price times the hours gives about 1.4 USD, so the rest is unexplained here and goes in its rentals ledger); that the specialist's run record is pushed.
+
+**Still open from the entry above:** whether the direct `STANDARDS.md` edits stay (the lead has not answered).
+
+**Next:** the lead's answer in the experiment window on going further down the scene order, then the rest of the bring-up (Part 2 and the cost per clip) on a new rental OK; which clips to fetch for the listening batch; the lead's questions to the PI on 2026-12-03; then the scored run's `PLAN.md` (item 4).
+
+**Open questions:** the evaluation plan's section 9; the stage 1 budget once the cost per clip is measured; which clips for the listening batch.
+
+**Addendum, same day (the lead's answer on the bring-up's scene order):** the experiment specialist's later message says its run record is pushed (commit 401836d on `hear-lab-midasheng-bringup`, PR #105) and gives the cost as 1.44 USD by the hourly rate and 2.93 USD by the credit read, the gap unexplained and logged by it. It asked for a yes or no on a `PLAN.md` amendment: keep the 48 clips and walk further down the same frozen scene order until 8 listener positions are found. The planning lead recommended yes to the lead (the order was fixed before any result; scenes are skipped for geometry only). The lead, 2026-11-29, in the planning window: "1. yes that sounds fine". Passed on to the specialist verbatim, to be written as a dated amendment in the experiment `PLAN.md` before any model answer on our renders is seen. Not asked of the lead: how far down the order, or a cap. Not approved: the second rental (the lead's yes in the experiment window).
+
+## 2026-11-29 [agent, lead, planning] (item 2 done: the first model hears left and right in our renders; inference cost measured; what it means for the scored run)
+Local date; the experiment specialist's entry for the same run is dated 2026-11-30 (UTC) in the experiment's `LOG.md`.
+
+**Did:**
+- Took in the experiment specialist's report on the second bring-up run (`bringup-v2`) and read its experiment `LOG.md` entry, the `README.md` results line and the scene-walk amendment on the branch `hear-lab-midasheng-bringup` (PR #105, head 0ca5b9d). Did not read `summary.json` or recompute anything; did not listen to clips.
+- Checked `vastai show instances` (read-only): none.
+
+**Found** (the experiment specialist's, from its experiment `LOG.md` entry of 2026-11-30; `verified` by it, read here):
+- Part 1A again PASS, 22 of 22. Part 1B stands from `bringup-v1` (AA 70.25, ACR 64.14 against the published 70.3 and 64.1).
+- Part 2 PASS on 48 clips: two-ear 143 of 144 runs correct; ears exchanged 139 of 144; one-channel 70 of 144, with the one-channel answers leaning left (105 left, 23 right, 16 ahead).
+- Part 3, float32 on one A100, tiled clip for the longer lengths: median 0.25 s for 10 s of audio, 0.40 s for 30 s, 0.59 s for 60 s, 1.02 s for 120 s; peak memory about 32 GiB. The bfloat16 timing failed with a dtype error, not looked into (the release evaluates in float32).
+- The scene walk kept 4 of the 21 scenes tried; 17 were skipped for geometry (listed in the experiment `LOG.md`). The cap of 24 scenes was the specialist's choice, stated in the amendment; the lead was not asked about a cap. One fix during the run (commit 1b02852): a scene with no candidate position is skipped like the others, not a crash.
+- Rental: A100 80 GB, New Jersey, 0.39 h, 0.57 USD by the credit read, on the lead's yes in the experiment window; destroyed.
+
+**The planning lead's reading** (`speculative`):
+- The two checks the evaluation plan asked of a model before any scored scene are met for MiDashengLM-Spatial: it behaves as released, and it reads direction from our simulator's two-ear audio, following the ears and not something else in the clip. A wrong answer on the long scenes can now be read as the model's, not the setup's.
+- Inference will not limit stage 1 for this model: a clip costs a fraction of a second, so thousands of questions fit in a short rental and the fixed cost per rental (setup and the model download) is the larger part. The timing at 30 to 120 s used a tiled clip and a 4-token answer, so real long scenes need their own reading. The other models are not sized by this.
+- For the scored run's `PLAN.md` (item 4): only about one scene in five could host two listener positions with a clear 2 m ring, so the scenes that pass placement are rooms with open floor, and the scene generator's rule (a clear stretch with line of sight) will select the same way; the plan states this as a limit of what stage 1 covers. The one-channel lean to "left" means the correct answers must be balanced across sides and reported per side, or a biased model looks better or worse than it is.
+
+**PR:** #105 open, the experiment specialist's (fresh review of the new commits and the merge are its, under `_standards/05`). This entry, `PLAN.md` and the `README.md` status: direct.
+
+**Not approved:** the scene generator's listening rental; the 100-episode Step 2 full set; access requests; training.
+
+**Not verified:** the figures against `summary.json`; why the credit read and the hourly rate differ on the first rental.
+
+**Next:** which clips to fetch for the scene generator's listening batch (the lead's decision); the listening batch; the lead's questions to the PI on 2026-12-03; then the scored run's `PLAN.md` (item 4) with the lead.
+
+**Open questions:** the evaluation plan's section 9; which clips; whether the direct `STANDARDS.md` edits of 2026-11-29 stay (the lead has not answered).

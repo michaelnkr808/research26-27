@@ -1,0 +1,81 @@
+# One-off CPU-only Job: print the volume logs of the two pair LIBERO-Plus Jobs whose pod objects vanished before the read.
+# The user's go, this window, 2026-11-29: "yes thats fine" (to: a small CPU-only Job, read-only mount, prints the 9 missing
+#   shard logs, exits; no GPU). LOG 2026-11-29 (collection entry) has why: 9 shard pods (dinov3+c-radiov4 shards 0, 1, 2, 6, 7;
+#   dinov3+siglip2 shards 3, 6, 7, 8) were gone before kubectl logs; their logs with the record bodies are on
+#   /mnt/proxy/logs. The first attempts of the 4 shards interrupted at 2026-11-28 06:35 UTC (c-radiov4 pair 12; siglip2 pair
+#   12, 13, 14) are printed too, for the record; their final attempts are already saved.
+# What it prints: a listing (name, bytes, sha256) of every /mnt/proxy/logs/pairings-lp-dinov3-c-radiov4-s0-* and
+#   pairings-lp-dinov3-siglip2-s0-* file; then each wanted file (shard logs and GPU CSVs of the listed shards) as
+#   "@@@ BEGIN <path> sha256 <h> bytes <n>", the file gzip -9 then base64, "@@@ END <path>". Gzip keeps the pod log under the
+#   node's container-log rotation (about 10 MB); a total base64 over 8 MB stops with exit 31 before printing any file.
+# The volume is mounted read-only (the script refuses unless /proc/mounts shows ro). Writes nothing. Exits on its own (no
+#   sleep). CPU-only node affinity, us-west (the PVC's region), no tolerations, requests at the exempt size, limits within 20%.
+# Exit codes: 0 done; 20 mount not read-only; 30 a wanted shard has no final log on the volume; 31 output too large.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: stacking-encoders-pairings-lp-pairs-volume-read
+  namespace: aria-world
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 21600
+  ttlSecondsAfterFinished: 86400
+  podFailurePolicy:
+    rules:
+    - action: FailJob
+      onExitCodes: {containerName: main, operator: In, values: [20, 30, 31]}
+    - action: Ignore
+      onPodConditions: [{type: DisruptionTarget}]
+  template:
+    spec:
+      restartPolicy: Never
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - {key: feature.node.kubernetes.io/pci-10de.present, operator: NotIn, values: ["true"]}
+              - {key: topology.kubernetes.io/region, operator: In, values: [us-west]}
+      containers:
+      - name: main
+        image: pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
+        command: ["bash", "-c"]
+        args:
+        - |
+          set -uo pipefail
+          echo "=== start $(date -u) node=${NODE_NAME:-?}"
+          PO=$(awk '$2=="/mnt/proxy"{o=$4} END{print o}' /proc/mounts)
+          case ",$PO," in *,ro,*) ;; *) echo "ABORT (20): /mnt/proxy is not mounted read-only (options: '$PO')"; exit 20 ;; esac
+          L=/mnt/proxy/logs
+          echo "=== LISTING"
+          for f in $L/pairings-lp-dinov3-c-radiov4-s0-* $L/pairings-lp-dinov3-siglip2-s0-*; do
+            [ -f "$f" ] || continue
+            echo "@@@ LIST $(basename "$f") bytes $(stat -c %s "$f") sha256 $(sha256sum < "$f" | cut -d' ' -f1)"
+          done
+          WANT=""
+          for s in 0 1 2 6 7 12; do WANT="$WANT $(ls $L/pairings-lp-dinov3-c-radiov4-s0-shard${s}of16-* 2>/dev/null)"; done
+          for s in 3 6 7 8 12 13 14; do WANT="$WANT $(ls $L/pairings-lp-dinov3-siglip2-s0-shard${s}of16-* 2>/dev/null)"; done
+          for k in c-radiov4:0 c-radiov4:1 c-radiov4:2 c-radiov4:6 c-radiov4:7 siglip2:3 siglip2:6 siglip2:7 siglip2:8; do
+            c=${k%%:*}; s=${k##*:}
+            ls $L/pairings-lp-dinov3-$c-s0-shard${s}of16-try1-2*.log >/dev/null 2>&1 || { echo "ABORT (30): no log for $c shard $s"; exit 30; }
+          done
+          tot=0; for f in $WANT; do n=$(gzip -9 -c "$f" | base64 -w 76 | wc -c); tot=$((tot+n)); done
+          echo "=== total base64 bytes $tot for $(echo $WANT | wc -w) files"
+          [ "$tot" -le 8388608 ] || { echo "ABORT (31): output $tot bytes over 8 MB"; exit 31; }
+          for f in $WANT; do
+            echo "@@@ BEGIN $f sha256 $(sha256sum < "$f" | cut -d' ' -f1) bytes $(stat -c %s "$f")"
+            gzip -9 -c "$f" | base64 -w 76
+            echo "@@@ END $f"
+          done
+          echo "=== exit 0 $(date -u)"
+        env:
+        - name: NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+        resources:
+          requests: {cpu: 500m, memory: 512Mi}
+          limits:   {cpu: 600m, memory: 600Mi}
+        volumeMounts:
+        - {name: proxy, mountPath: /mnt/proxy, readOnly: true}
+      volumes:
+      - name: proxy
+        persistentVolumeClaim: {claimName: stacking-encoders-proxy}

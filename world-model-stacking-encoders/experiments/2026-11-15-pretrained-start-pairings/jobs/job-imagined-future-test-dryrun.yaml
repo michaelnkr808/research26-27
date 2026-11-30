@@ -1,0 +1,272 @@
+# IMAGINED-FUTURE TEST, DRY RUN (clip indices 0-7 of the plan's clip draw, all six checkpoints, every arm and noise draw).
+# Runs every step of diagnosis/imagined_future_test.py end to end and prints every Hand-off done check of the plan (arm I vs
+# proxy_wam.infer_actions, add_noise at the schedule's smallest level vs the cached future, the ten tv levels with the share of
+# training draws at or below each, one clip's inputs vs the cache files, the 8-clip run itself). It writes and prints NO
+# statistic of the test (result.json holds only the pins, pipeline checks and timings), so no number of the test exists before
+# the full run. Its timings size the full run (RUN-imagined-future-test.md step 6).
+# Plan (fixed, merged): ../diagnosis/2026-11-25-imagined-future-test-plan.md. Steps and the plan-item map:
+#   RUN-imagined-future-test.md. Test-set use: none (training clips only, no simulator, no evaluation init state; plan
+#   "Test-set use").
+# NOT SUBMITTED (written 2026-11-30 on the Mac by a worker; no kubectl run). Submitting needs the user's go in the experiment
+#   session's window. Render before submit (RUN-imagined-future-test.md step 4): SRC_GIT_COMMIT (the merged commit that holds
+#   diagnosis/imagined_future_test.py; the script is merged before the Job runs) and the 9 /src sha256 (FILL_ placeholders).
+# PINS (also written into result.json "pins"):
+#   source commit  SRC_GIT_COMMIT, filled at submit
+#   image          pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime (the stage 2 evaluation image), env bundle 9182f8131559
+#                  (restored as in the eval Jobs; the simulator it sets up is not used)
+#   caches         /mnt/proxy/feats (meta, vae, vae_b, dinov3, c-radiov4, siglip2), T5 cache /mnt/proxy/feats/t5 (the
+#                  training Jobs' --feats and --t5, job-train.template.yaml); meta files and t5/_meta.json sha256 in the pins
+#   checkpoints    (sha256 checked in the pod before use, exit 13; from each pod's "=== MODEL" line in the committed smoke logs)
+#                  /mnt/proxy/runs/baseline-none-s0/model.pt             b25e63e61d6297d523eb75f9e334f179e5faac58c06aaa81da92d4ca3fcdc732
+#                  /mnt/runs/runs/pairings-dinov3-s0/model.pt            81356eb8c77e99cd5fb8bfe6264e3df57c849a5b28f0627a58e66d988d4d59fa
+#                  /mnt/runs/runs/pairings-c-radiov4-s0/model.pt         3a6ce690e34d1123fb9ff32d9b4519ed3cc52450ac5fc181c61ca24f9ed8adab
+#                  /mnt/runs/runs/pairings-siglip2-s0/model.pt           d916ba2fc6b53bc33b7558310170514644fb2f091bbf0df4ce640ebddd2e9fca
+#                  /mnt/runs/runs/pairings-dinov3-c-radiov4-s0/model.pt  e88083e7cd4794c06840e17228ce9815f37e37d05ac7ad450f231d5ea718a70a
+#                  /mnt/runs/runs/pairings-dinov3-siglip2-s0/model.pt    7b04361bddf6df816f4086fb95520708b6ec00f9d300b0a73d03af6960de3176
+#                  (none: results/smoke/none/pairings-smoke-none-s0-try1-20261120-093144.log line 43; the pairs:
+#                  results/smoke/<cfgk>/pairings-smoke-<cfgk>-s0-try1-*.log line 43; the single encoders: the pins of
+#                  job-first-frame-check.yaml)
+#   batch size     BATCH_SIZE (8), the same for every arm and checkpoint; card: NVIDIA L4 (the script refuses another)
+# BASED ON: job-first-frame-check-dryrun.yaml (env bundle restore, PVC mounts, model.pt sha pins, exit trap, GPU sampler,
+#   result printing, /src hash pins). Same card rule (NVIDIA L4 by gpu.product, driver > 569, us-west, the two fault hosts
+#   excluded), no tolerations, no priority class, no named resources. Differences: six model.pt hashes (in parallel with the
+#   env restore) instead of three; no Hugging Face Secret (no encoder is loaded: the caches hold the features); no dataset
+#   or VAE weights; no LIBERO-Plus commit check (no simulator; setup_sim.sh is still pinned by its /src hash and the env
+#   bundle key); outputs go to a NEW dated folder /mnt/proxy/imagined-future-test/<tag>-<date> (the script refuses an
+#   existing folder; nothing existing is overwritten).
+# OUTPUT: /mnt/proxy/imagined-future-test/imagined-future-test-dryrun-try<TRY>-<date>/result.json, the pod log
+#   /mnt/proxy/logs/imagined-future-test-dryrun-try<TRY>-<date>.log and a GPU csv. The trap prints result.json between
+#   "=== FILE result.json sha256 ..." and "=== END result.json". The script prints the done checks after "=== DONE CHECKS".
+# SIZING (sources; limits within 1.2x of requests): the first-frame check's values (the lead's instruction for this Job),
+#   except memory (raised after dry run try 1, below).
+#   CPU 4 / 4800m; OMP_NUM_THREADS 4 (= the request). One Python process at a time doing the work (a parent that waits,
+#     and one spawned child process per checkpoint, one after another); the CPU work is the per-batch noise draws and
+#     Data.load_file (one episode file per source at a time).
+#   memory 16Gi / 19Gi (was 12Gi / 14Gi, the first-frame check's; dry run try 1 was OOMKilled at 14Gi, LOG 2026-11-30).
+#     Why: one checkpoint holds about 7 GB of host memory during its load (try 1, verified, public Prometheus: RSS 7.0 GB
+#     once none's model had loaded, with 6.7 GB on the GPU), and try 1 kept it after that checkpoint ended (7.7 GB, despite del and
+#     gc.collect), so the second load on top of it passed 14Gi. The script now runs each checkpoint in its own child
+#     process, one at a time, so that memory is returned when the child exits; 16Gi / 19Gi leaves a margin over one
+#     checkpoint's load plus the parent (torch imported), Data (the T5 contexts of 40 tasks, 84 MB, and the per-episode
+#     stats) and the current and next batch's episode files (at most 16, usually 5 or 6, episodes; for dinov3+siglip2
+#     about 3.4 MB per frame, 1.7 GB for a 500-frame episode). The limit is 1.19x the request, within
+#     the 1.2x on the SIZING line (_standards/08). The script logs and records (timing.configs.<c>) the child's VmRSS,
+#     RssAnon, RssFile and the pod cgroup's memory.current after each checkpoint's load and at its end, and the parent's
+#     after the child exited; the trap prints memory.peak and anon. If the peak comes near 19Gi, re-render with more
+#     memory before the full run (RUN step 6).
+#   ephemeral 50Gi / 58Gi, /work 58Gi, /dev/shm 4Gi: the env bundle + unzipped simulator assets, as the first-frame check.
+#   GPU 1 x L4 (23 GB): one checkpoint at a time, fp32 weights 6.8 GB plus batch-8 activations under bf16 autocast; the dry run
+#     prints the peak allocated per checkpoint.
+# TIME (estimate, unpadded; sources): model sha 6 x 6.8 GB in parallel, about 10-30 min (one file alone 4.7-6.3 min, three in
+#   parallel 5-16 min in the earlier pods; six may share CephFS bandwidth further: speculative), overlapping the restore
+#   (measured 2.2-9.4 min). Per checkpoint: model load through mmap and Data (1,712 stats files per source) a few minutes
+#   (speculative).
+#   Dry run: one batch of 8 clips per checkpoint, 9 runs x 10 denoising steps plus 2 infer_actions checks: under a minute of
+#   GPU per checkpoint (speculative); the pod time is mostly loading: about 30-60 min (speculative). Caps: setup 2,700 s (the
+#   sha timeout), the test 7200 s (twice the loading estimate, as the review asked: six checkpoint loads through CephFS are
+#   not measured).
+#   Pod activeDeadlineSeconds 10800 (2,700 + 7200 + 60 kill grace + trap, rounded up).
+#   Job activeDeadlineSeconds 79,200 (22 h, the first-frame check's: L4 queue included). ttlSecondsAfterFinished 86,400.
+# GPU USE (_standards/08): the test is batched inference back to back on the GPU, so utilization should be high while a
+#   checkpoint runs and low only while one loads (speculative; the dry run is mostly loading, so its whole-pod mean will be low; it ends far under the portal's 180-minute minimum runtime for the idle warning). The L4 hosts
+#   nautilus-it-gpu05/06 export no DCGM (proxy LOG 2026-11-07 (h)). A sampler writes [gpu] lines every 30 s and the trap prints
+#   per-phase means.
+# Exit codes: 0 done; 1 Python died outside main / restore failed / nvidia-smi failed (retried); 2 the script failed (traceback;
+#   fatal); 3 a pipeline check failed (fatal: checkpoint config not the expected seed 0 run, Data statistics differ from the
+#   config, clip list differs between checkpoints, not 40 tasks, batch size, arm I differs from infer_actions, an input differs
+#   from its cache file, not an L4, existing output folder); 10 not rendered (fatal); 13 a model.pt sha256 differs from the pin
+#   (fatal); 15 a model.pt is missing (fatal); 16 the sha step or the test timed out (retried); 19 a /src key differs from the
+#   rendered hash (fatal).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: stacking-encoders-pairings-imagined-future-test-dryrun
+  namespace: aria-world
+  labels: {experiment: stacking-pairings, kind: imagined-future-test, mode: dryrun}
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 79200
+  ttlSecondsAfterFinished: 86400
+  podFailurePolicy:
+    rules:
+    - action: FailJob
+      onExitCodes:
+        containerName: main
+        operator: In
+        values: [2, 3, 10, 13, 15, 19]
+    - action: Ignore
+      onPodConditions:
+      - type: DisruptionTarget
+        status: "True"
+  template:
+    metadata:
+      labels: {experiment: stacking-pairings, kind: imagined-future-test, mode: dryrun}
+    spec:
+      restartPolicy: Never
+      activeDeadlineSeconds: 10800
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: nvidia.com/gpu.product
+                operator: In
+                values: [NVIDIA-L4]
+              - {key: nvidia.com/cuda.driver.major, operator: Gt, values: ["569"]}
+              - {key: topology.kubernetes.io/region, operator: In, values: [us-west]}
+              - {key: kubernetes.io/hostname, operator: NotIn, values: [k8s-chase-ci-07.calit2.optiputer.net, ry-gpu-08.sdsc.optiputer.net]}  # GPU faults, 2026-11-03
+      containers:
+      - name: main
+        image: pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
+        command: ["bash", "-c"]
+        args:
+        - |
+          set -euo pipefail
+          SMI=""; DECLARED=0; PIDS=""
+          fail() { DECLARED=1; exit $1; }
+          R=/mnt/proxy; D=$(date +%Y%m%d-%H%M%S); TAG=imagined-future-test-$MODE-try$TRY
+          OUT=$R/imagined-future-test/$TAG-$D
+          LOG=$R/logs/$TAG-$D.log; GPUCSV=$R/logs/$TAG-gpu-$D.csv
+          mkdir -p $R/logs $R/imagined-future-test
+          exec > >(tee -a $LOG) 2>&1
+          TEE=$!
+          : > $GPUCSV
+          phase() { echo "=== PHASE $1 $(date -u +%H:%M:%S)"; echo "#phase $1" >> $GPUCSV; }
+          finish() {
+            rc=$?; set +e
+            case $rc in 2|3|10|13|15|19) [ "$DECLARED" = 1 ] || { echo "[exit] code $rc came from a tool, not a decision of this script; reporting 1"; rc=1; } ;; esac
+            for p in $PIDS; do kill $p 2>/dev/null; done
+            [ -n "$SMI" ] && { kill $SMI 2>/dev/null; wait $SMI 2>/dev/null; }
+            echo "#phase end" >> $GPUCSV
+            awk -F', ' 'BEGIN{p="start"} /^#phase/{p=$0; sub(/^#phase /,"",p); next} {v=$2; sub(/ %/,"",v); s[p]+=v; n[p]++; S+=v; N++} END{for(k in n) printf "[gpu-summary] %s: %d samples, mean %.1f%%\n", k, n[k], s[k]/n[k]; if(N) printf "[gpu-summary] all: %d samples, mean %.1f%%\n", N, S/N}' $GPUCSV
+            echo "[cgroup] memory.peak $(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo n/a) bytes, memory.current $(cat /sys/fs/cgroup/memory.current 2>/dev/null || echo n/a) bytes"
+            echo "[cgroup] $(grep -E '^anon ' /sys/fs/cgroup/memory.stat 2>/dev/null || echo 'anon n/a') (bytes, at exit); $(grep -E '^file ' /sys/fs/cgroup/memory.stat 2>/dev/null || echo 'file n/a') (page cache)"
+            f=$OUT/result.json
+            if [ -f $f ]; then
+              echo "=== FILE result.json sha256 $(sha256sum < $f | cut -d' ' -f1) bytes $(stat -c %s $f) path $f"
+              cat $f; echo
+              echo "=== END result.json"
+            else              # no result (a late failure): print the per-checkpoint metrics already saved (full run only)
+              for m in $OUT/metrics-*.json; do
+                [ -f "$m" ] || continue
+                echo "=== FILE $(basename $m) sha256 $(sha256sum < $m | cut -d' ' -f1) bytes $(stat -c %s $m) path $m"
+                cat $m; echo
+                echo "=== END $(basename $m)"
+              done
+            fi
+            date -u; echo "=== exit $rc"
+            exec 1>&- 2>&-; wait $TEE 2>/dev/null
+            exit $rc
+          }
+          trap finish EXIT
+          echo "=== IMAGINED-FUTURE TEST ($MODE) on L4 -> $OUT"; date -u
+          echo "SRC_GIT_COMMIT=$SRC_GIT_COMMIT IMAGE=$IMAGE TRY=$TRY CHECK_CAP_S=$CHECK_CAP_S BATCH_SIZE=$BATCH_SIZE READ_THREADS=$READ_THREADS"
+          [[ "$SRC_GIT_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "ABORT: SRC_GIT_COMMIT is not a 40-hex commit (not filled at submit?)"; fail 10; }
+          [[ "$MODE" = full || "$MODE" = dryrun ]] || { echo "ABORT: MODE '$MODE' is not full or dryrun"; fail 10; }
+          for v in "$SHA_NONE" "$SHA_DINOV3" "$SHA_CRADIOV4" "$SHA_SIGLIP2" "$SHA_DCR" "$SHA_DSG"; do [[ "$v" =~ ^[0-9a-f]{64}$ ]] || { echo "ABORT: a pinned model.pt sha256 is not 64-hex"; fail 13; }; done
+          echo "/src = ConfigMap stacking-encoders-pairings-imagined-src; checking its 9 keys against the hashes rendered into this manifest (RUN-imagined-future-test.md step 4):"
+          ( cd /src && sha256sum -c - <<'EOF'
+          FILL_SHA_imagined_future_test.py  imagined_future_test.py
+          FILL_SHA_rollout.py  rollout.py
+          FILL_SHA_lp_eval.py  lp_eval.py
+          FILL_SHA_proxy_wam.py  proxy_wam.py
+          FILL_SHA_t5_cache.py  t5_cache.py
+          FILL_SHA_diagnostics.py  diagnostics.py
+          FILL_SHA_setup_env.sh  setup_env.sh
+          FILL_SHA_setup_sim.sh  setup_sim.sh
+          FILL_SHA_env_bundle.sh  env_bundle.sh
+          EOF
+          ) || { echo "ABORT: a /src key differs from the hash rendered at submit (the ConfigMap changed after the render, or the render did not run)"; fail 19; }
+          echo "env bundle key: $(cat /src/setup_env.sh /src/setup_sim.sh /src/env_bundle.sh | sha256sum | cut -c1-12) (the prebuilt bundle is 9182f8131559)"
+          for f in $CK_NONE $CK_DINOV3 $CK_CRADIOV4 $CK_SIGLIP2 $CK_DCR $CK_DSG; do [ -f $f ] || { echo "ABORT: $f is missing"; fail 15; }; ls -la $f; done
+          [ ! -e $OUT ] || { echo "ABORT: $OUT exists"; fail 3; }
+          nvidia-smi || { echo "ABORT: nvidia-smi failed (a faulty GPU node; retryable)"; exit 1; }
+          nproc; df -h $R /mnt/runs /work
+          nvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used --format=csv,noheader -l 30 > >(tee -a $GPUCSV | sed -u 's/^/[gpu] /') &
+          SMI=$!
+          phase model-sha-and-restore
+          timeout --kill-after=60 2700 sha256sum $CK_NONE > /work/sha-none.txt & PIDS="$PIDS $!"
+          timeout --kill-after=60 2700 sha256sum $CK_DINOV3 > /work/sha-dinov3.txt & PIDS="$PIDS $!"
+          timeout --kill-after=60 2700 sha256sum $CK_CRADIOV4 > /work/sha-c-radiov4.txt & PIDS="$PIDS $!"
+          timeout --kill-after=60 2700 sha256sum $CK_SIGLIP2 > /work/sha-siglip2.txt & PIDS="$PIDS $!"
+          timeout --kill-after=60 2700 sha256sum $CK_DCR > /work/sha-dinov3-c-radiov4.txt & PIDS="$PIDS $!"
+          timeout --kill-after=60 2700 sha256sum $CK_DSG > /work/sha-dinov3-siglip2.txt & PIDS="$PIDS $!"
+          . /src/env_bundle.sh restore    # as the eval Jobs; sourced, so it cannot be wrapped in `timeout`; a failure exits via set -e
+          for p in $PIDS; do wait $p || { echo "ABORT: a model.pt sha256 failed or timed out (2700 s; retryable)"; PIDS=""; exit 16; }; done
+          PIDS=""
+          check_sha() {   # $1 config key, $2 file, $3 pinned sha256
+            local got; got=$(cut -d' ' -f1 /work/sha-$1.txt)
+            echo "=== MODEL $got  $2"
+            [ "$got" = "$3" ] || { echo "ABORT: $2 sha256 $got differs from the pinned $3"; fail 13; }
+          }
+          check_sha none $CK_NONE $SHA_NONE
+          check_sha dinov3 $CK_DINOV3 $SHA_DINOV3
+          check_sha c-radiov4 $CK_CRADIOV4 $SHA_CRADIOV4
+          check_sha siglip2 $CK_SIGLIP2 $SHA_SIGLIP2
+          check_sha dinov3-c-radiov4 $CK_DCR $SHA_DCR
+          check_sha dinov3-siglip2 $CK_DSG $SHA_DSG
+          echo "the six model.pt sha256 equal the pinned values"
+          phase test
+          DRY=""; [ "$MODE" = dryrun ] && DRY="--dry-run"
+          FLAGS="--feats $R/feats --t5 $R/feats/t5 --ckpt none=$CK_NONE --ckpt dinov3=$CK_DINOV3 --ckpt c-radiov4=$CK_CRADIOV4 --ckpt siglip2=$CK_SIGLIP2 --ckpt dinov3+c-radiov4=$CK_DCR --ckpt dinov3+siglip2=$CK_DSG --ckpt-sha none=$SHA_NONE --ckpt-sha dinov3=$SHA_DINOV3 --ckpt-sha c-radiov4=$SHA_CRADIOV4 --ckpt-sha siglip2=$SHA_SIGLIP2 --ckpt-sha dinov3+c-radiov4=$SHA_DCR --ckpt-sha dinov3+siglip2=$SHA_DSG --batch-size $BATCH_SIZE --read-threads $READ_THREADS --device cuda --out-dir $OUT $DRY"
+          echo "FLAGS: python /src/imagined_future_test.py run $FLAGS"
+          rc=0; T1=$SECONDS
+          timeout --kill-after=60 $CHECK_CAP_S python /src/imagined_future_test.py run $FLAGS || rc=$?
+          echo "[test] rc $rc, $(( SECONDS - T1 )) s wall"
+          case $rc in
+            0) ;;
+            2) echo "ABORT: imagined_future_test.py failed (traceback above, or a checkpoint child that ended with exit code -9: killed, most likely host OOM; see the [ift] lines)"; fail 2 ;;
+            3) echo "ABORT: a pipeline check failed (CHECK FAILED line above)"; fail 3 ;;
+            124) echo "ABORT: the test hit its $CHECK_CAP_S s cap"; exit 16 ;;
+            137) if [ $(( SECONDS - T1 )) -ge $CHECK_CAP_S ]; then echo "ABORT: the test hit its $CHECK_CAP_S s cap (killed after the grace)"; exit 16; fi; exit 137 ;;
+            *) exit $rc ;;
+          esac
+          echo "=== done"
+        env:
+        - {name: SRC_GIT_COMMIT, value: FILL_AT_SUBMIT}       # the merged commit holding diagnosis/imagined_future_test.py
+        - {name: MODE, value: "dryrun"}
+        - {name: TRY, value: "1"}                            # names the output folder and log; a new value for a resubmit
+        - {name: CHECK_CAP_S, value: "7200"}
+        - {name: BATCH_SIZE, value: "8"}                     # one fixed batch size; must divide 8 (the script checks)
+        - {name: READ_THREADS, value: "8"}                   # threads reading the next batch's episode files (CephFS scales with streams)
+        - {name: IMAGE, value: "pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime"}   # recorded in result.json; = the image above
+        - {name: CK_NONE, value: /mnt/proxy/runs/baseline-none-s0/model.pt}
+        - {name: SHA_NONE, value: b25e63e61d6297d523eb75f9e334f179e5faac58c06aaa81da92d4ca3fcdc732}
+        - {name: CK_DINOV3, value: /mnt/runs/runs/pairings-dinov3-s0/model.pt}
+        - {name: SHA_DINOV3, value: 81356eb8c77e99cd5fb8bfe6264e3df57c849a5b28f0627a58e66d988d4d59fa}
+        - {name: CK_CRADIOV4, value: /mnt/runs/runs/pairings-c-radiov4-s0/model.pt}
+        - {name: SHA_CRADIOV4, value: 3a6ce690e34d1123fb9ff32d9b4519ed3cc52450ac5fc181c61ca24f9ed8adab}
+        - {name: CK_SIGLIP2, value: /mnt/runs/runs/pairings-siglip2-s0/model.pt}
+        - {name: SHA_SIGLIP2, value: d916ba2fc6b53bc33b7558310170514644fb2f091bbf0df4ce640ebddd2e9fca}
+        - {name: CK_DCR, value: /mnt/runs/runs/pairings-dinov3-c-radiov4-s0/model.pt}
+        - {name: SHA_DCR, value: e88083e7cd4794c06840e17228ce9815f37e37d05ac7ad450f231d5ea718a70a}
+        - {name: CK_DSG, value: /mnt/runs/runs/pairings-dinov3-siglip2-s0/model.pt}
+        - {name: SHA_DSG, value: 7b04361bddf6df816f4086fb95520708b6ec00f9d300b0a73d03af6960de3176}
+        - {name: PYTHONUNBUFFERED, value: "1"}
+        - {name: PYTHONPATH, value: /src}
+        - {name: OMP_NUM_THREADS, value: "4"}
+        - {name: MALLOC_ARENA_MAX, value: "2"}
+        - {name: SIM_DIR, value: /work/sim}                  # env_bundle.sh restore runs setup_sim.sh (the simulator is not used)
+        - {name: MUJOCO_GL, value: egl}
+        - {name: PYOPENGL_PLATFORM, value: egl}
+        - {name: NVIDIA_DRIVER_CAPABILITIES, value: "compute,utility,graphics"}
+        resources:                    # limits <= 1.2x requests; sources in the header
+          requests: {cpu: "4", memory: 16Gi, nvidia.com/gpu: "1", ephemeral-storage: 50Gi}
+          limits:   {cpu: "4800m", memory: 19Gi, nvidia.com/gpu: "1", ephemeral-storage: 58Gi}
+        volumeMounts:
+        - {name: work, mountPath: /work}
+        - {name: src, mountPath: /src, readOnly: true}
+        - {name: proxy, mountPath: /mnt/proxy}           # read: caches, none's checkpoint, env bundle; write: the new output folder and logs
+        - {name: dshm, mountPath: /dev/shm}
+        - {name: runs, mountPath: /mnt/runs, readOnly: true}
+      volumes:
+      - name: work
+        emptyDir: {sizeLimit: 58Gi}   # env bundle, LIBERO-Plus + unzipped assets
+      - name: src
+        configMap: {name: stacking-encoders-pairings-imagined-src}
+      - name: proxy
+        persistentVolumeClaim: {claimName: stacking-encoders-proxy}
+      - name: dshm
+        emptyDir: {medium: Memory, sizeLimit: 4Gi}
+      - name: runs
+        persistentVolumeClaim: {claimName: stacking-encoders-runs, readOnly: true}

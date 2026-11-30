@@ -94,7 +94,8 @@ def _lib(rlr_root: Path):
 
 def preflight(cfg: dict, rlr_root: Path, hrtf: Path) -> dict:
     """Free field, direct sound only (indirect off), the run's settings otherwise; listener at (0, 0, 1.3) facing
-    each heading in the GS frame; a source 2 m to its left, then to its right. The estimated side must match."""
+    each heading in the GS frame; a source 2 m away to its left, then to its right, turned rlr.preflight.source_toward_front_deg
+    toward the front (PLAN amendment 2026-11-29). The estimated side must match."""
     import poses
     import rlr_binding as rlr
 
