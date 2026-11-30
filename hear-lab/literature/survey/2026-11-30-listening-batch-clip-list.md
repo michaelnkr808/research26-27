@@ -6,7 +6,7 @@ Labels: **verified** = read today in the named source; **secondary** = from a co
 
 ## Short answer
 
-Five core clips cover what the generator needs: three LibriSpeech speakers (for (c) hard, three distinct clips of one class), one vacuum-cleaner clip and one alarm-clock clip (for (b) two different classes and (c) control three different classes: speech, vacuum, alarm). Three spare ESC-50 clips (a second vacuum, a second alarm, two dog barks) are listed. All are CC BY 4.0 (speech) or CC0 (ESC-50 clips); the licence allows scored scenes and sharing renders outside the lab. Which class is scored waits for the PI (2026-12-03).
+Five core clips cover what the generator needs: three LibriSpeech speakers (for (c) hard, three distinct clips of one class), one vacuum-cleaner clip and one alarm-clock clip (for (b) two different classes and (c) control three different classes: speech, vacuum, alarm). Four spare ESC-50 clips (a second vacuum, a second alarm, two dog barks) are listed. All are CC BY 4.0 (speech) or CC0 (ESC-50 clips); on my reading the licence allows scored scenes and sharing renders outside the lab. Which class is scored waits for the PI (2026-12-03).
 
 Two things the lead should know:
 
@@ -51,8 +51,8 @@ Attribution to give (credit string): "LibriSpeech ASR corpus (Panayotov, Chen, P
 |---|---|---|---|---|---|
 | esc_vacuum_194680 | 4-194680-A-36.wav | vacuum_cleaner | 194680 / sundet7 / "vacuum cleaner.wav" | 0:54.2 | c90b5fd2cbbf65ceaa16a8398925fa522a98d5ed |
 | esc_alarm_14262 | 1-14262-A-37.wav | clock_alarm | 14262 / xyzr_kx / "alarm_clock.wav" | 0:07.8 | 002a5857febaa882dc86fc18383f6fa06cd92b18 |
-| esc_dog_155312 | 3-155312-A-0.wav | dog | 155312 / Jace / "Dog Barking" | not read | 111a621fcbaf8bf2975d4c7f74ba6a3528dde76e |
-| esc_dog_163459 | 3-163459-A-0.wav | dog | 163459 / LittleBigSounds / "LBS_FX DOG Small Alert Bark001.wav" | not read | d5a1cb707d47c2e3c7560d2c99a179f29fb9a04f |
+| esc_dog_155312 | 3-155312-A-0.wav | dog | 155312 / Jace / "Dog Barking" | 0:05.5 | 111a621fcbaf8bf2975d4c7f74ba6a3528dde76e |
+| esc_dog_163459 | 3-163459-A-0.wav | dog | 163459 / LittleBigSounds / "LBS_FX DOG Small Alert Bark001.wav" | 0:02.0 (shorter than the 5 s clip, so the clip must be padded or extended; how, unknown) | d5a1cb707d47c2e3c7560d2c99a179f29fb9a04f |
 
 All six: licence CC0 in the ESC-50 LICENSE file (verified) and CC0 on the Freesound page (verified 2026-11-30). Attribution required: none. Courtesy credit I suggest: "ESC-50 (Piczak, doi 10.7910/DVN/YDEPUT), Freesound user <author>, CC0". May be used in scored scenes: licence yes. May be shared outside the lab: licence yes (reading above).
 
@@ -107,5 +107,5 @@ The spare clips follow the same pattern with the file ids and blob SHA-1 values 
 - Utterance lengths and the speakers' sex from the official SPEAKERS.TXT (needs the 322M archive; the lead can approve that one download, which hear-experiment needs anyway).
 - Quiet stretches of every clip (unknown until the audio is read).
 - Whether ESC-50's whole-set CC BY-NC binds its CC0-tagged clips (a legal reading; a Freesound-direct download would avoid it, needs a separate OK).
-- Freesound page durations of the two dog sources; the Freesound API (needs a key, not used).
+- The Freesound API (needs a key, not used). The dog sources' durations were read from the pages by the reviewer, not by me.
 - Paper-level text was not read for this task; it is a metadata and licence task only.
