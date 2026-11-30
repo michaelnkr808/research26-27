@@ -206,7 +206,7 @@ spec:
         - {name: CFGK, value: "__CFGK__"}
         - {name: SEED, value: "__SEED__"}
         - {name: EVAL_SEED, value: "__EVAL_SEED__"}   # 41, 42 or 43 (PLAN Evaluation)
-        - {name: RUN_DIR, value: "__RUN_DIR__"}       # the training Job's out folder (none seed 0: stage 1's baseline-none-s0)
+        - {name: RUN_DIR, value: "__RUN_DIR__"}       # the training Job's out folder, afm-<cfg>-s0 (render.sh)
         - name: HF_TOKEN                              # @HFTOKEN encoder weights from Hugging Face (DINOv3 is gated); not rendered for none
           valueFrom:                                  # @HFTOKEN
             secretKeyRef: {name: stacking-encoders-hf, key: HF_TOKEN}   # @HFTOKEN

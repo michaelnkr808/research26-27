@@ -13,6 +13,7 @@
 
 **Done checks, Mac CPU** (`src/test_action_mask.py`, Python 3.11 venv in the session scratchpad with FastWAM 7faa711 installed --no-deps, torch 2.11.0 CPU, numpy 2.2.6 as the cluster's setup_env.sh pins; the Mac's own numpy 1.26 fails the existing step_generator, a Mac-only environment issue):
 ```
+1 ok: switch off equals proxy_wam.py at 25438b6: state dict, mask, loss 7.961875 and all 139 gradients, infer_actions (exact)
 2 ok: masks; 98 tokens per latent frame, 294 video + 32 action tokens; switch on = FastWAM._build_mot_attention_mask (action rows: 130 of 326 keys), switch off = FastWAMJoint's (all 326)
 3: largest |change| of the action output when only the future video changes: switch on core 0, infer_actions 0 (bf16 autocast: 0, 0); switch off core 0.0259, infer_actions 0.0253
 3 ok: switch on, the action output does not depend on the future video tokens (exact, fp32 CPU)
@@ -24,5 +25,11 @@ all ok
 - Regression: test_proxy_wam, test_pretrained_train, test_pretrained_train_sources, test_none_invariance (config `none` bit-identical to the stage 1 code in 25 items), test_train_save_fsync: all pass.
 
 **Job files (`jobs/`):** `job-train.template.yaml` and `job-clean-eval.template.yaml` generated from stage 2's by exact string replacements (each checked for its count); `render.sh` (train and clean, configs none, dinov3, c-radiov4, training seed 0, evaluation seed 41 to 43); `RUN.md`. Run folders `/mnt/runs/runs/afm-<cfg>-s0` on `stacking-encoders-runs`, records `/mnt/proxy/rollouts/afm/<cfg>-s0/`; stage 2's `pairings-<cfg>-s0` and stage 1's `baseline-none-s0` are never written. Test renders of all kinds looked at; the training script differs from stage 2's only in names, the out folder and `--action-mask first_frame`.
+
+**Source against stage 2 (verified, git diff --stat in this session):** from stage 2's training commits (`2a9c058` dinov3, `c2a2e16` c-radiov4, from stage 2's rendered manifests) to this branch, the 7 training keys differ only in `pretrained_train.py` and `proxy_wam.py` (the switch); from stage 2's clean-eval commit `2a9c058`, the 11 eval keys differ only in `proxy_wam.py` (the switch).
+
+**Review:** fresh read-only reviewer (Opus) on PR #114: no must-fix; three should-fixes applied (RUN.md diffs against stage 2's real commits with full paths, a dated PLAN amendment for the cluster half of check (iv), the "1 ok" line pasted here). The planning lead confirmed the six pinned readings on the PR.
+
+**Known difference from stage 1's none command (read, not tested; the lead agreed 2026-11-30):** afm-none-s0 runs with `--first-batch-report` (stage 2's template, CHANGES item 3), stage 1's full run did not. By reading (pretrained_train.py lines 626-639) it assembles plan[0] on its own, uses the keyed `draw_step(seed, 0)` and runs no-grad forwards before step 1, so it does not change the training stream. The two FLAGS lines go here at the first-minutes check.
 
 **Next:** reviewer comment on the PR, the lead's confirmation of the pinned readings, the user's merge; then the three training Jobs on the user's go (given 2026-11-30 in this window: "3. go").

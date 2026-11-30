@@ -16,7 +16,7 @@ Written 2026-11-30 by vis-experiment. These are the stage 2 steps (`../../2026-1
 
 ## Training (three Jobs, in parallel)
 
-1. Source commit `$C` = the merge of the switch PR on `main`. `git diff 25438b6 $C -- src/pretrained_sizing.py src/action_expert_init.py src/diagnostics.py src/t5_cache.py src/setup_env.sh` prints nothing; the `pretrained_train.py` and `proxy_wam.py` diff is the switch PR's only.
+1. Source commit `$C` = the merge of the switch PR on `main`. From the repository root, with `P=world-model-stacking-encoders/src`: `git diff 2a9c058 $C -- $P/pretrained_sizing.py $P/action_expert_init.py $P/diagnostics.py $P/t5_cache.py $P/setup_env.sh` and the same from `c2a2e16` (stage 2's dinov3 and c-radiov4 training commits) print nothing; the `pretrained_train.py` and `proxy_wam.py` diff is the switch PR's only.
 2. Create `stacking-encoders-afm-train-src` from `$C`'s 7 files (`--dry-run=server` first), read each key back against `git show $C:...` (as stage 2 step 3). Never edit it while a training Job of this experiment exists.
 3. Caps: GPUs held or Pending by our pods plus 3 at most 8; free space on `stacking-encoders-runs` at least 40 GB x 3 (read from the last pod's `df` line or a small read-only pod, asked first).
 4. `./render.sh train <cfg> --commit $C` for each config; `remaining FILL_ placeholders:` empty; `grep -cE '^ +[0-9a-f]{64}  '` prints 11; no sleep, toleration or priorityClass. Commit the rendered files.
@@ -26,7 +26,7 @@ Written 2026-11-30 by vis-experiment. These are the stage 2 steps (`../../2026-1
 
 ## Clean evaluation (per checkpoint and evaluation seed; seed 41 first for all three)
 
-1. ConfigMap `stacking-encoders-afm-eval-src` from `$C`'s 11 eval keys, read back (as stage 2). The env bundle key must still print `9182f8131559`.
+1. ConfigMap `stacking-encoders-afm-eval-src` from `$C`'s 11 eval keys, read back (as stage 2). From the repository root: `git diff 2a9c058 $C -- $P/rollout.py $P/lp_eval.py $P/t5_cache.py $P/diagnostics.py $P/extract_fastwam.py $P/extract_features.py $P/fastwam_data.py $P/setup_env.sh $P/setup_sim.sh $P/env_bundle.sh` (stage 2's clean-eval commit) prints nothing, and the `proxy_wam.py` diff is the switch only, so the evaluation code is stage 2's apart from the mask. The env bundle key must still print `9182f8131559`.
 2. `./render.sh clean <cfg> <evalseed> --model-sha <=== MODEL sha256> --commit $C`. Log the submit (date, checkpoint, evaluation seed) in `LOG.md` before reading any outcome (PLAN "Test-set use").
 3. Server dry run, create. The pod aborts unless the checkpoint's `config.json` carries `"action_mask": "first_frame"`, and unless `model.pt` matches the rendered sha256.
 4. Coverage and reruns as PLAN "Evaluation". Records, logs, ledger, delete.
