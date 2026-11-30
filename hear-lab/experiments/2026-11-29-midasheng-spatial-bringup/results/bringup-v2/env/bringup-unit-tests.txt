@@ -1,0 +1,94 @@
+test_conditions (test_midasheng_lib.Conditions.test_conditions) ... ok
+test_truth (test_midasheng_lib.Conditions.test_truth) ... ok
+test_gate_needs_a_real_date (test_midasheng_lib.Config.test_gate_needs_a_real_date) ... ok
+test_pins_are_full_hashes (test_midasheng_lib.Config.test_pins_are_full_hashes) ... ok
+test_release_settings_and_proposal_gate (test_midasheng_lib.Config.test_release_settings_and_proposal_gate) ... ok
+test_shared_sections_equal_step2 (test_midasheng_lib.Config.test_shared_sections_equal_step2) ... ok
+test_closed_choice_rows (test_midasheng_lib.Demo.test_closed_choice_rows) ... ok
+test_open_ended_rows_have_no_bar (test_midasheng_lib.Demo.test_open_ended_rows_have_no_bar) ... ok
+test_verdict_threshold_and_validity (test_midasheng_lib.Demo.test_verdict_threshold_and_validity) ... ok
+test_axis_offset_and_heading (test_midasheng_lib.Geometry.test_axis_offset_and_heading) ... ok
+test_first_scenes_of_the_step2_order (test_midasheng_lib.Geometry.test_first_scenes_of_the_step2_order) ... ok
+test_grid_clearance (test_midasheng_lib.Geometry.test_grid_clearance) ... ok
+test_left_matches_step2_convention (test_midasheng_lib.Geometry.test_left_matches_step2_convention) ... ok
+test_polygon (test_midasheng_lib.Geometry.test_polygon) ... ok
+test_select_positions (test_midasheng_lib.Geometry.test_select_positions) ... ok
+test_source_position_signs (test_midasheng_lib.Geometry.test_source_position_signs) ... ok
+test_walk_scenes_skips_and_keeps_order_index (test_midasheng_lib.Geometry.test_walk_scenes_skips_and_keeps_order_index) ... ok
+test_channel_level_check (test_midasheng_lib.KnownAnswer.test_channel_level_check) ... ok
+test_channel_order_reversed_is_its_own_verdict (test_midasheng_lib.KnownAnswer.test_channel_order_reversed_is_its_own_verdict) ... ok
+test_record_scoring (test_midasheng_lib.KnownAnswer.test_record_scoring) ... ok
+test_tally_and_verdict (test_midasheng_lib.KnownAnswer.test_tally_and_verdict) ... ok
+test_wilson (test_midasheng_lib.KnownAnswer.test_wilson) ... ok
+test_answer_letter (test_midasheng_lib.Parsing.test_answer_letter) ... ok
+test_leading_letter_and_options (test_midasheng_lib.Parsing.test_leading_letter_and_options) ... ok
+test_vendored_parser_is_the_releases (test_midasheng_lib.Parsing.test_vendored_parser_is_the_releases) ... skipped "set RELEASE_EVAL_PY to the release's eval/starbench/eval.py to check the vendored parser"
+test_part1_rule (test_midasheng_lib.Part1AndCost.test_part1_rule) ... ok
+test_tokens_and_tiling (test_midasheng_lib.Part1AndCost.test_tokens_and_tiling) ... ok
+test_direction_words (test_midasheng_lib.Prompts.test_direction_words) ... ok
+test_matches_a_prompt_published_in_the_repo_demo_manifest (test_midasheng_lib.Prompts.test_matches_a_prompt_published_in_the_repo_demo_manifest) ... ok
+test_rotation_is_the_releases_cyclic_rule (test_midasheng_lib.Prompts.test_rotation_is_the_releases_cyclic_rule) ... ok
+test_verdict (test_midasheng_lib.StarBench.test_verdict) ... ok
+test_a_scene_that_cannot_give_positions_is_reported_not_replaced (test_pipeline_smoke.Smoke.test_a_scene_that_cannot_give_positions_is_reported_not_replaced) ... ok
+test_boxes_clearance (test_pipeline_smoke.Smoke.test_boxes_clearance) ... ok
+test_check_pins (test_pipeline_smoke.Smoke.test_check_pins) ... OK  a.bin
+OK  b.py
+pins OK
+OK  a.bin
+BAD b.py: sha256 differs
+BAD a.bin: missing
+BAD b.py: sha256 differs
+ok
+test_fetch_helpers (test_pipeline_smoke.Smoke.test_fetch_helpers) ... ok
+test_model_stages_summary_and_pins (test_pipeline_smoke.Smoke.test_model_stages_summary_and_pins) ... 1 problem(s)
+2 problem(s)
+[demo] source_localization/a.wav: match
+[demo] source_localization/b.wav: match
+[demo] source_localization/c.wav: open
+[demo] verdict PASS: 2 of 2 closed-choice items match the authors' option
+[demo] source_localization/a.wav: DIFFERENT
+[demo] source_localization/b.wav: match
+[demo] source_localization/c.wav: open
+[demo] verdict FAIL: 1 of 2 closed-choice items match the authors' option
+[known-answer] SCN_000001_p0_az+30: two_ear=3/3 one_channel=0/3 swapped=3/3
+[known-answer] SCN_000001_p0_az-30: two_ear=3/3 one_channel=0/3 swapped=3/3
+[known-answer] SCN_000001_p0_az+60: two_ear=3/3 one_channel=0/3 swapped=3/3
+[known-answer] SCN_000001_p0_az-60: two_ear=3/3 one_channel=0/3 swapped=3/3
+[known-answer] SCN_000001_p0_az+90: two_ear=3/3 one_channel=0/3 swapped=3/3
+[known-answer] SCN_000001_p0_az-90: two_ear=3/3 one_channel=0/3 swapped=3/3
+[known-answer] verdict PASS; shares of runs correct: {'two_ear': 1.0, 'one_channel': 0.0, 'swapped': 1.0}
+[known-answer] SCN_000001_p0_az+30: two_ear=3/3 one_channel=3/3 swapped=0/3
+[known-answer] SCN_000001_p0_az-30: two_ear=0/3 one_channel=0/3 swapped=3/3
+[known-answer] SCN_000001_p0_az+60: two_ear=3/3 one_channel=3/3 swapped=0/3
+[known-answer] SCN_000001_p0_az-60: two_ear=0/3 one_channel=0/3 swapped=3/3
+[known-answer] SCN_000001_p0_az+90: two_ear=3/3 one_channel=3/3 swapped=0/3
+[known-answer] SCN_000001_p0_az-90: two_ear=0/3 one_channel=0/3 swapped=3/3
+[known-answer] verdict FAIL; shares of runs correct: {'two_ear': 0.5, 'one_channel': 0.5, 'swapped': 0.5}
+[cost] FAKE GPU    2 s: median 0.00 s, peak 40.0 GiB
+[cost] FAKE GPU    6 s: median 0.00 s, peak 40.0 GiB
+ok
+test_render_scene (test_pipeline_smoke.Smoke.test_render_scene) ... ok
+test_the_run_refuses_while_proposals_are_pending (test_pipeline_smoke.Smoke.test_the_run_refuses_while_proposals_are_pending) ... REFUSED: config values not confirmed: ['proposals_confirmed_by_lead']
+REFUSED: config values not confirmed: ['proposals_confirmed_by_lead']
+ok
+
+----------------------------------------------------------------------
+Ran 38 tests in 1.353s
+
+OK (skipped=1)
+Part 1 (reproduce from the release): REPRODUCED (1A PASS, 1B NOT_ENABLED)
+  1A: 2 of 2 closed-choice demo items match the authors' option (bar 0.90); 2 correct against the ground truth
+Part 2 (known-answer on our renders): PASS; shares of runs correct {'two_ear': 1.0, 'one_channel': 0.0, 'swapped': 1.0}
+Part 3 float32    2 s: median 0.00 s per clip, peak 40.0 GiB (FAKE GPU)
+Part 3 float32    6 s: median 0.00 s per clip, peak 40.0 GiB (FAKE GPU)
+Part 1 (reproduce from the release): INCOMPLETE (1A PASS, 1B NOT_RUN)
+  1A: 2 of 2 closed-choice demo items match the authors' option (bar 0.90); 2 correct against the ground truth
+Part 2 (known-answer on our renders): PASS; shares of runs correct {'two_ear': 1.0, 'one_channel': 0.0, 'swapped': 1.0}
+Part 3 float32    2 s: median 0.00 s per clip, peak 40.0 GiB (FAKE GPU)
+Part 3 float32    6 s: median 0.00 s per clip, peak 40.0 GiB (FAKE GPU)
+Part 1 (reproduce from the release): REPRODUCED (1A PASS, 1B PASS)
+  1A: 2 of 2 closed-choice demo items match the authors' option (bar 0.90); 2 correct against the ground truth
+  1B: STAR-Bench spatial AA 69.00 (published 70.3), ACR 63.00 (published 64.1), tolerance 5.0 points: PASS
+Part 2 (known-answer on our renders): PASS; shares of runs correct {'two_ear': 1.0, 'one_channel': 0.0, 'swapped': 1.0}
+Part 3 float32    2 s: median 0.00 s per clip, peak 40.0 GiB (FAKE GPU)
+Part 3 float32    6 s: median 0.00 s per clip, peak 40.0 GiB (FAKE GPU)

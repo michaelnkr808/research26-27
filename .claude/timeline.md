@@ -460,6 +460,22 @@
 - Open loops: the stage 3 design (fusion variants) is not started, and it begins by asking the user which variants to test. In the experiment window: the user's merge OK for stage 2 code PRs #54 to #57, then the go for the second volume and the sweep. LIBERO-Plus evaluation cost is still unmeasured. For the PI meeting on 2026-11-18: training is about 550 card-hours at the L40 rate, up from about 400. The direction PLAN.md "Now" section is long and partly out of date.
 - See: world-model-stacking-encoders/LOG.md (2026-11-17 [agent, lead, planning]), world-model-stacking-encoders/experiments/2026-11-15-pretrained-start-pairings/PLAN.md (Amendments, 2026-11-17)
 
+## 2026-11-17: stacking-encoders stage 1 wrap-up and stage 2 preparation (implementation lead)
+
+- Stage 1 baseline passed (clean LIBERO, PR #52); per-task tally merged (PR #53); check-4 checkpoints deleted.
+- Stage 2 code merged by reviewed PRs #54-#57, #59-#62 (cache check, feature parity with a known 1-level resize gap, analysis implementing the user's rule answers, training tests, Job templates and wave plan, encoder revision pins, SigLIP 2 re-extraction Jobs). Cache check: 0 gaps. Second CephFS volume stacking-encoders-runs (1Ti) created.
+- Freshness check: DINOv3 and C-RADIOv4 bit-identical, SigLIP 2 off on card-mixed episodes; the user chose to delete and re-extract SigLIP 2 on L4s.
+- Open loops: SigLIP 2 re-extraction Job submitted 2026-11-18 03:15 UTC, Pending for an L4. Next: GPU check once running, then the cache check and freshness check (SigLIP 2 expected bit-identical), then the user's sweep OK for wave 1.
+- See: world-model-stacking-encoders/experiments/2026-11-15-pretrained-start-pairings/LOG.md, jobs/RUN-siglip2-reextract.md, jobs/RUN-stage2-waves.md
+
+## 2026-11-18: stacking-encoders presentations session, PI deck review and new slide pictures
+
+- Reviewed the user's PI deck PDF: stage 1 shown as "training now" (it passed), and the testing-cost line on slide 7 used the timing-only 215 episodes/h as a floor when it is a ceiling; gave fixes and short read-aloud bullets.
+- Built a six-slide background deck as Google Slides (Drive: "PI deck: background (2026-11-17)") and new pictures: what a world action model does, train clean / test disturbed, story so far, motivation ("first: is the drop real? then: why?"), our WAM's parts, the old from-scratch WAM's parts, and the stacking picture with a corrected footnote.
+- Paper facts checked against the PDF and with the literature session: liu2026what never says its model is Fast-WAM (uses Fast-WAM's data, Fig. 6(b) is labelled "Fast-WAM-style formulation"); it aligns features to the VAE grid but never says how it resizes or rescales; the bilinear recipe is REPA-only; video-part depth (30) is inferred, action part 30 is stated. Planning lead recorded the Fig. 6 correction.
+- Open loops: figures in world-model-stacking-encoders/writing/figures/2026-11-17-pi-background/ (and the 2026-11-16 pi-deck folder) are not committed; src/fastwam_data.py grid_to_vae docstring still credits the paper for bilinear (experiment session's file); the planning lead's Fig. 6 LOG correction waits on the user's merge OK of chore branch standards-08-runs-pvc; the user is building the 11/18 section of "Research Slides" alone.
+- See: world-model-stacking-encoders/writing/figures/2026-11-17-pi-background/, world-model-stacking-encoders/experiments/2026-11-15-pretrained-start-pairings/dreamworld-reading.md
+
 ## 2026-11-18: hear-lab planning session, literature survey merged and research question options ready for the PI
 
 - Ran the hear-lab literature survey (audio in robot policies, spatial audio in embodied AI, world action models, navigation world models, spatial audio navigation data) with fact-check reviews, merged as PRs #49 and #50, then a prior-work check on the user's doubt, merged as PR #51: a small world model predicting sound and video together has helped navigation, but plain versus spatial audio inside a world model, and audio on a large pretrained video model, were not found.
@@ -475,3 +491,167 @@
 - Result written to the experiment LOG and README plus a direction LOG entry; reviewer checked every number (wording fixes only); merged as PR #86 with the user's OK. Result sent to the planning lead.
 - Open loops: rung 2 (render and check the audio on a small set) waits for the planning lead's hand-over; no instances or Jobs running.
 - See: hear-lab/experiments/2026-11-21-rung1-wnm3d-baseline/LOG.md (2026-11-23 entry), hear-lab/experiments/2026-11-21-rung1-wnm3d-baseline/results/main/runs/main/summary.json (gitignored; raw outputs moved off the Desktop into the experiment results/ folders on 2026-11-24)
+
+## 2026-11-19: stacking-encoders SigLIP 2 cache repair, one-seed prep merged, Nautilus wait ledger (experiment lead)
+
+- A value check of every cached feature file (PR #64) found only the 8 known SigLIP 2 episodes damaged by NRP's full-disk failure. The repair Job (PR #65) recomputed them on an L4 and its post-check passed; the first try had sat 12.5 h in the queue and never ran, the resubmit got a card in 25 minutes.
+- One-seed first pass (planning's PR #63) prepared and merged on the user's OK: the wave plan in two parts (PR #66), the `--one-seed` report mode with no verdict (PR #67), and an fsync in the training checkpoint writers so a refused save crashes and resumes (PR #69).
+- Found: the cluster has only 32 open L4 cards (two Fullerton nodes) and the queue is not served by age; the Job's own YAML was checked and is not the cause. At the user's request, started a ledger of queue wait and run time per Job for the PI compute case (earlier in the project GPU jobs spent about twice as long queued as running).
+- Open loops: three goes asked of the user at about 18:24 UTC and not answered: (1) the value check over the whole cache again (CPU, about 2.5 h), (2) the freshness check again (one L4), (3) the stage 2 sweep, starting with part A (dinov3, c-radiov4, dinov3+c-radiov4 on L40/L40S). `feats/siglip2`, `siglip2` and `dinov3+siglip2` stay on hold until both checks pass. No Job of ours is on the cluster. The 16 set-aside blank files in `/mnt/proxy/logs/siglip2-repair-e5377cd5-8d1c-47a8-84c5-d2ce617540df/` stay until the user OKs deleting them. Not built yet: the script that writes the analysis input file from rollout records. Stale "58 Jobs" and "wave 2" text remains in `jobs/CHECKLIST-08.md`, `jobs/RUN-stage2-eval.md`, `jobs/job-clean-eval.template.yaml` and `jobs/RUN-stage2-train.md` step 5(b). Offered and unanswered: a draft message to NRP support about the L4 pool. On every Job end, add a row to the ledger.
+- See: world-model-stacking-encoders/experiments/2026-11-15-pretrained-start-pairings/LOG.md (entries of 2026-11-18 and 2026-11-19), jobs/RUN-stage2-waves.md, jobs/RUN-stage2-train.md, jobs/RUN-cache-value-check.md, jobs/RUN-cache-fresh-check.md, world-model-stacking-encoders/compute/README.md
+
+## 2026-11-19: hear-lab planning session, research question and base model decided, simulator route sized, checks handed to the experiment session
+
+- Before the PI meeting the user parked RMS-AQA and narrowed to two candidate questions. The literature session checked novelty twice (PR #68): both questions were not found in prior work, but "audio helps" and NaVLA2's uncontrolled spatial against mono table are already known, so the pitch is the controlled comparison and the out-of-sight split.
+- PI feedback (2026-11-19): use WNM-3D's own simulator for the audio-visual data if it can do that, read two spatial audio LLM papers, and look at what audio-VLA studies leave out (long-form). The literature session's follow-ups merged as PR #71: the simulator has no audio but adding it looks possible, and no audio-VLA takes long-form audio.
+- Decisions 001 (research question: does direction matter, three versions of WNM-3D, success split by target visibility) and 002 (WNM-3D, simulated navigation) accepted and merged (PR #72). Two sizing memos and a comparison merged (PR #73). The user chose route A first (own simulator plus a sound engine), not committed until real checks come back, Habitat as the fallback. Budget: work within the $200.
+- Open loops: the experiment session has the three checks (sound engine runs and floor plans line up, one timed training step, visible against not-visible start counts) and a plan waiting for the user's OK in its window, nothing rented. The user still has to accept the InteriorGS terms on Hugging Face (VGGT-Omega access already exists). After the checks: decision 003 (simulator route), then the experiment PLAN (seeds against the budget, one-channel definition, instruction text, visibility rule). For the PI: does the SoundSpaces sound engine outside Habitat count as "not using SoundSpaces 2.0", what "long-form" means, what the paper has to show.
+- See: hear-lab/LOG.md (entries 2026-11-18 and 2026-11-19), hear-lab/PLAN.md, hear-lab/decisions/001-research-question.md, hear-lab/decisions/002-base-model-and-setting.md, hear-lab/writing/2026-11-19-sizing-comparison-simulator-routes.md
+
+## 2026-11-20: vis-lab experiment session, stage 2 sweep running (three single-encoder runs training, pair runs requeued with more memory, first LIBERO-Plus evaluation started)
+
+- On the user's go the stage 2 sweep started. Both SigLIP 2 cache checks passed and the hold on that cache was lifted. Training Jobs sat unscheduled for about 11 hours until their CPU request was lowered from 4 to 2 (PR #70); after that DINOv3, C-RADIOv4 and SigLIP 2 (one run each, training seed 0) started on L40 cards and are on pace for about 38 hours each.
+- The first pair run (DINOv3 + SigLIP 2) was killed after 20 minutes for host memory. The user approved new values (pairs 64 GB with a 76 GB limit, singles 40 GB with a 48 GB limit), merged as PR #74, and both pair runs were resubmitted at 17:21 UTC and are queued.
+- The no-encoder timing check was read off the volume with a small CPU-only Job: LIBERO-Plus costs at most about 136 L4 pod-hours per checkpoint (a ceiling). The no-encoder LIBERO-Plus evaluation (16 pieces, 3 at a time) was submitted at 17:25 UTC, got L4 cards at once and passed its 15-minute check. All 8 GPU slots are in use.
+- Open loops: nobody is watching the cluster. Two questions to the user are unanswered: (1) re-run the delete of the 16 set-aside SigLIP 2 files (the first try refused on a 17th marker file and deleted nothing; needs a small reviewed change to the Job's check), (2) a half-hourly check until both pair runs have started and passed their first 15 minutes (host memory against the 76 GB limit: near it, stop for the user). Due without being asked: the evaluation pods' 3-hour GPU average (about 20:45 UTC on 2026-11-20), the measured LIBERO-Plus rate per piece once pieces have run an hour or more (goes to the user and the planning lead), and saving each pod's log as soon as its Job ends (pod objects can vanish within a minute; the three single-encoder runs should end about 2026-11-22 03:00 to 05:00 UTC, then each needs its smoke, clean LIBERO and LIBERO-Plus Jobs). NRP's storage shows backfillfull warnings; check every FULL alarm before each submit.
+- See: world-model-stacking-encoders/experiments/2026-11-15-pretrained-start-pairings/LOG.md (entries of 2026-11-20), jobs/RUN-stage2-train.md, jobs/RUN-stage2-eval.md, jobs/RUN-stage2-waves.md, jobs/job-smoke-read-aside-delete.yaml, world-model-stacking-encoders/compute/nautilus-job-times.csv
+
+## 2026-11-20: hear-lab experiment session, route A checks finished except check 2 (HRTF follow-up, lost outputs regenerated, check 2 designed and coded)
+
+- Merged PR #75 (checks 1 and 3). Removing its worktree deleted the gitignored raw outputs; images recovered from the session, the rest regenerated on two short Vast.ai rentals with identical results. Raw outputs now live in ~/Desktop/hear-lab-route-a-results/.
+- Measured-HRTF follow-up (PR #76): with MIT KEMAR the sound engine gives a real interaural time difference and check 1's ear test passes; the default head (also SoundSpaces' default) does not.
+- Check 2 design and code reviewed and merged (PRs #77, #78) with the user's decisions: one H200, real VGGT-Omega file, no gradient accumulation, minimal downloads, key-count check, token typed by the user at a hidden prompt. Spend so far about 1.60 USD of 200.
+- Open loops: user OK for the replacement H200 offer (Japan, about 3.94 USD/h, up to 5 h), then run check 2 per its RUN.md with the user present for the token step; PR #79 (check 3 rerun LOG) awaits merge OK; chore branch hear-lab-experiment-log-2026-11-20b (LOG/PLAN) committed, not merged or pushed. No instances running.
+- See: hear-lab/experiments/2026-11-20-route-a-checks/LOG.md, README.md, PLAN.md (amendment 2026-11-20 (b)), src/check2/RUN.md
+
+## 2026-11-21: hear-lab route A check 2 run on one H200
+
+- Merged PR #79 (check 3 rerun LOG). Rented one H200 on Vast.ai (Japan, 3.80 USD/h, 2.15 h, about 8.20 USD) and ran check 2, the timed training step for WNM-3D.
+- Result: the released full fine-tune does not fit on one H200 at any batch size; with optimizer offload to CPU (plan fallback) batch 12 fits at about 35 s per step, GPU about a third busy (released launcher caps CPU threads at one). Reviewed and merged as PR #80; direction LOG and PLAN updated on main (chore merge).
+- Decisions: the user OK'd copying the saved Hugging Face token to the machine instead of typing it, and training on 46 of 48 episodes. About 9.89 USD of the 200 spent; no instances left.
+- Open loops: planning (hear-lab-94) and the user choose how to train within budget (offload with more CPU threads, parameter-efficient training, or more GPUs) before decision 003; the user still has to look at the 20 check 3 review images in ~/Desktop/hear-lab-route-a-images/; InteriorGS terms still unread.
+- See: hear-lab/experiments/2026-11-20-route-a-checks/LOG.md (2026-11-21 entry), hear-lab/LOG.md
+
+## 2026-11-21: hear-lab experiment session, rung 1 planned (reproduce the released WNM-3D result)
+
+- Took the planning lead's rung 1 hand-off; read the WNM-3D paper's GN-Bench tables and the released evaluation code. Target: the paper's Unseen success rate, a bit over half.
+- Found a mismatch: the paper's evaluator stops an episode when the model's planned move is under 0.15 m, the released run command turns that check off.
+- Decisions: the user approved the plan (Unseen split, a frozen random sample, pass if the paper's number is inside our 95 % interval, paper's stop rule as a recorded deviation). No rental approved.
+- Open loops: after /clear, confirm the stop-rule reading, spawn the Opus worker to write the experiment folder, then quote a live H100 offer (about 2.27 USD/h, 2 to 3 h, hard stop 4 h) and get the rental OK. No instances exist; about 190 USD credit left.
+- See: hear-lab/LOG.md (2026-11-21 rung 1 plan entry), hear-lab/PLAN.md
+
+## 2026-11-21: vis-lab planning session, one-seed stage 2 amendment merged, PI compute question answered, alphaXiv connected
+
+- Mentor's advice (one training seed per setup for now) written into the stage 2 plan and merged as PR #63 after three review rounds; the three-seed verdict rule stays locked for later. The user dropped the "which encoder layer" idea and the older layer-study item.
+- For the PI: run cost and timeline basis collected (about one card-day and about 26 USD per training run at Runpod's listed rate; first pass is 5 runs), slide pictures made by the presentations session. The lead's "one to two weeks on Nautilus" was too optimistic on the testing side once the experiment session measured the L4 queue.
+- alphaXiv's MCP server connected by the user; caution rule added to the direction STANDARDS (its AI report is a lead, cite only from the paper's text).
+- Stage 2 itself is running in the experiment session (all five training runs going, first LIBERO-Plus evaluation 9 of 16 parts done), per the experiment log on main.
+- Open loops: (1) fill the stage 2 PLAN's blank for LIBERO-Plus evaluation cost when the measured figure arrives (about 109 L4 pod-hours per model so far, from 9 of 16 parts), and add one PLAN line naming the "no LIBERO-Plus result" state; (2) stage 3 design (how the encoders are combined) starts with the user's choice among shrinking, volume, how joined, and prediction weight; (3) the user: sign in to alphaxiv via /mcp, say how many local A6000s exist and whether shared, choose the compute ask; (4) after the one-seed results: add seeds, start stage 3, or stop (the user's call).
+- See: world-model-stacking-encoders/LOG.md (2026-11-18 to 2026-11-21 planning entries), world-model-stacking-encoders/experiments/2026-11-15-pretrained-start-pairings/PLAN.md (amendment 2026-11-18), world-model-stacking-encoders/compute/README.md
+
+## 2026-11-21: vis-lab experiment session, stage 2 status checks, first evaluation cost measured, GPU limit raised to 16
+
+- All five stage 2 training runs are running (the two pair runs started 2026-11-20 after the memory fix and passed their memory check). The pair runs use the GPU only about 60% of the time, likely held back by their CPU allowance; the user said to leave them and will report any NRP warning.
+- The no-encoder LIBERO-Plus evaluation has 9 of 16 parts done with zero errors. Measured cost: about 109 L4 pod-hours per model. Finished pods vanish before the Job ends, so six logs were copied from the volume instead and verified.
+- Decisions by the user: go for the three single-encoder models' evaluation Jobs as each run finishes; the 8-GPU gate raised to 16 for the evaluation push. The no-encoder evaluation was raised from 3 to 7 pods at once.
+- Open loops: nobody is watching the cluster and the session cannot wake itself (a timed check was refused). The single-encoder runs end about 7:20, 8:45 and 9:30 PM Pacific on 2026-11-21; in a new session the user's go must be asked again before each model's smoke, clean LIBERO and LIBERO-Plus Jobs are submitted. Also due: copy the logs of parts 9 to 15 from the volume, tally the no-encoder result when all 16 are in, send the measured cost and the two decisions to the planning lead, add a README status line for 2026-11-21, ask the go for the two pair models (they end about Sunday 9:30 AM and noon Pacific). Unanswered: the second run of the SigLIP 2 file cleanup, the CPU request of the L4 templates.
+- See: world-model-stacking-encoders/experiments/2026-11-15-pretrained-start-pairings/LOG.md (entries of 2026-11-20 20:35 UTC onward and 2026-11-21), jobs/RUN-stage2-eval.md, jobs/RUN-stage2-train.md (steps 10 and 11), jobs/RUN-stage2-waves.md, world-model-stacking-encoders/compute/nautilus-job-times.csv
+
+## 2026-11-22: hear-lab experiment session, rung 1 (reproduce released WNM-3D in GN-Bench): folder, timing batch, main run started
+
+- Built the rung 1 folder by a worker (PR #82, reviewed, merged): frozen episode order, setup and run scripts pinned to the released code, the paper's 0.15 m stop rule as the one deviation, stall recovery on as released (user's call).
+- Timing rental on Vast.ai (one H100, about 4.30 USD): three on-machine fixes (tokenizer path, Hugging Face rate-limit retry, a crash in our episode hook), 18 of 30 succeeded, a repeat gave identical outcomes; record and fixes merged (PR #83).
+- User chose 1,000 episodes for the main run over the paper's 5,000 (PR #84); 5,000 deferred until the 1,000 result is in.
+- Open loops: main run in progress on Vast.ai instance 62043528 (about 2.37 USD/h, started 22:20 UTC, expected about 9 to 10 h, listing ends 2026-11-23 11:00 UTC); a Mac-side copier in this session copies results and destroys the instance when done and verified, so the window must stay open and the Mac awake. Then: summarize, verdict against 53.5 within the 95% interval, LOG and README, PR. Decision 003 (route A) still not formally made before rung 2.
+- See: hear-lab/experiments/2026-11-21-rung1-wnm3d-baseline/LOG.md, ~/Desktop/hear-lab-rung1-results/HANDOFF.md
+
+## 2026-11-23: vis-lab experiment session, stage 2 overnight push: all training done, baseline LIBERO-Plus read, single-encoder evaluations running
+
+- All five stage 2 training runs finished cleanly. An in-session watcher (the user's OK, Mac on all night) handed each finished model to its smoke check, clean LIBERO and LIBERO-Plus with no manual step; about 40 h unattended, no failure.
+- The no-encoder baseline's LIBERO-Plus evaluation is complete and was read at the user's request: 50.8% success against the paper's 74.7, with a larger spread across evaluation seeds than the paper's (one checkpoint, no verdict). Cost about 109 L4 pod-hours per model.
+- The three single-encoder models passed the clean LIBERO working check (all below the baseline) and their LIBERO-Plus evaluations are running at the 16-GPU limit. The L4 queue was the bottleneck all along (waits up to 25 h per pod).
+- Open loops: the user's go for the two pair models' evaluations (recommended yes); the status message to the planning session expired undelivered (point planning at the experiment LOG or resend); in the next session copy finished shard logs from the volume and tally each model when its 16 shards are done; merge the close branch stacking-encoders-pairings-close-2026-11-23.
+- See: world-model-stacking-encoders/experiments/2026-11-15-pretrained-start-pairings/LOG.md (entries of 2026-11-21 new session to 2026-11-23 close), its README.md status 2026-11-23, results/lp/none-s0/tally-lead-2026-11-22.txt, world-model-stacking-encoders/compute/nautilus-job-times.csv
+
+## 2026-11-27: vis-lab planning session, why the encoder models fell: hypotheses, two diagnostic designs merged, DreamWorld read (2026-11-25 to 2026-11-27)
+
+- All seed 0 single-encoder results are in and every encoder sits below the no-encoder model on LIBERO-Plus, the opposite of the paper. On the mentor's instruction we hypothesized before running anything new. The user's two main candidates: the feature-prediction loss crowding out an 8-layer model, and actions leaning on a badly imagined future. One training run each, so no verdict.
+- Two diagnostics designed and merged, neither run: the first-frame check (PRs #92, #93, #101; script PR #100 by the experiment session) and the imagined-future test (PR #94). DINOv3 and SigLIP 2 swing 10 to 15 points with the evaluation seed, which fixes one starting-noise tensor per rollout, so the clean LIBERO ranking of encoders rests on a single noise draw.
+- The literature session read DreamWorld (the design our paper says it follows) and its code: it shrinks each encoder to 8 channels and fades a small feature loss to zero, where ours stacks about a thousand channels at full weight. Our paper does not say whether it kept those steps.
+- Decisions by the user: candidates 1 and 2 are the main ones and single-run luck cannot explain the drop; yes to both diagnostics and to reading DreamWorld's code; stage 3, a deeper model and extra seeds stay on hold until the diagnostics report.
+- Open loops: in the experiment window, the user's go for the first-frame check's dry run (then the full run) and a yes to start the imagined-future test's script. The planning lead has not been told what the advisor said in the 2026-11-25 meeting. After the diagnostics: the user's pick of the next training experiment (shrunken features and a fading feature loss are the front-runners). The literature session's DreamWorld note and novelty check are still uncommitted.
+- See: world-model-stacking-encoders/LOG.md (entries of 2026-11-25 and 2026-11-27 [agent, lead, planning]), world-model-stacking-encoders/experiments/2026-11-15-pretrained-start-pairings/diagnosis/ (2026-11-25-first-frame-check-plan.md, 2026-11-25-imagined-future-test-plan.md, 2026-11-25-feature-path.md), the Arbor brief for world-model-stacking-encoders
+
+## 2026-11-27: hear-lab literature session, survey for the long-form spatial audio plan (2026-11-24 to 2026-11-27)
+
+- Answered the lead's reading-list question, then merged PR #90 (what the target's sound was in prior work) after the user's OK in this window; the relayed OK from planning was not enough.
+- After the PI redirected hear-lab to long-form spatial audio question answering, wrote and merged PR #98: `hear-lab/literature/survey/2026-11-26-long-form-spatial-audio-qa-baselines.md`. Three workers read the papers, then two fresh fact-check reviewers corrected licences, the claim that SoundSpaces never moves sources, and the "no identity metric" wording.
+- Finding: no benchmark read tests a source that stops and returns, crossing paths, or several same-class sources; clips are at most 10 s; four short-clip models are usable as baselines.
+- Both merges hit a LOG.md conflict with main (parallel sessions appending); resolved by keeping both entries.
+- Open loops: none for literature; the planning lead writes the baseline evaluation plan from the survey. Unverified: RMS-AQA question templates (gated Hugging Face card).
+- See: hear-lab/literature/survey/2026-11-26-long-form-spatial-audio-qa-baselines.md, hear-lab/LOG.md (2026-11-26 [agent, literature])
+
+## 2026-11-27: vis-lab-planning status read after /clear
+
+- Read the brief, team file, LOG and open PRs and gave the user a where-we-stand summary. No work dispatched, no files changed besides this entry.
+- State: all five seed 0 pairing runs done, every encoder setup below the no-encoder baseline; two last LIBERO-Plus evals still running; both diagnostics (first-frame check, imagined-future test) merged but not run.
+- Open loops: user's go for the first-frame dry run in the experiment window; ask what the advisor said on 2026-11-25; two literature notes (novelty check, DreamWorld) need PRs and fact-check; five helper decks in Drive await the user's answer.
+- See: Arbor brief for this project, world-model-stacking-encoders/LOG.md
+
+## 2026-11-27: Literature lead, novelty check and DreamWorld code read
+
+- Ran the novelty check on predicting which frozen encoders work together and why (searcher, then a separate reviewer). Verdicts matched planning's blind search. Written up in the reading-list folder, not yet merged.
+- Read the DreamWorld paper and released code for planning's fusion questions. The code differs from the paper text on normalization and source order. Our wide, unannealed feature loss differs from DreamWorld's recipe (speculative candidate for the encoder-below-baseline result).
+- Corrected an earlier overstatement about the Fast-WAM-style label in liu2026what (Fig 6(b)).
+- Open loops: two reading-list files (novelty check, DreamWorld note) plus the README edit are uncommitted and need a PR with a fresh fact-check reviewer. Bib entries for Fast-WAM, Wan, flow matching and DreamWorld wait until the user has read them.
+- See: world-model-stacking-encoders/literature/reading-list/2026-11-18-novelty-check-encoder-pairing.md, world-model-stacking-encoders/literature/reading-list/2026-11-25-dreamworld-fusion-details.md
+
+## 2026-11-27: hear-lab experiment session, Step 2 built and reviewed, waiting on the rental OK (2026-11-24 to 2026-11-27)
+
+- The user answered Step 2's seven plan questions with the recommendations (train_seen episodes, source at the object's box with a looping telephone ring, one channel as the average of the two ears, a left/right direction check, mirrored scenes left out, SoundSpaces 2.0 ray settings, saved impulse responses). An Opus worker built it, Codex and a read-only reviewer checked it, and the review's facing-direction gap was fixed (PR #95). Nothing rented; the first look missed the 2026-11-26 PI meeting.
+- The PI's note of 2026-11-26 points to long-form spatial audio question answering; planning parked Steps 3 and 4. The user says navigation stays and Step 2 goes ahead; its batch also feeds planning's baseline evaluation plan (render time per step, direction check). Answered planning: our engine can do several and moving sources, and has a first-order ambisonics layout our binding does not wrap yet.
+- Wrote hear-lab/CLAUDE.md with the lab's compute rules at the Arbor session's request, after the user's OK (PR #96).
+- Open loops: the user's yes in the experiment window on five Step 2 settings (20-degree rule, 200-step minimum, 100-episode full set, ears at 1.3 m, video pixel-match bar) and on the rental (RTX 3090, about 0.24 USD/h, 2 to 3 h; re-search the offer first); then set proposals_confirmed_by_lead, run batch1-v1, LOG and README with cost, merge PR #95 on the user's word. PR #96 waits for merge (check overlap with PR #102). Storage follow-up PR plan still owed.
+- See: hear-lab/experiments/2026-11-26-step2-audio-check/ (on PR #95's branch: PLAN.md, RUN.md, config.yaml), hear-lab/writing/2026-11-26-baseline-evaluation-plan.md, hear-lab/literature/survey/2026-11-24-goal-sound-in-prior-work.md
+
+## 2026-11-27: hear-lab planning session, the PI's new direction and the baseline evaluation plan (2026-11-24 to 2026-11-27)
+
+- Renamed "rungs" to Step 1 to Step 4 in the live documents at the user's request, and relayed OKs to the other hear-lab sessions (they only accept an OK typed in their own window).
+- After the 2026-11-26 meeting the PI sent a written direction: long-form spatial audio question answering where sound sources have to be tracked over time, first milestone a baseline evaluation plan. His full text and figure stay outside the public repo (the user's call); they are in the Arbor project folder.
+- Wrote the plan he asked for from the literature survey (PR #98) and the experiment session's engine answers, had it fact-checked, and merged it on the user's OK (PR #99). PLAN.md and README status rewritten around it.
+- Decisions by the user: Steps 3 and 4 of the navigation plan parked, Step 2 goes ahead. Then, in the experiment window, the user said navigation stays. Logged, plan unchanged.
+- Open loops: the user settles in the planning window whether Steps 3 and 4 stay parked until the PI answers; the user's OK for the small Step 2 rental in the experiment window (PR #95); the user sends the PI the plan and the section 9 questions, first of all whether navigation continues. After the Step 2 batch reports, planning hands items 2 to 5 of the order of work to the experiment session. Decision record 004 by PR after the PI's answer.
+- See: hear-lab/writing/2026-11-26-baseline-evaluation-plan.md, hear-lab/PLAN.md, hear-lab/LOG.md (entries of 2026-11-24 to 2026-11-27 [agent, lead, planning]), the Arbor brief for hear-lab
+
+## 2026-11-27: vis-lab experiment lead, last seed 0 results read, both pair LIBERO-Plus runs submitted, first-frame check code merged
+
+- Read the remaining seed 0 results from volume logs (the 24 h Job TTL had removed the pods): SigLIP 2 on LIBERO-Plus about the same as DINOv3, well below the no-encoder model; the DINOv3 + SigLIP 2 pair passed clean LIBERO at about the DINOv3 + C-RADIOv4 level. DINOv3's and SigLIP 2's evaluation-seed swings traced to one fixed starting-noise tensor per eval seed; sent to planning.
+- On the user's go: lab CLAUDE.md merged (PR #97); LIBERO-Plus Jobs for both pairs submitted (DINOv3 + C-RADIOv4 at 04:44 UTC, DINOv3 + SigLIP 2 at 07:34 UTC); first-frame check script and Job files written by an Opus worker, reviewed, merged (PR #100). Planning's PRs #101 and #94 are merged.
+- The L4 pool is full (other labs hold all 32 cards); the pair runs are mostly queued.
+- Open loops: the user's go for the first-frame check dry run (would be a 17th GPU pod, one over the cap), then the full run; the user's yes to prepare the imagined-future test (planning's spec, diagnosis/2026-11-25-imagined-future-test-plan.md, strongest worker model recommended). Read both pair LIBERO-Plus results when done (within 24 h, or from volume logs). Ledger rows owed for pods removed by the TTL (from Prometheus kube_pod_*).
+- See: world-model-stacking-encoders/experiments/2026-11-15-pretrained-start-pairings/LOG.md (entries of 2026-11-25 and 2026-11-27 [agent, lead, implementation]), jobs/RUN-first-frame-check.md, diagnosis/2026-11-25-imagined-future-test-plan.md
+
+## 2026-11-27: hear-lab presentations session, PI meeting deck and pictures (2026-11-24 to 2026-11-27)
+
+- Made the pictures and kept the Google Slides deck "HEAR Lab Slides" current for the 2026-11-19 and 2026-11-26 PI meetings. Pictures are grouped by week under hear-lab/writing/figures/week-2026-11-19 and week-2026-11-26 (scripts in src/, Desktop copies in ~/Desktop/hear-lab-pi-deck/).
+- Renamed rungs and the ladder to Step 1 to 4 in pictures and deck, swapped in 21_step1_bars.png and 22_steps.png, and wrote slide 18 (head measurements), slide 20 and one slide each for Steps 2, 3 and 4 at the user's request.
+- Checked for the user: the visible versus not-visible split is our own rule (check 3), the paper's 53.5 covers all 5000 episodes with no such split, and the one-channel version is the two ears averaged.
+- The PI's 2026-11-26 redirect to long-form spatial audio parks navigation Steps 3 and 4, so slides 20, 23 and 24 and the four-step picture are out of date. The PI's figure stays out of the deck and repo.
+- Open loops: the user decides the next deck, then read hear-lab/writing/2026-11-26-baseline-evaluation-plan.md first. Fix slide 13 ("with audio or retraining" should say without), slide 15 (unsourced "(2023)") and slide 16 ("dilute"); slides 7, 8 and 10 are stale. Helper upload "steps-pictures-helper" is in the Drive root. Nothing from this session is committed.
+- See: hear-lab/writing/figures/week-2026-11-26/README.txt, hear-lab/experiments/2026-11-21-rung1-wnm3d-baseline/README.md, hear-lab/decisions/003-simulator-route-a.md
+
+## 2026-11-27: vis-lab presentations session, advisor-meeting slides for the stage 2 results (2026-11-25 to 2026-11-27)
+
+- Built the pictures for the "Research Update 11/24/26" section of the user's deck "VIS Lab Slides" and put them in directly, on the user's word: results against the paper, C-RADIOv4 by disturbance, the clean drop by task, what the diagnosis checked, the hypotheses in the mentor's three groups, the plan for the week, and the spread between the three evaluation passes. Every number was checked against the stage 2 LOG first.
+- Fixed a wording problem the user caught: "3 test seeds" read as three trained models, so the footnotes now say "3 passes of the same trained model". Walked the user through every slide and explained the first-frame check.
+- After the meeting (which happened 2026-11-25) more results came in from the planning lead: SigLIP 2 on LIBERO-Plus, the second pair on clean LIBERO, and the merge of the imagined-future test design. These are checked but not on the slides yet.
+- Open loops: the user's yes or no on updating slides 50, 53 and 57 (add SigLIP 2 and the second pair, new headline for the spread slide, plan status labels), or keeping the presented section as is and adding new pictures at the end. Five private helper decks in the user's Drive root await a trash yes or no. The figures folder is uncommitted. A DreamWorld slide waits on the literature note landing and the user reading the paper. Slide 52's headline ("costs elsewhere") is firmer than its footnote; the user has not answered.
+- See: world-model-stacking-encoders/writing/figures/week-2026-11-23/2026-11-25-update/ (make_update_figures.py, make_diagnosis_figures.py, make_plan_figures.py, make_spread_figure.py, build_pptx.py), ~/Desktop/vis-pi-deck-images/week-2026-11-23/, world-model-stacking-encoders/experiments/2026-11-15-pretrained-start-pairings/LOG.md (entries of 2026-11-25 and 2026-11-27)
+
+## 2026-11-29: hear-lab experiment session, Step 2 batch, model bring-up started, scene generator built
+
+- Step 2 audio check run on one RTX 3090 (about 0.29 USD): direction check PASS; PR #95 reviewed and merged on the user's OK.
+- Planning handed over items 2 and 3: MiDashengLM-Spatial bring-up (PR #105) and the scene generator (PR #106), both built by workers, reviewed, settings confirmed by the user ("yes to all").
+- Bring-up rental on one A100 (about 2.9 USD by credit): the model reproduced its own demo answers and its published STAR-Bench spatial scores; the left/right test on our renders stopped because 3 of 4 rooms could not give two clear listener spots. Instance destroyed.
+- Open loops: the user's yes to walking further down the frozen scene order for listener positions (PLAN amendment), then a new rental for Part 2 and Part 3; push the bring-up branch commit of this close; scene generator rental waits for licensed clips (PR #104); rentals ledger and the PR #88 storage follow-up still owed; tell the planning lead the bring-up results.
+- See: hear-lab/experiments/2026-11-29-midasheng-spatial-bringup/LOG.md, hear-lab/experiments/2026-11-26-step2-audio-check/LOG.md, hear-lab/experiments/2026-11-29-scene-generator/PLAN.md

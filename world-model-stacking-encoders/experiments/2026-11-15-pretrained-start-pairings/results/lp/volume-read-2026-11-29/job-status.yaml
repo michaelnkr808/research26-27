@@ -1,0 +1,147 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  annotations:
+    nrp.ai/username: http://cilogon.org/serverE/users/436081
+  creationTimestamp: "2026-11-29T19:24:22Z"
+  generation: 1
+  labels:
+    batch.kubernetes.io/controller-uid: 999f4326-971a-4895-b04e-a209af546f5a
+    batch.kubernetes.io/job-name: stacking-encoders-pairings-lp-pairs-volume-read
+    controller-uid: 999f4326-971a-4895-b04e-a209af546f5a
+    job-name: stacking-encoders-pairings-lp-pairs-volume-read
+  name: stacking-encoders-pairings-lp-pairs-volume-read
+  namespace: aria-world
+  resourceVersion: "15720931822"
+  uid: 999f4326-971a-4895-b04e-a209af546f5a
+spec:
+  activeDeadlineSeconds: 21600
+  backoffLimit: 1
+  completionMode: NonIndexed
+  completions: 1
+  manualSelector: false
+  parallelism: 1
+  podFailurePolicy:
+    rules:
+    - action: FailJob
+      onExitCodes:
+        containerName: main
+        operator: In
+        values:
+        - 20
+        - 30
+        - 31
+    - action: Ignore
+      onPodConditions:
+      - status: "True"
+        type: DisruptionTarget
+  podReplacementPolicy: Failed
+  selector:
+    matchLabels:
+      batch.kubernetes.io/controller-uid: 999f4326-971a-4895-b04e-a209af546f5a
+  suspend: false
+  template:
+    metadata:
+      labels:
+        batch.kubernetes.io/controller-uid: 999f4326-971a-4895-b04e-a209af546f5a
+        batch.kubernetes.io/job-name: stacking-encoders-pairings-lp-pairs-volume-read
+        controller-uid: 999f4326-971a-4895-b04e-a209af546f5a
+        job-name: stacking-encoders-pairings-lp-pairs-volume-read
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: feature.node.kubernetes.io/pci-10de.present
+                operator: NotIn
+                values:
+                - "true"
+              - key: topology.kubernetes.io/region
+                operator: In
+                values:
+                - us-west
+      containers:
+      - args:
+        - |
+          set -uo pipefail
+          echo "=== start $(date -u) node=${NODE_NAME:-?}"
+          PO=$(awk '$2=="/mnt/proxy"{o=$4} END{print o}' /proc/mounts)
+          case ",$PO," in *,ro,*) ;; *) echo "ABORT (20): /mnt/proxy is not mounted read-only (options: '$PO')"; exit 20 ;; esac
+          L=/mnt/proxy/logs
+          echo "=== LISTING"
+          for f in $L/pairings-lp-dinov3-c-radiov4-s0-* $L/pairings-lp-dinov3-siglip2-s0-*; do
+            [ -f "$f" ] || continue
+            echo "@@@ LIST $(basename "$f") bytes $(stat -c %s "$f") sha256 $(sha256sum < "$f" | cut -d' ' -f1)"
+          done
+          WANT=""
+          for s in 0 1 2 6 7 12; do WANT="$WANT $(ls $L/pairings-lp-dinov3-c-radiov4-s0-shard${s}of16-* 2>/dev/null)"; done
+          for s in 3 6 7 8 12 13 14; do WANT="$WANT $(ls $L/pairings-lp-dinov3-siglip2-s0-shard${s}of16-* 2>/dev/null)"; done
+          for k in c-radiov4:0 c-radiov4:1 c-radiov4:2 c-radiov4:6 c-radiov4:7 siglip2:3 siglip2:6 siglip2:7 siglip2:8; do
+            c=${k%%:*}; s=${k##*:}
+            ls $L/pairings-lp-dinov3-$c-s0-shard${s}of16-try1-2*.log >/dev/null 2>&1 || { echo "ABORT (30): no log for $c shard $s"; exit 30; }
+          done
+          tot=0; for f in $WANT; do n=$(gzip -9 -c "$f" | base64 -w 76 | wc -c); tot=$((tot+n)); done
+          echo "=== total base64 bytes $tot for $(echo $WANT | wc -w) files"
+          [ "$tot" -le 8388608 ] || { echo "ABORT (31): output $tot bytes over 8 MB"; exit 31; }
+          for f in $WANT; do
+            echo "@@@ BEGIN $f sha256 $(sha256sum < "$f" | cut -d' ' -f1) bytes $(stat -c %s "$f")"
+            gzip -9 -c "$f" | base64 -w 76
+            echo "@@@ END $f"
+          done
+          echo "=== exit 0 $(date -u)"
+        command:
+        - bash
+        - -c
+        env:
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: spec.nodeName
+        image: pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
+        imagePullPolicy: IfNotPresent
+        name: main
+        resources:
+          limits:
+            cpu: 600m
+            memory: 600Mi
+          requests:
+            cpu: 500m
+            memory: 512Mi
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /mnt/proxy
+          name: proxy
+          readOnly: true
+      dnsPolicy: ClusterFirst
+      restartPolicy: Never
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - name: proxy
+        persistentVolumeClaim:
+          claimName: stacking-encoders-proxy
+  ttlSecondsAfterFinished: 86400
+status:
+  completionTime: "2026-11-29T19:27:26Z"
+  conditions:
+  - lastProbeTime: "2026-11-29T19:27:26Z"
+    lastTransitionTime: "2026-11-29T19:27:26Z"
+    message: Reached expected number of succeeded pods
+    reason: CompletionsReached
+    status: "True"
+    type: SuccessCriteriaMet
+  - lastProbeTime: "2026-11-29T19:27:26Z"
+    lastTransitionTime: "2026-11-29T19:27:26Z"
+    message: Reached expected number of succeeded pods
+    reason: CompletionsReached
+    status: "True"
+    type: Complete
+  ready: 0
+  startTime: "2026-11-29T19:24:22Z"
+  succeeded: 1
+  terminating: 0
+  uncountedTerminatedPods: {}

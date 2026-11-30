@@ -1,0 +1,434 @@
+{
+    "apiVersion": "v1",
+    "kind": "Pod",
+    "metadata": {
+        "annotations": {
+            "cni.projectcalico.org/containerID": "bf4814a23ac09a2d17d57f2d905268d3a864f765be7e72f8d028eaaf4a56a913",
+            "cni.projectcalico.org/podIP": "",
+            "cni.projectcalico.org/podIPs": "",
+            "nrp.ai/username": "http://cilogon.org/serverE/users/436081"
+        },
+        "creationTimestamp": "2026-11-29T20:50:21Z",
+        "generateName": "stacking-encoders-pairings-first-frame-check-dryrun-",
+        "generation": 1,
+        "labels": {
+            "batch.kubernetes.io/controller-uid": "abc1a25e-c5db-4767-b453-d8767eed0444",
+            "batch.kubernetes.io/job-name": "stacking-encoders-pairings-first-frame-check-dryrun",
+            "controller-uid": "abc1a25e-c5db-4767-b453-d8767eed0444",
+            "experiment": "stacking-pairings",
+            "job-name": "stacking-encoders-pairings-first-frame-check-dryrun",
+            "kind": "first-frame-check",
+            "mode": "dryrun"
+        },
+        "name": "stacking-encoders-pairings-first-frame-check-dryrun-vkzbb",
+        "namespace": "aria-world",
+        "ownerReferences": [
+            {
+                "apiVersion": "batch/v1",
+                "blockOwnerDeletion": true,
+                "controller": true,
+                "kind": "Job",
+                "name": "stacking-encoders-pairings-first-frame-check-dryrun",
+                "uid": "abc1a25e-c5db-4767-b453-d8767eed0444"
+            }
+        ],
+        "resourceVersion": "15722095071",
+        "uid": "c6c93fbe-49e8-4861-9dcf-2c9087b2f129"
+    },
+    "spec": {
+        "activeDeadlineSeconds": 4500,
+        "affinity": {
+            "nodeAffinity": {
+                "requiredDuringSchedulingIgnoredDuringExecution": {
+                    "nodeSelectorTerms": [
+                        {
+                            "matchExpressions": [
+                                {
+                                    "key": "nvidia.com/gpu.product",
+                                    "operator": "In",
+                                    "values": [
+                                        "NVIDIA-L4"
+                                    ]
+                                },
+                                {
+                                    "key": "nvidia.com/cuda.driver.major",
+                                    "operator": "Gt",
+                                    "values": [
+                                        "569"
+                                    ]
+                                },
+                                {
+                                    "key": "topology.kubernetes.io/region",
+                                    "operator": "In",
+                                    "values": [
+                                        "us-west"
+                                    ]
+                                },
+                                {
+                                    "key": "kubernetes.io/hostname",
+                                    "operator": "NotIn",
+                                    "values": [
+                                        "k8s-chase-ci-07.calit2.optiputer.net",
+                                        "ry-gpu-08.sdsc.optiputer.net"
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        },
+        "containers": [
+            {
+                "args": [
+                    "set -euo pipefail\nSMI=\"\"; DECLARED=0; PIDS=\"\"\nfail() { DECLARED=1; exit $1; }\nR=/mnt/proxy; D=$(date +%Y%m%d-%H%M%S); TAG=first-frame-check-$MODE-try$TRY\nOUT=$R/first-frame-check/$TAG-$D\nLOG=$R/logs/$TAG-$D.log; GPUCSV=$R/logs/$TAG-gpu-$D.csv\nmkdir -p $R/logs $R/first-frame-check\nexec \u003e \u003e(tee -a $LOG) 2\u003e\u00261\nTEE=$!\n: \u003e $GPUCSV\nphase() { echo \"=== PHASE $1 $(date -u +%H:%M:%S)\"; echo \"#phase $1\" \u003e\u003e $GPUCSV; }\nfinish() {\n  rc=$?; set +e\n  case $rc in 2|3|10|13|15|19) [ \"$DECLARED\" = 1 ] || { echo \"[exit] code $rc came from a tool, not a decision of this script; reporting 1\"; rc=1; } ;; esac\n  for p in $PIDS; do kill $p 2\u003e/dev/null; done\n  [ -n \"$SMI\" ] \u0026\u0026 { kill $SMI 2\u003e/dev/null; wait $SMI 2\u003e/dev/null; }\n  echo \"#phase end\" \u003e\u003e $GPUCSV\n  awk -F', ' 'BEGIN{p=\"start\"} /^#phase/{p=$0; sub(/^#phase /,\"\",p); next} {v=$2; sub(/ %/,\"\",v); s[p]+=v; n[p]++; S+=v; N++} END{for(k in n) printf \"[gpu-summary] %s: %d samples, mean %.1f%%\\n\", k, n[k], s[k]/n[k]; if(N) printf \"[gpu-summary] all: %d samples, mean %.1f%%\\n\", N, S/N}' $GPUCSV\n  echo \"[cgroup] memory.peak $(cat /sys/fs/cgroup/memory.peak 2\u003e/dev/null || echo n/a) bytes, memory.current $(cat /sys/fs/cgroup/memory.current 2\u003e/dev/null || echo n/a) bytes\"\n  echo \"[cgroup] $(grep -E '^anon ' /sys/fs/cgroup/memory.stat 2\u003e/dev/null || echo 'anon n/a') (bytes, at exit); $(grep -E '^file ' /sys/fs/cgroup/memory.stat 2\u003e/dev/null || echo 'file n/a') (page cache)\"\n  f=$OUT/result.json\n  if [ -f $f ]; then\n    echo \"=== FILE result.json sha256 $(sha256sum \u003c $f | cut -d' ' -f1) bytes $(stat -c %s $f) path $f\"\n    cat $f; echo\n    echo \"=== END result.json\"\n  fi\n  for f in $OUT/frames/*.png; do\n    [ -f \"$f\" ] || continue\n    echo \"=== PNG $(basename \"$f\") sha256 $(sha256sum \u003c \"$f\" | cut -d' ' -f1) bytes $(stat -c %s \"$f\")\"\n    base64 -w0 \"$f\"; echo\n    echo \"=== END PNG\"\n  done\n  date -u; echo \"=== exit $rc\"\n  exec 1\u003e\u0026- 2\u003e\u0026-; wait $TEE 2\u003e/dev/null\n  exit $rc\n}\ntrap finish EXIT\necho \"=== FIRST-FRAME FEATURE CHECK ($MODE) on L4 -\u003e $OUT\"; date -u\necho \"SRC_GIT_COMMIT=$SRC_GIT_COMMIT IMAGE=$IMAGE LP_COMMIT=$LP_COMMIT TRY=$TRY CHECK_CAP_S=$CHECK_CAP_S SIM_WORKERS=$SIM_WORKERS\"\n[[ \"$SRC_GIT_COMMIT\" =~ ^[0-9a-f]{40}$ ]] || { echo \"ABORT: SRC_GIT_COMMIT is not a 40-hex commit (not filled at submit?)\"; fail 10; }\n[[ \"$MODE\" = full || \"$MODE\" = dryrun ]] || { echo \"ABORT: MODE '$MODE' is not full or dryrun\"; fail 10; }\nfor v in \"$SHA_DINOV3\" \"$SHA_CRADIOV4\" \"$SHA_SIGLIP2\"; do [[ \"$v\" =~ ^[0-9a-f]{64}$ ]] || { echo \"ABORT: a pinned model.pt sha256 is not 64-hex\"; fail 13; }; done\necho \"/src = ConfigMap stacking-encoders-pairings-firstframe-src; checking its 12 keys against the hashes rendered into this manifest (RUN-first-frame-check.md step 4):\"\n( cd /src \u0026\u0026 sha256sum -c - \u003c\u003c'EOF'\n75d56cc91cf44afa4d24f3e5ebc8214830cba4741a380b3f9e84225e27b43b46  first_frame_check.py\na097769427138a53828055e888be936545a9feef67e4e488b2fbb4ffceaf7227  rollout.py\n6f7ed893bc826ad8d0465ea5f34992d1fb548a5114a00d0f233055795512db6d  lp_eval.py\n961945ecaf0be1aa94316a0afa3b7e2d250d33afff00d76dddebfbc6b93b6cfc  proxy_wam.py\n61181a74af8825eff0e0b8cb3a220f8483d9f1982642cd90b753cb9e5a87d708  t5_cache.py\n7af1f7aa2d595d9e0b7f1fb462f7901c6fa9594d2da7895b0168f0ef3ea2d70d  diagnostics.py\n1d7ea029550150e1ed987a9d0bf000bf26e22de022bc2bf6050ff1a68fc86b60  extract_fastwam.py\nf334c5604f319f779af6b70d06c0505f2c5df482c4531cb8b779b6894384683a  extract_features.py\n81993810937d2692597d1d161e438f7688dc7809d0017628d9603ef1d196e363  fastwam_data.py\n880c47cbe741b7fbcd98f44f85e7a1d14747d6c837e0493f4642e5ebbc18ace8  setup_env.sh\nbf9651099926914da0e4b32b04d317260a38be8d4b87dcba9813637d1ed91ae3  setup_sim.sh\nf3017146fd7e89b79709f5639c003d0688ccafce8257705c566290ccb99b4ef9  env_bundle.sh\nEOF\n) || { echo \"ABORT: a /src key differs from the hash rendered at submit (the ConfigMap changed after the render, or the render did not run)\"; fail 19; }\ngrep -q \"^LP_COMMIT=$LP_COMMIT$\" /src/setup_sim.sh || { echo \"ABORT: /src/setup_sim.sh does not pin LIBERO-Plus $LP_COMMIT\"; fail 10; }\necho \"env bundle key: $(cat /src/setup_env.sh /src/setup_sim.sh /src/env_bundle.sh | sha256sum | cut -c1-12) (the prebuilt bundle is 9182f8131559)\"\nfor f in $CK_DINOV3 $CK_CRADIOV4 $CK_SIGLIP2; do [ -f $f ] || { echo \"ABORT: $f is missing\"; fail 15; }; ls -la $f; done\n[ ! -e $OUT ] || { echo \"ABORT: $OUT exists\"; fail 3; }\nnvidia-smi || { echo \"ABORT: nvidia-smi failed (a faulty GPU node; retryable)\"; exit 1; }\nnproc; df -h $R /mnt/runs /work\nnvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used --format=csv,noheader -l 30 \u003e \u003e(tee -a $GPUCSV | sed -u 's/^/[gpu] /') \u0026\nSMI=$!\nphase model-sha-and-restore\ntimeout --kill-after=60 1800 sha256sum $CK_DINOV3 \u003e /work/sha-dinov3.txt \u0026 PIDS=\"$PIDS $!\"\ntimeout --kill-after=60 1800 sha256sum $CK_CRADIOV4 \u003e /work/sha-c-radiov4.txt \u0026 PIDS=\"$PIDS $!\"\ntimeout --kill-after=60 1800 sha256sum $CK_SIGLIP2 \u003e /work/sha-siglip2.txt \u0026 PIDS=\"$PIDS $!\"\n. /src/env_bundle.sh restore    # as the smoke and the eval Jobs; sourced, so it cannot be wrapped in `timeout`; a failure exits via set -e\nfor p in $PIDS; do wait $p || { echo \"ABORT: a model.pt sha256 failed or timed out (1800 s; retryable)\"; PIDS=\"\"; exit 16; }; done\nPIDS=\"\"\ncheck_sha() {   # $1 encoder, $2 file, $3 pinned sha256\n  local got; got=$(cut -d' ' -f1 /work/sha-$1.txt)\n  echo \"=== MODEL $got  $2\"\n  [ \"$got\" = \"$3\" ] || { echo \"ABORT: $2 sha256 $got differs from the pinned $3\"; fail 13; }\n}\ncheck_sha dinov3 $CK_DINOV3 $SHA_DINOV3\ncheck_sha c-radiov4 $CK_CRADIOV4 $SHA_CRADIOV4\ncheck_sha siglip2 $CK_SIGLIP2 $SHA_SIGLIP2\necho \"the three model.pt sha256 equal the pinned values\"\nphase check\nDRY=\"\"; [ \"$MODE\" = dryrun ] \u0026\u0026 DRY=\"--dry-run\"\nFLAGS=\"--data-root $R/data/lerobot_v30 --feats $R/feats --tasks $R/lp_tasks.json --vae-path $R/models/Wan2.2_VAE.safetensors --ckpt dinov3=$CK_DINOV3 --ckpt c-radiov4=$CK_CRADIOV4 --ckpt siglip2=$CK_SIGLIP2 --ckpt-sha dinov3=$SHA_DINOV3 --ckpt-sha c-radiov4=$SHA_CRADIOV4 --ckpt-sha siglip2=$SHA_SIGLIP2 --lp-commit $LP_COMMIT --sim-workers $SIM_WORKERS --device cuda --out-dir $OUT $DRY\"\necho \"FLAGS: python /src/first_frame_check.py run $FLAGS\"\nrc=0; T1=$SECONDS\ntimeout --kill-after=60 $CHECK_CAP_S python /src/first_frame_check.py run $FLAGS || rc=$?\necho \"[check] rc $rc, $(( SECONDS - T1 )) s wall\"\ncase $rc in\n  0) ;;\n  2) echo \"ABORT: first_frame_check.py failed (traceback above; deterministic)\"; fail 2 ;;\n  3) echo \"ABORT: a pipeline check failed (CHECK FAILED line above)\"; fail 3 ;;\n  124) echo \"ABORT: the check hit its $CHECK_CAP_S s cap\"; exit 16 ;;\n  137) if [ $(( SECONDS - T1 )) -ge $CHECK_CAP_S ]; then echo \"ABORT: the check hit its $CHECK_CAP_S s cap (killed after the grace)\"; exit 16; fi; exit 137 ;;\n  *) exit $rc ;;\nesac\necho \"=== done\"\n"
+                ],
+                "command": [
+                    "bash",
+                    "-c"
+                ],
+                "env": [
+                    {
+                        "name": "SRC_GIT_COMMIT",
+                        "value": "b9bdccf2b3ca8f2a919f8e0766fd27ff15366d1e"
+                    },
+                    {
+                        "name": "MODE",
+                        "value": "dryrun"
+                    },
+                    {
+                        "name": "TRY",
+                        "value": "1"
+                    },
+                    {
+                        "name": "CHECK_CAP_S",
+                        "value": "2400"
+                    },
+                    {
+                        "name": "SIM_WORKERS",
+                        "value": "3"
+                    },
+                    {
+                        "name": "IMAGE",
+                        "value": "pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime"
+                    },
+                    {
+                        "name": "LP_COMMIT",
+                        "value": "4976dc30028e805ff8094b55501d532c48fec182"
+                    },
+                    {
+                        "name": "CK_DINOV3",
+                        "value": "/mnt/runs/runs/pairings-dinov3-s0/model.pt"
+                    },
+                    {
+                        "name": "SHA_DINOV3",
+                        "value": "81356eb8c77e99cd5fb8bfe6264e3df57c849a5b28f0627a58e66d988d4d59fa"
+                    },
+                    {
+                        "name": "CK_CRADIOV4",
+                        "value": "/mnt/runs/runs/pairings-c-radiov4-s0/model.pt"
+                    },
+                    {
+                        "name": "SHA_CRADIOV4",
+                        "value": "3a6ce690e34d1123fb9ff32d9b4519ed3cc52450ac5fc181c61ca24f9ed8adab"
+                    },
+                    {
+                        "name": "CK_SIGLIP2",
+                        "value": "/mnt/runs/runs/pairings-siglip2-s0/model.pt"
+                    },
+                    {
+                        "name": "SHA_SIGLIP2",
+                        "value": "d916ba2fc6b53bc33b7558310170514644fb2f091bbf0df4ce640ebddd2e9fca"
+                    },
+                    {
+                        "name": "HF_TOKEN",
+                        "valueFrom": {
+                            "secretKeyRef": {
+                                "key": "HF_TOKEN",
+                                "name": "stacking-encoders-hf"
+                            }
+                        }
+                    },
+                    {
+                        "name": "HF_HOME",
+                        "value": "/work/hf"
+                    },
+                    {
+                        "name": "PYTHONUNBUFFERED",
+                        "value": "1"
+                    },
+                    {
+                        "name": "PYTHONPATH",
+                        "value": "/src"
+                    },
+                    {
+                        "name": "OMP_NUM_THREADS",
+                        "value": "4"
+                    },
+                    {
+                        "name": "MALLOC_ARENA_MAX",
+                        "value": "2"
+                    },
+                    {
+                        "name": "SIM_DIR",
+                        "value": "/work/sim"
+                    },
+                    {
+                        "name": "MUJOCO_GL",
+                        "value": "egl"
+                    },
+                    {
+                        "name": "PYOPENGL_PLATFORM",
+                        "value": "egl"
+                    },
+                    {
+                        "name": "NVIDIA_DRIVER_CAPABILITIES",
+                        "value": "compute,utility,graphics"
+                    }
+                ],
+                "image": "pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime",
+                "imagePullPolicy": "IfNotPresent",
+                "name": "main",
+                "resources": {
+                    "limits": {
+                        "cpu": "4800m",
+                        "ephemeral-storage": "58Gi",
+                        "memory": "14Gi",
+                        "nvidia.com/gpu": "1"
+                    },
+                    "requests": {
+                        "cpu": "4",
+                        "ephemeral-storage": "50Gi",
+                        "memory": "12Gi",
+                        "nvidia.com/gpu": "1"
+                    }
+                },
+                "terminationMessagePath": "/dev/termination-log",
+                "terminationMessagePolicy": "File",
+                "volumeMounts": [
+                    {
+                        "mountPath": "/work",
+                        "name": "work"
+                    },
+                    {
+                        "mountPath": "/src",
+                        "name": "src",
+                        "readOnly": true
+                    },
+                    {
+                        "mountPath": "/mnt/proxy",
+                        "name": "proxy"
+                    },
+                    {
+                        "mountPath": "/dev/shm",
+                        "name": "dshm"
+                    },
+                    {
+                        "mountPath": "/mnt/runs",
+                        "name": "runs",
+                        "readOnly": true
+                    }
+                ]
+            }
+        ],
+        "dnsPolicy": "ClusterFirst",
+        "enableServiceLinks": true,
+        "nodeName": "nautilus-it-gpu05.fullerton.edu",
+        "preemptionPolicy": "PreemptLowerPriority",
+        "priority": 0,
+        "restartPolicy": "Never",
+        "schedulerName": "default-scheduler",
+        "securityContext": {},
+        "serviceAccount": "default",
+        "serviceAccountName": "default",
+        "terminationGracePeriodSeconds": 30,
+        "tolerations": [
+            {
+                "effect": "NoExecute",
+                "key": "node.kubernetes.io/not-ready",
+                "operator": "Exists",
+                "tolerationSeconds": 300
+            },
+            {
+                "effect": "NoExecute",
+                "key": "node.kubernetes.io/unreachable",
+                "operator": "Exists",
+                "tolerationSeconds": 300
+            },
+            {
+                "effect": "PreferNoSchedule",
+                "key": "nvidia.com/gpu",
+                "operator": "Exists"
+            }
+        ],
+        "volumes": [
+            {
+                "emptyDir": {
+                    "sizeLimit": "58Gi"
+                },
+                "name": "work"
+            },
+            {
+                "configMap": {
+                    "defaultMode": 420,
+                    "name": "stacking-encoders-pairings-firstframe-src"
+                },
+                "name": "src"
+            },
+            {
+                "name": "proxy",
+                "persistentVolumeClaim": {
+                    "claimName": "stacking-encoders-proxy"
+                }
+            },
+            {
+                "emptyDir": {
+                    "medium": "Memory",
+                    "sizeLimit": "4Gi"
+                },
+                "name": "dshm"
+            },
+            {
+                "name": "runs",
+                "persistentVolumeClaim": {
+                    "claimName": "stacking-encoders-runs",
+                    "readOnly": true
+                }
+            }
+        ]
+    },
+    "status": {
+        "conditions": [
+            {
+                "lastProbeTime": null,
+                "lastTransitionTime": "2026-11-29T21:16:43Z",
+                "observedGeneration": 1,
+                "status": "False",
+                "type": "PodReadyToStartContainers"
+            },
+            {
+                "lastProbeTime": null,
+                "lastTransitionTime": "2026-11-29T20:56:24Z",
+                "observedGeneration": 1,
+                "reason": "PodCompleted",
+                "status": "True",
+                "type": "Initialized"
+            },
+            {
+                "lastProbeTime": null,
+                "lastTransitionTime": "2026-11-29T21:16:40Z",
+                "observedGeneration": 1,
+                "reason": "PodCompleted",
+                "status": "False",
+                "type": "Ready"
+            },
+            {
+                "lastProbeTime": null,
+                "lastTransitionTime": "2026-11-29T21:16:40Z",
+                "observedGeneration": 1,
+                "reason": "PodCompleted",
+                "status": "False",
+                "type": "ContainersReady"
+            },
+            {
+                "lastProbeTime": null,
+                "lastTransitionTime": "2026-11-29T20:56:24Z",
+                "observedGeneration": 1,
+                "status": "True",
+                "type": "PodScheduled"
+            }
+        ],
+        "containerStatuses": [
+            {
+                "allocatedResources": {
+                    "cpu": "4",
+                    "ephemeral-storage": "50Gi",
+                    "memory": "12Gi",
+                    "nvidia.com/gpu": "1"
+                },
+                "containerID": "containerd://59a702d63ee1b28661f2648911ae04a649c86ab8f745ee2d98c007a41426eb19",
+                "image": "docker.io/pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime",
+                "imageID": "docker.io/pytorch/pytorch@sha256:c16f4c749e2d9e96878875cdf6cc45cddda1d1a36fddd371dd6f2360f1b6e2a2",
+                "lastState": {},
+                "name": "main",
+                "ready": false,
+                "resources": {
+                    "limits": {
+                        "cpu": "4800m",
+                        "ephemeral-storage": "58Gi",
+                        "memory": "14Gi",
+                        "nvidia.com/gpu": "1"
+                    },
+                    "requests": {
+                        "cpu": "4",
+                        "ephemeral-storage": "50Gi",
+                        "memory": "12Gi",
+                        "nvidia.com/gpu": "1"
+                    }
+                },
+                "restartCount": 0,
+                "started": false,
+                "state": {
+                    "terminated": {
+                        "containerID": "containerd://59a702d63ee1b28661f2648911ae04a649c86ab8f745ee2d98c007a41426eb19",
+                        "exitCode": 0,
+                        "finishedAt": "2026-11-29T21:16:39Z",
+                        "reason": "Completed",
+                        "startedAt": "2026-11-29T20:56:33Z"
+                    }
+                },
+                "user": {
+                    "linux": {
+                        "gid": 0,
+                        "supplementalGroups": [
+                            0
+                        ],
+                        "uid": 0
+                    }
+                },
+                "volumeMounts": [
+                    {
+                        "mountPath": "/work",
+                        "name": "work"
+                    },
+                    {
+                        "mountPath": "/src",
+                        "name": "src",
+                        "readOnly": true,
+                        "recursiveReadOnly": "Disabled"
+                    },
+                    {
+                        "mountPath": "/mnt/proxy",
+                        "name": "proxy"
+                    },
+                    {
+                        "mountPath": "/dev/shm",
+                        "name": "dshm"
+                    },
+                    {
+                        "mountPath": "/mnt/runs",
+                        "name": "runs",
+                        "readOnly": true,
+                        "recursiveReadOnly": "Disabled"
+                    }
+                ]
+            }
+        ],
+        "hostIP": "209.129.60.135",
+        "hostIPs": [
+            {
+                "ip": "209.129.60.135"
+            }
+        ],
+        "observedGeneration": 1,
+        "phase": "Succeeded",
+        "podIP": "10.244.46.148",
+        "podIPs": [
+            {
+                "ip": "10.244.46.148"
+            }
+        ],
+        "qosClass": "Burstable",
+        "startTime": "2026-11-29T20:56:24Z"
+    }
+}

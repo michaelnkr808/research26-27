@@ -1,0 +1,124 @@
+{
+  "verdict": {
+    "verdict": "PASS",
+    "checks": {
+      "two_ear": true,
+      "swapped": true,
+      "one_channel": true
+    },
+    "shares": {
+      "two_ear": 0.9930555555555556,
+      "one_channel": 0.4861111111111111,
+      "swapped": 0.9652777777777778
+    },
+    "bar": {
+      "two_ear_min": 0.9,
+      "swapped_min": 0.9,
+      "one_channel_max": 0.6,
+      "reversed_max": 0.1,
+      "reversed_one_channel_lo": 0.4,
+      "reversed_one_channel_hi": 0.6
+    }
+  },
+  "tally": {
+    "two_ear": {
+      "n_runs": 144,
+      "n_correct": 143,
+      "share_correct": 0.9930555555555556,
+      "wilson95": [
+        0.961715276424343,
+        0.9987730813929402
+      ],
+      "share_correct_by_scene": {
+        "0168_840093": 1.0,
+        "0687_841511": 1.0,
+        "0710_841546": 0.9722222222222222,
+        "0821_841631": 1.0
+      },
+      "n_unparsed": 0,
+      "answers": {
+        "left": 72,
+        "right": 71,
+        "ahead": 1
+      },
+      "n_clips": 48,
+      "acr_all_rotations": 0.9791666666666666,
+      "share_correct_by_abs_azimuth": {
+        "30.0": 0.9791666666666666,
+        "60.0": 1.0,
+        "90.0": 1.0
+      }
+    },
+    "one_channel": {
+      "n_runs": 144,
+      "n_correct": 70,
+      "share_correct": 0.4861111111111111,
+      "wilson95": [
+        0.40590508334501507,
+        0.5670389065756248
+      ],
+      "share_correct_by_scene": {
+        "0168_840093": 0.4166666666666667,
+        "0687_841511": 0.4444444444444444,
+        "0710_841546": 0.5555555555555556,
+        "0821_841631": 0.5277777777777778
+      },
+      "n_unparsed": 0,
+      "answers": {
+        "left": 105,
+        "right": 23,
+        "ahead": 16
+      },
+      "n_clips": 48,
+      "acr_all_rotations": 0.3125,
+      "share_correct_by_abs_azimuth": {
+        "30.0": 0.4375,
+        "60.0": 0.5,
+        "90.0": 0.5208333333333334
+      }
+    },
+    "swapped": {
+      "n_runs": 144,
+      "n_correct": 139,
+      "share_correct": 0.9652777777777778,
+      "wilson95": [
+        0.9212970800343208,
+        0.9850792576242422
+      ],
+      "share_correct_by_scene": {
+        "0168_840093": 1.0,
+        "0687_841511": 1.0,
+        "0710_841546": 0.9166666666666666,
+        "0821_841631": 0.9444444444444444
+      },
+      "n_unparsed": 0,
+      "answers": {
+        "left": 72,
+        "right": 68,
+        "ahead": 4
+      },
+      "n_clips": 48,
+      "acr_all_rotations": 0.9166666666666666,
+      "share_correct_by_abs_azimuth": {
+        "30.0": 0.9375,
+        "60.0": 0.9791666666666666,
+        "90.0": 0.9791666666666666
+      }
+    }
+  },
+  "parser_check": {
+    "n_checked": 432,
+    "n_different": 0,
+    "n_leading_letter_differs_from_release_parse": 0
+  },
+  "n_clips": 48,
+  "n_runs": 432,
+  "gen_s_10s_clips": {
+    "n": 432,
+    "mean_s": 0.2556379343947844,
+    "median_s": 0.25002621999010444,
+    "min_s": 0.24972880189307034,
+    "max_s": 0.355702563887462,
+    "stdev_s": 0.013556125970798737
+  }
+}

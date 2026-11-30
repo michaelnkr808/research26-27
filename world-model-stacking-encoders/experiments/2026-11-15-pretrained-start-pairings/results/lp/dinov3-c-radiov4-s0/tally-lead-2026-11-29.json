@@ -1,0 +1,331 @@
+{
+ "shards": {
+  "0": {
+   "log": "pairings-lp-dinov3-c-radiov4-s0-shard0of16-try1-20261127-092020.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard0of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "1": {
+   "log": "pairings-lp-dinov3-c-radiov4-s0-shard1of16-try1-20261127-053117.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard1of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "2": {
+   "log": "pairings-lp-dinov3-c-radiov4-s0-shard2of16-try1-20261127-093534.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard2of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "3": {
+   "log": "stacking-encoders-pairings-lp-dinov3-c-radiov4-s0-3-nh9wd.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard3of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "4": {
+   "log": "stacking-encoders-pairings-lp-dinov3-c-radiov4-s0-4-njxbt.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard4of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "5": {
+   "log": "stacking-encoders-pairings-lp-dinov3-c-radiov4-s0-5-92hf7.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard5of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "6": {
+   "log": "pairings-lp-dinov3-c-radiov4-s0-shard6of16-try1-20261127-093552.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard6of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "7": {
+   "log": "pairings-lp-dinov3-c-radiov4-s0-shard7of16-try1-20261127-181802.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard7of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "8": {
+   "log": "stacking-encoders-pairings-lp-dinov3-c-radiov4-s0-8-nbbf7.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard8of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "9": {
+   "log": "stacking-encoders-pairings-lp-dinov3-c-radiov4-s0-9-w76xk.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard9of16-try1.jsonl",
+   "lines": 1881,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "10": {
+   "log": "stacking-encoders-pairings-lp-dinov3-c-radiov4-s0-10-qr5fj.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard10of16-try1.jsonl",
+   "lines": 1880,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "11": {
+   "log": "stacking-encoders-pairings-lp-dinov3-c-radiov4-s0-11-w42rt.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard11of16-try1.jsonl",
+   "lines": 1880,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "12": {
+   "log": "pairings-lp-dinov3-c-radiov4-s0-shard12of16-try1-20261128-065122.log",
+   "attempt_logs": 3,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: resume (records file exists, 766 lines already)",
+   "no_errors_file": true,
+   "file": "lp-shard12of16-try1.jsonl",
+   "lines": 1880,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "13": {
+   "log": "stacking-encoders-pairings-lp-dinov3-c-radiov4-s0-13-q9k4j.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard13of16-try1.jsonl",
+   "lines": 1880,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "14": {
+   "log": "stacking-encoders-pairings-lp-dinov3-c-radiov4-s0-14-txsb2.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard14of16-try1.jsonl",
+   "lines": 1880,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  },
+  "15": {
+   "log": "stacking-encoders-pairings-lp-dinov3-c-radiov4-s0-15-hlvhw.log",
+   "attempt_logs": 1,
+   "exit0": true,
+   "model_ok": true,
+   "mode": "MODE: fresh",
+   "no_errors_file": true,
+   "file": "lp-shard15of16-try1.jsonl",
+   "lines": 1880,
+   "sha_ok": true,
+   "bytes_ok": true,
+   "lines_ok": true,
+   "timing_rows": 0
+  }
+ },
+ "cross_checks": [
+  [
+   12,
+   "same full body in",
+   [
+    "pairings-lp-dinov3-c-radiov4-s0-shard12of16-try1-20261128-065122.log",
+    "stacking-encoders-pairings-lp-dinov3-c-radiov4-s0-12-r4xx8.log"
+   ]
+  ],
+  [
+   12,
+   "partial body (interrupted attempt) is a prefix of the final: 766 lines",
+   "pairings-lp-dinov3-c-radiov4-s0-shard12of16-try1-20261128-020240.log"
+  ]
+ ],
+ "n_shards": 16,
+ "all_ok": true,
+ "tally": {
+  "rows": 30090,
+  "unique_keys": 30090,
+  "dup_keys": 0,
+  "meta": {
+   "('libero_plus', 'dinov3+c-radiov4', 0, '/mnt/runs/runs/pairings-dinov3-c-radiov4-s0')": 30090
+  },
+  "by_eval_seed": {
+   "41": [
+    4797,
+    10030,
+    47.827
+   ],
+   "42": [
+    4280,
+    10030,
+    42.672
+   ],
+   "43": [
+    3685,
+    10030,
+    36.74
+   ]
+  },
+  "Y": 42.413,
+  "sd_eval_seed": 5.548,
+  "by_suite": {
+   "libero_10": [
+    1816,
+    7557,
+    24.031
+   ],
+   "libero_goal": [
+    3539,
+    7773,
+    45.529
+   ],
+   "libero_object": [
+    3895,
+    7554,
+    51.562
+   ],
+   "libero_spatial": [
+    3512,
+    7206,
+    48.737
+   ]
+  },
+  "by_category": {
+   "Background Textures": [
+    923,
+    3228,
+    28.594
+   ],
+   "Camera Viewpoints": [
+    1073,
+    4797,
+    22.368
+   ],
+   "Language Instructions": [
+    1964,
+    4611,
+    42.594
+   ],
+   "Light Conditions": [
+    2261,
+    3426,
+    65.995
+   ],
+   "Objects Layout": [
+    2594,
+    4575,
+    56.699
+   ],
+   "Robot Initial States": [
+    1894,
+    4650,
+    40.731
+   ],
+   "Sensor Noise": [
+    2053,
+    4803,
+    42.744
+   ]
+  }
+ }
+}
