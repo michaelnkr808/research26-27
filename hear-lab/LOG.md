@@ -1138,3 +1138,32 @@ Also the lead, 2026-11-29: "my PI gave me $100 more to work with on vast.ai".
 **Next:** the experiment specialist's plans for items 2 and 3 and its rental ask in its window; the literature specialist's clip survey; the lead's questions to the PI on 2026-12-03; then the scored run's `PLAN.md` (item 4) with the lead.
 
 **Open questions:** the evaluation plan's section 9; why the cue fails behind obstacles; the stage 1 budget once the model's inference cost is measured.
+
+## 2026-11-29 [agent, lead, planning] (clip sources and the KEMAR licence in; PR #95 merged; items 2 and 3 built; the bring-up rental ran in part)
+**Did:**
+- Took in the literature specialist's survey of clip sources and the MIT KEMAR licence (`literature/survey/2026-11-29-source-clips-and-kemar-licence.md`, PR #104, reviewed and merged by it). For it, listed the SoundSpaces `sounds.tar.xz` archive: 460 wav entries and no README or licence file (recorded in the survey, commit 0b0c399).
+- Passed on the lead's "yes go for it" (2026-11-29, in the planning window) to the literature specialist downloading the MIT KEMAR SOFA file (about 1 MB) to read its own licence attribute. Result: PR #107, reviewed and merged by it.
+- Took in the experiment specialist's breakdown of the occluded steps of the Step 2 batch (commit cb6ec7f, on main with PR #95).
+- When the lead said the experiment specialist's context was being refreshed (evening), read the state of its work, because its notes were older than its last rental: the pull requests, the two new experiment `PLAN.md` files on their branches, the local results folder of the bring-up run, and `vastai show instances` (read-only; nothing on Vast.ai was touched). Wrote the state into the project brief and sent it to the specialist. Its closing report arrived after that and is the record for the run.
+
+**Found:**
+- Clip sources (the literature specialist's, `verified` by it): LibriSpeech (CC BY 4.0) for speech; ESC-50 and FSD50K for other classes, keeping only CC0 and CC-BY clips; FMA or MTG-Jamendo for music. The SoundSpaces telephone ring has no stated licence: internal checks and listening only, no scored scene is built on it.
+- MIT KEMAR: settled. The owner's page and the SOFA file's own `License` attribute both say the data is provided without usage restrictions and ask for a citation of Gardner and Martin (the survey quotes both, section D). Redistributing the SOFA file itself is not spelled out; the lab does not need to.
+- Occluded steps of the Step 2 batch (the experiment specialist's count from the batch records, not recomputed here; its reading `speculative`): of 1169 occluded steps, 596 gave no cue, 190 the wrong side, 383 the right side. The wrong-side steps are mostly sources enclosed in another object's box; in the open but behind a wall the timing cue is mostly absent, seldom wrong. Only the timing cue of the first arrival was checked, not level differences.
+- Pull requests: #95 (Step 2) merged 2026-11-29. #105 (MiDashengLM-Spatial bring-up) and #106 (scene generator) open, each with a fresh reviewer's comment and the fixes; each `PLAN.md` has an amendment dated 2026-11-29 that the lead answered "yes to all" to its PROPOSED choices in the experiment window, before any run.
+- The bring-up run (the experiment specialist's closing report by message, 2026-11-29; its experiment LOG entry and run-record commit were not pushed when this was written): one A100 80 GB, 1.27 h, about 2.9 USD by its credit read, instance destroyed. Part 1 reproduced: 22 of 22 multiple-choice demo answers match the authors' recorded answers; the authors' STAR-Bench spatial script gave AA 70.25 and ACR 64.14 against the published 70.3 and 64.1. Part 2 (left or right on our renders) stopped by its own rule: 3 of the 4 rooms could not give two clear listener positions. Part 3 (cost per clip) not measured, since it needs the clips; the demo items took about 0.55 s (median) each in float32, file load included. Read by the planning lead in the local `results/bringup-v1/` before the report (`verified` as read, not recomputed): the same Part 1 figures in `demo/demo_summary.json` and `starbench/standard/sr/performance.json`; a first render attempt that ended with "free(): invalid pointer" (`render-try1-crash-console.log`); clips for one scene only.
+- Vast.ai (read-only, 2026-11-29 16:15 local): one instance listed (A100, Czechia, 1.13 USD/h, about 1.27 h up), and none 13 seconds later.
+
+**The planning lead's reading** (`speculative`): Part 1 says we run the model as its authors do, so a later failure on our audio cannot be blamed on the setup. Whether it hears left and right in our renders is still open, and that is the check that makes any stage 1 score readable. The Part 2 stop is about our placement rule in furnished rooms, not about the model. Going further down the same frozen scene order is a fair fix: the order was fixed before any result, a scene is skipped for geometry alone, and no model answer on our renders has been seen; it belongs in the experiment `PLAN.md` as a dated amendment before the next run. The lead decides it in the experiment window.
+
+**PR:** #104, #107 (literature) and #95 (experiment) merged by their owners; #105 and #106 open. This entry, `PLAN.md` and the `README.md` status: direct.
+
+**Not approved:** a second rental for the bring-up; the scene generator's listening rental; the 100-episode Step 2 full set; access requests; training.
+
+**Not verified:** the cause of the first render crash; the 2.9 USD (the specialist's credit read; the hourly price times the hours gives about 1.4 USD, so the rest is unexplained here and goes in its rentals ledger); that the specialist's run record is pushed.
+
+**Still open from the entry above:** whether the direct `STANDARDS.md` edits stay (the lead has not answered).
+
+**Next:** the lead's answer in the experiment window on going further down the scene order, then the rest of the bring-up (Part 2 and the cost per clip) on a new rental OK; which clips to fetch for the listening batch; the lead's questions to the PI on 2026-12-03; then the scored run's `PLAN.md` (item 4).
+
+**Open questions:** the evaluation plan's section 9; the stage 1 budget once the cost per clip is measured; which clips for the listening batch.
