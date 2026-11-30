@@ -27,6 +27,11 @@ What it does, per checkpoint (seed 0 of none, dinov3, c-radiov4, siglip2, dinov3
   reading rule and outcome case (plan "Reading rule", "What each outcome leads to"), computed in code.
   descriptive items (plan "Also reported"), including the rollout-noise draws (rollout.request_noise, s = 41, 42, 43).
   partial results: in the full run each checkpoint's per-clip metrics go to <out-dir>/metrics-<cfgk>.json as it ends.
+  processes: each checkpoint's whole work (checkpoint_work: load, Data, batches, checks) runs in its own spawned child
+    process, one at a time, so its host and GPU memory are returned when it exits (dry run try 1 kept about 7 GB of host
+    memory after the first checkpoint and was OOMKilled loading the second); the parent gets back what the in-process
+    loop kept and does the rest. Host memory (VmRSS etc., the cgroup's memory.current) after each checkpoint's load and
+    at its end goes into timing.configs.<c>. --in-process runs the same function in the parent (Mac test only).
 
 Commands:
   run        on the cluster (torch, Fast-WAM, the caches, the six checkpoints, an NVIDIA L4).
@@ -38,7 +43,8 @@ Commands:
 Exit codes (run): 0 done; 3 a pipeline check failed (a checkpoint config that is not the expected seed 0 run, Data
 statistics that differ from the config, a clip list that differs between checkpoints, not 40 tasks, a batch size that
 does not divide the clip count, arm I differing from proxy_wam.infer_actions, an input that differs from its cache
-file, a card that is not exactly "NVIDIA L4", an existing output folder); 2 the script failed (an exception or bad arguments). 1 is not used.
+file, a card that is not exactly "NVIDIA L4", an existing output folder); 2 the script failed (an exception, also one in a checkpoint's child process, a child that ended without its result,
+or bad arguments). 1 is not used. A CheckFailed in a child process is exit 3 with its message, as in the parent.
 
 The pure parts (clip draw, error masking, statistics, bootstrap, reading rule, outcome case, Spearman) need only numpy;
 the noise generators and the arm loop need torch only, with any object that has FastWAMJoint's inference interface.
@@ -49,6 +55,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 import traceback
@@ -109,6 +116,11 @@ OUTCOME_TEXT = {
     4: "Case 4: some encoder 'unclear' or 'not firm', none 'clearly worse'. Reported as it is; the user decides, "
        "including whether a larger clip set is worth running.",
 }
+
+
+# Run first in each checkpoint's child process (checkpoint_in_child); None in the pod. The Mac test sets it to a function
+# of its own module that installs, in the child, the same stand-ins it installs in the parent (fake model, CUDA no-ops).
+CHILD_INIT = None
 
 
 class CheckFailed(Exception):
@@ -898,6 +910,198 @@ def save_checkpoint_metrics(out_dir, config, clips, m, imag_c, pad10, padf, arm_
     return p
 
 
+def host_memory():
+    """Host memory now, in GB (1e9 bytes), None where not readable (the Mac has neither file): this process's resident
+    set from /proc/self/status (VmRSS, its peak so far VmHWM, and its anonymous and file-backed parts RssAnon and
+    RssFile) and the pod cgroup's memory.current and memory.peak (cgroup v2, the whole pod: parent and child)."""
+    out = {}
+    try:
+        status = Path("/proc/self/status").read_text()
+    except OSError:
+        status = ""
+    for key in ("VmRSS", "VmHWM", "RssAnon", "RssFile"):
+        mt = re.search(rf"^{key}:\s+(\d+) kB", status, re.M)
+        out[key] = int(mt.group(1)) * 1024 / 1e9 if mt else None
+    for name in ("memory.current", "memory.peak"):
+        try:
+            out["cgroup_" + name.replace(".", "_")] = int(Path("/sys/fs/cgroup", name).read_text().split()[0]) / 1e9
+        except (OSError, ValueError, IndexError):
+            out["cgroup_" + name.replace(".", "_")] = None
+    return out
+
+
+def memory_text(mem):
+    return ", ".join(f"{k} {'n/a' if v is None else format(v, '.2f') + ' GB'}" for k, v in mem.items())
+
+
+def checkpoint_work(job):
+    """One checkpoint's whole work: load, Data, clip draw and its checks, the batches with every arm and noise draw, the
+    per-batch checks. job is a plain dict (picklable, so the same call runs in a child process): config, ckpt, feats,
+    t5, device, dry_run, batch_size, read_threads, t_start, tc (when the parent started this checkpoint), ref_ident
+    (the first checkpoint's clip identity, None for the first), known_meta (suites whose meta file is already pinned).
+    Returns what the run's loop used to keep from one checkpoint: the checks, the clips, the per-clip metrics,
+    imagination sums, padding masks, the arm I checks, the timings and the host memory after the load and at the end.
+    Raises CheckFailed for a failed pipeline check, as the loop did."""
+    import gc
+    import torch
+    import proxy_wam as PW
+    import rollout
+
+    c, device, bs = job["config"], job["device"], int(job["batch_size"])
+    t_start, tc = job["t_start"], job["tc"]
+    feats, t5 = Path(job["feats"]), Path(job["t5"])
+    log = lambda m: print(f"[ift {time.time() - t_start:7.0f}s] {m}", flush=True)
+    out = {"meta_files": {}}
+    ck = torch.load(job["ckpt"], map_location="cpu", weights_only=False, mmap=True)
+    cfg = ck["config"]
+    out["config_check"] = check_config(cfg, c, PW)
+    suites = cfg["suites"].split(",") if isinstance(cfg["suites"], str) else list(cfg["suites"])
+    data = PW.Data(feats, suites, PW.config_sources(c), t5)
+    data.context_dev = data.context.to(device)                      # as proxy_wam.train() sets it
+    out["data_stats"] = check_data_stats(data, cfg)
+    for s in suites:
+        if s not in job["known_meta"] and s not in out["meta_files"]:
+            p = feats / "meta" / f"{s}.npz"
+            out["meta_files"][s] = {"path": str(p), "sha256": sha256_file(p)}
+    tk, cl = draw_clips(data.episodes, data.tasks)
+    if len(tk) != N_TASKS:
+        raise CheckFailed(f"{c}: {len(tk)} tasks, the plan has {N_TASKS}")
+    if job["ref_ident"] is None:
+        out["ident"] = clip_identity(cl)
+        per = {}
+        for x_ in cl:
+            per[(x_["suite"], x_["instruction"])] = per.get((x_["suite"], x_["instruction"]), 0) + 1
+        out["first"] = {"n_clips_full_draw": len(cl), "n_tasks": len(tk),
+                        "tasks_with_fewer_than_5_episodes": [list(k) for k in tk if per.get(k, 0) < 3 * PER_TASK]}
+    elif clip_identity(cl) != [tuple(x_) for x_ in job["ref_ident"]]:
+        raise CheckFailed(f"{c}: the clip list differs from {CONFIGS[0]}'s")
+    if job["dry_run"]:
+        cl = cl[:DRY_CLIPS]          # PLAN READING: the dry run's 8 clips are clip indices 0-7 of the same draw
+    if len(cl) % bs:
+        raise CheckFailed(f"batch size {bs} does not divide the {len(cl)} clips (one fixed batch size)")
+    clips = cl
+    model = PW.build_model(cfg["in_dim"], device, **cfg["model_kw"])         # as rollout.Policy.load
+    model.load_state_dict(ck["model"])
+    model = model.to(device).eval()
+    del ck
+    gc.collect()
+    t_load = time.time() - tc
+    mem_load = host_memory()
+    log(f"{c}: model and Data ready in {t_load:.0f}s; {len(clips)} clips, batch {bs}")
+    log(f"{c}: host memory after load: {memory_text(mem_load)}")
+    sources, dims, slices = list(data.sources), dict(data.dims), data.channel_slices()
+    n = len(clips)
+    m = {r: {mt: np.full(n, np.nan) for mt in METRICS} for r in run_names()}
+    im = {f"I_{s}": {g: [np.zeros(n), np.zeros(n), np.zeros(n)] for g in slices} for s, _ in NOISE_SEEDS}
+    pad10, padf = np.zeros(n, bool), np.zeros(n, bool)
+    arm_chk, t_batches = [], []
+    if torch.cuda.is_available():
+        torch.cuda.reset_peak_memory_stats()
+    batches = [clips[b0:b0 + bs] for b0 in range(0, n, bs)]
+    # the training Loader's read (Data.load_file per (episode, source)), the next batch read while this one runs
+    hosts = prefetched_host_batches(data, batches, [PW.VAE] + sources, threads=job["read_threads"])
+    tb = time.time()
+    for b0, cb, hb in zip(range(0, n, bs), batches, hosts):
+        bt = PW.to_device(hb, data, device)
+        del hb
+        B = len(cb)
+        is_pad = bt["action_is_pad"].cpu().numpy()
+        pad10[b0:b0 + B] = ~(~is_pad[:, :FIRST]).any(1)
+        padf[b0:b0 + B] = bt["latent_is_pad"].cpu().numpy().any(1)
+        ids = [x_["clip"] for x_ in cb]
+        if b0 == 0:
+            out["inputs"] = input_check(data, cb[0], bt, 0, feats, PW)
+            z0 = batch_noise(NOISE_SEEDS[0][1], ids, sources, dims)[0].to(device)
+            out["schedule"] = schedule_check(model, bt["latents"], z0, PW.INFER_STEPS)
+        # Hand-off done check 1 on every batch of the dry run and on the first batch of each checkpoint in the
+        # full run (PLAN READING: a nonzero difference stops the run, exit 3)
+        res, ims, chk = run_batch(model, PW, rollout.request_noise, bt, ids, sources, dims, slices,
+                                  data.a_norm.inverse, device, check_arm_i=job["dry_run"] or b0 == 0)
+        for r_ in chk:
+            r_["batch"] = b0 // bs
+            arm_chk.append(r_)
+            if r_["max_abs_diff"] != 0.0 or not r_["equal"]:
+                raise CheckFailed(f"{c} batch {b0 // bs} seed {r_['seed']}: arm I differs from "
+                                  f"proxy_wam.infer_actions by {r_['max_abs_diff']}")
+        for r_, v in res.items():
+            for mt in METRICS:
+                m[r_][mt][b0:b0 + B] = v[mt]
+        for r_, d in ims.items():
+            for g, v in d.items():
+                for q in range(3):
+                    im[r_][g][q][b0:b0 + B] = v[q]
+        if torch.cuda.is_available():
+            torch.cuda.synchronize()
+        t_batches.append(time.time() - tb)          # includes waiting for this batch's reads
+        tb = time.time()
+        if (b0 // bs) % 10 == 0 or b0 + bs >= n:
+            log(f"{c}: batch {b0 // bs + 1}/{n // bs} in {t_batches[-1]:.1f}s")
+    mem_end = host_memory()
+    log(f"{c}: host memory at end: {memory_text(mem_end)}")
+    out.update({"clips": clips, "m": m, "imag": {r_: {g: tuple(v) for g, v in d.items()} for r_, d in im.items()},
+                "pad10": pad10, "padf": padf, "arm_chk": arm_chk,
+                "timing": {"load_s": t_load, "batches": len(t_batches), "batch_s_median": float(np.median(t_batches)),
+                           "batch_s_total": float(np.sum(t_batches)),
+                           "gpu_peak_allocated_gb": (torch.cuda.max_memory_allocated() / 1e9
+                                                     if torch.cuda.is_available() else None),
+                           "host_memory_after_load": mem_load, "host_memory_at_end": mem_end}})
+    del model, data, bt, hosts
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    return out
+
+
+def _checkpoint_child(conn, job, init):
+    """Body of one checkpoint's child process: run checkpoint_work and send ("ok", result), ("check", message) for a
+    CheckFailed, or ("error", traceback) for anything else, then exit (its host and GPU memory go with it)."""
+    try:
+        if init is not None:
+            init()
+        msg = ("ok", checkpoint_work(job))
+    except CheckFailed as e:
+        msg = ("check", str(e))
+    except BaseException:
+        msg = ("error", traceback.format_exc())
+    try:
+        conn.send(msg)
+    except Exception:                         # e.g. a result that does not pickle
+        conn.send(("error", traceback.format_exc()))
+    finally:
+        conn.close()
+
+
+def checkpoint_in_child(job):
+    """checkpoint_work(job) in a new child process (multiprocessing "spawn": a fresh interpreter, no state shared with
+    this one), one at a time; returns its result once the child has exited. A CheckFailed in the child is raised here
+    with its message (exit 3); any other failure, or a child that ends without a result (killed, e.g. OOM), raises
+    RuntimeError (exit 2)."""
+    import multiprocessing as mp
+    ctx = mp.get_context("spawn")
+    recv, send = ctx.Pipe(duplex=False)
+    p = ctx.Process(target=_checkpoint_child, args=(send, job, CHILD_INIT), name=f"ift-{job['config']}")
+    p.start()
+    send.close()                              # so recv() sees EOF if the child dies before sending
+    try:
+        kind, val = recv.recv()
+    except EOFError:
+        p.join()
+        raise RuntimeError(f"{job['config']}: the child process ended with exit code {p.exitcode} and sent no result "
+                           f"(killed? a negative code is the signal, -9 for an OOM kill)") from None
+    finally:
+        recv.close()
+    p.join()
+    if kind == "check":
+        raise CheckFailed(val)
+    if kind == "error":
+        print(f"{job['config']}: the child process failed:\n{val}", flush=True)
+        raise RuntimeError(f"{job['config']}: the child process failed (its traceback above)")
+    if p.exitcode != 0:
+        raise RuntimeError(f"{job['config']}: the child process sent its result but exited with code {p.exitcode}")
+    return val
+
+
+
 def run(args):
     import gc
     import torch
@@ -935,97 +1139,31 @@ def run(args):
     pins["t5_meta"] = {"path": str(t5m), "sha256": sha256_file(t5m) if t5m.exists() else None}
     checks = {"configs": {}, "data_stats": {}, "arm_I_vs_infer_actions": {}, "schedule": {}, "inputs": {},
               "clip_list_equal_across_checkpoints": True}
-    timing = {"configs": {}}
+    timing = {"checkpoint_process": "in-process" if args.in_process else "one spawned child process per checkpoint",
+              "configs": {}}
     metrics, imag = {}, {}
     ref_ident, clips, is_pad10, padded = None, None, None, None
 
     for c in CONFIGS:
         tc = time.time()
-        log(f"--- {c}: loading {ckpt[c]}")
-        ck = torch.load(ckpt[c], map_location="cpu", weights_only=False, mmap=True)
-        cfg = ck["config"]
-        checks["configs"][c] = check_config(cfg, c, PW)
-        suites = cfg["suites"].split(",") if isinstance(cfg["suites"], str) else list(cfg["suites"])
-        data = PW.Data(feats, suites, PW.config_sources(c), t5)
-        data.context_dev = data.context.to(device)                      # as proxy_wam.train() sets it
-        checks["data_stats"][c] = check_data_stats(data, cfg)
-        for s in suites:
-            if s not in pins["meta_files"]:
-                p = feats / "meta" / f"{s}.npz"
-                pins["meta_files"][s] = {"path": str(p), "sha256": sha256_file(p)}
-        tk, cl = draw_clips(data.episodes, data.tasks)
-        if len(tk) != N_TASKS:
-            raise CheckFailed(f"{c}: {len(tk)} tasks, the plan has {N_TASKS}")
+        log(f"--- {c}: loading {ckpt[c]}" + (" (in this process)" if args.in_process else " (in a child process)"))
+        job = {"config": c, "ckpt": ckpt[c], "feats": str(feats), "t5": str(t5), "device": device,
+               "dry_run": bool(args.dry_run), "batch_size": bs, "read_threads": int(args.read_threads),
+               "t_start": t_start, "tc": tc, "ref_ident": ref_ident, "known_meta": sorted(pins["meta_files"])}
+        # each checkpoint in its own child process, one at a time, so its host and GPU memory are returned when it
+        # ends (dry run try 1 kept about 7 GB of host memory after the first checkpoint and was OOMKilled on the
+        # second); --in-process runs the same function here (the Mac test checks the two give the same result.json)
+        r = checkpoint_work(job) if args.in_process else checkpoint_in_child(job)
+        checks["configs"][c] = r["config_check"]
+        checks["data_stats"][c] = r["data_stats"]
+        for s, v in r["meta_files"].items():
+            pins["meta_files"].setdefault(s, v)
         if ref_ident is None:
-            ref_ident = clip_identity(cl)
-            per = {}
-            for x_ in cl:
-                per[(x_["suite"], x_["instruction"])] = per.get((x_["suite"], x_["instruction"]), 0) + 1
-            checks["n_clips_full_draw"] = len(cl)
-            checks["n_tasks"] = len(tk)
-            checks["tasks_with_fewer_than_5_episodes"] = [list(k) for k in tk if per.get(k, 0) < 3 * PER_TASK]
-        elif clip_identity(cl) != ref_ident:
-            checks["clip_list_equal_across_checkpoints"] = False
-            raise CheckFailed(f"{c}: the clip list differs from {CONFIGS[0]}'s")
-        if args.dry_run:
-            cl = cl[:DRY_CLIPS]          # PLAN READING: the dry run's 8 clips are clip indices 0-7 of the same draw
-        if len(cl) % bs:
-            raise CheckFailed(f"batch size {bs} does not divide the {len(cl)} clips (one fixed batch size)")
-        clips = cl
-        model = PW.build_model(cfg["in_dim"], device, **cfg["model_kw"])         # as rollout.Policy.load
-        model.load_state_dict(ck["model"])
-        model = model.to(device).eval()
-        del ck
-        gc.collect()
-        t_load = time.time() - tc
-        log(f"{c}: model and Data ready in {t_load:.0f}s; {len(clips)} clips, batch {bs}")
-        sources, dims, slices = list(data.sources), dict(data.dims), data.channel_slices()
-        n = len(clips)
-        m = {r: {mt: np.full(n, np.nan) for mt in METRICS} for r in run_names()}
-        im = {f"I_{s}": {g: [np.zeros(n), np.zeros(n), np.zeros(n)] for g in slices} for s, _ in NOISE_SEEDS}
-        pad10, padf = np.zeros(n, bool), np.zeros(n, bool)
-        arm_chk, t_batches = [], []
-        if torch.cuda.is_available():
-            torch.cuda.reset_peak_memory_stats()
-        batches = [clips[b0:b0 + bs] for b0 in range(0, n, bs)]
-        # the training Loader's read (Data.load_file per (episode, source)), the next batch read while this one runs
-        hosts = prefetched_host_batches(data, batches, [PW.VAE] + sources, threads=args.read_threads)
-        tb = time.time()
-        for b0, cb, hb in zip(range(0, n, bs), batches, hosts):
-            bt = PW.to_device(hb, data, device)
-            del hb
-            B = len(cb)
-            is_pad = bt["action_is_pad"].cpu().numpy()
-            pad10[b0:b0 + B] = ~(~is_pad[:, :FIRST]).any(1)
-            padf[b0:b0 + B] = bt["latent_is_pad"].cpu().numpy().any(1)
-            ids = [x_["clip"] for x_ in cb]
-            if b0 == 0:
-                checks["inputs"][c] = input_check(data, cb[0], bt, 0, feats, PW)
-                z0 = batch_noise(NOISE_SEEDS[0][1], ids, sources, dims)[0].to(device)
-                checks["schedule"][c] = schedule_check(model, bt["latents"], z0, PW.INFER_STEPS)
-            # Hand-off done check 1 on every batch of the dry run and on the first batch of each checkpoint in the
-            # full run (PLAN READING: a nonzero difference stops the run, exit 3)
-            res, ims, chk = run_batch(model, PW, rollout.request_noise, bt, ids, sources, dims, slices,
-                                      data.a_norm.inverse, device, check_arm_i=args.dry_run or b0 == 0)
-            for r_ in chk:
-                r_["batch"] = b0 // bs
-                arm_chk.append(r_)
-                if r_["max_abs_diff"] != 0.0 or not r_["equal"]:
-                    raise CheckFailed(f"{c} batch {b0 // bs} seed {r_['seed']}: arm I differs from "
-                                      f"proxy_wam.infer_actions by {r_['max_abs_diff']}")
-            for r_, v in res.items():
-                for mt in METRICS:
-                    m[r_][mt][b0:b0 + B] = v[mt]
-            for r_, d in ims.items():
-                for g, v in d.items():
-                    for q in range(3):
-                        im[r_][g][q][b0:b0 + B] = v[q]
-            if torch.cuda.is_available():
-                torch.cuda.synchronize()
-            t_batches.append(time.time() - tb)          # includes waiting for this batch's reads
-            tb = time.time()
-            if (b0 // bs) % 10 == 0 or b0 + bs >= n:
-                log(f"{c}: batch {b0 // bs + 1}/{n // bs} in {t_batches[-1]:.1f}s")
+            ref_ident = r["ident"]
+            checks.update(r["first"])
+        checks["inputs"][c] = r["inputs"]
+        checks["schedule"][c] = r["schedule"]
+        clips, m, pad10, padf, arm_chk = r["clips"], r["m"], r["pad10"], r["padf"], r["arm_chk"]
         checks["arm_I_vs_infer_actions"][c] = {"checked": arm_chk,
                                                "max_abs_diff": max(r_["max_abs_diff"] for r_ in arm_chk)}
         if is_pad10 is None:
@@ -1033,20 +1171,26 @@ def run(args):
         elif not (np.array_equal(is_pad10, pad10) and np.array_equal(padded, padf)):
             raise CheckFailed(f"{c}: padding masks differ from {CONFIGS[0]}'s")
         metrics[c] = m
-        imag[c] = {r_: {g: tuple(v) for g, v in d.items()} for r_, d in im.items()}
+        imag[c] = r["imag"]
         if not args.dry_run:      # kept on the volume as each checkpoint ends, so a late pod loss keeps the earlier ones
             save_checkpoint_metrics(out_dir, c, clips, m, imag[c], pad10, padf, arm_chk)
-        timing["configs"][c] = {"load_s": t_load, "batches": len(t_batches),
-                                "batch_s_median": float(np.median(t_batches)), "batch_s_total": float(np.sum(t_batches)),
-                                "total_s": time.time() - tc,
-                                "gpu_peak_allocated_gb": (torch.cuda.max_memory_allocated() / 1e9
-                                                          if torch.cuda.is_available() else None)}
+        tr = r["timing"]
+        timing["configs"][c] = {"load_s": tr["load_s"], "batches": tr["batches"], "batch_s_median": tr["batch_s_median"],
+                                "batch_s_total": tr["batch_s_total"], "total_s": time.time() - tc,
+                                "gpu_peak_allocated_gb": tr["gpu_peak_allocated_gb"],
+                                "host_memory_after_load": tr["host_memory_after_load"],
+                                "host_memory_at_end": tr["host_memory_at_end"]}
         log(f"{c}: done in {timing['configs'][c]['total_s']:.0f}s "
             f"(median batch {timing['configs'][c]['batch_s_median']:.1f}s)")
-        del model, data, bt, hosts
-        gc.collect()
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        del r
+        if args.in_process:
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        # this process's memory and the pod's once the checkpoint is gone (its child exited)
+        timing["configs"][c]["host_memory_after_checkpoint_parent"] = host_memory()
+        log(f"{c}: host memory after it ended (this process; cgroup = the pod): "
+            f"{memory_text(timing['configs'][c]['host_memory_after_checkpoint_parent'])}")
 
     keep = ~is_pad10
     checks["n_clips_run"] = len(clips)
@@ -1107,7 +1251,9 @@ def print_done_checks(checks, timing, bs):
         print(f"Data statistics equal the checkpoint config, {c}: {all(v.values())}")
     for c, v in timing["configs"].items():
         print(f"timing {c}: load {v['load_s']:.0f}s, {v['batches']} batches of {bs}, median {v['batch_s_median']:.1f}s, "
-              f"total {v['total_s']:.0f}s, GPU peak allocated {v['gpu_peak_allocated_gb']} GB")
+              f"total {v['total_s']:.0f}s, GPU peak allocated {v['gpu_peak_allocated_gb']} GB; host memory after load: "
+              f"{memory_text(v['host_memory_after_load'])}; at end: {memory_text(v['host_memory_at_end'])}; after it "
+              f"ended (parent): {memory_text(v['host_memory_after_checkpoint_parent'])}")
 
 
 def _f(v, fmt=".4f"):
@@ -1160,6 +1306,10 @@ def main(argv=None):
                    help="threads reading the next batch's episode files while the GPU runs (default 8)")
     r.add_argument("--dry-run", action="store_true", help="clips 0-7 only; done checks printed; no statistic written")
     r.add_argument("--device", default="cuda")
+    r.add_argument("--in-process", action="store_true",
+                   help="run every checkpoint in this process (the path before 2026-11-30, kept for the Mac test that "
+                        "checks it gives the same result.json); by default each checkpoint runs in its own child "
+                        "process, one at a time, so its host and GPU memory are returned when it ends")
     c = sp.add_parser("correlate", help="Mac: Spearman of per-task Q(e) against the committed clean records")
     c.add_argument("--result", required=True, help="result.json of the full run")
     c.add_argument("--out", default=None, help="write the correlation JSON here (default: print only)")

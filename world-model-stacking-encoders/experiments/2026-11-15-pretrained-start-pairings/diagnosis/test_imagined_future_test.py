@@ -18,6 +18,8 @@ Run on the Mac (from the repository root):
 or /opt/homebrew/bin/python3.11 -I <this file>
 """
 
+import contextlib
+import io
 import json
 import subprocess
 import sys
@@ -589,91 +591,184 @@ def test_data_path_input_check_and_run_batch():
         assert abs(s0["share_of_training_draws_at_or_below"] - s0["sigma"] / (5 - 4 * s0["sigma"])) < 1e-12
 
 
-def test_run_end_to_end_on_fake_checkpoints():
-    """run() itself, in both modes, on a synthetic cache and six fake checkpoints (FakeModel, CPU). The CUDA calls are
-    replaced by no-ops and the card name by an L4's; the plan's 40-task check is set to this cache's 3 tasks."""
-    import contextlib
-    import io
+def _install_run_fakes():
+    """The stand-ins run() needs on the Mac, installed in this process: the CUDA calls as no-ops and an L4's card name,
+    FakeModel for PW.build_model, the plan's 40-task check set to the synthetic cache's 3 tasks. It is also set as
+    T.CHILD_INIT, so each checkpoint's child process (a fresh interpreter that sees none of this process's changes)
+    installs the same ones before its work."""
+    torch.cuda.is_available = lambda: True
+    torch.cuda.get_device_name = lambda i=0: "NVIDIA L4"
+    torch.cuda.reset_peak_memory_stats = torch.cuda.synchronize = torch.cuda.empty_cache = lambda *a, **k: None
+    torch.cuda.max_memory_allocated = lambda *a, **k: 0
+    PW.build_model = lambda in_dim, device, **kw: FakeModel(seed=kw.get("seed_for_test", 0))
+    T.N_TASKS = 3
+
+
+def _killed_child():
+    """CHILD_INIT for the test of a child killed before it sends its result (as an OOM kill does)."""
+    import os
+    import signal
+    os.kill(os.getpid(), signal.SIGKILL)
+
+
+@contextlib.contextmanager
+def _run_fakes():
     saved = {k: getattr(torch.cuda, k) for k in ("is_available", "get_device_name", "reset_peak_memory_stats",
                                                  "synchronize", "max_memory_allocated", "empty_cache")}
-    saved_build, saved_ntasks = PW.build_model, T.N_TASKS
+    saved_build, saved_ntasks, saved_init = PW.build_model, T.N_TASKS, T.CHILD_INIT
     try:
-        torch.cuda.is_available = lambda: True
-        torch.cuda.get_device_name = lambda i=0: "NVIDIA L4"
-        torch.cuda.reset_peak_memory_stats = torch.cuda.synchronize = torch.cuda.empty_cache = lambda *a, **k: None
-        torch.cuda.max_memory_allocated = lambda *a, **k: 0
-        PW.build_model = lambda in_dim, device, **kw: FakeModel(seed=kw.get("seed_for_test", 0))
-        T.N_TASKS = 3
-        with tempfile.TemporaryDirectory() as tmp:
-            dims = {"dinov3": 4, "c-radiov4": 2, "siglip2": 3}
-            suites = {"libero_goal": [(3, 20, "open the drawer"), (1, 18, "open the drawer"), (2, 25, "put the bowl")],
-                      "libero_10": [(0, 30, "turn on the stove")]}
-            t5 = _write_cache(tmp, suites, dims)
-            ck, sha = [], []
-            for c in T.CONFIGS:
-                srcs = PW.config_sources(c)
-                data = PW.Data(tmp, list(suites), srcs, t5)
-                cfg = {"config": c, "seed": 0, "sources": [PW.VAE] + srcs, "suites": ",".join(suites),
-                       "dims": data.dims, "in_dim": data.in_dim, "model_kw": {"seed_for_test": len(srcs)},
-                       "git_commit": "test", "action_norm": data.a_norm.state(), "state_norm": data.s_norm.state(),
-                       "feature_stats": {k: [m.tolist(), s.tolist()] for k, (m, s) in data.fstats.items()}}
-                p = Path(tmp) / "runs" / c.replace("+", "-") / "model.pt"
-                p.parent.mkdir(parents=True)
-                torch.save({"model": FakeModel().state_dict(), "config": cfg}, p)
-                ck += ["--ckpt", f"{c}={p}"]
-                sha += ["--ckpt-sha", f"{c}={T.sha256_file(p)}"]
-            for mode in ("dry", "full"):
-                out = Path(tmp) / f"out-{mode}"
-                argv = ["run", "--feats", tmp, "--t5", str(t5), *ck, *sha, "--out-dir", str(out), "--batch-size", "4",
-                        "--device", "cpu"] + (["--dry-run"] if mode == "dry" else [])
-                buf = io.StringIO()
-                with contextlib.redirect_stdout(buf):
-                    rc = T.main(argv)
-                log = buf.getvalue()
-                assert rc == 0, log[-3000:]
-                assert "=== DONE CHECKS" in log and "arm I vs proxy_wam.infer_actions, none: largest absolute " \
-                                                     "difference 0" in log
-                res = json.loads((out / "result.json").read_text())
-                pc = res["pipeline_checks"]
-                assert all(v["max_abs_diff"] == 0.0 for v in pc["arm_I_vs_infer_actions"].values())
-                assert pc["clip_list_equal_across_checkpoints"] and pc["n_tasks"] == 3
-                assert set(pc["inputs"]) == set(T.CONFIGS) and len(pc["schedule"]["none"]["tv_levels"]) == 10
-                if mode == "dry":
-                    assert "statistics" not in res and "=== SUMMARY" not in log and pc["n_clips_run"] == 8
-                    assert len(pc["arm_I_vs_infer_actions"]["none"]["checked"]) == 2 * 2      # 2 batches x 2 seeds
-                else:
-                    st = res["statistics"]
-                    assert "=== SUMMARY" in log and pc["n_clips_run"] == 12 == st["n_clips"]
-                    assert st["outcome"]["case"] in (1, 2, 3, 4) and set(st["reading"]) == set(T.SINGLE)
-                    assert set(st["pairs_descriptive"]) == set(T.PAIRS)
-                    assert len(st["per_clip"]["none"]["I_A"]["e10_6"]) == 12
-                    assert len(pc["arm_I_vs_infer_actions"]["none"]["checked"]) == 2           # first batch only
-                # per-checkpoint metrics files: full run only, the same values as result.json
-                saved_files = sorted(p.name for p in out.glob("metrics-*.json"))
-                if mode == "dry":
-                    assert saved_files == []
-                else:
-                    assert saved_files == sorted(f"metrics-{c.replace('+', '-')}.json" for c in T.CONFIGS)
-                    for c in T.CONFIGS:
-                        mj = json.loads(T.checkpoint_metrics_path(out, c).read_text())
-                        assert mj["per_clip"] == st["per_clip"][c] and mj["config"] == c
-                        assert set(mj["imagination_sums"]) == {"I_A", "I_B"}
-                # nothing is overwritten
-                buf = io.StringIO()
-                with contextlib.redirect_stdout(buf):
-                    assert T.main(argv) == 3
-            # the card check is exact: an L40S (its name contains "L4") is refused before anything is written
-            torch.cuda.get_device_name = lambda i=0: "NVIDIA L40S"
-            out = Path(tmp) / "out-l40s"
-            argv = ["run", "--feats", tmp, "--t5", str(t5), *ck, *sha, "--out-dir", str(out), "--device", "cpu"]
-            buf = io.StringIO()
-            with contextlib.redirect_stdout(buf):
-                assert T.main(argv) == 3
-            assert "NVIDIA L40S" in buf.getvalue() and not out.exists()
+        _install_run_fakes()
+        T.CHILD_INIT = _install_run_fakes
+        yield
     finally:
         for k, v in saved.items():
             setattr(torch.cuda, k, v)
-        PW.build_model, T.N_TASKS = saved_build, saved_ntasks
+        PW.build_model, T.N_TASKS, T.CHILD_INIT = saved_build, saved_ntasks, saved_init
+
+
+def _fake_run_setup(tmp, seed=None, corrupt=()):
+    """A synthetic cache and six fake checkpoints under tmp; returns (t5 dir, the --ckpt and --ckpt-sha arguments).
+    seed: {config: seed recorded in its config} (default 0); corrupt: configs whose model.pt is not a checkpoint."""
+    dims = {"dinov3": 4, "c-radiov4": 2, "siglip2": 3}
+    suites = {"libero_goal": [(3, 20, "open the drawer"), (1, 18, "open the drawer"), (2, 25, "put the bowl")],
+              "libero_10": [(0, 30, "turn on the stove")]}
+    t5 = _write_cache(tmp, suites, dims)
+    ck, sha = [], []
+    for c in T.CONFIGS:
+        srcs = PW.config_sources(c)
+        data = PW.Data(tmp, list(suites), srcs, t5)
+        cfg = {"config": c, "seed": (seed or {}).get(c, 0), "sources": [PW.VAE] + srcs, "suites": ",".join(suites),
+               "dims": data.dims, "in_dim": data.in_dim, "model_kw": {"seed_for_test": len(srcs)},
+               "git_commit": "test", "action_norm": data.a_norm.state(), "state_norm": data.s_norm.state(),
+               "feature_stats": {k: [m.tolist(), s.tolist()] for k, (m, s) in data.fstats.items()}}
+        p = Path(tmp) / "runs" / c.replace("+", "-") / "model.pt"
+        p.parent.mkdir(parents=True)
+        if c in corrupt:
+            p.write_bytes(b"not a checkpoint")
+        else:
+            torch.save({"model": FakeModel().state_dict(), "config": cfg}, p)
+        ck += ["--ckpt", f"{c}={p}"]
+        sha += ["--ckpt-sha", f"{c}={T.sha256_file(p)}"]
+    return t5, ck + sha
+
+
+def _main(argv):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+        rc = T.main(argv)
+    return rc, buf.getvalue()
+
+
+def test_run_end_to_end_on_fake_checkpoints():
+    """run() itself, in both modes, on a synthetic cache and six fake checkpoints (FakeModel, CPU), each checkpoint in its
+    own child process (the default path). The CUDA calls are replaced by no-ops and the card name by an L4's; the plan's
+    40-task check is set to this cache's 3 tasks (_install_run_fakes, in this process and in every child)."""
+    with _run_fakes(), tempfile.TemporaryDirectory() as tmp:
+        t5, ckargs = _fake_run_setup(tmp)
+        for mode in ("dry", "full"):
+            out = Path(tmp) / f"out-{mode}"
+            argv = ["run", "--feats", tmp, "--t5", str(t5), *ckargs, "--out-dir", str(out), "--batch-size", "4",
+                    "--device", "cpu"] + (["--dry-run"] if mode == "dry" else [])
+            rc, log = _main(argv)
+            assert rc == 0, log[-3000:]
+            assert "=== DONE CHECKS" in log and "arm I vs proxy_wam.infer_actions, none: largest absolute " \
+                                                 "difference 0" in log
+            res = json.loads((out / "result.json").read_text())
+            pc = res["pipeline_checks"]
+            assert all(v["max_abs_diff"] == 0.0 for v in pc["arm_I_vs_infer_actions"].values())
+            assert pc["clip_list_equal_across_checkpoints"] and pc["n_tasks"] == 3
+            assert set(pc["inputs"]) == set(T.CONFIGS) and len(pc["schedule"]["none"]["tv_levels"]) == 10
+            if mode == "dry":
+                assert "statistics" not in res and "=== SUMMARY" not in log and pc["n_clips_run"] == 8
+                assert len(pc["arm_I_vs_infer_actions"]["none"]["checked"]) == 2 * 2      # 2 batches x 2 seeds
+            else:
+                st = res["statistics"]
+                assert "=== SUMMARY" in log and pc["n_clips_run"] == 12 == st["n_clips"]
+                assert st["outcome"]["case"] in (1, 2, 3, 4) and set(st["reading"]) == set(T.SINGLE)
+                assert set(st["pairs_descriptive"]) == set(T.PAIRS)
+                assert len(st["per_clip"]["none"]["I_A"]["e10_6"]) == 12
+                assert len(pc["arm_I_vs_infer_actions"]["none"]["checked"]) == 2           # first batch only
+            # per-checkpoint metrics files: full run only, the same values as result.json
+            saved_files = sorted(p.name for p in out.glob("metrics-*.json"))
+            if mode == "dry":
+                assert saved_files == []
+            else:
+                assert saved_files == sorted(f"metrics-{c.replace('+', '-')}.json" for c in T.CONFIGS)
+                for c in T.CONFIGS:
+                    mj = json.loads(T.checkpoint_metrics_path(out, c).read_text())
+                    assert mj["per_clip"] == st["per_clip"][c] and mj["config"] == c
+                    assert set(mj["imagination_sums"]) == {"I_A", "I_B"}
+            # nothing is overwritten
+            assert _main(argv)[0] == 3
+        # the card check is exact: an L40S (its name contains "L4") is refused before anything is written
+        torch.cuda.get_device_name = lambda i=0: "NVIDIA L40S"
+        out = Path(tmp) / "out-l40s"
+        argv = ["run", "--feats", tmp, "--t5", str(t5), *ckargs, "--out-dir", str(out), "--device", "cpu"]
+        rc, log = _main(argv)
+        assert rc == 3 and "NVIDIA L40S" in log and not out.exists()
+
+
+MEM_KEYS = {"VmRSS", "VmHWM", "RssAnon", "RssFile", "cgroup_memory_current", "cgroup_memory_peak"}
+
+
+def test_child_process_path_equals_in_process_path():
+    """The default path (each checkpoint's whole work in its own spawned child process) and --in-process (the same
+    function in this process, the path before the OOM fix) give the same result.json apart from "timing" (same content
+    and key order: clip order, noise, metrics and statistics) and the same per-checkpoint metrics files, in both modes.
+    timing.configs.<c> carries the host memory after the load, at the end and after the checkpoint ended. A CheckFailed
+    in a child is exit 3 with its message; any other failure in a child, or a child killed before it sends its result,
+    is exit 2."""
+    with _run_fakes(), tempfile.TemporaryDirectory() as tmp:
+        t5, ckargs = _fake_run_setup(tmp)
+        for mode in ("dry", "full"):
+            got = {}
+            for path in ("child", "in-process"):
+                out = Path(tmp) / f"out-{mode}-{path}"
+                argv = ["run", "--feats", tmp, "--t5", str(t5), *ckargs, "--out-dir", str(out), "--batch-size", "4",
+                        "--device", "cpu"] + (["--dry-run"] if mode == "dry" else []) + \
+                       (["--in-process"] if path == "in-process" else [])
+                rc, log = _main(argv)
+                assert rc == 0, log[-3000:]
+                got[path] = (json.loads((out / "result.json").read_text()),
+                             {p.name: p.read_bytes() for p in sorted(out.glob("metrics-*.json"))})
+            (res_c, files_c), (res_i, files_i) = got["child"], got["in-process"]
+            t_c, t_i = res_c.pop("timing"), res_i.pop("timing")
+            assert t_c["checkpoint_process"] != t_i["checkpoint_process"]
+            assert json.dumps(res_c) == json.dumps(res_i), mode
+            assert ("statistics" in res_c) == (mode == "full")
+            assert files_c == files_i and len(files_c) == (6 if mode == "full" else 0)
+            for t in (t_c, t_i):
+                assert list(t["configs"]) == list(T.CONFIGS)
+                for v in t["configs"].values():
+                    for k in ("host_memory_after_load", "host_memory_at_end", "host_memory_after_checkpoint_parent"):
+                        assert set(v[k]) == MEM_KEYS, (k, v[k])
+                        assert all(x is None or x > 0 for x in v[k].values())
+        # a CheckFailed in a child: exit 3 with its message, as in this process
+        tmp2 = Path(tmp) / "seed1"
+        tmp2.mkdir()
+        t5b, ckb = _fake_run_setup(str(tmp2), seed={"dinov3": 1})
+        for extra in ([], ["--in-process"]):
+            argv = ["run", "--feats", str(tmp2), "--t5", str(t5b), *ckb, "--out-dir", str(tmp2 / f"out{len(extra)}"),
+                    "--batch-size", "4", "--device", "cpu", "--dry-run"] + extra
+            rc, log = _main(argv)
+            assert rc == 3 and "CHECK FAILED: not the dinov3 seed 0 checkpoint" in log, (extra, log[-2000:])
+        # any other failure in a child (a model.pt that is not a checkpoint): exit 2, with the child's traceback
+        tmp3 = Path(tmp) / "corrupt"
+        tmp3.mkdir()
+        t5c, ckc = _fake_run_setup(str(tmp3), corrupt=("dinov3",))
+        for extra in ([], ["--in-process"]):
+            argv = ["run", "--feats", str(tmp3), "--t5", str(t5c), *ckc, "--out-dir", str(tmp3 / f"out{len(extra)}"),
+                    "--batch-size", "4", "--device", "cpu", "--dry-run"] + extra
+            rc, log = _main(argv)
+            assert rc == 2, (extra, log[-2000:])
+            if not extra:
+                assert "dinov3: the child process failed" in log and "Traceback" in log, log[-2000:]
+        # a child killed before it sends its result (as an OOM kill): exit 2, the signal named
+        T.CHILD_INIT = _killed_child
+        argv = ["run", "--feats", tmp, "--t5", str(t5), *ckargs, "--out-dir", str(Path(tmp) / "out-killed"),
+                "--batch-size", "4", "--device", "cpu", "--dry-run"]
+        rc, log = _main(argv)
+        assert rc == 2 and "none: the child process ended with exit code -9" in log, log[-2000:]
 
 
 # ---------------------------------------------------------------------------

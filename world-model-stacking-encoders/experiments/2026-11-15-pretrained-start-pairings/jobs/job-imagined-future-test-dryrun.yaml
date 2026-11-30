@@ -37,17 +37,23 @@
 # OUTPUT: /mnt/proxy/imagined-future-test/imagined-future-test-dryrun-try<TRY>-<date>/result.json, the pod log
 #   /mnt/proxy/logs/imagined-future-test-dryrun-try<TRY>-<date>.log and a GPU csv. The trap prints result.json between
 #   "=== FILE result.json sha256 ..." and "=== END result.json". The script prints the done checks after "=== DONE CHECKS".
-# SIZING (sources; limits within 1.2x of requests): the first-frame check's values (the lead's instruction for this Job).
-#   CPU 4 / 4800m; OMP_NUM_THREADS 4 (= the request). One Python process; the CPU work is the per-batch noise draws and
+# SIZING (sources; limits within 1.2x of requests): the first-frame check's values (the lead's instruction for this Job),
+#   except memory (raised after dry run try 1, below).
+#   CPU 4 / 4800m; OMP_NUM_THREADS 4 (= the request). One Python process at a time doing the work (a parent that waits,
+#     and one spawned child process per checkpoint, one after another); the CPU work is the per-batch noise draws and
 #     Data.load_file (one episode file per source at a time).
-#   memory 12Gi / 14Gi. Host working set (arithmetic, speculative until the dry run prints memory.peak and anon): the model is
-#     loaded with torch.load(mmap=True), so its 6.8 GB file is read through the page cache, not held as anonymous memory;
-#     rollout.Policy.load's way of building the model used 2.5-3.7 GB main RSS in the smoke pods (with encoders loaded too,
-#     "main rss" lines); Data holds the T5 contexts of 40 tasks (40 x 128 x 4096 x 4 bytes = 84 MB) and the per-episode stats;
-#     the current batch and the next one (read ahead by READ_THREADS threads) together touch at most 16, usually 5 or 6,
-#     episodes, each source as (features, future means) float16: for dinov3+siglip2 about n x 392 x 2176 x 2 x 2 bytes =
-#     3.4 MB per frame (1.7 GB for a 500-frame episode). Expected anon peak about 5-11 GB (speculative). If the dry run's memory.peak or anon comes near 14Gi, re-render with more memory before
-#     the full run (RUN step 6).
+#   memory 16Gi / 19Gi (was 12Gi / 14Gi, the first-frame check's; dry run try 1 was OOMKilled at 14Gi, LOG 2026-11-30).
+#     Why: one checkpoint holds about 7 GB of host memory during its load (try 1, verified, public Prometheus: RSS 7.0 GB
+#     once none's model had loaded, with 6.7 GB on the GPU), and try 1 kept it after that checkpoint ended (7.7 GB, despite del and
+#     gc.collect), so the second load on top of it passed 14Gi. The script now runs each checkpoint in its own child
+#     process, one at a time, so that memory is returned when the child exits; 16Gi / 19Gi leaves a margin over one
+#     checkpoint's load plus the parent (torch imported), Data (the T5 contexts of 40 tasks, 84 MB, and the per-episode
+#     stats) and the current and next batch's episode files (at most 16, usually 5 or 6, episodes; for dinov3+siglip2
+#     about 3.4 MB per frame, 1.7 GB for a 500-frame episode). The limit is 1.19x the request, within
+#     the 1.2x on the SIZING line (_standards/08). The script logs and records (timing.configs.<c>) the child's VmRSS,
+#     RssAnon, RssFile and the pod cgroup's memory.current after each checkpoint's load and at its end, and the parent's
+#     after the child exited; the trap prints memory.peak and anon. If the peak comes near 19Gi, re-render with more
+#     memory before the full run (RUN step 6).
 #   ephemeral 50Gi / 58Gi, /work 58Gi, /dev/shm 4Gi: the env bundle + unzipped simulator assets, as the first-frame check.
 #   GPU 1 x L4 (23 GB): one checkpoint at a time, fp32 weights 6.8 GB plus batch-8 activations under bf16 autocast; the dry run
 #     prints the peak allocated per checkpoint.
@@ -209,7 +215,7 @@ spec:
           echo "[test] rc $rc, $(( SECONDS - T1 )) s wall"
           case $rc in
             0) ;;
-            2) echo "ABORT: imagined_future_test.py failed (traceback above; deterministic)"; fail 2 ;;
+            2) echo "ABORT: imagined_future_test.py failed (traceback above, or a checkpoint child that ended with exit code -9: killed, most likely host OOM; see the [ift] lines)"; fail 2 ;;
             3) echo "ABORT: a pipeline check failed (CHECK FAILED line above)"; fail 3 ;;
             124) echo "ABORT: the test hit its $CHECK_CAP_S s cap"; exit 16 ;;
             137) if [ $(( SECONDS - T1 )) -ge $CHECK_CAP_S ]; then echo "ABORT: the test hit its $CHECK_CAP_S s cap (killed after the grace)"; exit 16; fi; exit 137 ;;
@@ -245,8 +251,8 @@ spec:
         - {name: PYOPENGL_PLATFORM, value: egl}
         - {name: NVIDIA_DRIVER_CAPABILITIES, value: "compute,utility,graphics"}
         resources:                    # limits <= 1.2x requests; sources in the header
-          requests: {cpu: "4", memory: 12Gi, nvidia.com/gpu: "1", ephemeral-storage: 50Gi}
-          limits:   {cpu: "4800m", memory: 14Gi, nvidia.com/gpu: "1", ephemeral-storage: 58Gi}
+          requests: {cpu: "4", memory: 16Gi, nvidia.com/gpu: "1", ephemeral-storage: 50Gi}
+          limits:   {cpu: "4800m", memory: 19Gi, nvidia.com/gpu: "1", ephemeral-storage: 58Gi}
         volumeMounts:
         - {name: work, mountPath: /work}
         - {name: src, mountPath: /src, readOnly: true}
