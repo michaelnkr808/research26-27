@@ -200,6 +200,28 @@ class Smoke(unittest.TestCase):
             self.assertIn("error", res["info"])
             self.assertEqual(res["rows"], [])
 
+    def test_a_scene_with_no_candidate_position_is_a_skip_not_a_crash(self):
+        """1b02852: no grid point clears the walls (PLAN amendment 2026-11-29, scene walk): an error entry, no raise."""
+        with tempfile.TemporaryDirectory() as td:
+            cfg = small_cfg()
+            cfg["part2"]["wall_clearance_m"] = 50.0               # no grid point of the made-up room is this far from a wall
+            orig_ctx, orig_lib = rlr_binding.RLRContext, ra._lib
+            rlr_binding.RLRContext = FakeContext
+            ra._lib = lambda root: None
+            try:
+                td = Path(td)
+                write_scene(td / "scenes")
+                rlr_root = td / "rlr"
+                (rlr_root / "RLRAudioPropagationPkg/data").mkdir(parents=True)
+                (rlr_root / "RLRAudioPropagationPkg/data/mp3d_material_config.json").write_text(json.dumps(
+                    {"materials": [{"name": "Default", "labels": ["default"]}]}))
+                res = rk.render_scene("SCN_000001", 0, cfg, SimpleNamespace(scenes_root=td / "scenes", rlr_root=rlr_root, hrtf=td / "x.sofa"),
+                                      np.ones(44100) * 0.1, td)
+            finally:
+                rlr_binding.RLRContext, ra._lib = orig_ctx, orig_lib
+            self.assertEqual(res["info"]["error"], "no candidate listener position")
+            self.assertEqual(res["rows"], [])
+
     def test_model_stages_summary_and_pins(self):
         with tempfile.TemporaryDirectory() as td:
             td = Path(td)
