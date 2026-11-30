@@ -1,0 +1,35 @@
+# LOG: action first-frame mask
+
+## 2026-11-30 [agent, vis-experiment] switch code, done checks (i) to (iii) and the Mac half of (iv), job files
+
+**What:** the code switch the PLAN's Hand-off asks for, on branch `stacking-encoders-action-mask-switch` (base `7c47873`, origin/main), by PR. Nothing run on the cluster or a paid provider.
+
+**Code (verified, read in this session's diff):**
+- `src/proxy_wam.py`: `build_model(..., action_mask="all")`; `ACTION_MASKS = ("all", "first_frame")`, any other value raises `ValueError`; the value is set on the model as `model.action_mask`. `_mask` returns Fast-WAM base's `FastWAM._build_mot_attention_mask` (fw:fastwam.py:397-418) when it is `first_frame`, and `FastWAMJoint`'s own (fw:fastwam_joint.py:28-49) otherwise. `_mask` is the one mask used by `training_loss` and `infer_actions`, and rollouts reach it through `infer_actions` both eagerly and inside the CUDA graph (`GraphedInfer._run`), so one attribute sets training and inference.
+- `src/pretrained_train.py`: `--action-mask {all,first_frame}`, default `all`. Only a non-default value is written: into `model_kw` (so into `model.pt` `config["model_kw"]`, `config.json` and `run_identity`, which refuses a resume under the other mask) and as a top-level `action_mask` key of `config.json`. A default run writes exactly what it wrote before (test_none_invariance, test_train_save_fsync: raw bytes identical).
+- `rollout.Policy.load` rebuilds with `PW.build_model(cfg["in_dim"], device, **cfg["model_kw"])` (unchanged), so a checkpoint is always evaluated under the mask it was trained with; code from before the switch raises `TypeError` on a `first_frame` checkpoint instead of evaluating it under the wrong mask.
+
+**Mask blocks under `first_frame` (verified, check 2 and fw source):** video rows identical to the joint mask's, exact (check 2); within them frame-0 tokens see only frame-0 tokens (`first_frame_causal`, fw:wan_video_dit.py:517-521; asserted in check 2) and no video token sees an action token. Action rows: the 98 tokens of latent frame 0 plus all 32 action tokens (130 of 326 keys), nothing of latent frames 1 and 2. The text and proprio context does not go through this mask (it is passed as `context` / `context_mask` beside it, `_joint_denoise_core` call in check 3), so it is unchanged. The first frame's token timestep is forced to 0 (fw:wan_video_dit.py:553-562), so the video timestep does not reach frame-0 tokens.
+
+**Done checks, Mac CPU** (`src/test_action_mask.py`, Python 3.11 venv in the session scratchpad with FastWAM 7faa711 installed --no-deps, torch 2.11.0 CPU, numpy 2.2.6 as the cluster's setup_env.sh pins; the Mac's own numpy 1.26 fails the existing step_generator, a Mac-only environment issue):
+```
+1 ok: switch off equals proxy_wam.py at 25438b6: state dict, mask, loss 7.961875 and all 139 gradients, infer_actions (exact)
+2 ok: masks; 98 tokens per latent frame, 294 video + 32 action tokens; switch on = FastWAM._build_mot_attention_mask (action rows: 130 of 326 keys), switch off = FastWAMJoint's (all 326)
+3: largest |change| of the action output when only the future video changes: switch on core 0, infer_actions 0 (bf16 autocast: 0, 0); switch off core 0.0259, infer_actions 0.0253
+3 ok: switch on, the action output does not depend on the future video tokens (exact, fp32 CPU)
+4 ok: training smoke, 2 optimizer steps with --action-mask first_frame, exit 0, losses [3.25788, 3.50252]; model.pt config carries the mask and rebuilds strictly; default run's model_kw unchanged ['action_hidden', 'head_dim', 'heads', 'hidden', 'layers']; largest weight difference between the two runs 0.0004
+all ok
+```
+- (i) switch off equals the code before the switch, exact (check 1). (ii) switch on equals Fast-WAM base's mask, exact (check 2). (iii) switch on: largest absolute change of the action output when only the future video latents, the video timestep or the video starting noise change is exactly 0, in fp32 and under bf16 autocast; with the switch off it is about 0.025, so the check can see a dependence (check 3). No stop-and-ask.
+- (iv) Mac half: two optimizer steps on the tiny model with `--action-mask first_frame`, exit 0, finite losses, mask stored and rebuilt strictly (check 4). The cluster half (micro-batch, step time, peak memory on the real model) is the first optimizer steps of the real Jobs, watched (the lead, 2026-11-30).
+- Regression: test_proxy_wam, test_pretrained_train, test_pretrained_train_sources, test_none_invariance (config `none` bit-identical to the stage 1 code in 25 items), test_train_save_fsync: all pass.
+
+**Job files (`jobs/`):** `job-train.template.yaml` and `job-clean-eval.template.yaml` generated from stage 2's by exact string replacements (each checked for its count); `render.sh` (train and clean, configs none, dinov3, c-radiov4, training seed 0, evaluation seed 41 to 43); `RUN.md`. Run folders `/mnt/runs/runs/afm-<cfg>-s0` on `stacking-encoders-runs`, records `/mnt/proxy/rollouts/afm/<cfg>-s0/`; stage 2's `pairings-<cfg>-s0` and stage 1's `baseline-none-s0` are never written. Test renders of all kinds looked at; the training script differs from stage 2's only in names, the out folder and `--action-mask first_frame`.
+
+**Source against stage 2 (verified, git diff --stat in this session):** from stage 2's training commits (`2a9c058` dinov3, `c2a2e16` c-radiov4, from stage 2's rendered manifests) to this branch, the 7 training keys differ only in `pretrained_train.py` and `proxy_wam.py` (the switch); from stage 2's clean-eval commit `2a9c058`, the 11 eval keys differ only in `proxy_wam.py` (the switch).
+
+**Review:** fresh read-only reviewer (Opus) on PR #114: no must-fix; three should-fixes applied (RUN.md diffs against stage 2's real commits with full paths, a dated PLAN amendment for the cluster half of check (iv), the "1 ok" line pasted here). The planning lead confirmed the six pinned readings on the PR.
+
+**Known difference from stage 1's none command (read, not tested; the lead agreed 2026-11-30):** afm-none-s0 runs with `--first-batch-report` (stage 2's template, CHANGES item 3), stage 1's full run did not. By reading (pretrained_train.py lines 626-639) it assembles plan[0] on its own, uses the keyed `draw_step(seed, 0)` and runs no-grad forwards before step 1, so it does not change the training stream. The two FLAGS lines go here at the first-minutes check.
+
+**Next:** reviewer comment on the PR, the lead's confirmation of the pinned readings, the user's merge; then the three training Jobs on the user's go (given 2026-11-30 in this window: "3. go").

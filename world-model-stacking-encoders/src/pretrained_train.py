@@ -206,6 +206,9 @@ def build_and_init(data, args, device, log):
 
 def model_kw_of(args, keep):
     kw = {"hidden": args.hidden, "action_hidden": args.action_hidden, "heads": args.heads, "head_dim": args.head_dim}
+    # only a non-default mask is written, so a default run's model_kw, config and run identity are as before
+    if getattr(args, "action_mask", "all") != "all":
+        kw["action_mask"] = args.action_mask
     return {"_build": kw, "model_kw": {**kw, "layers": len(keep)}}
 
 
@@ -480,6 +483,9 @@ def parser():
     p.add_argument("--action-hidden", type=int, default=S.WAN_KW["action_hidden"])
     p.add_argument("--heads", type=int, default=S.WAN_KW["heads"])
     p.add_argument("--head-dim", type=int, default=S.WAN_KW["head_dim"])
+    p.add_argument("--action-mask", choices=P.ACTION_MASKS, default="all",
+                   help="all (default, every run before 2026-11-30): action attends to all video tokens (FastWAMJoint); "
+                        "first_frame: only the first latent frame's (Fast-WAM base; proxy_wam._mask)")
     p.add_argument("--allow-any-micro-batch", action="store_true", help="tests: allow micro-batches other than 8, 4")
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     p.add_argument("--out", required=True)
@@ -543,7 +549,9 @@ def _main(args, t0, log, wd):
     stop = min(total, args.max_steps) if args.max_steps else total
     args.horizon = math.ceil(args.buffer_episodes * np.mean(lengths) / args.global_batch) + 1
     mk = model_kw_of(args, keep)
-    cfg = {**{k: v for k, v in vars(args).items() if k != "horizon"}, "sources": [P.VAE] + data.sources,
+    # --action-mask is written only when it is not the default, so a default run's config is byte for byte as before
+    skip = {"horizon"} | ({"action_mask"} if getattr(args, "action_mask", "all") == "all" else set())
+    cfg = {**{k: v for k, v in vars(args).items() if k not in skip}, "sources": [P.VAE] + data.sources,
            "dims": data.dims, "in_dim": data.in_dim, "n_episodes": len(data.episodes), "n_frames": int(sum(lengths)),
            "steps": total, "steps_this_run": stop, "tasks": data.tasks, "model_kw": mk["model_kw"],
            "git_commit": git_commit(), "torch": torch.__version__, "fastwam_commit": S.FASTWAM_COMMIT,

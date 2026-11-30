@@ -144,4 +144,4 @@ The design (question, three runs, the one change, the evaluation, the reading ru
 
 ## Amendments
 
-(none)
+- **2026-11-30 (before the first training Job; recorded by vis-experiment, decided by the planning lead 2026-11-30):** done check (iv), the training smoke, is split. The Mac half (two optimizer steps on the tiny model with the switch on, `src/test_action_mask.py` check 4) runs before any Job. The cluster half (micro-batch, step time and peak memory on the real model) is the first optimizer steps of the three real training Jobs, watched, instead of a separate smoke Job. Checks (i) to (iii) all run before any Job, as written.
