@@ -33,3 +33,10 @@ all ok
 **Known difference from stage 1's none command (read, not tested; the lead agreed 2026-11-30):** afm-none-s0 runs with `--first-batch-report` (stage 2's template, CHANGES item 3), stage 1's full run did not. By reading (pretrained_train.py lines 626-639) it assembles plan[0] on its own, uses the keyed `draw_step(seed, 0)` and runs no-grad forwards before step 1, so it does not change the training stream. The two FLAGS lines go here at the first-minutes check.
 
 **Next:** reviewer comment on the PR, the lead's confirmation of the pinned readings, the user's merge; then the three training Jobs on the user's go (given 2026-11-30 in this window: "3. go").
+
+## 2026-11-30 [agent, vis-experiment] three training Jobs submitted
+
+- PR #114 merged by the user's word in this window ("merge pr 114"), merge commit `92edabcb56b63180b1a9292a742f556dac254219` = source commit `$C` of all three runs. RUN.md step 1 diffs (verified): from `2a9c058` and from `c2a2e16` the five unchanged training keys print nothing; `pretrained_train.py` and `proxy_wam.py` differ by the switch only.
+- ConfigMap `stacking-encoders-afm-train-src` created from `$C` (server dry run first); all 7 keys read back equal to `git show $C:...` (sha256).
+- Rendered `jobs/rendered/job-train-{none,dinov3,c-radiov4}-s0.yaml` with `--commit $C`: no FILL_ left, 11 pinned hashes each, `--action-mask first_frame` on the command, out `/mnt/runs/runs/afm-<cfg>-s0` on `stacking-encoders-runs` (free 896G at the last reading, `df` in the imagined-future pod's log, 2026-11-30). Caps: no other pod of ours in the namespace, so 3 GPUs.
+- Created (server dry run first), creation times from kubectl: `stacking-encoders-afm-train-none-s0` 2026-11-30T22:23:25Z, `stacking-encoders-afm-train-dinov3-s0` 22:23:25Z, `stacking-encoders-afm-train-c-radiov4-s0` 22:23:26Z. All three pods Pending at creation. The design is locked once the first one starts training.
