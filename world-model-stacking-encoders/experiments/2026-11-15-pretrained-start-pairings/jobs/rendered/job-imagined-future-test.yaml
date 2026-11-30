@@ -69,7 +69,8 @@
 #   10-45 min of reading, done one batch ahead while the GPU runs, so it adds time only where reads are slower than the GPU
 #   (likely the two pairs; speculative). Plus loading: about 2.5-4.5 h of pod time (speculative). The dry run's per-batch time replaces this (RUN step 6). Caps: setup 2,700 s (the sha timeout), the test
 #   21600 s.
-#   Pod activeDeadlineSeconds 25200 (2,700 + 21600 + 60 kill grace + trap, rounded up).
+#   Pod activeDeadlineSeconds 32400 (2,700 + 28800 + 60 kill grace + trap, rounded up). Raised at render from 25200 / CHECK_CAP_S 21600
+#   after dry run try 2 (RUN step 6 estimate about 19,360 s; timing only, the user's go 2026-11-30).
 #   Job activeDeadlineSeconds 79,200 (22 h, the first-frame check's: L4 queue included). ttlSecondsAfterFinished 86,400.
 # GPU USE (_standards/08): the test is batched inference back to back on the GPU, so utilization should be high while a
 #   checkpoint runs and low only while one loads (speculative; check the [gpu] lines about 15 min into the test phase (memory: check GPU util 15 min into any new job type)). The L4 hosts
@@ -107,7 +108,7 @@ spec:
       labels: {experiment: stacking-pairings, kind: imagined-future-test, mode: full}
     spec:
       restartPolicy: Never
-      activeDeadlineSeconds: 25200
+      activeDeadlineSeconds: 32400
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -230,7 +231,7 @@ spec:
         - {name: SRC_GIT_COMMIT, value: 8100fdecd3f04105801ee2ee00fb6fb81175b16e}       # the merged commit holding diagnosis/imagined_future_test.py
         - {name: MODE, value: "full"}
         - {name: TRY, value: "1"}                            # names the output folder and log; a new value for a resubmit
-        - {name: CHECK_CAP_S, value: "21600"}
+        - {name: CHECK_CAP_S, value: "28800"}
         - {name: BATCH_SIZE, value: "8"}                     # one fixed batch size; must divide 8 (the script checks)
         - {name: READ_THREADS, value: "8"}                   # threads reading the next batch's episode files (CephFS scales with streams)
         - {name: IMAGE, value: "pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime"}   # recorded in result.json; = the image above
