@@ -50,6 +50,7 @@ import torch
 import torch.nn.functional as F
 
 from fastwam.models.wan22.action_dit import ActionDiT
+from fastwam.models.wan22.fastwam import FastWAM
 from fastwam.models.wan22.fastwam_joint import FastWAMJoint
 from fastwam.models.wan22.mot import MoT
 from fastwam.models.wan22.wan_video_dit import WanVideoDiT
@@ -68,6 +69,7 @@ VAE_DIRS = ("vae", "vae_b")   # the VAE cache was split across two folders (extr
 TEXT_DIM, FREQ_DIM = 4096, 256
 DELTA_DIMS = 6                # action dims 0-5 are deltas (Fast-WAM delta_action_dim_mask), 6 is the gripper
 INFER_STEPS = 10              # App. E.3
+ACTION_MASKS = ("all", "first_frame")   # build_model(action_mask=...); "all" is the paper's joint model (stage 2)
 
 
 # ---------------------------------------------------------------------------
@@ -369,10 +371,15 @@ class LatentsOnly(torch.nn.Module):
     temporal_downsample_factor, upsampling_factor = 4, 16
 
 
-def build_model(in_dim, device, hidden=384, action_hidden=128, layers=8, heads=3, head_dim=128):
+def build_model(in_dim, device, hidden=384, action_hidden=128, layers=8, heads=3, head_dim=128, action_mask="all"):
     """FastWAMJoint at small size. Ratios as Fast-WAM's config: action width = video width / 3, FFN 14336/3072 x
     (video) and 4x (action), equal heads and head dim in both experts (MoT requires it). Head dim 128 as Wan; Wan's 3D
-    RoPE splits it (d - 2 (d // 3), d // 3, d // 3) and needs d // 3 even."""
+    RoPE splits it (d - 2 (d // 3), d // 3, d // 3) and needs d // 3 even.
+    action_mask: which video tokens the action tokens attend to (see _mask). "all" (default) is FastWAMJoint's mask, the
+    paper's joint model, used by every run before 2026-11-30; "first_frame" is Fast-WAM base's mask (the diagnostic of
+    experiments/2026-11-30-action-first-frame-mask). Weights and their shapes are the same either way."""
+    if action_mask not in ACTION_MASKS:
+        raise ValueError(f"action_mask {action_mask!r}: expected one of {ACTION_MASKS}")
     assert (head_dim // 3) % 2 == 0, f"head_dim {head_dim}: Wan 3D RoPE needs head_dim // 3 even (e.g. 24, 48, 96, 128)"
     video = WanVideoDiT(hidden_dim=hidden, in_dim=in_dim, ffn_dim=round(hidden * 14336 / 3072), out_dim=in_dim,
                         text_dim=TEXT_DIM, freq_dim=FREQ_DIM, eps=1e-6, patch_size=PATCH, num_heads=heads,
@@ -382,15 +389,24 @@ def build_model(in_dim, device, hidden=384, action_hidden=128, layers=8, heads=3
     action = ActionDiT(hidden_dim=action_hidden, action_dim=7, ffn_dim=4 * action_hidden, text_dim=TEXT_DIM,
                        freq_dim=FREQ_DIM, eps=1e-6, num_heads=heads, attn_head_dim=head_dim, num_layers=layers)
     mot = MoT({"video": video, "action": action})
-    return FastWAMJoint(video, action, mot, vae=LatentsOnly(), text_dim=TEXT_DIM, proprio_dim=8, device=device,
-                        torch_dtype=torch.float32, video_train_shift=5.0, video_infer_shift=5.0,
-                        action_train_shift=1.0, action_infer_shift=1.0, loss_lambda_video=1.0, loss_lambda_action=1.0)
+    model = FastWAMJoint(video, action, mot, vae=LatentsOnly(), text_dim=TEXT_DIM, proprio_dim=8, device=device,
+                         torch_dtype=torch.float32, video_train_shift=5.0, video_infer_shift=5.0,
+                         action_train_shift=1.0, action_infer_shift=1.0, loss_lambda_video=1.0, loss_lambda_action=1.0)
+    model.action_mask = action_mask
+    return model
 
 
 def _mask(model, batch_size, device):
+    """Joint [video + action] attention mask (True = may attend), used in training and at inference time.
+    model.action_mask "all" (default; a model without the attribute counts as "all"): FastWAMJoint's own mask, action
+    rows see every video token (fw:fastwam_joint.py:28-49). "first_frame": Fast-WAM base's own method, called on this
+    model, action rows see the action tokens and the first latent frame's video tokens only (fw:fastwam.py:397-418).
+    The video rows are the same in both (video_expert.build_video_to_video_mask, first_frame_causal)."""
     tpf = (GRID[0] // PATCH[1]) * (GRID[1] // PATCH[2])
-    return model._build_mot_attention_mask(video_seq_len=LATENT_T * tpf, action_seq_len=HORIZON,
-                                           video_tokens_per_frame=tpf, device=device)
+    kw = dict(video_seq_len=LATENT_T * tpf, action_seq_len=HORIZON, video_tokens_per_frame=tpf, device=device)
+    if getattr(model, "action_mask", "all") == "first_frame":
+        return FastWAM._build_mot_attention_mask(model, **kw)
+    return model._build_mot_attention_mask(**kw)
 
 
 def training_loss(model, bt, slices, draws=None):

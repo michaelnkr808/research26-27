@@ -206,6 +206,9 @@ def build_and_init(data, args, device, log):
 
 def model_kw_of(args, keep):
     kw = {"hidden": args.hidden, "action_hidden": args.action_hidden, "heads": args.heads, "head_dim": args.head_dim}
+    # only a non-default mask is written, so a default run's model_kw, config and run identity are as before
+    if getattr(args, "action_mask", "all") != "all":
+        kw["action_mask"] = args.action_mask
     return {"_build": kw, "model_kw": {**kw, "layers": len(keep)}}
 
 
@@ -480,6 +483,9 @@ def parser():
     p.add_argument("--action-hidden", type=int, default=S.WAN_KW["action_hidden"])
     p.add_argument("--heads", type=int, default=S.WAN_KW["heads"])
     p.add_argument("--head-dim", type=int, default=S.WAN_KW["head_dim"])
+    p.add_argument("--action-mask", choices=P.ACTION_MASKS, default="all",
+                   help="all (default, every run before 2026-11-30): action attends to all video tokens (FastWAMJoint); "
+                        "first_frame: only the first latent frame's (Fast-WAM base; proxy_wam._mask)")
     p.add_argument("--allow-any-micro-batch", action="store_true", help="tests: allow micro-batches other than 8, 4")
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     p.add_argument("--out", required=True)
