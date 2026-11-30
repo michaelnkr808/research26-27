@@ -42,17 +42,17 @@
 #   CPU 4 / 4800m; OMP_NUM_THREADS 4 (= the request). One Python process at a time doing the work (a parent that waits,
 #     and one spawned child process per checkpoint, one after another); the CPU work is the per-batch noise draws and
 #     Data.load_file (one episode file per source at a time).
-#   memory 16Gi / 20Gi (was 12Gi / 14Gi, the first-frame check's; dry run try 1 was OOMKilled at 14Gi, LOG 2026-11-30).
+#   memory 16Gi / 19Gi (was 12Gi / 14Gi, the first-frame check's; dry run try 1 was OOMKilled at 14Gi, LOG 2026-11-30).
 #     Why: one checkpoint holds about 7 GB of host memory during its load (try 1, verified, public Prometheus: RSS 7.0 GB
 #     while none was loaded, with 6.7 GB on the GPU), and try 1 kept it after that checkpoint ended (7.7 GB, despite del and
 #     gc.collect), so the second load on top of it passed 14Gi. The script now runs each checkpoint in its own child
-#     process, one at a time, so that memory is returned when the child exits; 16Gi / 20Gi leaves a margin over one
+#     process, one at a time, so that memory is returned when the child exits; 16Gi / 19Gi leaves a margin over one
 #     checkpoint's load plus the parent (torch imported), Data (the T5 contexts of 40 tasks, 84 MB, and the per-episode
 #     stats) and the current and next batch's episode files (at most 16, usually 5 or 6, episodes; for dinov3+siglip2
-#     about 3.4 MB per frame, 1.7 GB for a 500-frame episode). The limit is 1.25x the request, above the 1.2x named on the
-#     SIZING line (values as the lead set them). The script logs and records (timing.configs.<c>) the child's VmRSS,
+#     about 3.4 MB per frame, 1.7 GB for a 500-frame episode). The limit is 1.19x the request, within
+#     the 1.2x on the SIZING line (_standards/08). The script logs and records (timing.configs.<c>) the child's VmRSS,
 #     RssAnon, RssFile and the pod cgroup's memory.current after each checkpoint's load and at its end, and the parent's
-#     after the child exited; the trap prints memory.peak and anon. If the peak comes near 20Gi, re-render with more
+#     after the child exited; the trap prints memory.peak and anon. If the peak comes near 19Gi, re-render with more
 #     memory before the full run (RUN step 6).
 #   ephemeral 50Gi / 58Gi, /work 58Gi, /dev/shm 4Gi: the env bundle + unzipped simulator assets, as the first-frame check.
 #   GPU 1 x L4 (23 GB): one checkpoint at a time, fp32 weights 6.8 GB plus batch-8 activations under bf16 autocast; the dry run
@@ -252,7 +252,7 @@ spec:
         - {name: NVIDIA_DRIVER_CAPABILITIES, value: "compute,utility,graphics"}
         resources:                    # limits <= 1.2x requests; sources in the header
           requests: {cpu: "4", memory: 16Gi, nvidia.com/gpu: "1", ephemeral-storage: 50Gi}
-          limits:   {cpu: "4800m", memory: 20Gi, nvidia.com/gpu: "1", ephemeral-storage: 58Gi}
+          limits:   {cpu: "4800m", memory: 19Gi, nvidia.com/gpu: "1", ephemeral-storage: 58Gi}
         volumeMounts:
         - {name: work, mountPath: /work}
         - {name: src, mountPath: /src, readOnly: true}
