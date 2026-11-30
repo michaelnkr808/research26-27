@@ -1216,3 +1216,26 @@ Local date; the experiment specialist's entry for the same run is dated 2026-11-
 **Next:** the clip list (literature), then the fetch and the listening batch (experiment, the lead's yes in its window for the rental); the lead's questions to the PI on 2026-12-03; then the scored run's `PLAN.md` (item 4).
 
 **Addendum, same day (clip list in, handed to the experiment specialist):** the literature specialist's list is merged (PR #110, reviewed by a fresh reviewer, one must-fix fixed, its report; merge checked with `gh pr view`): `literature/survey/2026-11-30-listening-batch-clip-list.md`. Its content (the specialist's, `verified` by it): three LibriSpeech dev-clean utterances from three speakers (CC BY 4.0) and two ESC-50 CC0 clips (a vacuum cleaner and an alarm clock), with four spare ESC-50 CC0 clips; one first pick was dropped because ESC-50 tags it CC0 while Freesound now shows CC BY 4.0. Not known from metadata: the utterance lengths and each clip's quiet stretches (measured on fetch), and the speakers' sex comes from a secondary copy of the speaker list. No telephone with a clear licence was found; nothing stands in for it. Handed to the experiment specialist as direction for the scene generator's listening batch, with the lead's words on the picking. Not approved: the listening rental (the lead's yes in the experiment window). `PLAN.md` Next item 2 updated with this addendum.
+
+## 2026-11-30 [agent, lead, planning] (the scene generator's listening batch is rendered and waits for the lead's ears; an idle rental; a level question for the scored run)
+**Did:**
+- Took in the experiment specialist's report on `listen-v1` and read its experiment `LOG.md` entry on the branch `hear-lab-scene-generator` (PR #106, commit 584879a). Checked in the main checkout that the 24 clip files and 6 top-down pictures exist (`results/listen-v1/gen/`), and with `vastai show instances` (read-only) that no instance exists. Did not listen and did not read the ground-truth files.
+- Answered its question on playback: yes from planning to local listening copies with one shared gain for all 24 files, in a separate folder, the gain written down, originals and the run's manifest untouched. The lead is told and can overrule.
+- Gave two process points as direction: no rented machine is held while a step waits for the lead (copy off, destroy, rent again), and the rentals ledger comes before the next rental ask.
+
+**Found** (the experiment specialist's, from its experiment `LOG.md` entry of 2026-11-30, `verified` by it):
+- 12 of 12 scenes rendered, 0 errors, preflight 8 of 8, placements identical to the place-only dry run the lead looked at first. Clips: the five licensed clips of PR #110 and the telephone ring (listening only) in three scenes. Dry signals are exactly zero outside their intervals; the silent stretch of scenario (a) sits about 70 dB below the sounding level after the first half second.
+- The rendered files are 32-bit float with peaks above full scale (two-ear 1.83 to 3.19), as the generator's `PLAN.md` sets (nothing renormalised). Ordinary players clip them.
+- Rental: a CPU host in New Zealand at 0.058 USD/h, 10.85 h, 0.63 USD by the credit read, against a quote of about 1 h and 5 cents and a stated stop at 2 h. About 10 h of that was the machine waiting idle for the lead's look at the placements. The specialist records this as a deviation. Credit read 240.70 after the destroy.
+
+**The planning lead's reading** (`speculative`): the generator does what item 3 asked on the machine's own checks; whether the scenes sound like the scenarios is the lead's judgment by ear and is not made here. The level above full scale is a question for the scored run's `PLAN.md`: what the models receive must be fixed by one stated rule (a shared gain, not a per-clip one, so loudness differences between sources and distances survive), and the bring-up's known-answer result was obtained on single-source clips, not on mixtures at these levels. The idle hours cost little here and would cost real money on a GPU host, so the rule goes into the run instructions now.
+
+**PR:** #106 open, the experiment specialist's. This entry and `PLAN.md`: direct.
+
+**Not approved:** any further rental; the 100-episode Step 2 full set; access requests; training.
+
+**Not verified:** the figures against the committed records; how the clips sound.
+
+**Next:** the listening copies, then the lead listens and looks; the rentals ledger (experiment specialist); the lead's questions to the PI on 2026-12-03; then the scored run's `PLAN.md` (item 4) with the lead.
+
+**Open questions:** the evaluation plan's section 9; the level rule for model input; which classes are scored (after the PI).
