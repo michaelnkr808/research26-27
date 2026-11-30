@@ -1,0 +1,166 @@
+# Parameters for the MiDashengLM-Spatial bring-up. Design and pass rules: PLAN.md. Every value the scripts use is read
+# from here. run_model.py and render_known_answer.py refuse to start while proposals_confirmed_by_lead is "pending".
+seed: 20261129
+
+# PROPOSED choices (PLAN.md section "PROPOSED choices"): the lead confirms or changes them by a commit that sets this to the
+# date of the confirmation (as Step 2's direction_check.proposals_confirmed_by_lead).
+proposals_confirmed_by_lead: "2026-11-29"   # the lead, experiment window: "yes to all"
+
+pins:
+  model:
+    repo: mispeech/midashenglm-spatial
+    revision: bc0ee48469f2e46925abfc8d4e1abb0534fabda4        # Hugging Face API sha, read 2026-11-29; lastModified 2026-10-15
+    license: apache-2.0
+    safetensors_sha256:                                         # Hugging Face API lfs.oid of each shard (7 shards, 33.5 GB, F32)
+      model-00001-of-00007.safetensors: dd92842e2dcdd7d2ee44e10c43762eb2f07916f2f6e2044d4a6f52c177697f80
+      model-00002-of-00007.safetensors: 834000f841ae9ab04c342d99a6844974e14c19951a78c8e977cb98414e8e893f
+      model-00003-of-00007.safetensors: d15e9943ab39e7aba9f2e3e583080f1cc400219c84891cb18d7f343e3c8a16ed
+      model-00004-of-00007.safetensors: 1b3e008aa0578aa35c2fd0ff7dc05964250cd3f80a68cc6532875091e81f69a2
+      model-00005-of-00007.safetensors: 1ff49287569096bde15787019c1cfb70f22c0757041785ba42305bbd5e88c11d
+      model-00006-of-00007.safetensors: 5d004e2c77811d3a1086eeb162d15a67d427b32c01ba9ae6efc4304df52a5bd4
+      model-00007-of-00007.safetensors: 3606c5001ec133c25c670072bfdf75ae370f86c5d077edd7130b763f439c21dc
+    code_and_config_sha256:                                     # computed on the Mac 2026-11-29 from the files at the pinned revision (trust_remote_code runs these)
+      configuration_midashenglm_spatial.py: b88979f19756f07c85d0a5e0cb203fdcc303c1fa359067eb50c5524b3c34e0ab
+      modeling_midashenglm_spatial.py: ea7954a6d78e35d684c14635765f48806956a629fc299553ee06cf188508bb51
+      processing_midashenglm_spatial.py: 0484377201f24eb1b2d4b9b7a965cb6612b25c69c7b9d9715dd94c768635a2ed
+      spatial_audio_encoder.py: d2f2d9f05cb0ef8bea540df3622942b3830abf6ca325fdc293012c94739c558b
+      config.json: dfe7e1799f391ccb3d662721a4c355877d44a8c5cd715e9ce72bce759324ed3a
+      generation_config.json: 910f3d431469f0773698b585f6ad65b231b1914e400dcf89ac1731feb8967e5a
+      chat_template.jinja: 90d1def3ba51ee98d157f5e4c2799e393c9ea84fedbe9ea6526465c70b6a7c1a
+      preprocessor_config.json: 91b506ca666854e907ca1878bf10b30ca97610cde96193355cf9200bcfa54cdf
+      processor_config.json: 91ce86f5bf7982b5fa80e4c14ccd30d38c32cc4aefdb5f6d1e57fba0e9fa8405
+  authors_repo:
+    url: https://github.com/xiaomi-research/midashenglm-spatial.git
+    commit: f314b3455e7fd94c60ad078655a39d69bcd05232            # HEAD of the default branch on 2026-11-29 (GitHub API); 2026-10-15
+    license: apache-2.0
+    demo_manifest: example/demo/demo_manifest.jsonl
+    demo_manifest_sha256: 1d2ffcf71628ef441d0490de93320942fb6a090aba01107d3c08de6b598b1a10
+  star_bench:
+    repo: internlm/STAR-Bench                                   # dataset, not gated, cc-by-nc-4.0 (Hugging Face API, 2026-11-29)
+    revision: fb8ed547f760b1d2fdc01d3a8f8b1dade07793d0
+    meta_file: meta_info/holistic_reasoning_spatial.json       # 502 items; 283 single-source static localization, 113 multi-source relation, 106 dynamic trajectory
+    meta_sha256: 0cd701d5ddb5203a70eed8bcd5b15ff0c11ecd9be901094d785e4b1e5f94f211   # computed on the Mac 2026-11-29
+    meta_n_items: 502
+    audio_tarball: starbench_audios.tar.gz
+    audio_tarball_bytes: 2738479103
+    audio_tarball_sha256: c8bcdaf5605430782672673adf834e0e16c6cbe12d66e530cd202e417dec0c49   # Hugging Face API lfs.oid
+    audio_prefix: starbench_audios/holistic_reasoning/spatial/
+  # Same pins as Step 2 (hear-lab/data/README.md); test_midasheng_lib.py checks they equal ../2026-11-26-step2-audio-check/config.yaml.
+  rlr_audio_propagation: 4fd446b4abb5c71fb7a232a083bbddd65f25fc6f
+  rlr_library_sha256: 31e948eef4908d8cbb403b5f445d9d0eab59fc81b05a658538f8795984f9bfb4
+  interiorgs: {repo: spatialverse/InteriorGS, revision: 334dfeea4e0241033b4e5de97c01bc7c9c080530}
+
+environment:                                                    # the release's requirements.txt at the pinned commit (README: Python 3.13)
+  python: "3.13.5"                                              # patch version pinned: listed on api.anaconda.org for the anaconda channel 2026-11-29 (the linux-64 build was not checked)
+  miniconda_installer: {file: Miniconda3-py313_25.11.1-1-Linux-x86_64.sh, url: https://repo.anaconda.com/miniconda/Miniconda3-py313_25.11.1-1-Linux-x86_64.sh, sha256: e0b10e050e8928e2eb9aad2c522ee3b5d31d30048b8a9997663a8a460d538cef}   # read from the repo.anaconda.com/miniconda/ listing 2026-11-29; the lead checks it against that page before the run
+  requirements_file: requirements.txt                           # in the cloned release repo; pip freeze is saved with the run
+  torch: 2.8.0
+  torchaudio: 2.8.0
+  transformers: 4.57.6
+  einops: 0.8.1
+  accelerate: 1.12.0
+  # numpy, soundfile, tqdm, pandas, pyarrow are not pinned by the release; the run's pip freeze records what was installed.
+
+release_settings:                                               # read from the model card and the release code at the pinned revisions
+  sample_rate_hz: 16000
+  channels: 2                                                   # (2, T); channel 0 = left, channel 1 = right (the release never names the channels; its L/R swap test exchanges them and scores the same either way; PLAN.md channel order rule)
+  mono_input: repeated to both channels by the processor
+  audio_before_text: true                                       # "Put audio before text (the trained order)"
+  system_prompt: default (omitted)                              # the chat template adds the Qwen default; a changed one warns and may reduce performance
+  dtype: float32                                                # example/inference.py and eval/utils.py load_model default
+  do_sample: false                                              # greedy, as every release script
+  generation_config: {repetition_penalty: 1.05, eos_token_id: [151643, 151645]}   # generation_config.json, applied by model.generate
+  max_new_tokens: {demo: 256, benchmark: 1024}                  # README usage 256; eval/starbench/infer.py default --max_length 1024
+
+part1a:                                                         # the repo's own worked examples (30 items with the authors' recorded predictions)
+  expected_items: 30
+  expected_closed_choice: 22                                    # 6 source localization, 6 motion trajectory, 5 group-level relations, 5 grounded content
+  min_share_match_authors: 0.90                                 # PROPOSED
+
+part1b:                                                         # STAR-Bench spatial reasoning with the release's own scripts, unchanged
+  enabled: false                                                # was true for bringup-v1 (reproduced there: AA 70.25, ACR 64.14); off for bringup-v2 by the PLAN amendment 2026-11-29 (scene walk): not rerun
+  mode: both                                                    # scripts/run_starbench.sh MODE: standard (AA, ACR over 3 option rotations) and lrswap (reported, no bar)
+  robust_rotations: 3
+  published: {spatial_acc: 70.3, option_swap_acr: 64.1, channel_swap_acr: 72.6}   # release README, STAR-Bench (Spatial Reasoning) table, MiDashengLM-Spatial-7B row
+  tolerance_points: 5.0                                         # PROPOSED
+
+part2:                                                          # known-answer test on our renders
+  scenes_n: 4                                                   # the first 4 distinct scenes of Step 2's frozen order (train_seen)
+  positions_per_scene: 2
+  scene_walk_max: 24                                            # PLAN amendment 2026-11-29: skip a scene that cannot give 2 positions, try the next in the frozen order, at most this many
+  abs_azimuths_deg: [30, 60, 90]                                # each on the left (+) and on the right (-): 6 clips per position, 48 in all
+  distance_m: 2.0
+  source_height_m: 1.3                                          # = the ear height of Step 2 (GN-Bench camera height)
+  listener_height_m: 1.3
+  clip_duration_s: 10.0
+  grid_spacing_m: 0.25
+  wall_clearance_m: 0.5                                         # listener and source at least this far from every room-polygon edge
+  box_clearance_m: 0.3                                          # and outside every labels.json box inflated by this
+  min_position_separation_m: 2.0
+  min_axis_offset_deg: 2.0                                      # no source direction within this of a world axis (all-zero response seen at exactly 0, Step 2 LOG 2026-11-29)
+  max_candidate_tests_per_scene: 400
+  one_simulate_per_clip: true                                   # a fresh context per clip, one simulate (static listener and source)
+  question: What direction is the ringing telephone in?
+  options: [Left side, Right side, Directly ahead]
+  rotations: 3                                                  # the release's cyclic option rotation (every letter position holds the right answer once)
+  max_new_tokens: 1024
+  bar:                                                          # PROPOSED; shares of runs (clips x rotations)
+    two_ear_min: 0.90
+    swapped_min: 0.90
+    one_channel_max: 0.60
+    # channel order rule (PLAN.md): two-ear and swapped both at or below reversed_max with one-channel inside [lo, hi]
+    # is a separate verdict, CHANNEL_ORDER_REVERSED (the model's channel order is the opposite of ours), not a PASS
+    reversed_max: 0.10
+    reversed_one_channel_lo: 0.40
+    reversed_one_channel_hi: 0.60
+
+part3:                                                          # inference cost
+  lengths_s: [10, 30, 60, 120]                                  # 30, 60, 120 are the 10 s clip tiled end to end (a timing input, not scored)
+  warmup: 2
+  repeats: 5
+  dtypes: [float32, bfloat16]                                   # float32 = the release; bfloat16 is timing and memory only, no score is taken from it
+  prompt_rotation: 0
+
+# ---- shared with Step 2 (copied; test_midasheng_lib.py checks equality) ------------------------------------------------
+sound:
+  name: SoundSpaces telephone ring (data/sounds/1s_all/telephone.wav, the AudioGoal default)
+  archive_url: http://dl.fbaipublicfiles.com/SoundSpaces/sounds.tar.xz
+  archive_member: sounds/1s_all/telephone.wav
+  archive_sha256: 84152771a1a961b8461c397ef8b825c2727bba1b627aa2a61e26a734d352d8f8
+  wav_sha256: 3522b2ebadc2893d09bcff02755bee6471029579897eec750745a711673fe9bd
+  loudness: {measure: rms_dbfs_whole_clip, target_dbfs: -14.0}
+  loop: true
+  start_offset: seeded_uniform_first_step
+
+rlr:
+  sample_rate_hz: 44100
+  overrides:
+    transmission: true
+    indirectRayCount: 500
+    temporalCoherence: true
+    threadCount: 1
+    sampleRate: 44100
+  materials: false
+  hrtf:
+    file: mit_kemar_normal_pinna.sofa
+    url: https://sofacoustics.org/data/database/mit/mit_kemar_normal_pinna.sofa
+    bytes: 1171764
+    sha256: e7035994f5fd754058424c061380ee92b1d5ed58fccef2887a4266916616acdf
+  preflight:
+    distance_m: 2.0
+    headings_deg: [0, 90, 180, 270]
+    source_toward_front_deg: 1.0
+
+direction_check:
+  onset_rel: 0.1
+  window_pre_ms: 0.25
+  window_post_ms: 2.0
+  max_lag_ms: 1.0
+  los_end_margin_m: 0.01
+
+step2:
+  order_file: ../2026-11-26-step2-audio-check/episode_order.txt
+  order_sha256: 953eb06c4e0585f1ba10e3ce6d0c2d221c4855c2dda566e80fa85f3fe9727bbf
+
+run:
+  remote_root: /workspace/bringup

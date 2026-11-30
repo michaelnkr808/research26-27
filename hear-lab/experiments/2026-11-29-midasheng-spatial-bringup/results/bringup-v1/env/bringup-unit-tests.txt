@@ -1,0 +1,56 @@
+.......................s........OK  a.bin
+OK  b.py
+pins OK
+OK  a.bin
+BAD b.py: sha256 differs
+BAD a.bin: missing
+BAD b.py: sha256 differs
+..1 problem(s)
+2 problem(s)
+[demo] source_localization/a.wav: match
+[demo] source_localization/b.wav: match
+[demo] source_localization/c.wav: open
+[demo] verdict PASS: 2 of 2 closed-choice items match the authors' option
+[demo] source_localization/a.wav: DIFFERENT
+[demo] source_localization/b.wav: match
+[demo] source_localization/c.wav: open
+[demo] verdict FAIL: 1 of 2 closed-choice items match the authors' option
+[known-answer] SCN_000001_p0_az+30: two_ear=3/3 one_channel=0/3 swapped=3/3
+[known-answer] SCN_000001_p0_az-30: two_ear=3/3 one_channel=0/3 swapped=3/3
+[known-answer] SCN_000001_p0_az+60: two_ear=3/3 one_channel=0/3 swapped=3/3
+[known-answer] SCN_000001_p0_az-60: two_ear=3/3 one_channel=0/3 swapped=3/3
+[known-answer] SCN_000001_p0_az+90: two_ear=3/3 one_channel=0/3 swapped=3/3
+[known-answer] SCN_000001_p0_az-90: two_ear=3/3 one_channel=0/3 swapped=3/3
+[known-answer] verdict PASS; shares of runs correct: {'two_ear': 1.0, 'one_channel': 0.0, 'swapped': 1.0}
+[known-answer] SCN_000001_p0_az+30: two_ear=3/3 one_channel=3/3 swapped=0/3
+[known-answer] SCN_000001_p0_az-30: two_ear=0/3 one_channel=0/3 swapped=3/3
+[known-answer] SCN_000001_p0_az+60: two_ear=3/3 one_channel=3/3 swapped=0/3
+[known-answer] SCN_000001_p0_az-60: two_ear=0/3 one_channel=0/3 swapped=3/3
+[known-answer] SCN_000001_p0_az+90: two_ear=3/3 one_channel=3/3 swapped=0/3
+[known-answer] SCN_000001_p0_az-90: two_ear=0/3 one_channel=0/3 swapped=3/3
+[known-answer] verdict FAIL; shares of runs correct: {'two_ear': 0.5, 'one_channel': 0.5, 'swapped': 0.5}
+[cost] FAKE GPU    2 s: median 0.00 s, peak 40.0 GiB
+[cost] FAKE GPU    6 s: median 0.00 s, peak 40.0 GiB
+..REFUSED: config values not confirmed: ['proposals_confirmed_by_lead']
+REFUSED: config values not confirmed: ['proposals_confirmed_by_lead']
+.
+----------------------------------------------------------------------
+Ran 37 tests in 0.838s
+
+OK (skipped=1)
+Part 1 (reproduce from the release): REPRODUCED (1A PASS, 1B NOT_ENABLED)
+  1A: 2 of 2 closed-choice demo items match the authors' option (bar 0.90); 2 correct against the ground truth
+Part 2 (known-answer on our renders): PASS; shares of runs correct {'two_ear': 1.0, 'one_channel': 0.0, 'swapped': 1.0}
+Part 3 float32    2 s: median 0.00 s per clip, peak 40.0 GiB (FAKE GPU)
+Part 3 float32    6 s: median 0.00 s per clip, peak 40.0 GiB (FAKE GPU)
+Part 1 (reproduce from the release): INCOMPLETE (1A PASS, 1B NOT_RUN)
+  1A: 2 of 2 closed-choice demo items match the authors' option (bar 0.90); 2 correct against the ground truth
+Part 2 (known-answer on our renders): PASS; shares of runs correct {'two_ear': 1.0, 'one_channel': 0.0, 'swapped': 1.0}
+Part 3 float32    2 s: median 0.00 s per clip, peak 40.0 GiB (FAKE GPU)
+Part 3 float32    6 s: median 0.00 s per clip, peak 40.0 GiB (FAKE GPU)
+Part 1 (reproduce from the release): REPRODUCED (1A PASS, 1B PASS)
+  1A: 2 of 2 closed-choice demo items match the authors' option (bar 0.90); 2 correct against the ground truth
+  1B: STAR-Bench spatial AA 69.00 (published 70.3), ACR 63.00 (published 64.1), tolerance 5.0 points: PASS
+Part 2 (known-answer on our renders): PASS; shares of runs correct {'two_ear': 1.0, 'one_channel': 0.0, 'swapped': 1.0}
+Part 3 float32    2 s: median 0.00 s per clip, peak 40.0 GiB (FAKE GPU)
+Part 3 float32    6 s: median 0.00 s per clip, peak 40.0 GiB (FAKE GPU)

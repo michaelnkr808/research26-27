@@ -1,0 +1,8 @@
+....................REFUSED: config values still pending: ['direction_check.proposals_confirmed_by_lead']
+................
+----------------------------------------------------------------------
+Ran 36 tests in 0.897s
+
+OK
+wrote /tmp/tmpxc3nc2hn/manifest.sha256
+verdict TOO_FEW: 13 of 13 counted steps have the correct sign (bar 0.9); 0 occluded steps reported, no bar

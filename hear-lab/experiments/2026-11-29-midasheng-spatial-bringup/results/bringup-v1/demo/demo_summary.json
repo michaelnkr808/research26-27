@@ -1,0 +1,32 @@
+{
+  "verdict": "PASS",
+  "n_items": 30,
+  "n_closed_choice": 22,
+  "expected_closed_choice": 22,
+  "n_match_authors": 22,
+  "share_match_authors": 1.0,
+  "n_correct_vs_truth": 22,
+  "n_authors_correct_vs_truth": 22,
+  "n_open_ended": 8,
+  "n_open_ended_exact_match": 0,
+  "min_share": 0.9,
+  "gen_s": {
+    "n": 30,
+    "mean_s": 1.4350619780365377,
+    "median_s": 0.5493270307779312,
+    "min_s": 0.23454359686002135,
+    "max_s": 6.247397826984525,
+    "stdev_s": 1.742414992700903
+  },
+  "channel_level_check": {
+    "left_truth_ch0_louder_ch1_louder": [
+      8,
+      0
+    ],
+    "right_truth_ch0_louder_ch1_louder": [
+      1,
+      3
+    ],
+    "note": "weak evidence on channel order, level only; no bar"
+  }
+}
