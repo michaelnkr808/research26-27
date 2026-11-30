@@ -78,7 +78,7 @@ part1a:                                                         # the repo's own
   min_share_match_authors: 0.90                                 # PROPOSED
 
 part1b:                                                         # STAR-Bench spatial reasoning with the release's own scripts, unchanged
-  enabled: true                                                 # PROPOSED (needs the 2.7 GB tarball and about 1900 generations)
+  enabled: false                                                # was true for bringup-v1 (reproduced there: AA 70.25, ACR 64.14); off for bringup-v2 by the PLAN amendment 2026-11-29 (scene walk): not rerun
   mode: both                                                    # scripts/run_starbench.sh MODE: standard (AA, ACR over 3 option rotations) and lrswap (reported, no bar)
   robust_rotations: 3
   published: {spatial_acc: 70.3, option_swap_acr: 64.1, channel_swap_acr: 72.6}   # release README, STAR-Bench (Spatial Reasoning) table, MiDashengLM-Spatial-7B row
