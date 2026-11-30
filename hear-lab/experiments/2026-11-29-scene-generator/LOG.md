@@ -24,3 +24,5 @@ Step-by-step record of running this experiment (rentals, errors, reruns, exact n
 **Still owed.** The rentals ledger `hear-lab/compute/vastai-rentals.csv` (not on this branch) for this and the bringup-v2 rental.
 
 **Next step.** The lead listens to `results/listen-v1/gen/clips/*.wav` (after a decision on playback level) and looks at `gen/topdown/*.png`.
+
+**Listening copies (2026-11-30, after the entry above; planning's yes).** Made on the Mac from `results/listen-v1/gen/clips/*.wav` into `results/listen-v1-listening-copies/` (local only, ignored by `results/.gitignore`; a sibling of the run folder so the run's manifest check stays "manifest OK"). One shared gain for all 24 files: x 0.279659 (-11.07 dB), so the batch's loudest peak (3.186921, b_cross-00-hard two-ear) sits at -1 dBFS; 16-bit PCM, 44.1 kHz, no clipping. Names end in `_LISTENING-COPY_16bit.wav`; `GAIN.txt` there records the same. The renders and the run manifest are unchanged. RUN.md step 5 now says to destroy the instance during the lead's look and rent again for the render.

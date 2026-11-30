@@ -127,7 +127,7 @@ Copy the dry run to the main checkout (on the Mac; the results folder's `.gitign
     rsync -av -e "ssh -p <port>" root@<host>:/workspace/scenegen/out/<RUN>/place-only root@<host>:/workspace/scenegen/out/<RUN>/place-only-console.log <REPO>/$X/results/<RUN>/
     git -C <REPO> status --short $X/results/<RUN>/place-only         # must print nothing (all local only)
 
-**Stop here for the lead's look.** The lead reads `place-only/pairs.jsonl` (scenes, skipped scenes, tries, rejection reasons, clips per variant), `place-only/scenes.jsonl` (what will and will not be rendered, and why) and the pictures `place-only/topdown/*.png`. The render starts only after the lead says so; the instance waits meanwhile (it bills while idle).
+**Stop here for the lead's look.** Do not hold the machine while waiting (planning's direction, 2026-11-30, after listen-v1 sat idle about 10 h): copy the dry run off, destroy the instance, and rent again for the render (steps 2 to 4 again; placements are seeded, so the same scenes come back), unless the lead said at the quote to keep it. Keep the stop time given in the quote. The lead reads `place-only/pairs.jsonl` (scenes, skipped scenes, tries, rejection reasons, clips per variant), `place-only/scenes.jsonl` (what will and will not be rendered, and why) and the pictures `place-only/topdown/*.png`. The render starts only after the lead says so.
 
 Then the render (preflight first; it stops before any scene if a side is wrong):
 
