@@ -52,6 +52,8 @@ Pass: python under /opt/conda, torch 2.7.1 with CUDA 12.8 and the GPU visible, d
     for f in pretrained_train.py pretrained_sizing.py action_expert_init.py proxy_wam.py diagnostics.py t5_cache.py setup_env.sh; do
       git show 92edabcb56b63180b1a9292a742f556dac254219:world-model-stacking-encoders/src/$f | S "cat > /src/$f"; done
     python3.11 vast/job_to_script.py jobs/rendered/job-train-none-s0.yaml --out <scratch>/afm-vast
+    # its args[0] sha256 must equal the script of the Job on the cluster:
+    kubectl get job stacking-encoders-afm-train-none-s0 -n aria-world -o jsonpath='{.spec.template.spec.containers[0].args[0]}' | shasum -a 256
     for f in job-script.sh job-env.sh; do S "cat > /root/afm/$f" < <scratch>/afm-vast/$f; done
     S "cat > /root/afm/run_with_retries.sh" < vast/run_with_retries.sh
     S 'sha256sum /root/afm/job-script.sh /root/afm/job-env.sh /root/afm/run_with_retries.sh'   # equal to the Mac's
@@ -71,7 +73,7 @@ its Pending pod; it is ours):
     kubectl patch job stacking-encoders-afm-train-none-s0 -n aria-world -p '{"spec":{"suspend":true}}'
     S 'cd / && nohup bash /root/afm/run_with_retries.sh > /root/afm/stdout.log 2>&1 < /dev/null &'
 run_with_retries.sh: up to 4 attempts as backoffLimit 3; exit 0 or a FailJob code (2 10 13 14 15 18 19 20) ends it.
-## 8. First-minutes check (as the Nautilus runs; read /root/afm/stdout.log and /mnt/proxy/logs/afm-none-s0-*.log)
+## 8. First-minutes check (as the Nautilus runs; read /root/afm/attempt-<n>.log and /mnt/proxy/logs/afm-none-s0-*.log)
 CARD and ckpt interval, MODE fresh, 7 /src and 4 Wan OK, FLAGS beside stage 1's baseline line plus --action-mask
 first_frame, peak_reserved_bytes under 0.9 x 48 GB, [projection] s/step and hours, data wait, [gpu] mean over 15 min,
 host RSS and CPU (ps / free), first checkpoint write (step 700 on L40S, 500 on L40) and the projection with writes.
@@ -93,7 +95,8 @@ lead of each retry.
   the Job (move a leftover afm-none-s0.incoming aside first); as a fallback, pull the files to the Mac with rsync over S
   and check them against the instance's sha256. Destroy only after the files are on Nautilus and checked.
 ## 10. End: copy back, destroy
-After "=== MODEL <sha256>" and "=== exit 0" (covered by the go line at the top; no second go), Secret again (step 6), render job-vast-copy-back.yaml with
+After "=== MODEL <sha256>" and "=== exit 0" (covered by the go line at the top; no second go), check free space on the runs volume (model.pt + ckpt.pt about
+27 GB; read with kubectl exec df in a running afm pod), Secret again (step 6), render job-vast-copy-back.yaml with
 VAST_HOST, VAST_PORT, EXPECT_MODEL_SHA, apply. It brings ckpt.pt back too (deleting it needs the user's OK). Pass:
 "=== COPY-BACK PASSED". Delete the Secret at once whatever the outcome; save the log, scan it, delete the Job. Copy the instance's logs to the Mac (results/vast/instance-logs in the main checkout, rsync over S).
 Then destroy (not stop: storage bills while stopped):
