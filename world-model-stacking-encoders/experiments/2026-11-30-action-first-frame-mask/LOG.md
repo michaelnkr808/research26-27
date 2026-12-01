@@ -92,3 +92,4 @@ all ok
   - Checkpoint write: first at step 500, not yet.
 - **`[first batch]` loss at start beside stage 2 `pairings-c-radiov4-s0` (same initial model):** vae 2.9412795081734657 and c-radiov4 1.916622519493103 bit-equal; predict_zero bit-equal in every term; action 1.6404903009533882 here against 1.7454480156302452, total 6.498392343521118 against 6.603350102901459. Only the action term moves, as with dinov3.
 - **Ledger:** start row added.
+- **Watcher (10:17Z):** the replacement watcher ended at once on a pattern of mine that left out the pod-name suffix (a false "changed"; no pod had changed). Fixed and tested on the live pod list (3 when nothing changed, 2 with a faked start), then restarted. The grep diagnosis above re-tested on the live list: the wrapper `grep -qv` gives no match, `/usr/bin/grep` matches.
