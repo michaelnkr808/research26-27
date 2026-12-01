@@ -1,0 +1,88 @@
+# MODAL COPY-UP JOB (experiments/2026-11-30-action-first-frame-mask, PLAN Amendment 2026-12-01 "none on Modal"; RUN-modal.md).
+# CPU only, no GPU. Reads stacking-encoders-proxy READ-ONLY and uploads to the Modal Volume stacking-afm what afm-none-s0
+# needs: feats/meta, feats/vae, feats/vae_b, feats/t5 (whole folder) and the 4 Wan files the train Job stages (shards
+# 00001 and 00003, index, config); about 43.0 GB (LOG 2026-12-01, ceph.dir.rbytes). Before uploading it hashes every file
+# (sha256, 8 in parallel) into manifest-src.sha256 with the volume's paths (models/Wan-AI/ -> wan/) and checks the 4 Wan
+# files against the train Job's pins; the manifest goes to the volume as logs/manifest-src.sha256, where
+# modal_app.py::verify_data compares it with the volume's own hashes (the byte check).
+# Credentials: Secret stacking-encoders-afm-modal-token (keys token-id, token-secret), created just before this Job and
+# deleted right after it ends (RUN-modal.md steps 3 and 5); a token made for this copy that the user revokes afterwards.
+# The token is read only from the env; nothing prints it (modal token info prints the workspace and token id only).
+# No retries (backoffLimit 0): modal volume put refuses files that exist, so a second attempt goes by hand (RUN-modal.md).
+# Resources: CPU 2 / 2.4 (sha256 of 43 GB and the upload; the hashing is read-bound, 82 to 174 MB/s measured on CephFS);
+# memory 4Gi / 4800Mi (pip and the Modal client; files stream). Deadline 6 h: the upload speed out of Nautilus is unmeasured.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: stacking-encoders-afm-modal-copy-up
+  namespace: aria-world
+  labels: {experiment: stacking-afm-copy, kind: copy-up}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 21600
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: {experiment: stacking-afm-copy, kind: copy-up}
+    spec:
+      restartPolicy: Never
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - {key: feature.node.kubernetes.io/pci-10de.present, operator: NotIn, values: ["true"]}   # keep off GPU nodes
+              - {key: topology.kubernetes.io/region, operator: In, values: [us-west]}
+      containers:
+      - name: main
+        image: pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
+        command: ["bash", "-c"]
+        args:
+        - |
+          set -euo pipefail
+          echo "=== MODAL COPY-UP for afm-none-s0 $(date -u)"
+          pip install --no-cache-dir -q modal==1.6.4
+          modal token info
+          cd /mnt/proxy
+          W=models/Wan-AI/Wan2.2-TI2V-5B
+          { find feats/meta feats/vae feats/vae_b feats/t5 -type f; for f in diffusion_pytorch_model-00001-of-00003.safetensors diffusion_pytorch_model-00003-of-00003.safetensors diffusion_pytorch_model.safetensors.index.json config.json; do echo $W/$f; done; } | sort > /work/files.txt
+          echo "files: $(wc -l < /work/files.txt), bytes: $(tr '\n' '\0' < /work/files.txt | du -cb --files0-from=- | tail -1 | cut -f1)"
+          T0=$(date +%s)
+          tr '\n' '\0' < /work/files.txt | xargs -0 -P 8 -n 16 sha256sum > /work/src.sha256
+          echo "hashed $(wc -l < /work/src.sha256) files in $(( $(date +%s) - T0 )) s"
+          [ "$(wc -l < /work/src.sha256)" = "$(wc -l < /work/files.txt)" ] || { echo "ABORT: hash count differs from file count"; exit 1; }
+          ( cd $W && sha256sum -c - <<'EOF'
+          720b06c4ade5e87c1246bba8ac95b664c638749cd9b102cf84d823bb44c026a1  diffusion_pytorch_model-00001-of-00003.safetensors
+          6306f7894c345de9093ad588771c2abfaeb668a81f7a6d9a918bd26ba3568e49  diffusion_pytorch_model-00003-of-00003.safetensors
+          bfa2337f1163e195d24151a72298daf34a620543898109be47e414c8daa5b3fe  diffusion_pytorch_model.safetensors.index.json
+          d1fea36899d00c2501b836c13ad65af56e2f9529ba622e50886d3f5c3e6c02bc  config.json
+          EOF
+          ) || { echo "ABORT: Wan files on the PVC differ from the train Job's pins"; exit 1; }
+          sed 's#  models/Wan-AI/#  wan/#' /work/src.sha256 | sort -k2 > /work/manifest-src.sha256
+          T1=$(date +%s)
+          for d in feats/meta feats/vae feats/vae_b feats/t5; do
+            t=$(date +%s); modal volume put stacking-afm $d /$d; echo "put $d in $(( $(date +%s) - t )) s"
+          done
+          for f in diffusion_pytorch_model-00001-of-00003.safetensors diffusion_pytorch_model-00003-of-00003.safetensors diffusion_pytorch_model.safetensors.index.json config.json; do modal volume put stacking-afm $W/$f /wan/Wan2.2-TI2V-5B/$f; done
+          echo "upload took $(( $(date +%s) - T1 )) s"
+          modal volume put stacking-afm /work/manifest-src.sha256 /logs/manifest-src.sha256
+          modal volume ls stacking-afm /
+          modal volume ls stacking-afm /wan/Wan2.2-TI2V-5B
+          echo "=== done $(date -u)"
+        env:
+        - {name: PYTHONUNBUFFERED, value: "1"}
+        - name: MODAL_TOKEN_ID
+          valueFrom: {secretKeyRef: {name: stacking-encoders-afm-modal-token, key: token-id}}
+        - name: MODAL_TOKEN_SECRET
+          valueFrom: {secretKeyRef: {name: stacking-encoders-afm-modal-token, key: token-secret}}
+        resources:
+          requests: {cpu: "2", memory: 4Gi, ephemeral-storage: 4Gi}
+          limits:   {cpu: "2400m", memory: 4800Mi, ephemeral-storage: 4800Mi}
+        volumeMounts:
+        - {name: work, mountPath: /work}
+        - {name: proxy, mountPath: /mnt/proxy, readOnly: true}
+      volumes:
+      - name: work
+        emptyDir: {sizeLimit: 2Gi}
+      - name: proxy
+        persistentVolumeClaim: {claimName: stacking-encoders-proxy, readOnly: true}
