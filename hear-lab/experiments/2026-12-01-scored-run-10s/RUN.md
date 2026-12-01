@@ -33,13 +33,22 @@ The 40 converted WAV hashes go into `clips.yaml` (`sha256`, now `FILL_AFTER_CONV
 
 **0c. Unit tests, dry pass, scene order** (Mac interpreter with numpy, scipy, pyyaml):
 
-    cd <REPO>/$G/src && /opt/homebrew/bin/python3.11 -m unittest test_scenelib test_generate_smoke 2>&1 | tail -3   # OK (46 tests)
+    cd <REPO>/$G/src && /opt/homebrew/bin/python3.11 -m unittest test_scenelib test_generate_smoke 2>&1 | tail -3   # OK (48 tests)
     cd <REPO>/$X/src && /opt/homebrew/bin/python3.11 -m unittest test_questions test_score test_run_scored 2>&1 | tail -3   # OK
     /opt/homebrew/bin/python3.11 dry_pass.py | tail -2                          # "all cases as expected"
     cd <REPO>/$G && /opt/homebrew/bin/python3.11 src/pick_scenes.py --check     # "order OK"
     /opt/homebrew/bin/python3.11 src/pick_scenes.py --print-scenes 98 > <REPO>/$X/results/scenes-all98.txt
 
 All 98 scenes of the frozen order are downloaded: each scenario walks the order on its own, and 60 pairs per scenario may need most of it.
+
+**0d. Clip check on the Mac, before renting** (the generator's own loader, as on the machine in step 5; it needs the date in `proposals_confirmed_by_lead` and every clip hash filled):
+
+    cd <REPO>/$X && mkdir -p results/mac-check
+    /opt/homebrew/bin/python3.11 src/prepare_run.py gen-config --out results/mac-check/gen_config.yaml
+    /opt/homebrew/bin/python3.11 src/prepare_run.py clip-check --gen-config results/mac-check/gen_config.yaml --clips-root results/inputs/clips --out results/mac-check/clip_check.json
+    echo "exit $?"
+
+Exit 3 (fewer than 3 non-speech classes keep a clip) or exit 2: do not rent; tell the lead. Otherwise note the failing clips and the classes kept in `LOG.md`. The machine repeats the check in step 5 with its own numpy and scipy and that result is the one the run uses (a clip near 1.0 s can differ); if the two disagree, say so in `LOG.md`. `results/mac-check/` stays local (not on the allow list).
 
 ## 1. Machine
 
@@ -55,6 +64,8 @@ Total about 2 to 3.5 h. At 1.1 to 1.4 USD/h that is about 2.5 to 5 USD (estimate
 
 ## 2. Upload the code, the clips and the token (from the Mac)
 
+First, before any ssh or scp: the team account has no saved SSH key, so attach the Mac's public key to the instance (`vastai attach ssh <instance> <Mac public key>`; bringup-v2 lost 3 min to this).
+
     ssh -p <port> root@<host> mkdir -p /workspace/scored/repo /workspace/scored/inputs/clips /workspace/scored/out/<RUN>/env
     cd <REPO> && git cat-file -t <COMMIT>                          # "commit"; record <COMMIT> in LOG.md
     git archive --format=tar <COMMIT> hear-lab/src $X $G $B hear-lab/experiments/2026-11-26-step2-audio-check/src \
@@ -62,8 +73,6 @@ Total about 2 to 3.5 h. At 1.1 to 1.4 USD/h that is about 2.5 to 5 USD (estimate
     rsync -av -e "ssh -p <port>" $X/results/inputs/clips/ root@<host>:/workspace/scored/inputs/clips/
     scp -P <port> $X/results/scenes-all98.txt root@<host>:/workspace/scored/out/<RUN>/env/scenes-all98.txt
     ssh -p <port> root@<host> 'umask 077 && cat > /dev/shm/hft' < ~/.cache/huggingface/token     # InteriorGS is gated; tmpfs only
-
-The team account has no saved SSH key: attach the Mac's public key to the instance first (`vastai attach ssh`; bringup-v2 lost 3 min to this).
 
 ## 3. Setup on the machine
 
@@ -124,7 +133,7 @@ The `hf` command is in the scenegen environment. A 429 rate limit: wait 5 minute
     python src/prepare_run.py clip-check --gen-config $R/prep/gen_config.yaml --clips-root /workspace/scored/inputs/clips --out $R/prep/clip_check.json
     echo "exit $?"
 
-Exit 2: refused (proposals not confirmed, a `FILL_` hash, a hash mismatch, two clips of one speaker). **Exit 3: fewer than 3 non-speech classes keep a clip after the 1.0 s quiet-stretch rule: stop, the lead decides** (PLAN section 2). Otherwise it prints the clips that fail the rule (the lead's Mac measure expected five speakers: 174, 1462, 2035, 2086, 6319; a clip near 1.0 s, such as 8297 at 0.99, can flip after the 44.1 kHz resample: the machine's measure decides and `differs_from_lead_mac_measure` lists any flip) and the classes kept.
+Exit 2: refused (proposals not confirmed, a `FILL_` hash, a hash mismatch, two clips of one speaker). **Exit 3: fewer than 3 non-speech classes keep a clip after the 1.0 s quiet-stretch rule: stop, the lead decides** (PLAN section 2): copy the run folder off as in step 11 (manifest, rsync, check), destroy the instance, and rent again only after the lead's decision (a fresh quote and the user's own yes in the experiment window); no machine is held while waiting. Step 0d should have caught this on the Mac before renting. Otherwise it prints the clips that fail the rule (the lead's Mac measure expected five speakers: 174, 1462, 2035, 2086, 6319; a clip near 1.0 s, such as 8297 at 0.99, can flip after the 44.1 kHz resample: the machine's measure decides and `differs_from_lead_mac_measure` lists any flip) and the classes kept.
 
 ## 6. Place-only pass (no audio, no model)
 
@@ -142,15 +151,15 @@ Per scenario: pairs placed, pair indices skipped for their clip draw or audibili
       --clips-root /workspace/scored/inputs/clips --out $R/gen --workers <W> 2>&1 | tee $R/gen-console.log
     echo "exit ${PIPESTATUS[0]}"
 
-The first 8 lines are the preflight (about +0.7 ms left, -0.7 ms right). Exit 3: preflight failed, nothing rendered: stop. Exit 2: refused. Exit 1: a pair raised an error (`timing.json` `errors`): stop and tell the lead. A pair the generator marks failed (all-zero response, or the engine sees an obstruction the numpy test did not) is not an exit 1 here: it keeps its index and clips and is placed again in the next scene (`pairs.jsonl` `attempt`). Check the CPUs are busy a few minutes in (`top`): an idle machine is a stop.
+The first 8 lines are the preflight (about +0.7 ms left, -0.7 ms right). Exit 3: preflight failed, nothing rendered. Exit 2: refused. Exit 1: a pair raised an error (`timing.json` `errors`). In each case stop and tell the lead: copy the run folder off as in step 11 (manifest, rsync, check), destroy the instance, and rent again only after the lead's decision (a fresh quote and the user's own yes in the experiment window); no machine is held while waiting. A pair the generator marks failed (all-zero response, or the engine sees an obstruction the numpy test did not) is not an exit 1 here: it keeps its index and clips and is placed again in the next scene (`pairs.jsonl` `attempt`). Check the CPUs are busy a few minutes in (`top`): an idle machine is a stop.
 
 ## 8. Peak check (PLAN S3; before any model run)
 
     python $EXP/src/peak_check.py --gen-dir $R/gen --out $R/model 2>&1 | tee $R/peak-console.log
     echo "exit ${PIPESTATUS[0]}"
-
-**Exit 4: the largest peak over every scored clip (two-ear and one-channel) is more than 6 dB above the bring-up's largest two-ear peak (3.4894): stop, no model run; the lead decides on one shared gain.** `model/peaks.json` records every file's peak. The model stage refuses without a passing `peaks.json` for this `gen` folder.
     conda deactivate
+
+**Exit 4: the largest peak over every scored clip (two-ear and one-channel) is more than 6 dB above the bring-up's largest two-ear peak (3.4894): stop, no model run; the lead decides on one shared gain.** Then copy the run folder off as in step 11 (manifest, rsync, check), destroy the instance, and rent again only after the lead's decision (a fresh quote and the user's own yes in the experiment window); no machine is held while waiting. Exit 5: a question's truth cannot be computed from the ground truth (the peak check builds every question first): stop the same way. `model/peaks.json` records every file's peak and the sha256 of `gen/scenes.jsonl`; the model stage refuses without a passing `peaks.json` for this exact `gen` output.
 
 ## 9. Model
 
@@ -162,7 +171,7 @@ Before it, read the release's loader (`midashenglm-spatial/eval/utils.py` `load_
     echo "exit ${PIPESTATUS[0]}"
     conda deactivate
 
-Watch `nvidia-smi` once, 5 to 10 minutes in: about 34 GB in use and utilisation above zero (an idle GPU 15 minutes into a new job type is a stop). Exit 2: refused (proposals, pins, versions, no peaks.json, no CUDA). Exit 6: the loader clips. Exit 1: fewer runs recorded than expected (a crash: rerun the same command with `--resume`, which skips recorded runs). The first line prints the scenes, questions asked, runs, and how many questions each exclusion dropped.
+Watch `nvidia-smi` once, 5 to 10 minutes in: about 34 GB in use and utilisation above zero (an idle GPU 15 minutes into a new job type is a stop). Exit 2: refused (proposals, pins, versions, no peaks.json, no CUDA). Exit 6: the loader clips: stop, no model run; the lead decides on a shared gain, and meanwhile copy the run folder off as in step 11 (manifest, rsync, check), destroy the instance, and rent again only after the lead's decision (a fresh quote and the user's own yes in the experiment window); no machine is held while waiting. Exit 1: fewer runs recorded than expected (a crash: rerun the same command with `--resume`, which skips recorded runs). The first line prints the scenes, questions asked, runs, and how many questions each exclusion dropped.
 
 ## 10. Scores
 

@@ -55,9 +55,20 @@ class FakeModel:
         pass
 
 
-def fake_gen_dir(root: Path, peak=1.0) -> Path:
+def fake_gen_dir(root: Path, peak=1.0, scored=False) -> Path:
+    """scored=True: the copied listen-v1 records are edited into what a scored run would hold (every clip scored, the
+    telephone renamed to the dog class, an audibility record of 2 s per interval and 1 s per window). Test inputs."""
     g = root / "gen"
     shutil.copytree(LV1 / "ground_truth", g / "ground_truth")
+    if scored:
+        for p in (g / "ground_truth").glob("*.json"):
+            d = json.loads(p.read_text())
+            for s in d["sources"]:
+                s["clip_use"] = "scored"
+                s["class"] = "dog" if s["class"] == "telephone" else s["class"]
+                s["audibility"] = {"nonquiet_s_by_interval": [2.0] * len(s["sounding_intervals_s"]),
+                                   "nonquiet_s_window": {"start": 1.0, "end": 1.0}}
+            p.write_text(json.dumps(d))
     shutil.copy(LV1 / "scenes.jsonl", g / "scenes.jsonl")
     (g / "clips").mkdir()
     rng = np.random.default_rng(0)
@@ -124,13 +135,22 @@ class Peaks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             td = Path(td)
             for peak, rc in ((5.0, 0), (8.0, 4)):
-                g = fake_gen_dir(td / f"p{peak}", peak)
+                g = fake_gen_dir(td / f"p{peak}", peak, scored=True)
                 out = td / f"o{peak}"
                 self.assertEqual(peak_check.main(["--gen-dir", str(g), "--out", str(out)]), rc)
                 pk = json.loads((out / "peaks.json").read_text())
                 self.assertEqual(pk["n_files"], 24)
                 self.assertAlmostEqual(pk["max_two_ear"], peak, places=4)
                 self.assertEqual(rs.peaks_ok(out, g)[0], rc == 0)
+                self.assertEqual(pk["scenes_jsonl_sha256"], peak_check.scenes_sha256(g))
+            with open(td / "p5.0" / "gen" / "scenes.jsonl", "a") as fh:      # the generator output changed afterwards
+                fh.write("\n")
+            ok, why = rs.peaks_ok(td / "o5.0", td / "p5.0" / "gen")
+            self.assertFalse(ok)
+            self.assertIn("sha256", why)
+            g = fake_gen_dir(td / "truth", 1.0)                 # the telephone is listening_only: truth error, exit 5
+            self.assertEqual(peak_check.main(["--gen-dir", str(g), "--out", str(td / "otruth")]), 5)
+            self.assertFalse((td / "otruth" / "peaks.json").exists())
 
 
 class Prepare(unittest.TestCase):

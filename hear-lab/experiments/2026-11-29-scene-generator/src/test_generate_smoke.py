@@ -418,6 +418,25 @@ class GenerateSmoke(unittest.TestCase):
         self.assertEqual(json.loads((out / "timing.json").read_text())["scene_walk"]["not_rendered_too_few"],
                          list(sl.SCENARIOS))
 
+    def test_set_aside_renames_every_file_of_a_failed_attempt(self):
+        out = self.root / "aside"
+        files = ["tracks/a_gap-03.json", "local/a_gap-03/placement.json", "topdown/a_gap-03.png",
+                 "clips/a_gap-03-hard_two_ear.wav", "clips/a_gap-03-control_one_channel.wav",
+                 "ground_truth/a_gap-03-hard.json", "clips/a_gap-030-hard_two_ear.wav"]
+        for f in files:
+            (out / f).parent.mkdir(parents=True, exist_ok=True)
+            (out / f).write_text("x")
+        moved = gs.set_aside(out, "a_gap-03", 2)
+        self.assertEqual(sorted(str(p.relative_to(out)) for p in moved),
+                         ["clips/a_gap-03-try2-control_one_channel.wav", "clips/a_gap-03-try2-hard_two_ear.wav",
+                          "ground_truth/a_gap-03-try2-hard.json", "local/a_gap-03-try2", "topdown/a_gap-03-try2.png",
+                          "tracks/a_gap-03-try2.json"])
+        self.assertTrue((out / "clips/a_gap-030-hard_two_ear.wav").exists())      # another pair untouched
+        (out / "tracks/a_gap-03.json").write_text("y")
+        (out / "tracks/a_gap-03-try2.json").write_text("z")
+        with self.assertRaises(FileExistsError):
+            gs.set_aside(out, "a_gap-03", 2)
+
     def test_place_only(self):
         rc, out = self.run_gen(["ring"], "place", extra=("--place-only",))
         self.assertEqual(rc, 0)

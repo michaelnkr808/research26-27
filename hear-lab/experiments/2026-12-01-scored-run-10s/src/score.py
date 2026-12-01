@@ -89,6 +89,7 @@ class Scorer:
         self.by = defaultdict(list)                 # (family, scene_uid, input) -> runs
         for r in self.runs:
             self.by[(r["family"], r["scene_uid"], r["input"])].append(r)
+        self.ran = None                             # set below: scenarios with at least min_pairs pairs
         scenes = {}
         for i in instances:
             scenes.setdefault(i["pair_uid"], {})[i["variant"]] = i
@@ -100,6 +101,9 @@ class Scorer:
                 self.pair_clips[p] = set(v["hard"]["clips"]) | set(v["control"]["clips"])
                 self.pair_classes[p] = set(v["hard"]["classes"]) | set(v["control"]["classes"])
                 self.pair_voice[p] = bool(v["control"]["has_voice"])
+        # PLAN amendment 2026-12-01 (gates when a scenario is TOO_FEW): a scenario under min_pairs is not rendered or
+        # run; gates are taken over the scenarios that were run, i.e. those with at least min_pairs pairs
+        self.ran = [sc for sc in qs.SCENARIO_FAMILIES if len(self.pairs.get(sc, [])) >= self.min_pairs]
 
     # --- values
     def scene_value(self, family: str, scene_uid: str, inp: str, kind: str = "acc", fn=None) -> Optional[float]:
@@ -148,17 +152,38 @@ class Scorer:
                 best = max(best or 0.0, float(np.mean(vals)))
         return best
 
+    def pooled_k_bar(self) -> Optional[float]:
+        """The best score one constant answer gets on K across the scenarios that were run, equal weight per scenario:
+        for each count option, the mean over those scenarios of the mean over their control scenes of the share of
+        runs whose truth is that option; the largest (1/3 for three scenarios, 1/2 for two)."""
+        best = None
+        for o in self.count_opts:
+            per = []
+            for sc in self.ran:
+                vals = [v for p in self.pairs[sc] if (v := self.scene_value("K", f"{p}-control", "two_ear",
+                                                                             fn=lambda r, o=o: r["truth"] == o)) is not None]
+                per.append(float(np.mean(vals)) if vals else 0.0)
+            if per:
+                best = max(best or 0.0, float(np.mean(per)))
+        return best
+
     def gates(self) -> dict:
+        """PLAN section 6 and its amendment of 2026-12-01: gates over the scenarios that were run only. K gates per run
+        scenario; the pooled K gate needs at least two; A1 needs (a)."""
         g = {}
         kb = float(self.sc["k_bar"])
-        for sc in qs.SCENARIO_FAMILIES:
+        for sc in self.ran:
             ci = self.boot([list(self.control_values(sc, "K").values())])
             g[f"K_{sc}"] = {"bar": kb, "ci": ci, "pass": ci is not None and ci["lo"] > kb}
-        groups = [list(self.control_values(sc, "K").values()) for sc in qs.SCENARIO_FAMILIES]
-        ci = self.boot(groups, [1.0 / 3] * 3)
-        g["K_pooled"] = {"bar": float(self.sc["k_pooled_bar"]), "ci": ci,
-                         "pass": ci is not None and ci["lo"] > float(self.sc["k_pooled_bar"])}
+        if len(self.ran) >= 2:
+            groups = [list(self.control_values(sc, "K").values()) for sc in self.ran]
+            bar = self.pooled_k_bar()
+            ci = self.boot(groups, [1.0 / len(self.ran)] * len(self.ran))
+            g["K_pooled"] = {"bar": bar, "scenarios": list(self.ran), "ci": ci,
+                             "pass": ci is not None and ci["lo"] > bar}
         for sc, fam in (("a_gap", "A1"), ("b_cross", "B1"), ("b_cross", "B2")):
+            if sc not in self.ran:
+                continue
             bar = self.side_bar(sc, fam)
             ci = self.boot([list(self.control_values(sc, fam).values())])
             g[f"{fam}_{sc}"] = {"bar": bar, "ci": ci, "pass": ci is not None and bar is not None and ci["lo"] > bar}
@@ -167,7 +192,13 @@ class Scorer:
     # --- the (b) floor
     def excess(self) -> dict:
         """Share of hard-scene B2 runs answering the starting side minus share of (a) control A1 runs answering the
-        starting side; the (b) pairs and the (a) pairs bootstrapped independently."""
+        starting side; the (b) pairs and the (a) pairs bootstrapped independently. Not computed when (a) or (b) was
+        not run (PLAN amendment 2026-12-01)."""
+        if "a_gap" not in self.ran or "b_cross" not in self.ran:
+            return {"b_hard_B2_start_side_share": None, "a_control_A1_start_side_share": None, "excess": None,
+                    "identity_switch_wording": False,
+                    "note": "not computed: " + ("(a) was not run, so the single-moving-source gate was not available"
+                                                if "a_gap" not in self.ran else "(b) was not run")}
         def start_side(r):
             i = self.inst[(r["scene_uid"], r["qid"])]
             return r["pred"] is not None and qs.side_bin_of_option(r["pred"], self.cfg) == i["start_side"]
@@ -196,16 +227,26 @@ class Scorer:
 
     def verdicts(self) -> dict:
         gates = self.gates()
-        need = {"a_gap": [k for k in gates if k.startswith("K_")] + ["A1_a_gap"],
-                "b_cross": ["B1_b_cross", "B2_b_cross", "A1_a_gap"],
-                "c_same_class": [k for k in gates if k.startswith("K_")]}
+        kg = [k for k in gates if k.startswith("K_")]
+        k_gated = len(self.ran) >= 2                # with one scenario run, K's truth is the same everywhere
+        need = {"a_gap": kg + ["A1_a_gap"],
+                "b_cross": ["B1_b_cross", "B2_b_cross"] + (["A1_a_gap"] if "a_gap" in self.ran else []),
+                "c_same_class": kg}
         out = {}
         for sc in qs.SCENARIO_FAMILIES:
             n_pairs = len(self.pairs.get(sc, []))
             h = self.headline(sc)
             loco = self.leave_one_out(sc, "pair_clips")
             iv = interval_verdict(h["ci"])
-            failed = [k for k in need[sc] if not gates[k]["pass"]]
+            failed = [k for k in need[sc] if not gates.get(k, {}).get("pass", False)]   # absent only when sc was not run
+            if HEADLINE[sc][0] == "K" and not k_gated:
+                failed.append("K not gated: only one scenario was run")
+            if sc not in self.ran:
+                failed = []                         # TOO_FEW: not run, no gate read
+            notes = []
+            if sc == "b_cross" and "a_gap" not in self.ran:
+                notes.append("(a) was not run: (b) is read on its B1 and B2 gates alone; the single-moving-source gate "
+                             "was not available, the excess is not computed and 'identity switch' is not used")
             if self.n_disagree and self.parser == "vendored":
                 v = "INVALID"
             elif n_pairs < self.min_pairs:
@@ -220,11 +261,11 @@ class Scorer:
                 v = "NO_GAP_SEEN"
             else:
                 v = "TOO_FEW"
-            out[sc] = {"verdict": v, "n_pairs": n_pairs, "min_pairs": self.min_pairs, "headline": h,
+            out[sc] = {"verdict": v, "n_pairs": n_pairs, "min_pairs": self.min_pairs, "headline": h, "notes": notes,
                        "failed_gates": failed, "leave_one_clip_out": loco,
                        "leave_one_class_out": self.leave_one_out(sc, "pair_classes"),
                        "loco_not_above_zero": sorted(k for k, x in loco.items() if x["ci"] is None or x["ci"]["lo"] <= 0)}
-        return {"gates": gates, "scenarios": out}
+        return {"gates": gates, "scenarios_run": list(self.ran), "scenarios": out}
 
     # --- secondaries (reported, no verdict)
     def secondaries(self) -> dict:
@@ -278,7 +319,7 @@ class Scorer:
                 for key, val in (("truth_side", i["truth_side"]), ("start_side", i["start_side"])):
                     t = tallies[key][f"{base}|{val}"]; t[0] += 1; t[1] += int(r["correct"])
                 ans = qs.side_bin_of_option(r["pred"], self.cfg) if r["pred"] else "unparsed"
-                tallies["side_answers"][f"{r['input']}|{ans}"][0] += 1
+                tallies["side_answers"][f"{base}|{ans}"][0] += 1
                 if r["family"] in ("C1", "C2"):
                     a = abs(float(i["azimuth_deg"]))
                     band = next((f"{lo}-{hi}" for lo, hi in bands if lo <= a <= hi), "other")

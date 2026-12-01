@@ -75,6 +75,6 @@ scoring:                                # PLAN sections 5 and 6 (PROPOSED S5)
   resamples: 10000
   level: 0.95
   k_bar: 0.25
-  k_pooled_bar: 0.3333333333333333
+  # the pooled K bar is computed: the best constant answer across the scenarios run (PLAN amendment 2026-12-01)
   reweight_side_share: 0.60
   azimuth_bands_deg: [[0, 10], [30, 60], [60, 90], [90, 150]]   # C1, C2 tallies; behind 90 shown apart

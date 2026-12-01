@@ -103,6 +103,39 @@ class Scoring(unittest.TestCase):
         self.assertIn("by_question", s["secondary"])
         self.assertIn("a_gap|A1|hard|two_ear", s["secondary"]["reweighted"])
 
+    def test_gates_over_the_scenarios_run(self):
+        """PLAN amendment 2026-12-01: a TOO_FEW scenario is not run; gates over the others."""
+        def run(drop, policy="oracle"):
+            gts = [g for g in qs.load_scenes(dry_pass.LISTEN_V1) if g["scenario"] not in drop]
+            gts += [dry_pass.mirrored(g) for g in gts if g["scenario"] == "a_gap"]
+            b = qs.build_all(gts, CFG, **dry_pass.DRY)
+            inst = {(i["scene_uid"], i["qid"]): i for i in b["instances"]}
+            return score.Scorer(dry_pass.records(b["runs"], inst, CFG, dry_pass.policy(policy)), b["instances"], CFG,
+                                min_pairs=2).summary()
+        s = run(())
+        self.assertAlmostEqual(s["gates"]["K_pooled"]["bar"], 1 / 3)
+        s = run(("a_gap",))                                       # (a) TOO_FEW
+        self.assertEqual(s["scenarios_run"], ["b_cross", "c_same_class"])
+        self.assertAlmostEqual(s["gates"]["K_pooled"]["bar"], 0.5)
+        self.assertNotIn("A1_a_gap", s["gates"])
+        self.assertNotIn("K_a_gap", s["gates"])
+        self.assertIsNone(s["excess_b_over_a_floor"]["excess"])
+        self.assertFalse(s["excess_b_over_a_floor"]["identity_switch_wording"])
+        self.assertIn("single-moving-source gate was not available", s["scenarios"]["b_cross"]["notes"][0])
+        self.assertEqual([s["scenarios"][x]["verdict"] for x in qs.SCENARIO_FAMILIES], ["TOO_FEW", "NO_GAP_SEEN", "NO_GAP_SEEN"])
+        s = run(("c_same_class",), "hard_wrong")                  # (c) TOO_FEW
+        self.assertAlmostEqual(s["gates"]["K_pooled"]["bar"], 0.5)
+        self.assertEqual([s["scenarios"][x]["verdict"] for x in qs.SCENARIO_FAMILIES], ["GAP", "GAP_NOT_ROBUST", "TOO_FEW"])
+        self.assertTrue(s["excess_b_over_a_floor"]["identity_switch_wording"])
+        s = run(("b_cross", "c_same_class"))                      # two TOO_FEW: K cannot be gated
+        self.assertNotIn("K_pooled", s["gates"])
+        self.assertEqual(s["scenarios"]["a_gap"]["verdict"], "NOT_READABLE")
+        self.assertIn("K not gated: only one scenario was run", s["scenarios"]["a_gap"]["failed_gates"])
+        s = run(("a_gap", "c_same_class"))                        # (b) alone: read on B1 and B2
+        self.assertEqual(s["scenarios"]["b_cross"]["verdict"], "NO_GAP_SEEN")
+        self.assertEqual(s["scenarios"]["b_cross"]["failed_gates"], [])
+        self.assertEqual(s["scenarios"]["c_same_class"]["failed_gates"], [])
+
     def test_dry_pass(self):
         self.assertEqual(dry_pass.main(), 0)
 

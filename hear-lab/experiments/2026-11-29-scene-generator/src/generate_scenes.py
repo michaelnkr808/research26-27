@@ -136,6 +136,26 @@ def quiet_share(x: np.ndarray, sr: int) -> float:
     return float(np.mean(e < e.max() * 10 ** (-40 / 20)))
 
 
+def set_aside(out: Path, uid: str, attempt: int) -> list:
+    """Per-scenario walk: every file a failed attempt of a pair left (track record, local placements and responses,
+    top-down picture, and any clip or ground-truth file of its scenes) gets the attempt number, <pair>-try<N>, so the
+    retry in the next scene overwrites nothing. Returns the new paths."""
+    out = Path(out)
+    paths = [out / "tracks" / f"{uid}.json", out / "local" / uid, out / "topdown" / f"{uid}.png"]
+    for v in sl.VARIANTS:
+        paths += [out / "clips" / f"{uid}-{v}_two_ear.wav", out / "clips" / f"{uid}-{v}_one_channel.wav",
+                  out / "ground_truth" / f"{uid}-{v}.json"]
+    moved = []
+    for p in paths:
+        if p.exists():
+            q = p.with_name(p.name.replace(uid, f"{uid}-try{attempt}", 1))
+            if q.exists():
+                raise FileExistsError(f"{q} exists; results are never overwritten")
+            p.rename(q)
+            moved.append(q)
+    return moved
+
+
 # ----------------------------------------------------------------------------- scene walk
 SCENE_WALKS = ("shared", "per_scenario")
 
@@ -615,13 +635,6 @@ def main(argv=None) -> int:
                     except Exception as exc:  # noqa: BLE001
                         yield futs[f], None, exc
 
-        def set_aside(uid, attempt):
-            """A failed attempt's local files and track record get the attempt number, so the retry does not
-            overwrite them."""
-            for p in (a.out / "tracks" / f"{uid}.json", a.out / "local" / uid):
-                if p.exists():
-                    p.rename(p.with_name(p.name.replace(uid, f"{uid}-try{attempt}", 1)))
-
         while jobs:
             batch, jobs[:] = list(jobs), []
             by_uid = {r["pair_uid"]: r for r in pair_recs}       # the latest attempt of each pair
@@ -646,7 +659,7 @@ def main(argv=None) -> int:
                         f"{res['timing_s']['pair_total_s']:.1f} s; " + ", ".join(f"{s['variant']} {s['status']}" for s in res["scenes"]))
                 if walkers is not None and p["status"] in ("failed", "error"):
                     # the pair keeps its index and clips and is tried again in the next scene of its scenario's walk
-                    set_aside(uid, p["attempt"])
+                    set_aside(a.out, uid, p["attempt"])
                     p["retried_in_next_scene"] = True
                     walkers[p["scenario"]].retry(p["pair_index"], preps[uid], p["status"])
             if walkers is not None:

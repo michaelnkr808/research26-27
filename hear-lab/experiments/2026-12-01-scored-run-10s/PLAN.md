@@ -131,3 +131,6 @@ Points the design above left open, as the build (PR #120) reads them; no scene r
 - The per-clip tallies for K, A2 and B3 count each run against every clip in the scene.
 - If leaving one clip out removes every pair of a scenario, that scenario's verdict is GAP_NOT_ROBUST.
 - A pair retried in the next scene keeps its uid; the failed attempt's files are renamed `-try<N>`.
+
+### 2026-12-01: gates when a scenario is TOO_FEW; the planning lead, 2026-12-01, before anything was run; found by the review of PR #120
+A scenario with fewer than 40 pairs is not rendered or run and its verdict is TOO_FEW (section 1). Gates are then taken over the scenarios that were run. The per-scenario K gates apply to those scenarios. The pooled K gate is taken over those scenarios with equal weight, and its bar is the best score one constant answer would get across them: one third when three scenarios were run, one half when two were run. If only one scenario was run, K cannot be gated (its truth is the same in every scene) and a headline that rests on K is NOT_READABLE. If (a) was not run, (b) is read on its B1 and B2 gates alone, the excess is not computed, the words 'identity switch' are not used for (b), and the report says that the single-moving-source gate was not available.

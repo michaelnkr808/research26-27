@@ -101,6 +101,9 @@ def peaks_ok(out: Path, gen_dir: Path) -> tuple:
     pk = json.loads(p.read_text(encoding="utf-8"))
     if Path(pk["gen_dir"]).resolve() != Path(gen_dir).resolve():
         return False, f"peaks.json is for {pk['gen_dir']}, not {gen_dir}"
+    import peak_check
+    if pk.get("scenes_jsonl_sha256") != peak_check.scenes_sha256(gen_dir):
+        return False, "scenes.jsonl changed since the peak check (sha256 differs): run peak_check.py again"
     if not pk["pass"]:
         return False, "the peak check did not pass: the lead decides on a shared gain (PLAN S3)"
     return True, ""

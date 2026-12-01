@@ -78,14 +78,21 @@ def records(runs, inst, cfg, pol, break_parser=False):
     return out
 
 
-CASES = [  # name, policy, min_pairs, parser, break_parser, expected verdicts (a, b, c)
-    ("all correct", "oracle", 2, "vendored", False, ("NO_GAP_SEEN", "NO_GAP_SEEN", "NO_GAP_SEEN")),
-    ("hard answers wrong", "hard_wrong", 2, "vendored", False, ("GAP", "GAP_NOT_ROBUST", "GAP_NOT_ROBUST")),
-    ("control a bit wrong", "control_partly_off", 2, "vendored", False, ("REVERSED", "REVERSED", "REVERSED")),
-    ("control all wrong", "control_wrong", 2, "vendored", False, ("NOT_READABLE", "NOT_READABLE", "NOT_READABLE")),
-    ("real min_pairs 40", "oracle", None, "vendored", False, ("TOO_FEW", "TOO_FEW", "TOO_FEW")),
-    ("parsers disagree", "oracle", 2, "vendored", True, ("INVALID", "INVALID", "INVALID")),
-    ("re-scored with the release parser", "oracle", 2, "release", True, ("NO_GAP_SEEN", "NO_GAP_SEEN", "NO_GAP_SEEN")),
+# name, policy, min_pairs, parser, break_parser, scenarios not rendered (TOO_FEW: their scenes are left out, as the
+# generator leaves a scenario under min_pairs unrendered), expected verdicts (a, b, c)
+CASES = [
+    ("all correct", "oracle", 2, "vendored", False, (), ("NO_GAP_SEEN", "NO_GAP_SEEN", "NO_GAP_SEEN")),
+    ("hard answers wrong", "hard_wrong", 2, "vendored", False, (), ("GAP", "GAP_NOT_ROBUST", "GAP_NOT_ROBUST")),
+    ("control a bit wrong", "control_partly_off", 2, "vendored", False, (), ("REVERSED", "REVERSED", "REVERSED")),
+    ("control all wrong", "control_wrong", 2, "vendored", False, (), ("NOT_READABLE", "NOT_READABLE", "NOT_READABLE")),
+    ("real min_pairs 40", "oracle", None, "vendored", False, (), ("TOO_FEW", "TOO_FEW", "TOO_FEW")),
+    ("parsers disagree", "oracle", 2, "vendored", True, (), ("INVALID", "INVALID", "INVALID")),
+    ("re-scored with the release parser", "oracle", 2, "release", True, (), ("NO_GAP_SEEN", "NO_GAP_SEEN", "NO_GAP_SEEN")),
+    # PLAN amendment 2026-12-01: gates over the scenarios that were run
+    ("(a) TOO_FEW", "hard_wrong", 2, "vendored", False, ("a_gap",), ("TOO_FEW", "GAP_NOT_ROBUST", "GAP_NOT_ROBUST")),
+    ("(c) TOO_FEW", "hard_wrong", 2, "vendored", False, ("c_same_class",), ("GAP", "GAP_NOT_ROBUST", "TOO_FEW")),
+    ("(a) and (c) TOO_FEW", "oracle", 2, "vendored", False, ("a_gap", "c_same_class"), ("TOO_FEW", "NO_GAP_SEEN", "TOO_FEW")),
+    ("(b) and (c) TOO_FEW", "oracle", 2, "vendored", False, ("b_cross", "c_same_class"), ("NOT_READABLE", "TOO_FEW", "TOO_FEW")),
 ]
 
 
@@ -102,14 +109,15 @@ def mirrored(gt: dict) -> dict:
 
 def main() -> int:
     cfg = yaml.safe_load((_paths.EXP / "config.yaml").read_text(encoding="utf-8"))
-    gts = qs.load_scenes(LISTEN_V1)
-    gts += [mirrored(g) for g in gts if g["scenario"] == "a_gap"]
-    built = qs.build_all(gts, cfg, **DRY)
-    inst = {(i["scene_uid"], i["qid"]): i for i in built["instances"]}
-    print(f"[dry] listen-v1 and the mirrored (a) copies: {len(gts)} scenes, {built['n_instances_asked']} questions asked, {built['n_runs']} runs; "
-          f"not asked: {built['not_asked']}")
+    all_gts = qs.load_scenes(LISTEN_V1)
+    all_gts += [mirrored(g) for g in all_gts if g["scenario"] == "a_gap"]
+    full = qs.build_all(all_gts, cfg, **DRY)
+    print(f"[dry] listen-v1 and the mirrored (a) copies: {len(all_gts)} scenes, {full['n_instances_asked']} questions asked, "
+          f"{full['n_runs']} runs; not asked: {full['not_asked']}")
     ok = True
-    for name, pol, mp, parser, brk, want in CASES:
+    for name, pol, mp, parser, brk, drop, want in CASES:
+        built = qs.build_all([x for x in all_gts if x["scenario"] not in drop], cfg, **DRY)
+        inst = {(i["scene_uid"], i["qid"]): i for i in built["instances"]}
         recs = records(built["runs"], inst, cfg, policy(pol), brk)
         s = score.Scorer(recs, built["instances"], cfg, parser=parser, min_pairs=mp).summary()
         got = tuple(s["scenarios"][sc]["verdict"] for sc in qs.SCENARIO_FAMILIES)
@@ -120,12 +128,17 @@ def main() -> int:
             line.append(f"{sc} {r['verdict']}" + ("" if ci is None else f" {ci['estimate']:+.2f} [{ci['lo']:+.2f}, {ci['hi']:+.2f}]")
                         + (f" gates failed {r['failed_gates']}" if r["failed_gates"] else ""))
         ex = s["excess_b_over_a_floor"]["excess"]
+        if "a_gap" in drop:
+            ok &= ex is None and not s["excess_b_over_a_floor"]["identity_switch_wording"] and \
+                (s["scenarios"]["b_cross"]["verdict"] == "TOO_FEW" or bool(s["scenarios"]["b_cross"]["notes"]))
         print(f"[dry] {name} ({pol}, min_pairs {mp or cfg['min_pairs']}, parser {parser}, disagreements "
               f"{s['parser_check']['n_disagree']}): " + "; ".join(line)
-              + f"; excess {ex['estimate']:+.2f}" + (" OK" if got == want else f"  EXPECTED {want}"))
+              + ("; excess not computed" if ex is None else f"; excess {ex['estimate']:+.2f}")
+              + (f"; pooled K bar {s['gates']['K_pooled']['bar']:.3f}" if "K_pooled" in s["gates"] else "; no pooled K gate")
+              + (" OK" if got == want else f"  EXPECTED {want}"))
         ok &= got == want
     json.dumps(s, default=float)        # the summary is JSON-serialisable
-    verdicts = {v for c in CASES for v in c[5]}
+    verdicts = {v for c in CASES for v in c[6]}
     print(f"[dry] verdict paths reached: {sorted(verdicts)}")
     print("[dry] " + ("all cases as expected" if ok else "MISMATCH"))
     return 0 if ok else 1

@@ -370,6 +370,15 @@ class QuietStretch(unittest.TestCase):
         x, sr = self.sig([(0.0, 0.1), (0.85, 1.0), (0.4, 0.6)])
         self.assertAlmostEqual(sl.longest_quiet_stretch_s(x, sr), 0.25, places=9)   # 0.15 at the end + 0.1 at the start
 
+    def test_partial_last_frame_counts_in_the_loop(self):
+        sr = 1000
+        x = np.random.default_rng(1).standard_normal(1005) * 0.5 + 1.0   # 100 frames and a 5-sample tail
+        x[990:] = 0.0                                       # the last full frame and the tail quiet
+        self.assertAlmostEqual(sl.longest_quiet_stretch_s(x, sr), 0.015, places=9)
+        y = np.random.default_rng(1).standard_normal(1005) * 0.5 + 1.0
+        y[1000:] = 0.0                                      # only the 5-sample tail is quiet
+        self.assertAlmostEqual(sl.longest_quiet_stretch_s(y, sr), 0.005, places=9)
+
     def test_edges(self):
         x, sr = self.sig([])
         self.assertEqual(sl.longest_quiet_stretch_s(x, sr), 0.0)

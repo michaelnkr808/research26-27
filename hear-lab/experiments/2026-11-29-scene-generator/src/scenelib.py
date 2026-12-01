@@ -417,21 +417,31 @@ def source_audibility(dry: np.ndarray, clip_signal: np.ndarray, intervals, sr: i
 
 def longest_quiet_stretch_s(x: np.ndarray, sr: int) -> float:
     """Longest run of quiet 10 ms frames (quiet_frames) over the looped clip, so a quiet end joins a quiet start
-    (wrap-around), in seconds (frames x 0.01 s). Every frame quiet: inf. Added 2026-12-01 for the scored run's clip rule
+    (wrap-around), in seconds. A last partial frame (under 10 ms) counts with its own length and the same reference,
+    so the loop covers the whole clip. Every frame quiet: inf. Added 2026-12-01 for the scored run's clip rule
     (clip_rules.max_quiet_stretch_s; PLAN amendment of that date)."""
+    x = np.asarray(x, dtype=np.float64)
     q = quiet_frames(x, sr)
-    if len(q) == 0 or q.all() or not np.any(np.asarray(x)):     # an all-zero clip has no loudest frame: all quiet
+    if len(q) == 0 or not np.any(x):                         # an all-zero clip has no loudest frame: all quiet
+        return math.inf
+    fr = max(1, int(0.01 * sr))
+    dur = np.full(len(q), fr, dtype=np.int64)               # frame lengths in samples
+    rem = len(x) - len(q) * fr
+    if rem > 0:                                             # the last partial frame keeps its own length (not dropped),
+        tail = float(np.sqrt(np.mean(x[len(q) * fr:] ** 2)))   # so the loop is the whole clip; same reference
+        q = np.append(q, tail < loudest_frame_rms(x, sr) * 10 ** (-40 / 20))
+        dur = np.append(dur, rem)
+    if q.all():
         return math.inf
     if not q.any():
         return 0.0
     k = int(np.argmin(q))                                  # start the circle at a sounding frame
-    r = np.concatenate([q[k:], q[:k]])
+    r, d = np.concatenate([q[k:], q[:k]]), np.concatenate([dur[k:], dur[:k]])
     best = run = 0
-    for v in r:
-        run = run + 1 if v else 0
+    for v, n in zip(r, d):
+        run = run + int(n) if v else 0
         best = max(best, run)
-    fr = max(1, int(0.01 * sr))
-    return best * fr / float(sr)
+    return best / float(sr)
 
 
 def assign_clips(scenario: str, variant: str, n_slots: int, clips: Sequence[Clip], rules: dict, rng) -> dict:

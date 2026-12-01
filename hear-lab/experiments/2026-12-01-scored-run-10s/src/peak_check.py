@@ -3,7 +3,9 @@
 (two-ear and one-channel files of the rendered scenes of complete pairs). Stop (exit 4) if it is more than
 peak_check.max_db_above (6 dB) above the bring-up's largest two-ear peak (peak_check.bringup_max_two_ear_peak, 3.4894,
 the 48 bring-up clips, measured 2026-12-01); then the lead decides on one shared gain (never a per-clip gain).
-Writes <out>/peaks.json (every file's peak); run_scored.py refuses without a passing one. numpy and scipy only.
+Writes <out>/peaks.json (every file's peak, and the sha256 of the generator's scenes.jsonl, which run_scored.py checks);
+run_scored.py refuses without a passing one. It also builds every question of the rendered scenes (questions.build_all),
+so a truth that cannot be computed stops the run here (exit 5), right after the render. numpy, scipy, pyyaml.
 """
 from __future__ import annotations
 
@@ -29,6 +31,11 @@ def peaks(gen_dir: Path, scene_uids) -> dict:
     return out
 
 
+def scenes_sha256(gen_dir: Path) -> str:
+    import hashlib
+    return hashlib.sha256((Path(gen_dir) / "scenes.jsonl").read_bytes()).hexdigest()
+
+
 def verdict(pk: dict, ref: float, max_db: float) -> dict:
     two = [v for k, v in pk.items() if k.endswith("_two_ear")]
     one = [v for k, v in pk.items() if k.endswith("_one_channel")]
@@ -47,12 +54,21 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path, required=True, help="the model stage's output folder (peaks.json goes there)")
     a = ap.parse_args(argv)
     cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
-    uids = sorted(g["scene_uid"] for g in qs.load_scenes(a.gen_dir))
+    gts = qs.load_scenes(a.gen_dir)
+    try:
+        built = qs.build_all(gts, cfg)
+    except qs.TruthError as e:
+        print(f"[stop] a question's truth cannot be computed from the ground truth: {e}", file=sys.stderr)
+        return 5
+    print(f"[questions] {len(gts)} scenes, {built['n_instances_asked']} questions asked, {built['n_runs']} runs; "
+          f"not asked: {built['not_asked']}")
+    uids = sorted(g["scene_uid"] for g in gts)
     pc = cfg["peak_check"]
     pk = peaks(a.gen_dir, uids)
     v = verdict(pk, float(pc["bringup_max_two_ear_peak"]), float(pc["max_db_above"]))
     a.out.mkdir(parents=True, exist_ok=True)
-    (a.out / "peaks.json").write_text(json.dumps({"gen_dir": str(a.gen_dir.resolve()), **v, "peaks": pk}, indent=1),
+    (a.out / "peaks.json").write_text(json.dumps({"gen_dir": str(a.gen_dir.resolve()),
+                                                  "scenes_jsonl_sha256": scenes_sha256(a.gen_dir), **v, "peaks": pk}, indent=1),
                                       encoding="utf-8")
     print(f"[peaks] {v['n_files']} files; largest two-ear {v['max_two_ear']}, one-channel {v['max_one_channel']}; "
           f"{v['db_above_bringup']:+.2f} dB against the bring-up's {v['bringup_max_two_ear_peak']} (limit {v['max_db_above']} dB): "
