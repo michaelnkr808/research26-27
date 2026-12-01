@@ -1,0 +1,88 @@
+# VAST COPY-BACK JOB (vast/RUN-vast.md step 10). Submitted only after the instance's log shows "=== MODEL <sha256>" and the
+# user's go line has covered it. CPU only. Pulls from the instance every file of /mnt/runs/runs/afm-none-s0 except *.tmp,
+# ckpt.pt included (pretrained_train.py: deleting ckpt.pt needs the user's OK, and the instance is destroyed after), into /mnt/runs/runs/afm-none-s0.incoming over SSH (the same one-purpose key Secret, created before and
+# deleted right after), checks the file count and every sha256 against a manifest the instance computes in the same
+# Job, model.pt against EXPECT_MODEL_SHA (filled at submit from the === MODEL line) and config.json for
+# "action_mask": "first_frame", then renames the folder to /mnt/runs/runs/afm-none-s0. Never overwrites: it stops if
+# afm-none-s0 exists and is not empty. Also copies the instance's training logs into /mnt/proxy/logs/vast-afm-none-s0/.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: stacking-encoders-afm-vast-copy-back
+  namespace: aria-world
+  labels: {experiment: stacking-afm-copy, kind: copy-back}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 10800
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: {experiment: stacking-afm-copy, kind: copy-back}
+    spec:
+      restartPolicy: Never
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - {key: feature.node.kubernetes.io/pci-10de.present, operator: NotIn, values: ["true"]}
+              - {key: topology.kubernetes.io/region, operator: In, values: [us-west]}
+      containers:
+      - name: main
+        image: pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
+        command: ["bash", "-c"]
+        args:
+        - |
+          set -euo pipefail
+          echo "=== VAST COPY-BACK for afm-none-s0 $(date -u)"
+          [[ "$EXPECT_MODEL_SHA" =~ ^[0-9a-f]{64}$ ]] || { echo "ABORT: EXPECT_MODEL_SHA not filled"; exit 10; }
+          OUT=/mnt/runs/runs/afm-none-s0; IN=$OUT.incoming; LOGD=/mnt/proxy/logs/vast-afm-none-s0
+          if [ -d $OUT ] && [ -n "$(ls -A $OUT)" ]; then echo "ABORT: $OUT exists and is not empty; nothing overwritten"; ls -la $OUT; exit 10; fi
+          [ -e $IN ] && { echo "ABORT: $IN exists (an earlier attempt); move it aside by hand"; exit 10; }
+          [ -e $LOGD ] && { echo "ABORT: $LOGD exists; move it aside by hand"; exit 10; }
+          [[ "$VAST_HOST" =~ ^[0-9A-Za-z.-]+$ && "$VAST_PORT" =~ ^[0-9]+$ ]] || { echo "ABORT: VAST_HOST / VAST_PORT not filled"; exit 10; }
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get -qq update && apt-get -qq install -y openssh-client > /dev/null
+          SSH="ssh -i /ssh/id_ed25519 -p $VAST_PORT -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/ssh/known_hosts -o ServerAliveInterval=30 -o ServerAliveCountMax=10 -o BatchMode=yes root@$VAST_HOST"
+          $SSH 'nvidia-smi --query-gpu=name,driver_version --format=csv,noheader; hostname; df -h / | tail -1'
+          $SSH 'set -e; cd /mnt/runs/runs/afm-none-s0; ls -p | grep -v / | grep -v -E "\.tmp$" > /root/back-files.txt; xargs -a /root/back-files.txt sha256sum' > /work/back.sha256
+          N=$(wc -l < /work/back.sha256); echo "instance manifest: $N files"; cat /work/back.sha256
+          [ "$N" -ge 5 ] || { echo "ABORT: only $N files listed"; exit 13; }
+          grep -q '  model.pt$' /work/back.sha256 || { echo "ABORT: no model.pt on the instance"; exit 13; }
+          mkdir -p $IN $LOGD
+          T0=$(date +%s)
+          $SSH 'cd /mnt/runs/runs/afm-none-s0 && tar -cf - -T /root/back-files.txt' | tar -C $IN -xf -
+          echo "download took $(( $(date +%s) - T0 )) s"
+          ls -la $IN
+          [ "$(ls -A $IN | wc -l)" = "$N" ] || { echo "ABORT: $(ls -A $IN | wc -l) files downloaded, manifest lists $N"; exit 13; }
+          ( cd $IN && sha256sum -c /work/back.sha256 ) || { echo "ABORT: a downloaded file differs from the instance manifest"; exit 13; }
+          echo "$EXPECT_MODEL_SHA  $IN/model.pt" | sha256sum -c - || { echo "ABORT: model.pt sha256 differs from the === MODEL line"; exit 13; }
+          python -c 'import json,sys; c=json.load(open(sys.argv[1])); print("action_mask", c.get("action_mask"), "config", c["config"], "seed", c["seed"]); sys.exit(not (c.get("action_mask")=="first_frame" and c["config"]=="none" and c["seed"]==0))' $IN/config.json || { echo "ABORT: config.json is not config none, seed 0, action_mask first_frame"; exit 13; }
+          $SSH 'cd /mnt/proxy/logs && tar -cf - .' | tar -C $LOGD -xf -
+          ls -la $LOGD
+          [ -d $OUT ] && rmdir $OUT
+          mv $IN $OUT
+          ls -la $OUT
+          echo "=== COPY-BACK PASSED $(date -u)"
+        env:
+        - {name: PYTHONUNBUFFERED, value: "1"}
+        - {name: VAST_HOST, value: "FILL_AT_SUBMIT"}
+        - {name: VAST_PORT, value: "FILL_AT_SUBMIT"}
+        - {name: EXPECT_MODEL_SHA, value: "FILL_AT_SUBMIT"}
+        resources:
+          requests: {cpu: "2", memory: 2Gi, ephemeral-storage: 2Gi}
+          limits:   {cpu: "2400m", memory: 2400Mi, ephemeral-storage: 2400Mi}
+        volumeMounts:
+        - {name: work, mountPath: /work}
+        - {name: ssh, mountPath: /ssh, readOnly: true}
+        - {name: runs, mountPath: /mnt/runs}
+        - {name: proxy, mountPath: /mnt/proxy}
+      volumes:
+      - name: work
+        emptyDir: {sizeLimit: 1Gi}
+      - name: ssh
+        secret: {secretName: stacking-encoders-afm-vast-ssh, defaultMode: 0400}
+      - name: runs
+        persistentVolumeClaim: {claimName: stacking-encoders-runs}
+      - name: proxy
+        persistentVolumeClaim: {claimName: stacking-encoders-proxy}
