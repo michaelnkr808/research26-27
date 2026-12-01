@@ -40,3 +40,9 @@ all ok
 - ConfigMap `stacking-encoders-afm-train-src` created from `$C` (server dry run first); all 7 keys read back equal to `git show $C:...` (sha256).
 - Rendered `jobs/rendered/job-train-{none,dinov3,c-radiov4}-s0.yaml` with `--commit $C`: no FILL_ left, 11 pinned hashes each, `--action-mask first_frame` on the command, out `/mnt/runs/runs/afm-<cfg>-s0` on `stacking-encoders-runs` (free 896G at the last reading, `df` in the imagined-future pod's log, 2026-11-30). Caps: no other pod of ours in the namespace, so 3 GPUs.
 - Created (server dry run first), creation times from kubectl: `stacking-encoders-afm-train-none-s0` 2026-11-30T22:23:25Z, `stacking-encoders-afm-train-dinov3-s0` 22:23:25Z, `stacking-encoders-afm-train-c-radiov4-s0` 22:23:26Z. All three pods Pending at creation. The design is locked once the first one starts training.
+
+## 2026-12-01 [agent, vis-experiment] all three training pods still Pending after 2 h
+
+- kubectl at 00:27:00Z (2026-12-01): `stacking-encoders-afm-train-{none,dinov3,c-radiov4}-s0` pods all Pending, no node, about 2 h 04 min after creation. Read every 10 min from 22:27Z by one blocking watcher; Pending at every reading.
+- PodScheduled message (same for all three): "0/536 nodes are available: 1 Insufficient memory, 225 node(s) had untolerated taint(s), 24 node(s) were unschedulable, 280 node(s) didn't match Pod's node affinity/selector, 3 Insufficient cpu, 7 Insufficient nvidia.com/gpu ... 7 No preemption victims found". So the wait is for a free L40/L40S, not a manifest error. Stage 2's training pods waited about 7 h for the same cards (recalled from stage 2's ledger).
+- The planning lead told (their 2-h Pending request). Jobs left as they are; nothing changed.
