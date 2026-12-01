@@ -136,6 +136,48 @@ class Scoring(unittest.TestCase):
         self.assertEqual(s["scenarios"]["b_cross"]["failed_gates"], [])
         self.assertEqual(s["scenarios"]["c_same_class"]["failed_gates"], [])
 
+    def test_rendered_but_under_min_pairs_is_labelled_and_K_not_gated(self):
+        """Planning's ruling: a scenario rendered but under min_pairs keeps its runs, reported without a verdict; with
+        one scenario left, no K gate exists at all."""
+        recs, inst = setup("oracle")                              # (a) 4 pairs with the mirrored copies, (b) and (c) 2
+        s = score.Scorer(recs, inst, CFG, min_pairs=3).summary()
+        self.assertEqual(s["scenarios_run"], ["a_gap"])
+        self.assertFalse(any(k.startswith("K_") for k in s["gates"]))
+        self.assertEqual(s["scenarios"]["a_gap"]["verdict"], "NOT_READABLE")
+        for sc in ("b_cross", "c_same_class"):
+            self.assertEqual(s["scenarios"][sc]["verdict"], "TOO_FEW")
+            self.assertIn("reported without a verdict", s["scenarios"][sc]["notes"][0])
+            self.assertEqual(s["secondary"]["headline_one_channel"][sc]["status"], score.Scorer.TOO_FEW_LABEL)
+        bq = s["secondary"]["by_question"]
+        self.assertEqual(bq["b_cross|B2|hard|two_ear"]["status"], score.Scorer.TOO_FEW_LABEL)
+        self.assertNotIn("status", bq["a_gap|A1|hard|two_ear"])
+        self.assertTrue(all(v.get("status") for k, v in s["secondary"]["tallies"]["clip"].items() if k.startswith("c_same_class|")))
+
+    def test_console_prints_notes(self):
+        import contextlib
+        import io
+        import json
+        import tempfile
+        from pathlib import Path
+        gts = [g for g in qs.load_scenes(dry_pass.LISTEN_V1) if g["scenario"] != "a_gap"]
+        b = qs.build_all(gts, CFG, **dry_pass.DRY)
+        inst = {(i["scene_uid"], i["qid"]): i for i in b["instances"]}
+        recs = dry_pass.records(b["runs"], inst, CFG, dry_pass.policy("oracle"))
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            with open(td / "runs.jsonl", "w") as fh:
+                for r in recs:
+                    fh.write(json.dumps(r) + "\n")
+            (td / "questions.json").write_text(json.dumps({"instances": b["instances"]}))
+            cfg = dict(CFG, min_pairs=2)
+            (td / "c.yaml").write_text(yaml.safe_dump(cfg))
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                score.main(["--config", str(td / "c.yaml"), "--run-dir", str(td)])
+            out = buf.getvalue()
+        self.assertIn("single-moving-source gate was not available", out)
+        self.assertIn("excess over the (a) floor: not computed", out)
+
     def test_dry_pass(self):
         self.assertEqual(dry_pass.main(), 0)
 

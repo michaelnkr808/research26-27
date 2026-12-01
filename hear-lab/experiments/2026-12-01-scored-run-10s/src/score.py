@@ -172,10 +172,10 @@ class Scorer:
         scenario; the pooled K gate needs at least two; A1 needs (a)."""
         g = {}
         kb = float(self.sc["k_bar"])
-        for sc in self.ran:
-            ci = self.boot([list(self.control_values(sc, "K").values())])
-            g[f"K_{sc}"] = {"bar": kb, "ci": ci, "pass": ci is not None and ci["lo"] > kb}
-        if len(self.ran) >= 2:
+        if len(self.ran) >= 2:                      # with one scenario run, K cannot be gated at all
+            for sc in self.ran:
+                ci = self.boot([list(self.control_values(sc, "K").values())])
+                g[f"K_{sc}"] = {"bar": kb, "ci": ci, "pass": ci is not None and ci["lo"] > kb}
             groups = [list(self.control_values(sc, "K").values()) for sc in self.ran]
             bar = self.pooled_k_bar()
             ci = self.boot(groups, [1.0 / len(self.ran)] * len(self.ran))
@@ -244,6 +244,8 @@ class Scorer:
             if sc not in self.ran:
                 failed = []                         # TOO_FEW: not run, no gate read
             notes = []
+            if sc not in self.ran and n_pairs:
+                notes.append(self.TOO_FEW_LABEL + f": {n_pairs} pairs were run")
             if sc == "b_cross" and "a_gap" not in self.ran:
                 notes.append("(a) was not run: (b) is read on its B1 and B2 gates alone; the single-moving-source gate "
                              "was not available, the excess is not computed and 'identity switch' is not used")
@@ -284,7 +286,8 @@ class Scorer:
                 "wilson95": ml.wilson(k, n), "n_unparsed": sum(r["unparsed"] for r in rs),
                 "all_rotations_share": float(np.mean([all(v) for v in inst_ok.values()])),
                 "answers": dict(Counter(r["pred"] or "unparsed" for r in rs)),
-                "best_constant_bar": self.side_bar(sc, fam, inp, var) if fam in SIDE_FAMILIES else None}
+                "best_constant_bar": self.side_bar(sc, fam, inp, var) if fam in SIDE_FAMILIES else None,
+                **({"status": self.label(sc)} if self.label(sc) else {})}
         # error types
         err = {}
         for sc, fam in (("b_cross", "B2"), ("a_gap", "A1")):
@@ -295,6 +298,8 @@ class Scorer:
                         ss = [r["pred"] is not None and qs.side_bin_of_option(r["pred"], self.cfg) ==
                               self.inst[(r["scene_uid"], r["qid"])]["start_side"] for r in rs]
                         err[f"{fam}_start_side_share|{var}|{inp}"] = float(np.mean(ss))
+                        if self.label(sc):
+                            err[f"{fam}_start_side_share|{var}|{inp}|status"] = self.label(sc)
         for sc in qs.SCENARIO_FAMILIES:
             for var in ("hard", "control"):
                 for inp in self.cfg["model"]["inputs"]:
@@ -303,6 +308,8 @@ class Scorer:
                         err[f"K_merge_one_or_two|{sc}|{var}|{inp}"] = float(np.mean([r["pred"] in self.count_opts[:2] for r in rs]))
                         err[f"K_split_two_or_more|{sc}|{var}|{inp}"] = float(np.mean([r["pred"] in self.count_opts[1:] for r in rs]))
                         err[f"K_unparsed|{sc}|{var}|{inp}"] = float(np.mean([r["unparsed"] for r in rs]))
+                        if self.label(sc):
+                            err[f"K|{sc}|{var}|{inp}|status"] = self.label(sc)
         # tallies per clip, class, correct side, start side, azimuth band
         tallies = {k: defaultdict(lambda: [0, 0]) for k in ("clip", "class", "truth_side", "start_side", "azimuth_band", "side_answers")}
         bands = self.sc["azimuth_bands_deg"]
@@ -324,7 +331,9 @@ class Scorer:
                     a = abs(float(i["azimuth_deg"]))
                     band = next((f"{lo}-{hi}" for lo, hi in bands if lo <= a <= hi), "other")
                     t = tallies["azimuth_band"][f"{base}|{band}"]; t[0] += 1; t[1] += int(r["correct"])
-        tallies = {k: {kk: {"n": v[0], "correct": v[1]} for kk, v in sorted(d.items())} for k, d in tallies.items()}
+        tallies = {k: {kk: {"n": v[0], "correct": v[1], **({"status": self.label(kk.split("|")[0])}
+                                                            if kk.split("|")[0] in qs.SCENARIO_FAMILIES and self.label(kk.split("|")[0]) else {})}
+                       for kk, v in sorted(d.items())} for k, d in tallies.items()}
         # re-weighting to equal sides ((a) and (c), PLAN section 5)
         rew = {}
         for (sc, fam, var, inp), rs in sorted(groups.items()):
@@ -336,13 +345,17 @@ class Scorer:
             if share > float(self.sc["reweight_side_share"]):
                 per = [np.mean([r["correct"] for r in rs if self.inst[(r["scene_uid"], r["qid"])]["truth_side"] == s]) for s in sides]
                 entry["reweighted_accuracy"] = float(np.mean(per))
+            if self.label(sc):
+                entry["status"] = self.label(sc)
             rew[f"{sc}|{fam}|{var}|{inp}"] = entry
         # one-channel headlines (reported), (c) split by the control's voice, K answer distributions
-        one = {sc: self.headline_input(sc, "one_channel") for sc in qs.SCENARIO_FAMILIES}
+        one = {sc: dict(self.headline_input(sc, "one_channel"), **({"status": self.label(sc)} if self.label(sc) else {}))
+               for sc in qs.SCENARIO_FAMILIES}
         cv = {}
         for has in (True, False):
             ps = [p for p in self.pairs.get("c_same_class", []) if self.pair_voice[p] == has]
-            cv["control_has_voice" if has else "control_no_voice"] = self.headline("c_same_class", ps)
+            cv["control_has_voice" if has else "control_no_voice"] = dict(
+                self.headline("c_same_class", ps), **({"status": self.label("c_same_class")} if self.label("c_same_class") else {}))
         return {"by_question": by_q, "error_types": err, "tallies": tallies, "reweighted": rew,
                 "headline_one_channel": one, "c_split_by_control_voice": cv,
                 "uses_direction_one_channel": {k: v for k, v in by_q.items() if k.endswith("|one_channel") and
@@ -352,6 +365,13 @@ class Scorer:
         fam, kind = HEADLINE[scenario]
         pv = self.pair_values(scenario, fam, kind, inp)
         return {"family": fam, "kind": kind, "n_pairs": len(pv), "ci": self.boot([list(pv.values())])}
+
+    TOO_FEW_LABEL = "TOO_FEW: reported without a verdict (under min_pairs pairs; not in the gates)"
+
+    def label(self, scenario: str) -> Optional[str]:
+        """PLAN amendment 2026-12-01 (planning's ruling): a scenario rendered but left under min_pairs pairs keeps its
+        runs, reported without a verdict; every figure of it carries this label."""
+        return None if scenario in self.ran else self.TOO_FEW_LABEL
 
     def summary(self) -> dict:
         v = self.verdicts()
@@ -378,6 +398,15 @@ def main(argv=None) -> int:
         ci = r["headline"]["ci"]
         iv = "none" if ci is None else f"{ci['estimate']:+.3f} [{ci['lo']:+.3f}, {ci['hi']:+.3f}]"
         print(f"{sc:14s} {r['verdict']:15s} pairs {r['n_pairs']:3d}  {r['headline']['family']} {iv}  failed gates {r['failed_gates']}")
+        for note in r["notes"]:
+            print(f"{'':14s} note: {note}")
+    ex = s["excess_b_over_a_floor"]
+    if ex["excess"] is None:
+        print(f"excess over the (a) floor: {ex['note']}")
+    else:
+        e = ex["excess"]
+        print(f"excess over the (a) floor: {e['estimate']:+.3f} [{e['lo']:+.3f}, {e['hi']:+.3f}]; "
+              f"'identity switch' {'may' if ex['identity_switch_wording'] else 'may not'} be used for (b)")
     print(f"parser disagreements: {s['parser_check']['n_disagree']} of {s['parser_check']['n_runs']}")
     return 0
 

@@ -145,15 +145,13 @@ def set_aside(out: Path, uid: str, attempt: int) -> list:
     for v in sl.VARIANTS:
         paths += [out / "clips" / f"{uid}-{v}_two_ear.wav", out / "clips" / f"{uid}-{v}_one_channel.wav",
                   out / "ground_truth" / f"{uid}-{v}.json"]
-    moved = []
-    for p in paths:
-        if p.exists():
-            q = p.with_name(p.name.replace(uid, f"{uid}-try{attempt}", 1))
-            if q.exists():
-                raise FileExistsError(f"{q} exists; results are never overwritten")
-            p.rename(q)
-            moved.append(q)
-    return moved
+    moves = [(p, p.with_name(p.name.replace(uid, f"{uid}-try{attempt}", 1))) for p in paths if p.exists()]
+    clash = [str(q) for _p, q in moves if q.exists()]
+    if clash:                                   # checked for every target first: nothing is renamed on a clash
+        raise FileExistsError(f"{clash} exist; results are never overwritten")
+    for p, q in moves:
+        p.rename(q)
+    return [q for _p, q in moves]
 
 
 # ----------------------------------------------------------------------------- scene walk

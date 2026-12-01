@@ -434,8 +434,11 @@ class GenerateSmoke(unittest.TestCase):
         self.assertTrue((out / "clips/a_gap-030-hard_two_ear.wav").exists())      # another pair untouched
         (out / "tracks/a_gap-03.json").write_text("y")
         (out / "tracks/a_gap-03-try2.json").write_text("z")
+        (out / "topdown/a_gap-03.png").write_text("y")
         with self.assertRaises(FileExistsError):
             gs.set_aside(out, "a_gap-03", 2)
+        self.assertTrue((out / "topdown/a_gap-03.png").exists())     # nothing half-renamed on a clash
+        self.assertTrue((out / "tracks/a_gap-03.json").exists())
 
     def test_place_only(self):
         rc, out = self.run_gen(["ring"], "place", extra=("--place-only",))

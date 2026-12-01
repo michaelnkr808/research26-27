@@ -76,7 +76,7 @@ First, before any ssh or scp: the team account has no saved SSH key, so attach t
 
 ## 3. Setup on the machine
 
-Any hash, `file` or version that differs from what is written: stop and tell the lead. Write checks as explicit comparisons, not `| head` under `set -o pipefail` (bringup-v1's setup stopped on a SIGPIPE).
+Any hash, `file` or version that differs from what is written: stop and tell the lead; copy the run folder off as in step 11 (manifest, rsync, check), destroy the instance, and rent again only after the lead's decision (a fresh quote and the user's own yes in the experiment window); no machine is held while waiting. Write checks as explicit comparisons, not `| head` under `set -o pipefail` (bringup-v1's setup stopped on a SIGPIPE).
 
 **3a. System, conda, GPU** (bring-up step 3a, unchanged: Miniconda py313_25.11.1-1, sha256 `e0b10e050e8928e2eb9aad2c522ee3b5d31d30048b8a9997663a8a460d538cef`, checked by the lead against the listing before the run; `conda tos accept` for the two default channels as on bringup-v2).
 
@@ -151,7 +151,7 @@ Per scenario: pairs placed, pair indices skipped for their clip draw or audibili
       --clips-root /workspace/scored/inputs/clips --out $R/gen --workers <W> 2>&1 | tee $R/gen-console.log
     echo "exit ${PIPESTATUS[0]}"
 
-The first 8 lines are the preflight (about +0.7 ms left, -0.7 ms right). Exit 3: preflight failed, nothing rendered. Exit 2: refused. Exit 1: a pair raised an error (`timing.json` `errors`). In each case stop and tell the lead: copy the run folder off as in step 11 (manifest, rsync, check), destroy the instance, and rent again only after the lead's decision (a fresh quote and the user's own yes in the experiment window); no machine is held while waiting. A pair the generator marks failed (all-zero response, or the engine sees an obstruction the numpy test did not) is not an exit 1 here: it keeps its index and clips and is placed again in the next scene (`pairs.jsonl` `attempt`). Check the CPUs are busy a few minutes in (`top`): an idle machine is a stop.
+The first 8 lines are the preflight (about +0.7 ms left, -0.7 ms right). Exit 3: preflight failed, nothing rendered. Exit 2: refused. Exit 1: a pair raised an error (`timing.json` `errors`). In each case stop and tell the lead: copy the run folder off as in step 11 (manifest, rsync, check), destroy the instance, and rent again only after the lead's decision (a fresh quote and the user's own yes in the experiment window); no machine is held while waiting. A pair the generator marks failed (all-zero response, or the engine sees an obstruction the numpy test did not) is not an exit 1 here: it keeps its index and clips and is placed again in the next scene (`pairs.jsonl` `attempt`). Check the CPUs are busy a few minutes in (`top`): an idle machine is a stop; copy the run folder off as in step 11 (manifest, rsync, check), destroy the instance, and rent again only after the lead's decision (a fresh quote and the user's own yes in the experiment window); no machine is held while waiting.
 
 ## 8. Peak check (PLAN S3; before any model run)
 
@@ -171,7 +171,7 @@ Before it, read the release's loader (`midashenglm-spatial/eval/utils.py` `load_
     echo "exit ${PIPESTATUS[0]}"
     conda deactivate
 
-Watch `nvidia-smi` once, 5 to 10 minutes in: about 34 GB in use and utilisation above zero (an idle GPU 15 minutes into a new job type is a stop). Exit 2: refused (proposals, pins, versions, no peaks.json, no CUDA). Exit 6: the loader clips: stop, no model run; the lead decides on a shared gain, and meanwhile copy the run folder off as in step 11 (manifest, rsync, check), destroy the instance, and rent again only after the lead's decision (a fresh quote and the user's own yes in the experiment window); no machine is held while waiting. Exit 1: fewer runs recorded than expected (a crash: rerun the same command with `--resume`, which skips recorded runs). The first line prints the scenes, questions asked, runs, and how many questions each exclusion dropped.
+Watch `nvidia-smi` once, 5 to 10 minutes in: about 34 GB in use and utilisation above zero (an idle GPU 15 minutes into a new job type is a stop; copy the run folder off as in step 11 (manifest, rsync, check), destroy the instance, and rent again only after the lead's decision (a fresh quote and the user's own yes in the experiment window); no machine is held while waiting). Exit 2: refused (proposals, pins, versions, no peaks.json, no CUDA). Exit 6: the loader clips: stop, no model run; the lead decides on a shared gain, and meanwhile copy the run folder off as in step 11 (manifest, rsync, check), destroy the instance, and rent again only after the lead's decision (a fresh quote and the user's own yes in the experiment window); no machine is held while waiting. Exit 1: fewer runs recorded than expected (a crash: rerun the same command with `--resume`, which skips recorded runs). The first line prints the scenes, questions asked, runs, and how many questions each exclusion dropped.
 
 ## 10. Scores
 
