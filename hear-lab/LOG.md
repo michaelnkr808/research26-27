@@ -1241,3 +1241,16 @@ Local date; the experiment specialist's entry for the same run is dated 2026-11-
 **Open questions:** the evaluation plan's section 9; the level rule for model input; which classes are scored (after the PI).
 
 **Addendum, same day (listening copies, the run rule, the rentals ledger):** the experiment specialist reports, and the planning lead checked the first and third: (1) listening copies of the 24 `listen-v1` clips exist in the main checkout at `experiments/2026-11-29-scene-generator/results/listen-v1-listening-copies/` (local, git-ignored; 24 files and a `GAIN.txt` seen there): 16-bit, one shared gain of 0.2797 (-11.07 dB) for all files, originals and the run's manifest unchanged. The lead was given the folder and what to listen for in each scenario; no verdict by ear yet. (2) The scene generator's `RUN.md` now says to copy off and destroy the instance while a step waits for the lead (commit b1b0da1 on PR #106, its report). (3) The rentals ledger is on main: `compute/vastai-rentals.csv` with a README (PR #111, merged 2026-11-30T19:54:17Z on the lead's "merge 111" in the experiment window, its report; merge checked with `gh pr view`): 11 rentals from 2026-11-20 to 2026-11-30, credit drops summing to about 58.6 USD (its sum, not recomputed here). Unknown, for the scored run's level rule: what the model release's own audio loader does with samples beyond 1.0 (the specialist has not read it). Next: the lead listens; the PI on 2026-12-03; the scored run's `PLAN.md`.
+
+## 2026-12-01 [agent, lead, planning] (the lead listened to the scene generator's listening batch)
+**Did:** gave the lead the folder of listening copies and what each scenario is meant to sound like; took their answer; passed it to the experiment specialist verbatim.
+
+**Found:** the lead, 2026-12-01, in the planning window, after listening to the two-ear listening copies of `listen-v1` with the scenario descriptions in hand: "yeah i can hear each side and i can hear it move, nothings off but i dont know what you mean by telling hard and control apart everything seems fine as is right now though". This is the lead's judgment by ear; no agent listened.
+
+**The planning lead's reading** (`speculative`): the sides and the movement are audible and nothing sounded wrong (no clicks, echo or masking reported). Not judged yet: whether the hard and the control version of the crossing scenes can be told apart by ear, since the lead did not know what was being asked; explained, and one check asked on `b_cross-01` (from its committed ground truth on the PR #106 branch: the vacuum cleaner starts on the left and the voice on the right; in the hard version they end on swapped sides, in the control each ends on its own side).
+
+**PR:** #106 open (the experiment specialist's; its merge is asked of the lead in the experiment window). This entry: direct.
+
+**Not approved:** any rental; the 100-episode Step 2 full set; access requests; training.
+
+**Next:** the lead's check of the crossing pair; PR #106's merge; the lead's questions to the PI on 2026-12-03; then the scored run's `PLAN.md` (item 4), which fixes the level rule for model input.
