@@ -1,0 +1,73 @@
+# MODAL COPY-BACK JOB (RUN-modal.md step 10). NOT SUBMITTED until the Modal run has printed "=== MODEL <sha256>" and the
+# user has typed the go for it. CPU only. Downloads from the Modal Volume stacking-afm runs/afm-none-s0/ the files the
+# clean-eval Jobs and the records need (model.pt, config.json, train.json, history.jsonl, load.json, first-batch.json,
+# config-resume-step*.json; ckpt.pt stays on Modal) into /mnt/runs/runs/afm-none-s0.incoming, checks model.pt against
+# EXPECT_MODEL_SHA (FILL at submit from the Modal log's === MODEL line) and config.json for "action_mask": "first_frame",
+# then renames the folder to /mnt/runs/runs/afm-none-s0. It never overwrites: it stops if afm-none-s0 exists and is not
+# empty. Same short-lived token Secret as the copy-up (created before, deleted right after).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: stacking-encoders-afm-modal-copy-back
+  namespace: aria-world
+  labels: {experiment: stacking-afm-copy, kind: copy-back}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 10800
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: {experiment: stacking-afm-copy, kind: copy-back}
+    spec:
+      restartPolicy: Never
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - {key: feature.node.kubernetes.io/pci-10de.present, operator: NotIn, values: ["true"]}
+              - {key: topology.kubernetes.io/region, operator: In, values: [us-west]}
+      containers:
+      - name: main
+        image: pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
+        command: ["bash", "-c"]
+        args:
+        - |
+          set -euo pipefail
+          echo "=== MODAL COPY-BACK for afm-none-s0 $(date -u)"
+          [[ "$EXPECT_MODEL_SHA" =~ ^[0-9a-f]{64}$ ]] || { echo "ABORT: EXPECT_MODEL_SHA not filled"; exit 10; }
+          OUT=/mnt/runs/runs/afm-none-s0; IN=$OUT.incoming
+          if [ -d $OUT ] && [ -n "$(ls -A $OUT)" ]; then echo "ABORT: $OUT exists and is not empty; nothing overwritten"; ls -la $OUT; exit 10; fi
+          [ -e $IN ] && { echo "ABORT: $IN exists (an earlier attempt); move it aside by hand"; exit 10; }
+          pip install --no-cache-dir -q modal==1.6.4
+          modal token info
+          mkdir -p $IN
+          modal volume ls stacking-afm /runs/afm-none-s0
+          T0=$(date +%s)
+          for f in $(modal volume ls stacking-afm /runs/afm-none-s0 --json | python -c 'import json,sys; print(" ".join(e["filename"].rsplit("/",1)[-1] for e in json.load(sys.stdin) if e["type"]=="file" and not e["filename"].endswith(("ckpt.pt",".tmp"))))'); do
+            modal volume get stacking-afm /runs/afm-none-s0/$f $IN/$f
+          done
+          echo "download took $(( $(date +%s) - T0 )) s"
+          ls -la $IN
+          echo "$EXPECT_MODEL_SHA  $IN/model.pt" | sha256sum -c - || { echo "ABORT: model.pt sha256 differs from the Modal log's === MODEL"; exit 13; }
+          python -c 'import json,sys; c=json.load(open(sys.argv[1])); print("action_mask", c.get("action_mask"), "config", c["config"], "seed", c["seed"]); sys.exit(c.get("action_mask")!="first_frame")' $IN/config.json || { echo "ABORT: config.json lacks action_mask first_frame"; exit 13; }
+          for f in $(cd $IN && ls); do echo "=== FILE $f sha256 $(sha256sum < $IN/$f | cut -d' ' -f1) bytes $(stat -c %s $IN/$f)"; done
+          [ -d $OUT ] && rmdir $OUT
+          mv $IN $OUT
+          ls -la $OUT
+          echo "=== done $(date -u)"
+        env:
+        - {name: PYTHONUNBUFFERED, value: "1"}
+        - {name: EXPECT_MODEL_SHA, value: "FILL_AT_SUBMIT"}
+        - name: MODAL_TOKEN_ID
+          valueFrom: {secretKeyRef: {name: stacking-encoders-afm-modal-token, key: token-id}}
+        - name: MODAL_TOKEN_SECRET
+          valueFrom: {secretKeyRef: {name: stacking-encoders-afm-modal-token, key: token-secret}}
+        resources:
+          requests: {cpu: "1", memory: 4Gi, ephemeral-storage: 2Gi}
+          limits:   {cpu: "1200m", memory: 4800Mi, ephemeral-storage: 2400Mi}
+        volumeMounts:
+        - {name: runs, mountPath: /mnt/runs}
+      volumes:
+      - name: runs
+        persistentVolumeClaim: {claimName: stacking-encoders-runs}
