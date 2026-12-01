@@ -56,10 +56,10 @@ scenarios:                              # PROPOSED geometry (PLAN.md, "Scenarios
 clip_rules:
   b_cross: distinct_classes             # PROPOSED: the two crossing sources are of different classes
   c_allow_repeated_clip: true           # the task: until clips arrive, (c) hard may use the telephone for every source
-  # Options added 2026-12-01 for the scored run (PLAN amendment of that date); not set here, so the listening batch's
-  # behaviour stays: a_max_quiet_stretch_s (null = any clip for a_gap; a number = only clips whose longest quiet
-  # stretch, scenelib.longest_quiet_stretch_s, is under it) and c_hard_class (null = as before; a class = (c) hard
-  # uses only that class, with no draw). The scored run sets them in its own config.
+  # Options added 2026-12-01 for the scored run (PLAN amendment of that date), not set here, so the listening batch's
+  # behaviour stays: max_quiet_stretch_s (null = every clip; a number = only clips whose longest quiet stretch is under
+  # it), c_hard_class (null = as before; a class = (c) hard uses only that class). Also new and absent here: the
+  # audibility section and batch.scene_walk / max_pair_indices / min_pairs_to_render. The scored run sets them.
 
 sound:
   loudness: {measure: rms_dbfs_whole_clip, target_dbfs: -14.0}   # Step 2's rule, per clip
@@ -72,7 +72,7 @@ batch:                                  # the listening run (item 3): PROPOSED 2
   purpose: listening                    # "scored" refuses clips whose use is listening_only
   pairs_per_scenario: 2
   # scene_walk (added 2026-12-01, not set here): "shared" (the default) = one walk for all scenarios, one scene per
-  # pair; "per_scenario" = each scenario walks the order from its start on its own (generate_scenes.walk_pairs).
+  # pair; "per_scenario" = each scenario walks the order on its own (generate_scenes.ScenarioWalk).
 
 rlr:                                    # Step 2's settings (SoundSpaces 2.0 continuous_simulator.py 115 to 126)
   sample_rate_hz: 44100

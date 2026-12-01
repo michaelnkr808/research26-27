@@ -381,20 +381,10 @@ class QuietStretch(unittest.TestCase):
 
 
 class ScoredRunClipRules(unittest.TestCase):
-    def test_a_gap_quiet_rule(self):
-        clips = [_clip("ok1", "dog", 0.4), _clip("gappy", "dog", 1.0), _clip("ok2", "speech", 0.99), _clip("unknown", "x")]
-        seen = set()
-        for i in range(200):
-            r = sl.assign_clips("a_gap", "hard", 1, clips, {"a_max_quiet_stretch_s": 1.0}, np.random.default_rng(i))
-            seen.add(r["clips"][0].clip_id)
-        self.assertEqual(seen, {"ok1", "ok2"})              # 1.0 is not under 1.0; an unmeasured clip never passes
-        r = sl.assign_clips("a_gap", "hard", 1, clips[1:2], {"a_max_quiet_stretch_s": 1.0}, np.random.default_rng(0))
-        self.assertIn("error", r)
-
     def test_rules_absent_or_null_draw_as_before(self):
         clips = [_clip(f"c{i}", c, 5.0) for i, c in enumerate(["a", "a", "a", "b", "b", "c"])]
         base = {"b_cross": "distinct_classes", "c_allow_repeated_clip": True}
-        new = dict(base, a_max_quiet_stretch_s=None, c_hard_class=None)
+        new = dict(base, c_hard_class=None, max_quiet_stretch_s=None)
         for sc, v, n in (("a_gap", "hard", 1), ("b_cross", "hard", 2), ("c_same_class", "hard", 3), ("c_same_class", "control", 3)):
             for i in range(50):
                 r0 = sl.assign_clips(sc, v, n, clips, base, np.random.default_rng(i))
@@ -416,6 +406,33 @@ class ScoredRunClipRules(unittest.TestCase):
         # repeats allowed again (the listening batch's rule): the two speech clips repeat
         r = sl.assign_clips("c_same_class", "hard", 3, two, dict(rules, c_allow_repeated_clip=True), np.random.default_rng(0))
         self.assertTrue(r["repeated_clip"])
+
+
+class Audibility(unittest.TestCase):
+    """source_audibility: non-quiet = within 40 dB of the clip's own loudest frame, also on the gated signal."""
+
+    def test_counts_against_the_clip_reference(self):
+        sr = 1000
+        clip = np.ones(2000)
+        clip[1000:] = 10 ** (-45 / 20)                     # second half 45 dB below the loud half: quiet
+        dry = sl.dry_signal(clip, [(0.0, 3.5), (6.5, 10.0)], 10 * sr, sr, 0, 0.0)
+        r = sl.source_audibility(dry, clip, [(0.0, 3.5), (6.5, 10.0)], sr, {"start": [0, 1], "end": [9, 10]})
+        # loud on [0,1), [2,3) in the first interval; [6.5,7), [8,9) in the second (the loop runs on in the gap)
+        self.assertAlmostEqual(r["nonquiet_s_by_interval"][0], 2.0, places=6)
+        self.assertAlmostEqual(r["nonquiet_s_by_interval"][1], 1.5, places=6)
+        self.assertEqual(r["nonquiet_s_window"], {"start": 1.0, "end": 0.0})
+        # the same clip at a lower level is judged against its own loudest frame, so the counts do not change
+        r2 = sl.source_audibility(dry * 1e-3, clip * 1e-3, [(0.0, 3.5), (6.5, 10.0)], sr, {"start": [0, 1]})
+        self.assertEqual(r2["nonquiet_s_by_interval"], r["nonquiet_s_by_interval"])
+
+    def test_pulsed_clip_passes_the_quiet_rule_but_not_the_interval_rule(self):
+        sr = 1000
+        clip = np.full(1000, 1e-4)
+        clip[:100] = 1.0                                    # 0.1 s loud, 0.9 s quiet: longest quiet stretch 0.9 s
+        self.assertAlmostEqual(sl.longest_quiet_stretch_s(clip, sr), 0.9, places=9)
+        dry = sl.dry_signal(clip, [(0.0, 4.0)], 10 * sr, sr, 0, 0.0)
+        r = sl.source_audibility(dry, clip, [(0.0, 4.0)], sr, {})
+        self.assertAlmostEqual(r["nonquiet_s_by_interval"][0], 0.4, places=6)   # under the 1.0 s rule
 
 
 class ListenV1Replaces(unittest.TestCase):
@@ -465,30 +482,56 @@ class ListenV1Replaces(unittest.TestCase):
 
 
 class SceneWalkPerScenario(unittest.TestCase):
-    def run_walk(self, mode, n, order, bad):
+    def run_walk(self, n, order, bad_scenes=(), bad_index=(), cap=None):
         import generate_scenes as gs
         got = []
-        cfg = {"batch": {"pairs_per_scenario": n, "scene_walk": mode}}
-        w = gs.walk_pairs(cfg, order, lambda sc, i, s: {"placement": None if s in bad else 1, "place_s": 0.0},
-                          lambda sc, i, uid, s, pr, sk: got.append((uid, s)), say=lambda *a: None)
+        cfg = {"batch": {"pairs_per_scenario": n, "scene_walk": "per_scenario", **({"max_pair_indices": cap} if cap else {})}}
+        prepare = lambda sc, i: {"ok": (sc, i) not in bad_index, "reason": "test"}
+        w = gs.walk_pairs(cfg, order, lambda sc, i, s: {"placement": None if s in bad_scenes else 1, "place_s": 0.0},
+                          lambda sc, i, uid, s, pr, sk, prep: got.append((uid, s)), say=lambda *a: None, prepare=prepare)
         return w, got
 
     def test_each_scenario_walks_from_the_start(self):
-        w, got = self.run_walk("per_scenario", 2, ["s0", "s1", "s2", "s3"], {"s1"})
+        w, got = self.run_walk(2, ["s0", "s1", "s2", "s3"], {"s1"})
         self.assertEqual(got, [("a_gap-00", "s0"), ("a_gap-01", "s2"), ("b_cross-00", "s0"), ("b_cross-01", "s2"),
                                ("c_same_class-00", "s0"), ("c_same_class-01", "s2")])
         self.assertFalse(any(v["order_exhausted"] for v in w["scenarios"].values()))
 
+    def test_failed_draw_skips_the_index_not_a_scene(self):
+        w, got = self.run_walk(2, ["s0", "s1", "s2"], bad_index={("a_gap", 0), ("b_cross", 1)})
+        self.assertEqual(got[:4], [("a_gap-01", "s0"), ("a_gap-02", "s1"), ("b_cross-00", "s0"), ("b_cross-02", "s1")])
+        self.assertEqual(w["scenarios"]["a_gap"]["index_skips"], [{"pair_index": 0, "reason": "test"}])
+
     def test_exhausted_scenario_stops_and_others_go_on(self):
-        w, got = self.run_walk("per_scenario", 3, ["s0", "s1", "s2"], {"s1"})
+        w, got = self.run_walk(3, ["s0", "s1", "s2"], {"s1"})
         self.assertEqual([u for u, _s in got], ["a_gap-00", "a_gap-01", "b_cross-00", "b_cross-01",
                                                 "c_same_class-00", "c_same_class-01"])
         a = w["scenarios"]["a_gap"]
-        self.assertEqual((a["pairs_placed"], a["pairs_wanted"], a["order_exhausted"], a["scenes_tried"]), (2, 3, True, 3))
+        self.assertEqual((a["pairs_good"], a["pairs_wanted"], a["order_exhausted"], a["scenes_tried"], a["unplaced_pair_index"]),
+                         (2, 3, True, 3, 2))
+
+    def test_index_cap(self):
+        w, got = self.run_walk(1, ["s0"], bad_index={("a_gap", i) for i in range(10)}, cap=5)
+        self.assertTrue(w["scenarios"]["a_gap"]["index_cap_hit"])
+        self.assertEqual(len(w["scenarios"]["a_gap"]["index_skips"]), 5)
+        self.assertEqual(got, [("b_cross-00", "s0"), ("c_same_class-00", "s0")])
+
+    def test_retry_keeps_index_and_takes_the_next_scene(self):
+        import generate_scenes as gs
+        got = []
+        w = gs.ScenarioWalk("b_cross", ["s0", "s1", "s2", "s3"], 2, 40)
+        tp = lambda sc, i, s: {"placement": 1, "place_s": 0.0}
+        on = lambda sc, i, uid, s, pr, sk, prep: got.append((uid, s, prep["tag"]))
+        prep = lambda sc, i: {"ok": True, "tag": f"clips{i}"}
+        w.fill(prep, tp, on, say=lambda *a: None)
+        w.retry(0, {"ok": True, "tag": "clips0"}, "failed")
+        w.fill(prep, tp, on, say=lambda *a: None)
+        self.assertEqual(got, [("b_cross-00", "s0", "clips0"), ("b_cross-01", "s1", "clips1"), ("b_cross-00", "s2", "clips0")])
+        self.assertEqual((w.good, w.retries), (2, [{"pair_index": 0, "reason": "failed"}]))
         with self.assertRaises(RuntimeError):
-            self.run_walk("shared", 2, ["s0", "s1", "s2"], set())
+            gs.walk_pairs({"batch": {"pairs_per_scenario": 2}}, ["s0", "s1"], tp, lambda *a: None, say=lambda *a: None)
         with self.assertRaises(ValueError):
-            self.run_walk("sideways", 1, ["s0"], set())
+            gs.walk_pairs({"batch": {"pairs_per_scenario": 1, "scene_walk": "sideways"}}, ["s0"], tp, lambda *a: None)
 
 
 if __name__ == "__main__":

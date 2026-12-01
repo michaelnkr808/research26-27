@@ -159,7 +159,7 @@ class GenerateSmoke(unittest.TestCase):
         cl.write_text(yaml.safe_dump({"clips": entries}))
         cfg = dict(self.cfg, sound=dict(self.cfg["sound"], clip_list=str(cl)))
         for sec, vals in (cfg_over or {}).items():
-            cfg[sec] = dict(cfg[sec], **vals)
+            cfg[sec] = dict(cfg.get(sec) or {}, **vals)
         cp = self.root / f"{name}_config.yaml"
         cp.write_text(yaml.safe_dump(cfg))
         out = self.root / name
@@ -329,7 +329,7 @@ class GenerateSmoke(unittest.TestCase):
         rc0, o0 = self.run_gen(classes, "dflt0", extra=("--place-only",))
         rc1, o1 = self.run_gen(classes, "dflt1", extra=("--place-only",),
                                cfg_over={"batch": {"scene_walk": "shared"},
-                                         "clip_rules": {"a_max_quiet_stretch_s": None, "c_hard_class": None}})
+                                         "clip_rules": {"max_quiet_stretch_s": None, "c_hard_class": None}})
         self.assertEqual((rc0, rc1), (0, 0))
         p0, s0 = strip(o0)
         p1, s1 = strip(o1)
@@ -354,27 +354,69 @@ class GenerateSmoke(unittest.TestCase):
             self.assertEqual(pairs[f"{sc}-01"]["scene_id"], "ROOM_000001")
         w = json.loads((out / "timing.json").read_text())["scene_walk"]
         self.assertEqual(w["mode"], "per_scenario")
-        self.assertEqual({k: v["pairs_placed"] for k, v in w["scenarios"].items()}, {s: 2 for s in sl.SCENARIOS})
+        self.assertEqual({k: v["pairs_good"] for k, v in w["scenarios"].items()}, {s: 2 for s in sl.SCENARIOS})
+
+    SCORED = {"clip_rules": {"max_quiet_stretch_s": 1.0, "c_hard_class": "speech", "c_allow_repeated_clip": False},
+              "batch": {"scene_walk": "per_scenario", "min_pairs_to_render": 1},
+              "audibility": {"min_nonquiet_per_interval_s": 1.0, "windows_s": {"start": [0.0, 1.0], "end": [9.0, 10.0]}}}
 
     def test_scored_run_rules_render(self):
-        """The scored run's rules: (a) only clips with a quiet stretch under 1 s, (c) hard three different speech
-        clips, no repeat. The dog clip here has 2 s of silence, so (a) must take speech."""
-        over = {"clip_rules": {"a_max_quiet_stretch_s": 1.0, "c_hard_class": "speech", "c_allow_repeated_clip": False},
-                "batch": {"scene_walk": "per_scenario"}}
-        rc, out = self.run_gen(["speech", "speech", "speech", "dog"], "scored", cfg_over=over, gappy=(3,))
+        """The scored run's options together: the quiet-stretch clip rule (the dog clip has 2 s of silence and is left
+        out before any draw), (c) hard three different speech clips, no repeat, the audibility record in the ground
+        truth."""
+        rc, out = self.run_gen(["speech", "speech", "speech", "dog", "bell", "horn"], "scored", cfg_over=self.SCORED,
+                               gappy=(3,))
         self.assertEqual(rc, 0)
         scenes, pairs = self.read(out)
-        info = {c["id"]: c for c in json.loads((out / "run_config.json").read_text())["clips"]}
+        rcfg = json.loads((out / "run_config.json").read_text())
+        info = {c["id"]: c for c in rcfg["clips"]}
         self.assertAlmostEqual(info["scored_3"]["longest_quiet_stretch_s"], 2.0, places=2)
         self.assertEqual(info["scored_0"]["longest_quiet_stretch_s"], 0.0)
-        self.assertNotIn("scored_3", pairs["a_gap-00"]["clips"]["hard"])
-        self.assertEqual(scenes["a_gap-00-hard"]["status"], "rendered")
-        self.assertEqual(scenes["c_same_class-00-hard"]["status"], "rendered")
+        self.assertEqual([c["id"] for c in rcfg["clips_excluded_by_quiet_rule"]], ["scored_3"])
+        self.assertNotIn("scored_3", json.dumps([p["clips"] for p in pairs.values()]))
+        self.assertEqual({s["status"] for s in scenes.values()}, {"rendered"})
         self.assertEqual(scenes["c_same_class-00-hard"]["classes"], ["speech"] * 3)
         self.assertEqual(len(set(scenes["c_same_class-00-hard"]["clip_ids"])), 3)
         self.assertFalse(scenes["c_same_class-00-hard"]["repeated_clip"])
-        self.assertEqual(scenes["c_same_class-00-control"]["status"], "not_rendered")   # two classes only
-        self.assertEqual(sorted(scenes["b_cross-00-hard"]["classes"]), ["dog", "speech"])
+        self.assertEqual(len(set(scenes["c_same_class-00-control"]["classes"])), 3)
+        gt = json.loads((out / "ground_truth" / "a_gap-00-hard.json").read_text())
+        au = gt["sources"][0]["audibility"]
+        self.assertEqual(len(au["nonquiet_s_by_interval"]), 2)
+        self.assertGreaterEqual(min(au["nonquiet_s_by_interval"]), 1.0)
+        self.assertEqual(set(au["nonquiet_s_window"]), {"start", "end"})
+        self.assertEqual(pairs["a_gap-00"]["audibility"]["hard"][0], au)       # the pre-placement check saw the same
+        self.assertEqual(pairs["a_gap-00"]["attempt"], 1)
+
+    def test_scored_too_few_and_retry_after_failed_render(self):
+        """Every engine line-of-sight check fails: each pair keeps its index and clips and is tried in the next scene
+        until the order ends; failed attempts are set aside by name. A scenario under min_pairs_to_render is not
+        rendered at all."""
+        FakeContext.segment_blocked = lambda self, a, b, end_margin_m=0.0: True
+        try:
+            over = dict(self.SCORED, batch={"scene_walk": "per_scenario", "min_pairs_to_render": 1})
+            rc, out = self.run_gen(["speech", "speech", "speech", "bell", "horn"], "retry", cfg_over=over)
+        finally:
+            FakeContext.segment_blocked = _clear_segment
+        self.assertEqual(rc, 0)
+        rows = [json.loads(l) for l in (out / "pairs.jsonl").read_text().splitlines()]
+        a = [r for r in rows if r["pair_uid"] == "a_gap-00"]
+        self.assertEqual([r["scene_id"] for r in a], [f"ROOM_00000{i}" for i in range(4)])
+        self.assertEqual([r["attempt"] for r in a], [1, 2, 3, 4])
+        self.assertEqual({r["status"] for r in a}, {"failed"})
+        self.assertEqual(len({json.dumps(r["clips"]) for r in a}), 1)                 # same clips every attempt
+        self.assertTrue((out / "tracks" / "a_gap-00-try1.json").is_file())
+        self.assertTrue((out / "local" / "a_gap-00-try4").is_dir())
+        w = json.loads((out / "timing.json").read_text())["scene_walk"]["scenarios"]["a_gap"]
+        self.assertEqual((w["pairs_good"], w["order_exhausted"], len(w["retries_in_next_scene"])), (0, True, 4))
+        self.assertFalse((out / "ground_truth").exists())
+        # too few: with min_pairs_to_render 2 and pairs_per_scenario 1 nothing is rendered
+        over = dict(self.SCORED, batch={"scene_walk": "per_scenario", "min_pairs_to_render": 2})
+        rc, out = self.run_gen(["speech", "speech", "speech", "bell", "horn"], "toofew", cfg_over=over)
+        self.assertEqual(rc, 0)
+        scenes, _p = self.read(out)
+        self.assertEqual({s["status"] for s in scenes.values()}, {"not_rendered_too_few"})
+        self.assertEqual(json.loads((out / "timing.json").read_text())["scene_walk"]["not_rendered_too_few"],
+                         list(sl.SCENARIOS))
 
     def test_place_only(self):
         rc, out = self.run_gen(["ring"], "place", extra=("--place-only",))

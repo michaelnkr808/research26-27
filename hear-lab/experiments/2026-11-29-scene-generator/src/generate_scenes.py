@@ -142,67 +142,87 @@ SCENE_WALKS = ("shared", "per_scenario")
 
 class ScenarioWalk:
     """One scenario's own walk down the frozen order (batch.scene_walk: per_scenario, added 2026-12-01 for the scored
-    run, PLAN amendment of that date). Pairs are placed until n_wanted good pairs exist or the order ends; a pair the
-    caller drops (on_pair returns False: clips, audibility) or later drops after the render (drop(): a failed pair) does
-    not count, and the walk goes on to the next scene. A scene with no pose is skipped without using a pair index, as
-    in the shared walk, so a placement still depends only on seed, scenario, pair index and scene."""
+    run, PLAN amendment of that date).
+    - Before placement, prepare(scenario, pair_index) draws the pair index's clips and checks audibility (both depend
+      on seed, scenario and pair index only). If it fails, the index is recorded and skipped, the index advances and no
+      scene is used up.
+    - A prepared index is placed in the next scenes of the order; a scene with no pose is skipped (no index used).
+    - A pair that fails the generator's own checks after placement or render (retry()) keeps its index and its clips
+      and is placed again in the next scene.
+    The walk stops at n_wanted good pairs or when the order ends (exhausted), or after max_indices pair indices."""
 
-    def __init__(self, scenario: str, order, n_wanted: int):
-        self.scenario, self.order, self.n_wanted = scenario, list(order), int(n_wanted)
+    def __init__(self, scenario: str, order, n_wanted: int, max_indices: int):
+        self.scenario, self.order, self.n_wanted, self.max_indices = scenario, list(order), int(n_wanted), int(max_indices)
         self.cursor = self.next_index = self.good = 0
-        self.dropped, self.exhausted, self.skipped_tail = [], False, []
+        self.pending, self.index_skips, self.retries = [], [], []
+        self.exhausted, self.index_cap_hit, self.skipped_tail, self.unplaced = False, False, [], None
 
-    def fill(self, try_place, on_pair, say=print) -> None:
+    def fill(self, prepare, try_place, on_pair, say=print) -> None:
         while self.good < self.n_wanted:
+            if self.pending:
+                pidx, prep = self.pending.pop(0)
+            else:
+                if self.next_index >= self.max_indices:
+                    self.index_cap_hit = True
+                    say(f"[place] {self.scenario}: {self.max_indices} pair indices used; stopping with {self.good} pairs")
+                    return
+                pidx = self.next_index
+                self.next_index += 1
+                prep = prepare(self.scenario, pidx)
+                if not prep["ok"]:
+                    self.index_skips.append({"pair_index": pidx, "reason": prep["reason"]})
+                    say(f"[prepare] {self.scenario}-{pidx:02d}: skipped ({prep['reason']})")
+                    continue
             skipped = []
             while True:
                 if self.cursor >= len(self.order):
-                    self.exhausted, self.skipped_tail = True, skipped
+                    self.exhausted, self.skipped_tail, self.unplaced = True, skipped, pidx
                     say(f"[place] {self.scenario}: scene order exhausted with {self.good} of {self.n_wanted} pairs")
                     return
                 scene_id = self.order[self.cursor]
                 self.cursor += 1
-                pidx = self.next_index
                 pr = try_place(self.scenario, pidx, scene_id)
                 if pr["placement"] is not None:
                     break
                 skipped.append({"scene_id": scene_id, "place_s": pr["place_s"]})
                 say(f"[place] {self.scenario}-{pidx:02d}: no valid listener pose in {scene_id}; next scene")
-            uid = f"{self.scenario}-{pidx:02d}"
-            self.next_index += 1
-            if on_pair(self.scenario, pidx, uid, scene_id, pr, skipped) is False:
-                self.dropped.append(uid)
-            else:
-                self.good += 1
+            on_pair(self.scenario, pidx, f"{self.scenario}-{pidx:02d}", scene_id, pr, skipped, prep)
+            self.good += 1
 
-    def drop(self, uid: str) -> None:
+    def retry(self, pidx: int, prep: dict, reason: str) -> None:
         self.good -= 1
-        self.dropped.append(uid)
+        self.retries.append({"pair_index": pidx, "reason": reason})
+        self.pending.append((pidx, prep))
 
     def summary(self) -> dict:
-        return {"pairs_wanted": self.n_wanted, "pairs_good": self.good, "pairs_placed": self.next_index,
-                "pairs_dropped": list(self.dropped), "order_exhausted": self.exhausted, "scenes_tried": self.cursor,
-                "skipped_after_last_pair": self.skipped_tail}
+        return {"pairs_wanted": self.n_wanted, "pairs_good": self.good, "pair_indices_used": self.next_index,
+                "index_skips": self.index_skips, "retries_in_next_scene": self.retries,
+                "order_exhausted": self.exhausted, "index_cap_hit": self.index_cap_hit, "scenes_tried": self.cursor,
+                "skipped_after_last_pair": self.skipped_tail, "unplaced_pair_index": self.unplaced}
 
 
-def walk_pairs(cfg: dict, order, try_place, on_pair, say=print) -> dict:
+def walk_pairs(cfg: dict, order, try_place, on_pair, say=print, prepare=None) -> dict:
     """Pairs take scenes from the frozen order; a scene where try_place finds no pose is skipped and the next is tried.
     batch.scene_walk (absent = "shared"):
       shared       the listening batch: one walk for all scenarios in the order (a), (b), (c), one scene per pair;
                    running out of scenes raises "scene order exhausted"; on_pair's return value is ignored.
       per_scenario added 2026-12-01 for the scored run: each scenario walks the order from its start on its own
-                   (ScenarioWalk); dropped pairs do not count; a scenario that runs out of scenes stops with what it has.
+                   (ScenarioWalk, with prepare(scenario, pair_index) -> {"ok", "reason", ...} before placement); a
+                   scenario that runs out of scenes stops with what it has.
     try_place(scenario, pair_index, scene_id) -> dict with "placement" (None = no pose) and "place_s";
-    on_pair(scenario, pair_index, pair_uid, scene_id, place_result, skipped) is called for every placed pair, in order.
+    on_pair(scenario, pair_index, pair_uid, scene_id, place_result, skipped[, prep]) is called for every placed pair,
+    in order (prep only in the per_scenario walk).
     Returns {"mode", "scenarios": per-scenario summary, "walkers": the ScenarioWalk objects (per_scenario only)}."""
     mode = cfg["batch"].get("scene_walk", "shared")
     if mode not in SCENE_WALKS:
         raise ValueError(f"batch.scene_walk {mode!r}; one of {SCENE_WALKS}")
     n_wanted = int(cfg["batch"]["pairs_per_scenario"])
     if mode == "per_scenario":
-        walkers = {sc: ScenarioWalk(sc, order, n_wanted) for sc in sl.SCENARIOS}
+        prepare = prepare or (lambda sc, i: {"ok": True})
+        cap = int(cfg["batch"].get("max_pair_indices", 20 * n_wanted))
+        walkers = {sc: ScenarioWalk(sc, order, n_wanted, cap) for sc in sl.SCENARIOS}
         for w in walkers.values():
-            w.fill(try_place, on_pair, say)
+            w.fill(prepare, try_place, on_pair, say)
         return {"mode": mode, "scenarios": {sc: w.summary() for sc, w in walkers.items()}, "walkers": walkers}
     cursor = 0
     for scenario in sl.SCENARIOS:
@@ -453,6 +473,12 @@ def main(argv=None) -> int:
     if problems:
         print("REFUSED: " + "; ".join(problems), file=sys.stderr)
         return 2
+    excluded = []
+    lim = cfg["clip_rules"].get("max_quiet_stretch_s")      # added 2026-12-01 (scored run); absent or null: every clip
+    if lim is not None:
+        excluded = [{"id": c.clip_id, "class": c.cls, "longest_quiet_stretch_s": c.longest_quiet_s}
+                    for c in clips if not c.longest_quiet_s < float(lim)]
+        clips = [c for c in clips if c.longest_quiet_s < float(lim)]
     hashes = {}
     if not a.place_only:
         import rlr_binding as rlr
@@ -478,6 +504,7 @@ def main(argv=None) -> int:
     import scipy
     run_config = {"argv": sys.argv, "config": cfg, "config_sha256": sl.sha256_file(a.config),
                   "clip_list_sha256": sl.sha256_file(EXP / cfg["sound"]["clip_list"]), "clips": clip_info,
+                  **({"clips_excluded_by_quiet_rule": excluded} if lim is not None else {}),
                   "order_sha256": s2.sha256_text(order_txt), "hashes": hashes, "place_only": a.place_only,
                   "repo_commit": os.environ.get("REPO_COMMIT", "not set"), "python": sys.version,
                   "numpy": np.__version__, "scipy": scipy.__version__, "platform": platform.platform(),
@@ -502,18 +529,40 @@ def main(argv=None) -> int:
 
     # 1-2. placements and clips, in order (sequential: a skipped scene moves every later pair to the next scene)
     material_config = a.rlr_root / cfg["rlr"]["material_config"]
-    pair_recs, jobs = [], []
+    pair_recs, jobs, preps = [], [], {}
+    mode = cfg["batch"].get("scene_walk", "shared")
+    if cfg.get("audibility") and mode != "per_scenario":
+        raise ValueError("the audibility rule needs batch.scene_walk: per_scenario (it skips pair indices)")
 
     def try_place(scenario, pidx, scene_id):
         return place(cfg, scenario, pidx, a.scenes_root / scene_id, material_config)
 
-    def on_pair(scenario, pidx, pair_uid, scene_id, pr, skipped):
+    def prepare(scenario, pidx):
+        """per_scenario walk: the pair index's clip draw and audibility check, before placement (no scene needed)."""
+        tm, pl = cfg["timing"], cfg["placement"]
+        design = sl.design_pair(scenario, cfg["scenarios"][scenario], tm["length_s"], tm["step_s"],
+                                float(pl["source_height_above_ears_m"]), sl.pair_rng(cfg["seed"], scenario, pidx, "design"))
+        cc = choose_clips(cfg, scenario, pidx, design, clips)
+        errs = [f"{v}: {c['error']}" for v, c in cc.items() if "error" in c]
+        if errs:
+            return {"ok": False, "reason": "clips: " + "; ".join(errs)}
+        aud = pair_audibility(cfg, scenario, pidx, design, cc) if cfg.get("audibility") else None
+        if aud and aud["fail"]:
+            return {"ok": False, "reason": "audibility: " + "; ".join(aud["fail"])}
+        return {"ok": True, "cc": cc, "audibility": aud["per_variant"] if aud else None}
+
+    def on_pair(scenario, pidx, pair_uid, scene_id, pr, skipped, prep=None):
         plc = pr["placement"]
-        cc = choose_clips(cfg, scenario, pidx, pr["design"], clips)
+        cc = prep["cc"] if prep is not None else choose_clips(cfg, scenario, pidx, pr["design"], clips)
         rec = {"pair_uid": pair_uid, "scenario": scenario, "pair_index": pidx, "scene_id": scene_id,
                "scenes_skipped": skipped, "tries": plc.tries, "rejects": plc.rejects, "place_s": pr["place_s"],
                "design": pr["design"].params,
                "clips": {v: (c["error"] if "error" in c else [x.clip_id for x in c["clips"]]) for v, c in cc.items()}}
+        if prep is not None:
+            rec["attempt"] = 1 + sum(1 for r in pair_recs if r["pair_uid"] == pair_uid)
+            if prep.get("audibility") is not None:
+                rec["audibility"] = prep["audibility"]
+            preps[pair_uid] = prep
         pair_recs.append(rec)
         say(f"[place] {pair_uid}: {scene_id}, pose found after {plc.tries} tries ({pr['place_s']:.1f} s); clips {rec['clips']}")
         ldir = a.out / "local" / pair_uid      # mesh size is scene-derived: local only
@@ -530,47 +579,80 @@ def main(argv=None) -> int:
         else:
             rec["status"] = "not_rendered"
 
-    walk = walk_pairs(cfg, order, try_place, on_pair, say)
+    walk = walk_pairs(cfg, order, try_place, on_pair, say, prepare=prepare)
+    walkers = walk.pop("walkers")
     scene_recs, failed = [], {}
-    for r in pair_recs:
-        if r.get("status") == "not_rendered":
-            for v in sl.VARIANTS:
-                scene_recs.append({"scene_uid": f"{r['pair_uid']}-{v}", "pair_uid": r["pair_uid"], "scenario": r["scenario"],
-                                   "variant": v, "scene_id": r["scene_id"], "status": "not_rendered", "reason": r["clips"][v]})
+    too_few = set()
+    if walkers is not None:
+        # a scenario with fewer than batch.min_pairs_to_render pairs is not rendered (TOO_FEW); the others go on
+        min_pairs = int(cfg["batch"].get("min_pairs_to_render", 0))
+        too_few = {sc for sc, w in walkers.items() if w.good < min_pairs}
+        for sc in sorted(too_few):
+            say(f"[place] {sc}: {walkers[sc].good} pairs, under {min_pairs}: not rendered (TOO_FEW)")
+        walk["not_rendered_too_few"] = sorted(too_few)
+        walk["min_pairs_to_render"] = min_pairs
+        for r in pair_recs:
+            if r["scenario"] in too_few:
+                r["status"] = "not_rendered_too_few"
+        jobs[:] = [j for j in jobs if j["scenario"] not in too_few]
     t_place = time.perf_counter() - t_run
     if not a.place_only and jobs:
         workers = int(cfg["run"]["workers"]) if a.workers is None else a.workers
-        by_uid = {r["pair_uid"]: r for r in pair_recs}
-        def outcomes():
+
+        def outcomes(batch):
             if workers == 0:                     # in this process, one pair after another (the Mac smoke test)
-                for j in jobs:
+                for j in batch:
                     try:
                         yield j["pair_uid"], render_pair(j), None
                     except Exception as exc:  # noqa: BLE001
                         yield j["pair_uid"], None, exc
                 return
-            with ProcessPoolExecutor(max_workers=min(workers, len(jobs)), mp_context=get_context("spawn")) as ex:
-                futs = {ex.submit(render_pair, j): j["pair_uid"] for j in jobs}
+            with ProcessPoolExecutor(max_workers=min(workers, len(batch)), mp_context=get_context("spawn")) as ex:
+                futs = {ex.submit(render_pair, j): j["pair_uid"] for j in batch}
                 for f in as_completed(futs):
                     try:
                         yield futs[f], f.result(), None
                     except Exception as exc:  # noqa: BLE001
                         yield futs[f], None, exc
-        for uid, res, exc in outcomes():
-            if exc is not None:          # recorded, the run goes on
-                failed[uid] = repr(exc)
-                by_uid[uid]["status"] = "error"
+
+        def set_aside(uid, attempt):
+            """A failed attempt's local files and track record get the attempt number, so the retry does not
+            overwrite them."""
+            for p in (a.out / "tracks" / f"{uid}.json", a.out / "local" / uid):
+                if p.exists():
+                    p.rename(p.with_name(p.name.replace(uid, f"{uid}-try{attempt}", 1)))
+
+        while jobs:
+            batch, jobs[:] = list(jobs), []
+            by_uid = {r["pair_uid"]: r for r in pair_recs}       # the latest attempt of each pair
+            for uid, res, exc in outcomes(batch):
                 p = by_uid[uid]
-                for v in sl.VARIANTS:
-                    scene_recs.append({"scene_uid": f"{uid}-{v}", "pair_uid": uid, "scenario": p["scenario"], "variant": v,
-                                       "scene_id": p["scene_id"], "status": "error", "reason": repr(exc)})
-                say(f"[render] {uid}: ERROR {exc!r}")
-                continue
-            by_uid[uid].update({"problems": res["problems"], "timing_s": res["timing_s"],
-                                "status": "failed" if res["problems"] else "rendered"})
-            scene_recs += res["scenes"]
-            say(f"[render] {uid}: {res['timing_s']['n_positions']} positions, "
-                f"{res['timing_s']['pair_total_s']:.1f} s; " + ", ".join(f"{s['variant']} {s['status']}" for s in res["scenes"]))
+                if exc is not None:          # recorded, the run goes on
+                    failed[f"{uid}" + (f"-try{p['attempt']}" if "attempt" in p else "")] = repr(exc)
+                    p["status"] = "error"
+                    for v in sl.VARIANTS:
+                        scene_recs.append({"scene_uid": f"{uid}-{v}", "pair_uid": uid, "scenario": p["scenario"], "variant": v,
+                                           "scene_id": p["scene_id"], "status": "error", "reason": repr(exc),
+                                           **({"attempt": p["attempt"]} if "attempt" in p else {})})
+                    say(f"[render] {uid}: ERROR {exc!r}")
+                else:
+                    p.update({"problems": res["problems"], "timing_s": res["timing_s"],
+                              "status": "failed" if res["problems"] else "rendered"})
+                    for sc in res["scenes"]:
+                        if "attempt" in p:
+                            sc["attempt"] = p["attempt"]
+                    scene_recs += res["scenes"]
+                    say(f"[render] {uid}: {res['timing_s']['n_positions']} positions, "
+                        f"{res['timing_s']['pair_total_s']:.1f} s; " + ", ".join(f"{s['variant']} {s['status']}" for s in res["scenes"]))
+                if walkers is not None and p["status"] in ("failed", "error"):
+                    # the pair keeps its index and clips and is tried again in the next scene of its scenario's walk
+                    set_aside(uid, p["attempt"])
+                    p["retried_in_next_scene"] = True
+                    walkers[p["scenario"]].retry(p["pair_index"], preps[uid], p["status"])
+            if walkers is not None:
+                for sc, w in walkers.items():
+                    if sc not in too_few:
+                        w.fill(prepare, try_place, on_pair, say)
     elif a.place_only:
         for j in jobs:
             for v in sl.VARIANTS:
@@ -579,6 +661,18 @@ def main(argv=None) -> int:
                                    "variant": v, "scene_id": j["scene_id"],
                                    "status": "placed_only" if "error" not in c else "not_rendered",
                                    **({"reason": c["error"]} if "error" in c else {})})
+    for r in pair_recs:
+        if r.get("status") == "not_rendered":
+            for v in sl.VARIANTS:
+                scene_recs.append({"scene_uid": f"{r['pair_uid']}-{v}", "pair_uid": r["pair_uid"], "scenario": r["scenario"],
+                                   "variant": v, "scene_id": r["scene_id"], "status": "not_rendered", "reason": r["clips"][v]})
+        elif r.get("status") == "not_rendered_too_few":
+            for v in sl.VARIANTS:
+                scene_recs.append({"scene_uid": f"{r['pair_uid']}-{v}", "pair_uid": r["pair_uid"], "scenario": r["scenario"],
+                                   "variant": v, "scene_id": r["scene_id"], "status": "not_rendered_too_few",
+                                   "reason": f"scenario under {walk['min_pairs_to_render']} pairs"})
+    if walkers is not None:
+        walk["scenarios"] = {sc: w.summary() for sc, w in walkers.items()}
     scene_recs.sort(key=lambda r: r["scene_uid"])
     with open(a.out / "pairs.jsonl", "w", encoding="utf-8") as fh:
         for r in pair_recs:
@@ -596,6 +690,8 @@ def main(argv=None) -> int:
         timing["scene_walk"] = walk
     (a.out / "timing.json").write_text(json.dumps(timing, indent=2, default=float), encoding="utf-8")
     say(f"[done] {timing['n_scenes_by_status']} in {wall:.1f} s; {len(failed)} pair errors")
+    if walk["mode"] == "per_scenario":           # failed pairs were retried in the next scene; errors still count
+        return 1 if failed else 0
     return 1 if failed or any(r["status"] == "failed" for r in scene_recs) else 0
 
 

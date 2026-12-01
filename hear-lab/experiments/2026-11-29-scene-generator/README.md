@@ -10,6 +10,6 @@ Reused, not copied: `hear-lab/src/{rlr_binding,geometry,poses,c3lib}.py` and Ste
 
 Clips: six in `clips.yaml`. The SoundSpaces telephone ring is for internal checks and listening only (no stated licence or origin); scored scenes will not be built on it. The five added 2026-11-30 (three LibriSpeech speakers, CC BY 4.0; ESC-50 vacuum and alarm, CC0) come from the literature list (PR #110), PLAN amendment of that date.
 
-2026-12-01: three config options for the scored run (`batch.scene_walk`, `clip_rules.a_max_quiet_stretch_s`, `clip_rules.c_hard_class`), defaults unchanged; PLAN amendment of that date.
+2026-12-01: config options for the scored run (per-scenario scene walk with pre-placement clip draw and retries, the quiet-stretch clip rule, the audibility rule, a fixed class for (c) hard), all absent here so the defaults are unchanged; PLAN amendment of that date.
 
 Rerun: RUN.md step 0b (clips) and steps 2 to 5 with commit 25730d2, the same six clips and a new run name; placements are seeded, so the same scenes and poses come back (ray tracing may differ in detail).
