@@ -371,11 +371,43 @@ class Clip:
     licence: str
     use: str                     # "listening_only" or "scored"
     signal: Optional[np.ndarray] = None
+    longest_quiet_s: Optional[float] = None   # longest_quiet_stretch_s of the loaded clip (read by the a_gap rule)
+
+
+def quiet_frames(x: np.ndarray, sr: int) -> np.ndarray:
+    """Per 10 ms frame (the remainder shorter than a frame dropped): True when the frame's RMS is more than 40 dB below
+    the loudest frame. The frames of generate_scenes.quiet_share (its mean is that share; tested)."""
+    fr = max(1, int(0.01 * sr))
+    n = len(x) // fr
+    if n == 0:
+        return np.zeros(0, dtype=bool)
+    e = np.sqrt(np.mean(np.asarray(x[: n * fr], dtype=np.float64).reshape(n, fr) ** 2, axis=1))
+    return e < e.max() * 10 ** (-40 / 20)
+
+
+def longest_quiet_stretch_s(x: np.ndarray, sr: int) -> float:
+    """Longest run of quiet 10 ms frames (quiet_frames) over the looped clip, so a quiet end joins a quiet start
+    (wrap-around), in seconds (frames x 0.01 s). Every frame quiet: inf. Added 2026-12-01 for the scored run's a_gap rule
+    (PLAN amendment of that date)."""
+    q = quiet_frames(x, sr)
+    if len(q) == 0 or q.all() or not np.any(np.asarray(x)):     # an all-zero clip has no loudest frame: all quiet
+        return math.inf
+    if not q.any():
+        return 0.0
+    k = int(np.argmin(q))                                  # start the circle at a sounding frame
+    r = np.concatenate([q[k:], q[:k]])
+    best = run = 0
+    for v in r:
+        run = run + 1 if v else 0
+        best = max(best, run)
+    fr = max(1, int(0.01 * sr))
+    return best * fr / float(sr)
 
 
 def assign_clips(scenario: str, variant: str, n_slots: int, clips: Sequence[Clip], rules: dict, rng) -> dict:
     """Clips for the slots of one variant, or {"error": why} when the clip list cannot satisfy the rule.
-    a_gap: any clip. b_cross: rules["b_cross"] ("distinct_classes" PROPOSED, or "distinct_clips", or "any").
+    a_gap: any clip, or (rules["a_max_quiet_stretch_s"] set) only clips whose longest_quiet_s is under it. c_same_class
+    hard: rules["c_hard_class"] set fixes the class (no draw). b_cross: rules["b_cross"] ("distinct_classes" PROPOSED, or "distinct_clips", or "any").
     c_same_class hard: one class for every slot, distinct clips of it when there are enough, else (if
     rules["c_allow_repeated_clip"]) the same clip repeated. c_same_class control: n_slots distinct classes."""
     by_class: Dict[str, List[Clip]] = {}
@@ -389,7 +421,13 @@ def assign_clips(scenario: str, variant: str, n_slots: int, clips: Sequence[Clip
         return seq[int(rng.integers(len(seq)))]
 
     if scenario == "a_gap":
-        return {"clips": [pick(list(clips)) for _ in range(n_slots)]}
+        limit = rules.get("a_max_quiet_stretch_s")          # absent or null: any clip (the listening batch)
+        if limit is None:
+            return {"clips": [pick(list(clips)) for _ in range(n_slots)]}
+        pool = [c for c in clips if c.longest_quiet_s is not None and c.longest_quiet_s < float(limit)]
+        if not pool:
+            return {"error": f"no clip has a longest quiet stretch under {float(limit)} s"}
+        return {"clips": [pick(pool) for _ in range(n_slots)]}
     if scenario == "b_cross":
         rule = rules["b_cross"]
         if rule == "distinct_classes":
@@ -406,9 +444,15 @@ def assign_clips(scenario: str, variant: str, n_slots: int, clips: Sequence[Clip
         raise ValueError(rule)
     if scenario == "c_same_class":
         if variant == "hard":
-            # a class with enough distinct clips if there is one; otherwise any class (then the clip repeats)
-            full = [c for c in classes if len(by_class[c]) >= n_slots]
-            c = pick(full) if full else pick(classes)
+            want = rules.get("c_hard_class")                 # absent or null: as the listening batch
+            if want is not None:
+                if want not in by_class:
+                    return {"error": f"c_hard_class {want!r}: the clip list has no clip of that class"}
+                c = want
+            else:
+                # a class with enough distinct clips if there is one; otherwise any class (then the clip repeats)
+                full = [c for c in classes if len(by_class[c]) >= n_slots]
+                c = pick(full) if full else pick(classes)
             pool = by_class[c]
             if len(pool) >= n_slots:
                 return {"clips": [pool[int(i)] for i in rng.choice(len(pool), size=n_slots, replace=False)]}

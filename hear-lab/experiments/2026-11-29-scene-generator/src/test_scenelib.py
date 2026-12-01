@@ -345,5 +345,151 @@ class SceneOrder(unittest.TestCase):
         self.assertEqual(o, [["s0", "s1", "s2", "s4", "s5"][int(i)] for i in np.random.default_rng(7).permutation(5)])
 
 
+# ----------------------------------------------------------------------------- 2026-12-01: options for the scored run
+LISTEN_V1 = HERE.parent / "results" / "listen-v1" / "gen"
+
+
+def _clip(cid, cls, lq=None):
+    return sl.Clip(cid, cls, "test", "scored", None, longest_quiet_s=lq)
+
+
+class QuietStretch(unittest.TestCase):
+    """longest_quiet_stretch_s: 10 ms frames, quiet = more than 40 dB below the loudest frame, wrap-around."""
+
+    def sig(self, quiet_spans, n_s=1.0, sr=1000):
+        x = np.random.default_rng(1).standard_normal(int(n_s * sr)) * 0.5 + 1.0     # never near zero
+        for a, b in quiet_spans:
+            x[int(a * sr): int(b * sr)] = 0.0
+        return x, sr
+
+    def test_middle_run(self):
+        x, sr = self.sig([(0.2, 0.5)])
+        self.assertAlmostEqual(sl.longest_quiet_stretch_s(x, sr), 0.3, places=9)
+
+    def test_wraps_around_the_loop(self):
+        x, sr = self.sig([(0.0, 0.1), (0.85, 1.0), (0.4, 0.6)])
+        self.assertAlmostEqual(sl.longest_quiet_stretch_s(x, sr), 0.25, places=9)   # 0.15 at the end + 0.1 at the start
+
+    def test_edges(self):
+        x, sr = self.sig([])
+        self.assertEqual(sl.longest_quiet_stretch_s(x, sr), 0.0)
+        self.assertEqual(sl.longest_quiet_stretch_s(np.zeros(1000), 1000), math.inf)
+        y = np.ones(1000)
+        y[100:200] = 10 ** (-41 / 20)                       # 41 dB down: quiet
+        y[300:400] = 10 ** (-39 / 20)                       # 39 dB down: not quiet
+        self.assertAlmostEqual(sl.longest_quiet_stretch_s(y, 1000), 0.1, places=9)
+
+
+class ScoredRunClipRules(unittest.TestCase):
+    def test_a_gap_quiet_rule(self):
+        clips = [_clip("ok1", "dog", 0.4), _clip("gappy", "dog", 1.0), _clip("ok2", "speech", 0.99), _clip("unknown", "x")]
+        seen = set()
+        for i in range(200):
+            r = sl.assign_clips("a_gap", "hard", 1, clips, {"a_max_quiet_stretch_s": 1.0}, np.random.default_rng(i))
+            seen.add(r["clips"][0].clip_id)
+        self.assertEqual(seen, {"ok1", "ok2"})              # 1.0 is not under 1.0; an unmeasured clip never passes
+        r = sl.assign_clips("a_gap", "hard", 1, clips[1:2], {"a_max_quiet_stretch_s": 1.0}, np.random.default_rng(0))
+        self.assertIn("error", r)
+
+    def test_rules_absent_or_null_draw_as_before(self):
+        clips = [_clip(f"c{i}", c, 5.0) for i, c in enumerate(["a", "a", "a", "b", "b", "c"])]
+        base = {"b_cross": "distinct_classes", "c_allow_repeated_clip": True}
+        new = dict(base, a_max_quiet_stretch_s=None, c_hard_class=None)
+        for sc, v, n in (("a_gap", "hard", 1), ("b_cross", "hard", 2), ("c_same_class", "hard", 3), ("c_same_class", "control", 3)):
+            for i in range(50):
+                r0 = sl.assign_clips(sc, v, n, clips, base, np.random.default_rng(i))
+                r1 = sl.assign_clips(sc, v, n, clips, new, np.random.default_rng(i))
+                self.assertEqual([c.clip_id for c in r0["clips"]], [c.clip_id for c in r1["clips"]])
+
+    def test_c_hard_class_and_no_repeat(self):
+        clips = [_clip(f"sp{i}", "speech") for i in range(4)] + [_clip(f"d{i}", "dog") for i in range(3)] + [_clip("v", "vac")]
+        rules = {"b_cross": "distinct_classes", "c_allow_repeated_clip": False, "c_hard_class": "speech"}
+        for i in range(100):
+            r = sl.assign_clips("c_same_class", "hard", 3, clips, rules, np.random.default_rng(i))
+            ids = [c.clip_id for c in r["clips"]]
+            self.assertEqual({c.cls for c in r["clips"]}, {"speech"})
+            self.assertEqual(len(set(ids)), 3)
+        two = [c for c in clips if c.clip_id not in ("sp2", "sp3")]
+        self.assertIn("error", sl.assign_clips("c_same_class", "hard", 3, two, rules, np.random.default_rng(0)))
+        self.assertIn("error", sl.assign_clips("c_same_class", "hard", 3, clips, dict(rules, c_hard_class="cat"),
+                                               np.random.default_rng(0)))
+        # repeats allowed again (the listening batch's rule): the two speech clips repeat
+        r = sl.assign_clips("c_same_class", "hard", 3, two, dict(rules, c_allow_repeated_clip=True), np.random.default_rng(0))
+        self.assertTrue(r["repeated_clip"])
+
+
+class ListenV1Replaces(unittest.TestCase):
+    """The committed listen-v1 records come out again from the changed code with its own config (and with the current
+    config.yaml, which does not set the new options): designs and clip choices per pair, and the scene walk."""
+
+    @classmethod
+    def setUpClass(cls):
+        rc = json.loads((LISTEN_V1 / "run_config.json").read_text())
+        cls.cfg = rc["config"]
+        cls.clips = [sl.Clip(c["id"], c["class"], c["licence"], c["use"], None) for c in rc["clips"]]
+        cls.pairs = [json.loads(l) for l in (LISTEN_V1 / "pairs.jsonl").read_text().splitlines() if l.strip()]
+        import yaml
+        cls.current = yaml.safe_load((HERE.parent / "config.yaml").read_text())
+
+    def test_designs_and_clips(self):
+        import generate_scenes as gs
+        self.assertEqual(len(self.pairs), 6)
+        for cfg in (self.cfg, self.current):
+            for p in self.pairs:
+                tm = cfg["timing"]
+                d = sl.design_pair(p["scenario"], cfg["scenarios"][p["scenario"]], tm["length_s"], tm["step_s"],
+                                   float(cfg["placement"]["source_height_above_ears_m"]),
+                                   sl.pair_rng(cfg["seed"], p["scenario"], p["pair_index"], "design"))
+                self.assertEqual(json.loads(json.dumps(d.params)), p["design"], p["pair_uid"])
+                cc = gs.choose_clips(cfg, p["scenario"], p["pair_index"], d, self.clips)
+                got = {v: [x.clip_id for x in c["clips"]] for v, c in cc.items()}
+                self.assertEqual(got, p["clips"], p["pair_uid"])
+
+    def test_scene_walk(self):
+        import generate_scenes as gs
+        order = (HERE.parent / "scene_order.txt").read_text().split()
+        no_pose = {s["scene_id"] for p in self.pairs for s in p["scenes_skipped"]}
+        got = []
+
+        def try_place(scenario, pidx, scene_id):
+            return {"placement": None if scene_id in no_pose else object(), "place_s": 0.0}
+
+        def on_pair(scenario, pidx, uid, scene_id, pr, skipped):
+            got.append((uid, scene_id, [s["scene_id"] for s in skipped]))
+        for cfg in (self.cfg, self.current):
+            got.clear()
+            w = gs.walk_pairs(cfg, order, try_place, on_pair, say=lambda *a: None)
+            self.assertEqual(w["mode"], "shared")
+            self.assertEqual(got, [(p["pair_uid"], p["scene_id"], [s["scene_id"] for s in p["scenes_skipped"]])
+                                   for p in self.pairs])
+
+
+class SceneWalkPerScenario(unittest.TestCase):
+    def run_walk(self, mode, n, order, bad):
+        import generate_scenes as gs
+        got = []
+        cfg = {"batch": {"pairs_per_scenario": n, "scene_walk": mode}}
+        w = gs.walk_pairs(cfg, order, lambda sc, i, s: {"placement": None if s in bad else 1, "place_s": 0.0},
+                          lambda sc, i, uid, s, pr, sk: got.append((uid, s)), say=lambda *a: None)
+        return w, got
+
+    def test_each_scenario_walks_from_the_start(self):
+        w, got = self.run_walk("per_scenario", 2, ["s0", "s1", "s2", "s3"], {"s1"})
+        self.assertEqual(got, [("a_gap-00", "s0"), ("a_gap-01", "s2"), ("b_cross-00", "s0"), ("b_cross-01", "s2"),
+                               ("c_same_class-00", "s0"), ("c_same_class-01", "s2")])
+        self.assertFalse(any(v["order_exhausted"] for v in w["scenarios"].values()))
+
+    def test_exhausted_scenario_stops_and_others_go_on(self):
+        w, got = self.run_walk("per_scenario", 3, ["s0", "s1", "s2"], {"s1"})
+        self.assertEqual([u for u, _s in got], ["a_gap-00", "a_gap-01", "b_cross-00", "b_cross-01",
+                                                "c_same_class-00", "c_same_class-01"])
+        a = w["scenarios"]["a_gap"]
+        self.assertEqual((a["pairs_placed"], a["pairs_wanted"], a["order_exhausted"], a["scenes_tried"]), (2, 3, True, 3))
+        with self.assertRaises(RuntimeError):
+            self.run_walk("shared", 2, ["s0", "s1", "s2"], set())
+        with self.assertRaises(ValueError):
+            self.run_walk("sideways", 1, ["s0"], set())
+
+
 if __name__ == "__main__":
     unittest.main()

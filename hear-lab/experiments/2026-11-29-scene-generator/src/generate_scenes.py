@@ -115,11 +115,13 @@ def load_clips(clip_list: Path, clips_root: Path, sr: int, target_dbfs: float, p
             g = gcd(int(native_sr), int(sr))
             x = resample_poly(x, sr // g, native_sr // g)
         x, gain = s2.normalise_rms(x, target_dbfs)
-        clips.append(sl.Clip(e["id"], e["class"], e["licence"], e["use"], x))
+        lq = sl.longest_quiet_stretch_s(x, sr)
+        clips.append(sl.Clip(e["id"], e["class"], e["licence"], e["use"], x, longest_quiet_s=lq))
         info.append({"id": e["id"], "class": e["class"], "licence": e["licence"], "use": e["use"], "sha256": h,
                      "native_rate_hz": int(native_sr), "samples": int(len(x)), "gain": gain,
                      "peak_abs": float(np.abs(x).max()),
-                     "share_of_10ms_frames_below_minus40db": quiet_share(x, sr)})
+                     "share_of_10ms_frames_below_minus40db": quiet_share(x, sr),
+                     "longest_quiet_stretch_s": lq})
     return clips, info, problems
 
 
@@ -132,6 +134,57 @@ def quiet_share(x: np.ndarray, sr: int) -> float:
         return 0.0
     e = np.sqrt(np.mean(np.asarray(x[: n * fr]).reshape(n, fr) ** 2, axis=1))
     return float(np.mean(e < e.max() * 10 ** (-40 / 20)))
+
+
+# ----------------------------------------------------------------------------- scene walk
+SCENE_WALKS = ("shared", "per_scenario")
+
+
+def walk_pairs(cfg: dict, order, try_place, on_pair, say=print) -> dict:
+    """Pairs take scenes from the frozen order; a scene where try_place finds no pose is skipped and the next is tried.
+    batch.scene_walk (absent = "shared"):
+      shared       the listening batch: one walk for all scenarios in the order (a), (b), (c), one scene per pair;
+                   running out of scenes raises "scene order exhausted".
+      per_scenario added 2026-12-01 for the scored run (PLAN amendment of that date): each scenario walks the order from
+                   its start on its own, one pair per scene per scenario; a scenario that runs out of scenes stops
+                   with the pairs it has (recorded), the others go on.
+    try_place(scenario, pair_index, scene_id) -> dict with "placement" (None = no pose) and "place_s";
+    on_pair(scenario, pair_index, pair_uid, scene_id, place_result, skipped) is called for every placed pair, in order.
+    Returns the per-scenario summary."""
+    mode = cfg["batch"].get("scene_walk", "shared")
+    if mode not in SCENE_WALKS:
+        raise ValueError(f"batch.scene_walk {mode!r}; one of {SCENE_WALKS}")
+    n_wanted = int(cfg["batch"]["pairs_per_scenario"])
+    summary, cursor = {}, 0
+    for scenario in sl.SCENARIOS:
+        if mode == "per_scenario":
+            cursor = 0
+        placed, exhausted, skipped = 0, False, []
+        for pidx in range(n_wanted):
+            pair_uid = f"{scenario}-{pidx:02d}"
+            skipped = []
+            while True:
+                if cursor >= len(order):
+                    if mode == "shared":
+                        raise RuntimeError("scene order exhausted")
+                    exhausted = True
+                    break
+                scene_id = order[cursor]
+                cursor += 1
+                pr = try_place(scenario, pidx, scene_id)
+                if pr["placement"] is not None:
+                    break
+                skipped.append({"scene_id": scene_id, "place_s": pr["place_s"]})
+                say(f"[place] {pair_uid}: no valid listener pose in {scene_id}; next scene")
+            if exhausted:
+                say(f"[place] {scenario}: scene order exhausted after {placed} of {n_wanted} pairs")
+                break
+            on_pair(scenario, pidx, pair_uid, scene_id, pr, skipped)
+            placed += 1
+        summary[scenario] = {"pairs_wanted": n_wanted, "pairs_placed": placed, "order_exhausted": exhausted,
+                             "scenes_tried": cursor if mode == "per_scenario" else None,
+                             "skipped_after_last_pair": skipped if exhausted else []}
+    return {"mode": mode, "scenarios": summary}
 
 
 # ----------------------------------------------------------------------------- one pair
@@ -383,42 +436,35 @@ def main(argv=None) -> int:
 
     # 1-2. placements and clips, in order (sequential: a skipped scene moves every later pair to the next scene)
     material_config = a.rlr_root / cfg["rlr"]["material_config"]
-    pair_recs, jobs, cursor = [], [], 0
-    for scenario in sl.SCENARIOS:
-        for pidx in range(int(cfg["batch"]["pairs_per_scenario"])):
-            pair_uid = f"{scenario}-{pidx:02d}"
-            skipped = []
-            while True:
-                if cursor >= len(order):
-                    raise RuntimeError("scene order exhausted")
-                scene_id = order[cursor]
-                cursor += 1
-                pr = place(cfg, scenario, pidx, a.scenes_root / scene_id, material_config)
-                if pr["placement"] is not None:
-                    break
-                skipped.append({"scene_id": scene_id, "place_s": pr["place_s"]})
-                say(f"[place] {pair_uid}: no valid listener pose in {scene_id}; next scene")
-            plc = pr["placement"]
-            cc = choose_clips(cfg, scenario, pidx, pr["design"], clips)
-            rec = {"pair_uid": pair_uid, "scenario": scenario, "pair_index": pidx, "scene_id": scene_id,
-                   "scenes_skipped": skipped, "tries": plc.tries, "rejects": plc.rejects, "place_s": pr["place_s"],
-                   "design": pr["design"].params,
-                   "clips": {v: (c["error"] if "error" in c else [x.clip_id for x in c["clips"]]) for v, c in cc.items()}}
-            pair_recs.append(rec)
-            say(f"[place] {pair_uid}: {scene_id}, pose found after {plc.tries} tries ({pr['place_s']:.1f} s); clips {rec['clips']}")
-            ldir = a.out / "local" / pair_uid      # mesh size is scene-derived: local only
-            ldir.mkdir(parents=True, exist_ok=True)
-            (ldir / "mesh.json").write_text(json.dumps({"n_faces": int(len(pr["mesh"].faces)),
-                                                        "n_vertices": int(len(pr["mesh"].vertices))}), encoding="utf-8")
-            draw_topdown(a.out / "topdown" / f"{pair_uid}.png", pr["structure"], pr["labels"], plc,
-                         f"{pair_uid} in {scene_id} (local only)")
-            if any("error" not in c for c in cc.values()):
-                jobs.append({"cfg": cfg, "scenario": scenario, "pair_index": pidx, "pair_uid": pair_uid,
-                             "scene_id": scene_id, "design": pr["design"], "placement": plc, "clips": cc,
-                             "vertices": pr["mesh"].vertices, "faces": pr["mesh"].faces, "place_s": pr["place_s"],
-                             "out": str(a.out), "rlr_root": str(a.rlr_root), "hrtf": str(a.hrtf)})
-            else:
-                rec["status"] = "not_rendered"
+    pair_recs, jobs = [], []
+
+    def try_place(scenario, pidx, scene_id):
+        return place(cfg, scenario, pidx, a.scenes_root / scene_id, material_config)
+
+    def on_pair(scenario, pidx, pair_uid, scene_id, pr, skipped):
+        plc = pr["placement"]
+        cc = choose_clips(cfg, scenario, pidx, pr["design"], clips)
+        rec = {"pair_uid": pair_uid, "scenario": scenario, "pair_index": pidx, "scene_id": scene_id,
+               "scenes_skipped": skipped, "tries": plc.tries, "rejects": plc.rejects, "place_s": pr["place_s"],
+               "design": pr["design"].params,
+               "clips": {v: (c["error"] if "error" in c else [x.clip_id for x in c["clips"]]) for v, c in cc.items()}}
+        pair_recs.append(rec)
+        say(f"[place] {pair_uid}: {scene_id}, pose found after {plc.tries} tries ({pr['place_s']:.1f} s); clips {rec['clips']}")
+        ldir = a.out / "local" / pair_uid      # mesh size is scene-derived: local only
+        ldir.mkdir(parents=True, exist_ok=True)
+        (ldir / "mesh.json").write_text(json.dumps({"n_faces": int(len(pr["mesh"].faces)),
+                                                    "n_vertices": int(len(pr["mesh"].vertices))}), encoding="utf-8")
+        draw_topdown(a.out / "topdown" / f"{pair_uid}.png", pr["structure"], pr["labels"], plc,
+                     f"{pair_uid} in {scene_id} (local only)")
+        if any("error" not in c for c in cc.values()):
+            jobs.append({"cfg": cfg, "scenario": scenario, "pair_index": pidx, "pair_uid": pair_uid,
+                         "scene_id": scene_id, "design": pr["design"], "placement": plc, "clips": cc,
+                         "vertices": pr["mesh"].vertices, "faces": pr["mesh"].faces, "place_s": pr["place_s"],
+                         "out": str(a.out), "rlr_root": str(a.rlr_root), "hrtf": str(a.hrtf)})
+        else:
+            rec["status"] = "not_rendered"
+
+    walk = walk_pairs(cfg, order, try_place, on_pair, say)
     scene_recs, failed = [], {}
     for r in pair_recs:
         if r.get("status") == "not_rendered":
@@ -480,6 +526,8 @@ def main(argv=None) -> int:
               "n_scenes_by_status": {s: sum(1 for r in scene_recs if r["status"] == s)
                                      for s in sorted({r["status"] for r in scene_recs})},
               "finished_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    if walk["mode"] != "shared":
+        timing["scene_walk"] = walk
     (a.out / "timing.json").write_text(json.dumps(timing, indent=2, default=float), encoding="utf-8")
     say(f"[done] {timing['n_scenes_by_status']} in {wall:.1f} s; {len(failed)} pair errors")
     return 1 if failed or any(r["status"] == "failed" for r in scene_recs) else 0
