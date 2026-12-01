@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""PLAN S3 peak check, after the render and before any model run: the largest absolute sample over every scored clip
+(two-ear and one-channel files of the rendered scenes of complete pairs). Stop (exit 4) if it is more than
+peak_check.max_db_above (6 dB) above the bring-up's largest two-ear peak (peak_check.bringup_max_two_ear_peak, 3.4894,
+the 48 bring-up clips, measured 2026-12-01); then the lead decides on one shared gain (never a per-clip gain).
+Writes <out>/peaks.json (every file's peak); run_scored.py refuses without a passing one. numpy and scipy only.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+import _paths  # noqa: F401
+import questions as qs  # noqa: E402
+
+
+def peaks(gen_dir: Path, scene_uids) -> dict:
+    from scipy.io import wavfile
+    out = {}
+    for uid in scene_uids:
+        for kind in ("two_ear", "one_channel"):
+            _sr, x = wavfile.read(str(Path(gen_dir) / "clips" / f"{uid}_{kind}.wav"))
+            out[f"{uid}_{kind}"] = float(np.abs(np.asarray(x, dtype=np.float64)).max())
+    return out
+
+
+def verdict(pk: dict, ref: float, max_db: float) -> dict:
+    two = [v for k, v in pk.items() if k.endswith("_two_ear")]
+    one = [v for k, v in pk.items() if k.endswith("_one_channel")]
+    top = max(pk.values()) if pk else None
+    db = 20 * math.log10(top / ref) if top else None
+    return {"n_files": len(pk), "max_two_ear": max(two) if two else None, "max_one_channel": max(one) if one else None,
+            "max_all": top, "bringup_max_two_ear_peak": ref, "db_above_bringup": db, "max_db_above": max_db,
+            "limit": ref * 10 ** (max_db / 20), "pass": top is not None and db <= max_db}
+
+
+def main(argv=None) -> int:
+    import yaml
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--config", type=Path, default=_paths.EXP / "config.yaml")
+    ap.add_argument("--gen-dir", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True, help="the model stage's output folder (peaks.json goes there)")
+    a = ap.parse_args(argv)
+    cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
+    uids = sorted(g["scene_uid"] for g in qs.load_scenes(a.gen_dir))
+    pc = cfg["peak_check"]
+    pk = peaks(a.gen_dir, uids)
+    v = verdict(pk, float(pc["bringup_max_two_ear_peak"]), float(pc["max_db_above"]))
+    a.out.mkdir(parents=True, exist_ok=True)
+    (a.out / "peaks.json").write_text(json.dumps({"gen_dir": str(a.gen_dir.resolve()), **v, "peaks": pk}, indent=1),
+                                      encoding="utf-8")
+    print(f"[peaks] {v['n_files']} files; largest two-ear {v['max_two_ear']}, one-channel {v['max_one_channel']}; "
+          f"{v['db_above_bringup']:+.2f} dB against the bring-up's {v['bringup_max_two_ear_peak']} (limit {v['max_db_above']} dB): "
+          f"{'PASS' if v['pass'] else 'STOP'}")
+    if not v["pass"]:
+        print("[stop] the scored batch peaks more than 6 dB above the bring-up clips: no model run; the lead decides on "
+              "one shared gain (PLAN S3).", file=sys.stderr)
+        return 4
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

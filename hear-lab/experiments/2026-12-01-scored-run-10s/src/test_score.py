@@ -1,0 +1,111 @@
+"""Unit tests of score.py on the Mac (statistics, gates, verdict order, the (b) floor) and the dry pass end to end."""
+from __future__ import annotations
+
+import unittest
+
+import numpy as np
+import yaml
+
+import _paths
+import dry_pass
+import questions as qs
+import score
+
+CFG = yaml.safe_load((_paths.EXP / "config.yaml").read_text(encoding="utf-8"))
+
+
+class Bootstrap(unittest.TestCase):
+    def test_constant_and_seeded(self):
+        ci = score.boot_ci([np.full(7, 0.5)], [1.0], 1, 1000, 0.95)
+        self.assertEqual((ci["estimate"], ci["lo"], ci["hi"]), (0.5, 0.5, 0.5))
+        x = np.random.default_rng(3).random(50)
+        a = score.boot_ci([x], [1.0], 9, 2000, 0.95)
+        self.assertEqual(a, score.boot_ci([x], [1.0], 9, 2000, 0.95))
+        self.assertLess(a["lo"], x.mean())
+        self.assertGreater(a["hi"], x.mean())
+        rng = np.random.default_rng(9)                                  # the percentile interval, by hand
+        means = x[rng.integers(0, 50, size=(2000, 50))].mean(axis=1)
+        self.assertAlmostEqual(a["lo"], float(np.percentile(means, 2.5)))
+        two = score.boot_ci([np.ones(5), np.zeros(8)], [1.0, -1.0], 1, 500, 0.95)
+        self.assertEqual((two["estimate"], two["lo"], two["hi"], two["n"]), (1.0, 1.0, 1.0, [5, 8]))
+        self.assertIsNone(score.boot_ci([[]], [1.0], 1, 10, 0.95))
+        self.assertEqual([score.interval_verdict(d) for d in ({"lo": 0.1, "hi": 1}, {"lo": -1, "hi": -0.1},
+                                                              {"lo": -0.1, "hi": 0.1}, None)],
+                         ["ABOVE_ZERO", "BELOW_ZERO", "INCLUDES_ZERO", "NO_PAIRS"])
+
+
+def setup(policy, mirror=True):
+    gts = qs.load_scenes(dry_pass.LISTEN_V1)
+    if mirror:
+        gts += [dry_pass.mirrored(g) for g in gts if g["scenario"] == "a_gap"]
+    b = qs.build_all(gts, CFG, **dry_pass.DRY)
+    inst = {(i["scene_uid"], i["qid"]): i for i in b["instances"]}
+    return dry_pass.records(b["runs"], inst, CFG, dry_pass.policy(policy)), b["instances"]
+
+
+class Scoring(unittest.TestCase):
+    def test_unparsed_K_stays_in_the_denominator(self):
+        recs, inst = setup("oracle")
+        for r in recs:
+            if r["family"] == "K" and r["scene_uid"] == "a_gap-00-hard" and r["rotate_id"] < 2:
+                r["vendored_parse"] = r["release_parse"] = "Z"           # no letter
+        s = score.Scorer(recs, inst, CFG, min_pairs=2)
+        self.assertEqual(s.scene_value("K", "a_gap-00-hard", "two_ear", "split"), 0.0)   # unparsed is not split
+        self.assertEqual(s.scene_value("K", "a_gap-00-hard", "two_ear"), 0.5)           # and is wrong
+        self.assertEqual(sum(r["unparsed"] for r in s.runs), 4)                          # both inputs
+
+    def test_bars(self):
+        recs, inst = setup("oracle")
+        s = score.Scorer(recs, inst, CFG, min_pairs=2)
+        self.assertEqual(s.side_bar("b_cross", "B2"), 0.5)               # one source on each side in every scene
+        self.assertEqual(s.side_bar("a_gap", "A1"), 0.5)                 # with the mirrored copies
+        recs, inst = setup("oracle", mirror=False)
+        self.assertEqual(score.Scorer(recs, inst, CFG, min_pairs=2).side_bar("a_gap", "A1"), 1.0)
+        g = score.Scorer(recs, inst, CFG, min_pairs=2).gates()
+        self.assertFalse(g["A1_a_gap"]["pass"])                         # a constant answer would be right: no gate
+        self.assertTrue(g["K_pooled"]["pass"])
+
+    def test_pooled_K_gate_catches_random_counts(self):
+        recs, inst = setup("oracle")
+        for r in recs:                     # answers One, Two, Three by rotation: right once in three on the controls
+            if r["family"] == "K":
+                ans = ["One", "Two", "Three", "One"][r["rotate_id"]]
+                letter = "ABCD"[r["options"].index(ans)]
+                r["vendored_parse"] = r["release_parse"] = f"<{letter}>"
+        g = score.Scorer(recs, inst, CFG, min_pairs=2).gates()
+        self.assertTrue(g["K_a_gap"]["pass"])                       # 0.5 against 0.25
+        self.assertFalse(g["K_c_same_class"]["pass"])               # 0.25: not above 0.25
+        self.assertFalse(g["K_pooled"]["pass"])
+        self.assertAlmostEqual(g["K_pooled"]["ci"]["estimate"], (0.5 + 0.25 + 0.25) / 3)
+
+    def test_excess_and_leave_one_out(self):
+        recs, inst = setup("hard_wrong")
+        s = score.Scorer(recs, inst, CFG, min_pairs=2)
+        e = s.excess()
+        self.assertEqual((e["b_hard_B2_start_side_share"], e["a_control_A1_start_side_share"]), (1.0, 0.0))
+        self.assertTrue(e["identity_switch_wording"])
+        v = s.verdicts()["scenarios"]
+        self.assertIn("esc_vacuum_181999", v["b_cross"]["loco_not_above_zero"])   # in both (b) pairs: none left
+        self.assertEqual(v["b_cross"]["verdict"], "GAP_NOT_ROBUST")
+        self.assertEqual(v["a_gap"]["leave_one_clip_out"]["ss_telephone"]["n_pairs"], 2)
+        self.assertIn("speech", v["c_same_class"]["leave_one_class_out"])
+
+    def test_verdict_order(self):
+        recs, inst = setup("control_wrong")
+        recs[0]["release_parse"] = "Z"
+        s = score.Scorer(recs, inst, CFG, min_pairs=40).summary()
+        self.assertEqual({r["verdict"] for r in s["scenarios"].values()}, {"INVALID"})      # INVALID first
+        s = score.Scorer(recs, inst, CFG, min_pairs=40, parser="release").summary()
+        self.assertEqual({r["verdict"] for r in s["scenarios"].values()}, {"TOO_FEW"})      # then TOO_FEW
+        s = score.Scorer(recs, inst, CFG, min_pairs=2, parser="release").summary()
+        self.assertEqual({r["verdict"] for r in s["scenarios"].values()}, {"NOT_READABLE"})  # then the gates
+        self.assertEqual(s["parser_check"]["n_disagree"], 1)
+        self.assertIn("by_question", s["secondary"])
+        self.assertIn("a_gap|A1|hard|two_ear", s["secondary"]["reweighted"])
+
+    def test_dry_pass(self):
+        self.assertEqual(dry_pass.main(), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
