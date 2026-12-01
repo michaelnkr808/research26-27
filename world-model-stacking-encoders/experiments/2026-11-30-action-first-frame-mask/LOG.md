@@ -72,3 +72,7 @@ all ok
 - **`[first batch]` loss at start beside stage 2 `pairings-dinov3-s0` (same initial model; the mask has no weights):** vae 2.5724155008792877 and dinov3 1.6089568175375462, both bit-equal to stage 2; predict_zero bit-equal in every term; action 1.9604345336556435 here against 1.957844264805317 in stage 2, total 6.141806781291962 against 6.13921657204628. Only the action term moves, as expected when only the action rows of the mask change. Step 0 loss 6.14201 (stage 2: 6.13911).
 - **Ledger:** start row added (ended_utc and run_h at the end).
 - **Watcher:** one blocking watcher on the two Pending pods restarted.
+
+## 2026-12-01 [agent, vis-experiment] afm-dinov3-s0 checkpoint writes (the last item of its first-minutes check)
+
+- Pod log read 05:43Z (verified): `[ckpt] step 500 written to /mnt/runs/runs/afm-dinov3-s0/ckpt.pt in 37.8s`; `[projection] with checkpoint writes: ... 6.247 s/step over 499 steps; full run of 21696 steps = 37.65 h compute + 43 writes x 37.8 s = 38.10 h` (stage 2 dinov3: 38.8 s, 37.77 h); step 1000 written in 35.1 s. 0 restarts. Under the 63 h cap. `none` and `c-radiov4` still Pending at 05:43Z.
