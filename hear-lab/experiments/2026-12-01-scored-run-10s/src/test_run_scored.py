@@ -143,7 +143,8 @@ class Prepare(unittest.TestCase):
         self.assertEqual(sorted({c["class"] for c in cl["clips"]} - {"speech"}),
                          ["clock_alarm", "dog", "vacuum_cleaner", "washing_machine"])
         self.assertTrue(all(c["use"] == "scored" and c["path"].endswith(".wav") for c in cl["clips"]))
-        self.assertEqual(sorted(prepare_run.unfilled(cl)), sorted(c["id"] for c in sp))   # WAV hashes after conversion
+        self.assertEqual(prepare_run.unfilled(cl), [])   # WAV hashes filled after the conversion (2026-12-01)
+        self.assertTrue(all(len(c["sha256"]) == 64 and c["sha256"] != c["flac_sha256"] for c in sp))
 
     def test_merged_generator_config(self):
         g = prepare_run.merged_generator_config(CFG, _paths.EXP)
