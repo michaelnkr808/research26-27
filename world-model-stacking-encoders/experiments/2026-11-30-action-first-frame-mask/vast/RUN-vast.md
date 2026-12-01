@@ -34,9 +34,9 @@ Prefer L40S, then reliability, static IP and direct ports, a high inet_down, low
 --bid_price). Record id, GPU, host and machine id, region, driver, CPU, RAM, dph_total, bandwidth prices.
 ## 4. Rent, attach the key, wait for running
     V create instance <offer> --image pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime --disk 200 --ssh --direct --label afm-none-s0 \
-      --onstart-cmd 'env >> /etc/environment'
+      --onstart-cmd 'export -p > /root/image-env.sh'
 (Vast's SSH sessions do not carry the image's environment, so PATH to /opt/conda would be missing; the onstart line saves
-it and run_with_retries.sh sources /etc/environment.)
+it, quoted, and run_with_retries.sh sources /root/image-env.sh before the Job's env.)
     V attach ssh <id> "$(cat ~/.ssh/vis-afm-vast.pub)"
     V show instance <id> --raw          # actual_status running; read cur_state, dph_total
     V ssh-url <id>                       # ssh://root@HOST:PORT; HOST must equal public_ipaddr from show instance (direct)
@@ -47,7 +47,7 @@ Nautilus before the first optimizer step here, destroy the instance and stop.
 ## 5. Prepare the instance (from the Mac, in bash or zsh; S is a function so it works in both)
     S() { ssh -i ~/.ssh/vis-afm-vast -p PORT -o UserKnownHostsFile=~/.ssh/vis-afm-vast.known_hosts -o StrictHostKeyChecking=yes root@HOST "$@"; }
     S 'mkdir -p /mnt/proxy/logs /mnt/runs/runs /src /work /root/afm; nvidia-smi; nproc; free -g; df -h / /dev/shm; head -2 /etc/os-release'
-    S 'set -a; . /etc/environment; set +a; which python pip; python -c "import torch; print(torch.__version__, torch.version.cuda, torch.cuda.is_available())"'
+    S '. /root/image-env.sh; which python pip; python -c "import torch; print(torch.__version__, torch.version.cuda, torch.cuda.is_available())"'
 Pass: python under /opt/conda, torch 2.7.1 with CUDA 12.8 and the GPU visible, df shows about 200 GB free on /.
     for f in pretrained_train.py pretrained_sizing.py action_expert_init.py proxy_wam.py diagnostics.py t5_cache.py setup_env.sh; do
       git show 92edabcb56b63180b1a9292a742f556dac254219:world-model-stacking-encoders/src/$f | S "cat > /src/$f"; done
