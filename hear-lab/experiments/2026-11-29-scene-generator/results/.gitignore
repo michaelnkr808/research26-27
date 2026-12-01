@@ -1,0 +1,23 @@
+# Run outputs derived from InteriorGS stay out of git (hear-lab/data/README.md, the user's answer of 2026-11-24;
+# hear-lab/STANDARDS.md "Results storage"). Everything is ignored except the files listed below. Folders are
+# un-ignored so git can reach the listed files. Do not force-add anything.
+*
+!*/
+!.gitignore
+# sha256 manifest of every file of a run, committed or not
+!*/manifest.sha256
+# run settings, clip list as used, preflight (free field, no scene data), per-pair and per-scene records, timing
+!*/gen/run_config.json
+!*/gen/preflight.json
+!*/gen/pairs.jsonl
+!*/gen/scenes.jsonl
+!*/gen/timing.json
+# ground truth per scene (listener-relative azimuth, elevation, distance per step; intervals; clip ids) and per-track
+# engine records (line of sight, all-zero flag, response length, simulate time): no scene coordinates
+!*/gen/ground_truth/*.json
+!*/gen/tracks/*.json
+# environment lists and hashes, scene id lists
+!*/env/*.txt
+!*/env/*.sha256
+# NOT listed (local only): gen/clips/ (rendered audio), gen/local/ (placements in scene coordinates, impulse
+# responses), gen/topdown/ (pictures), logs, inputs/ (third-party clips).

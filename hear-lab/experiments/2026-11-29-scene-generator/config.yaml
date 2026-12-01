@@ -1,0 +1,98 @@
+# Parameters of the scene generator (item 3 of the baseline evaluation plan). Design: PLAN.md. Every value the scripts
+# use is read from here. Values marked PROPOSED are the worker's or the planning lead's proposals, not decided by the
+# lead; generate_scenes.py refuses to run until proposals_confirmed_by_lead holds the date of the lead's OK (a commit).
+seed: 20261129
+proposals_confirmed_by_lead: "2026-11-29"   # the lead, experiment window: "yes to all"
+
+pins:
+  rlr_audio_propagation: 4fd446b4abb5c71fb7a232a083bbddd65f25fc6f   # as Step 2 (data/README.md code pins)
+  rlr_library_sha256: 31e948eef4908d8cbb403b5f445d9d0eab59fc81b05a658538f8795984f9bfb4
+  interiorgs: {repo: spatialverse/InteriorGS, revision: 334dfeea4e0241033b4e5de97c01bc7c9c080530}
+  sound_spaces: 287184fd7067a0385558492716355c54875500ee         # crossfade and engine settings reference
+
+scenes:
+  split: InteriorGS_train_seen          # decision 003's simulator scenes; no test_unseen scene is used
+  # route A check 3 scenes.jsonl (local only, read-only; the same file and hash Step 2 pins). Its train_seen records
+  # are the candidate scenes; the 39 possibly mirrored scenes are dropped by step2lib.mirrored_scenes, as Step 2.
+  scenes_jsonl: ../2026-11-20-route-a-checks/results/2026-11-20-check3-rerun/check3_full/scenes.jsonl
+  scenes_jsonl_sha256: f7931ea18109e7f45f5eaff10ed6ca681dfbd5b149fbe1212ec40717920ce0a3
+  order_seed: 20261129
+  order_file: scene_order.txt           # committed: scene ids only
+  order_length: 98                      # src/pick_scenes.py on the Mac, 2026-11-29: 100 train_seen scenes, 2 possibly mirrored
+  order_sha256: 6aaa2e87f2f83fc1d1122da6527db3044aad7772884928b35112d143489623d3   # src/pick_scenes.py, 2026-11-29
+  files_needed: [structure.json, labels.json]   # the generator needs no splats, images or occupancy files
+
+timing:
+  length_s: 10.0                        # this item: 10 s only (30, 60, 120 s come later)
+  step_s: 0.1                           # PROPOSED: 10 positions per second for a moving source (PLAN.md)
+  crossfade_s: 0.05                     # Step 2 / SoundSpaces 2.0 crossfade(): int(0.05 * sr) samples
+
+listener:
+  ear_height_m: 1.3                     # Step 2's ear height (GN-Bench camera height); the listener stays in place
+
+placement:
+  source_height_above_ears_m: 0.0       # PROPOSED: sources at ear height (PLAN.md)
+  clearance_m: 0.3                      # PROPOSED: free space = at least this far from walls, boxes, floor, ceiling
+  min_source_distance_m: 1.0            # PROPOSED: no source closer than this to the ears
+  line_of_sight: every_source_every_step   # PROPOSED (planning lead): placements without it are rejected
+  los_end_margin_m: 0.01                # as Step 2 (route A check 1)
+  max_tries_per_scene: 3000             # listener poses tried in one scene before moving to the next scene
+
+scenarios:                              # PROPOSED geometry (PLAN.md, "Scenarios"); all in the listener's frame
+  a_gap:                                # one source on a straight line across the front, 4 m in 10 s (0.4 m/s)
+    depth_m: 2.0
+    half_width_m: 2.0
+    gap_s: [3.5, 6.5]                   # hard: silent from 3.5 s to 6.5 s; control: sounds all 10 s
+  b_cross:                              # two sources on one line across the front, meeting in the middle at 5 s
+    depth_m: 2.0
+    half_width_m: 2.0
+  c_same_class:                         # three static sources, staggered, partly overlapping
+    n_sources: 3
+    azimuth_range_deg: 150.0            # azimuth uniform in [-150, +150]
+    min_separation_deg: 40.0
+    distance_m: [1.5, 3.0]
+    intervals_s: [[0.0, 4.0], [3.0, 7.0], [6.0, 10.0]]
+
+clip_rules:
+  b_cross: distinct_classes             # PROPOSED: the two crossing sources are of different classes
+  c_allow_repeated_clip: true           # the task: until clips arrive, (c) hard may use the telephone for every source
+
+sound:
+  loudness: {measure: rms_dbfs_whole_clip, target_dbfs: -14.0}   # Step 2's rule, per clip
+  start_offset: seeded_uniform_whole_clip   # each source loops its clip from a seeded offset in [0, clip length)
+  edge_ramp_s: 0.01                     # PROPOSED: linear ramp inside each sounding interval (no clicks)
+  clip_list: clips.yaml
+
+batch:                                  # the listening run (item 3): PROPOSED 2 pairs per scenario
+  name: listen-v1
+  purpose: listening                    # "scored" refuses clips whose use is listening_only
+  pairs_per_scenario: 2
+
+rlr:                                    # Step 2's settings (SoundSpaces 2.0 continuous_simulator.py 115 to 126)
+  sample_rate_hz: 44100
+  overrides:
+    transmission: true
+    indirectRayCount: 500
+    temporalCoherence: true
+    threadCount: 1
+    sampleRate: 44100
+  materials: false
+  hrtf:
+    file: mit_kemar_normal_pinna.sofa
+    url: https://sofacoustics.org/data/database/mit/mit_kemar_normal_pinna.sofa
+    bytes: 1171764
+    sha256: e7035994f5fd754058424c061380ee92b1d5ed58fccef2887a4266916616acdf
+  material_config: RLRAudioPropagationPkg/data/mp3d_material_config.json   # read by geometry.build_scene_mesh only
+  preflight:                            # free field, direct sound only; the source is moved left -> right per heading
+    distance_m: 2.0
+    headings_deg: [0, 90, 180, 270]
+    source_toward_front_deg: 1.0        # Step 2 amendment 2026-11-29 (all-zero response on an exact world axis)
+  direction_check:                      # Step 2's ITD estimate, used by the preflight only
+    onset_rel: 0.1
+    window_pre_ms: 0.25
+    window_post_ms: 2.0
+    max_lag_ms: 1.0
+
+run:
+  workers: 6                            # pairs rendered in parallel processes, each with threadCount 1
+  remote_root: /workspace/scenegen
