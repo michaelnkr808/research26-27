@@ -35,7 +35,7 @@ def main(argv=None):
     (out / "job-env.sh").write_text("".join(f"export {e['name']}={shlex.quote(str(e['value']))}\n" for e in env))
     for f in ("job-script.sh", "job-env.sh"):
         print(f"{hashlib.sha256((out / f).read_bytes()).hexdigest()}  {f}")
-    print(f"{hashlib.sha256(script.encode()).hexdigest()}  args[0] of {a.job_yaml} (must equal job-script.sh)")
+    print(f"{hashlib.sha256(Path(a.job_yaml).read_bytes()).hexdigest()}  {a.job_yaml} (the rendered Job file, as committed)")
     print("env:", " ".join(f"{e['name']}={e['value']}" for e in env))
     print("Job resources (not enforced on the instance):", c[0].get("resources"))
 

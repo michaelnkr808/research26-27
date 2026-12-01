@@ -4,6 +4,8 @@
 # Wan2.2-TI2V-5B/{4 files}), about 43.0 GB (LOG 2026-12-01). It first hashes every file (sha256, 8 in parallel) and checks
 # the 4 Wan files against the train Job's pins; then one tar stream over SSH; then the instance checks every file against
 # that manifest (sha256sum -c) and the file counts are compared. That is the byte check.
+# Host key: the Secret also holds known_hosts (the instance's host key, recorded from the Mac's first connection), and
+# ssh runs with StrictHostKeyChecking=yes, so the pod talks only to that instance.
 # Credentials: Secret stacking-encoders-afm-vast-ssh (key id_ed25519), the private half of a one-purpose SSH keypair made
 # for this run only (its public half is attached to this one instance); created just before this Job and deleted right
 # after it ends (RUN-vast.md); no account API key is put on the cluster. VAST_HOST / VAST_PORT are filled at submit from
@@ -42,7 +44,7 @@ spec:
           [[ "$VAST_HOST" =~ ^[0-9A-Za-z.-]+$ && "$VAST_PORT" =~ ^[0-9]+$ ]] || { echo "ABORT: VAST_HOST / VAST_PORT not filled"; exit 10; }
           export DEBIAN_FRONTEND=noninteractive
           apt-get -qq update && apt-get -qq install -y openssh-client > /dev/null
-          SSH="ssh -i /ssh/id_ed25519 -p $VAST_PORT -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/work/known_hosts -o ServerAliveInterval=30 -o ServerAliveCountMax=10 -o BatchMode=yes root@$VAST_HOST"
+          SSH="ssh -i /ssh/id_ed25519 -p $VAST_PORT -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/ssh/known_hosts -o ServerAliveInterval=30 -o ServerAliveCountMax=10 -o BatchMode=yes root@$VAST_HOST"
           $SSH 'nvidia-smi --query-gpu=name,driver_version --format=csv,noheader; hostname; df -h / | tail -1'
           cd /mnt/proxy
           W=models/Wan-AI/Wan2.2-TI2V-5B
@@ -66,7 +68,7 @@ spec:
           echo "stream took $(( $(date +%s) - T1 )) s"
           $SSH 'cat > /mnt/proxy/logs/manifest-src.sha256' < /work/manifest-src.sha256
           T2=$(date +%s)
-          $SSH 'cd /mnt/proxy && sha256sum -c --quiet logs/manifest-src.sha256 && echo "INSTANCE CHECK: every file OK" && echo "INSTANCE FILES: $(find feats models -type f | wc -l)"' | tee /work/remote-check.txt
+          $SSH 'cd /mnt/proxy && sha256sum -c --quiet logs/manifest-src.sha256 && echo "INSTANCE CHECK: every file OK" && echo "INSTANCE FILES: $(find feats models -type f | wc -l)"' | tee /work/remote-check.txt || true
           echo "instance check took $(( $(date +%s) - T2 )) s"
           grep -q "INSTANCE CHECK: every file OK" /work/remote-check.txt || { echo "ABORT: instance sha256 check failed"; exit 13; }
           [ "$(sed -n 's/^INSTANCE FILES: //p' /work/remote-check.txt)" = "$N" ] || { echo "ABORT: the instance holds a different number of files than the manifest ($N)"; exit 13; }

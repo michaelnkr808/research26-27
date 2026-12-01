@@ -1,6 +1,6 @@
 # VAST COPY-BACK JOB (vast/RUN-vast.md step 10). Submitted only after the instance's log shows "=== MODEL <sha256>" and the
-# user has typed the go for it. CPU only. Pulls from the instance every file of /mnt/runs/runs/afm-none-s0 except ckpt.pt
-# and *.tmp into /mnt/runs/runs/afm-none-s0.incoming over SSH (the same one-purpose key Secret, created before and
+# user's go line has covered it. CPU only. Pulls from the instance every file of /mnt/runs/runs/afm-none-s0 except *.tmp,
+# ckpt.pt included (pretrained_train.py: deleting ckpt.pt needs the user's OK, and the instance is destroyed after), into /mnt/runs/runs/afm-none-s0.incoming over SSH (the same one-purpose key Secret, created before and
 # deleted right after), checks the file count and every sha256 against a manifest the instance computes in the same
 # Job, model.pt against EXPECT_MODEL_SHA (filled at submit from the === MODEL line) and config.json for
 # "action_mask": "first_frame", then renames the folder to /mnt/runs/runs/afm-none-s0. Never overwrites: it stops if
@@ -13,7 +13,7 @@ metadata:
   labels: {experiment: stacking-afm-copy, kind: copy-back}
 spec:
   backoffLimit: 0
-  activeDeadlineSeconds: 7200
+  activeDeadlineSeconds: 10800
   ttlSecondsAfterFinished: 86400
   template:
     metadata:
@@ -43,9 +43,9 @@ spec:
           [[ "$VAST_HOST" =~ ^[0-9A-Za-z.-]+$ && "$VAST_PORT" =~ ^[0-9]+$ ]] || { echo "ABORT: VAST_HOST / VAST_PORT not filled"; exit 10; }
           export DEBIAN_FRONTEND=noninteractive
           apt-get -qq update && apt-get -qq install -y openssh-client > /dev/null
-          SSH="ssh -i /ssh/id_ed25519 -p $VAST_PORT -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/work/known_hosts -o ServerAliveInterval=30 -o ServerAliveCountMax=10 -o BatchMode=yes root@$VAST_HOST"
+          SSH="ssh -i /ssh/id_ed25519 -p $VAST_PORT -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/ssh/known_hosts -o ServerAliveInterval=30 -o ServerAliveCountMax=10 -o BatchMode=yes root@$VAST_HOST"
           $SSH 'nvidia-smi --query-gpu=name,driver_version --format=csv,noheader; hostname; df -h / | tail -1'
-          $SSH 'set -e; cd /mnt/runs/runs/afm-none-s0; ls -p | grep -v / | grep -v -E "^ckpt\.pt$|\.tmp$" > /root/back-files.txt; xargs -a /root/back-files.txt sha256sum' > /work/back.sha256
+          $SSH 'set -e; cd /mnt/runs/runs/afm-none-s0; ls -p | grep -v / | grep -v -E "\.tmp$" > /root/back-files.txt; xargs -a /root/back-files.txt sha256sum' > /work/back.sha256
           N=$(wc -l < /work/back.sha256); echo "instance manifest: $N files"; cat /work/back.sha256
           [ "$N" -ge 5 ] || { echo "ABORT: only $N files listed"; exit 13; }
           grep -q '  model.pt$' /work/back.sha256 || { echo "ABORT: no model.pt on the instance"; exit 13; }
@@ -57,7 +57,7 @@ spec:
           [ "$(ls -A $IN | wc -l)" = "$N" ] || { echo "ABORT: $(ls -A $IN | wc -l) files downloaded, manifest lists $N"; exit 13; }
           ( cd $IN && sha256sum -c /work/back.sha256 ) || { echo "ABORT: a downloaded file differs from the instance manifest"; exit 13; }
           echo "$EXPECT_MODEL_SHA  $IN/model.pt" | sha256sum -c - || { echo "ABORT: model.pt sha256 differs from the === MODEL line"; exit 13; }
-          python -c 'import json,sys; c=json.load(open(sys.argv[1])); print("action_mask", c.get("action_mask"), "config", c["config"], "seed", c["seed"]); sys.exit(c.get("action_mask")!="first_frame")' $IN/config.json || { echo "ABORT: config.json lacks action_mask first_frame"; exit 13; }
+          python -c 'import json,sys; c=json.load(open(sys.argv[1])); print("action_mask", c.get("action_mask"), "config", c["config"], "seed", c["seed"]); sys.exit(not (c.get("action_mask")=="first_frame" and c["config"]=="none" and c["seed"]==0))' $IN/config.json || { echo "ABORT: config.json is not config none, seed 0, action_mask first_frame"; exit 13; }
           $SSH 'cd /mnt/proxy/logs && tar -cf - .' | tar -C $LOGD -xf -
           ls -la $LOGD
           [ -d $OUT ] && rmdir $OUT
@@ -70,8 +70,8 @@ spec:
         - {name: VAST_PORT, value: "FILL_AT_SUBMIT"}
         - {name: EXPECT_MODEL_SHA, value: "FILL_AT_SUBMIT"}
         resources:
-          requests: {cpu: "1", memory: 2Gi, ephemeral-storage: 2Gi}
-          limits:   {cpu: "1200m", memory: 2400Mi, ephemeral-storage: 2400Mi}
+          requests: {cpu: "2", memory: 2Gi, ephemeral-storage: 2Gi}
+          limits:   {cpu: "2400m", memory: 2400Mi, ephemeral-storage: 2400Mi}
         volumeMounts:
         - {name: work, mountPath: /work}
         - {name: ssh, mountPath: /ssh, readOnly: true}
