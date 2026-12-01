@@ -54,3 +54,21 @@ all ok
 - **Nodes matching our rule:** open `rci-tide-gpu-01` to `06` (L40, 23 cards) and `bak-hpc2.csub.edu` (L40S, 4): all 27 cards requested. `rci-tide-gpu-07` to `17` (L40) carry `nautilus.io/reservation=csu-tide:NoSchedule`.
 - **Against stage 2's second try** (2026-11-20, 7.4 to 7.7 h queue): same node rule and 2 CPU / 2400m. Difference: `dinov3` and `c-radiov4` request 40Gi / 48Gi (stage 2's render after `ebabfd1`); stage 2's single-encoder second try ran at 32Gi / 38Gi. `none` 32Gi / 38Gi as stage 2. The matching L40 nodes have 225 to 387Gi free, so memory is not what blocks; the GPU is.
 - Step time of this model has been measured only on L40 (stage 2) and in stage 1's L40S sizing; on A40 / A6000 it is not measured.
+
+## 2026-12-01 [agent, vis-experiment] afm-dinov3-s0 started; first-minutes check passes
+
+- **Session gap:** this session was down from about 03:00 to 03:28 UTC; the planning lead reopened it at the user's word. The blocking watcher died with it, and the session scratchpad (with the old worktree) was cleared; a fresh worktree from `origin/main` (`fe1d7ba`) was made. While restoring it, `git worktree prune` also dropped the stale record of one hear-lab scratchpad worktree whose folder was already gone (metadata only; branch `hear-lab-claude-md-compute` untouched).
+- **Start (verified, kubectl):** pod `stacking-encoders-afm-train-dinov3-s0-md5n8` created 2026-11-30T22:23:26Z, scheduled 03:08:12Z on `rci-tide-gpu-01.sdsu.edu`, container started 2026-12-01T03:09:51Z (queue 4.77 h), 0 restarts. `none` and `c-radiov4` still Pending at 03:29Z. The design is locked from this start.
+- **First-minutes check (verified, pod log read 03:28Z, about 16 min in; Prometheus 03:29Z):**
+  - `CARD NVIDIA L40 -> --ckpt-every 500`; `MODE: fresh`; 7 `/src` and 4 Wan `: OK` lines; `PVC free: 896 GiB`. Phases: setup 03:09:51, stage-wan 03:10:19, train 03:12:08.
+  - FLAGS (this run): `python /src/pretrained_train.py --feats /mnt/proxy/feats --suites libero_spatial,libero_object,libero_goal,libero_10 --t5 /mnt/proxy/feats/t5 --config dinov3 --seed 0 --wan-dir /work/wan/Wan2.2-TI2V-5B --micro-batch 8 --first-batch-report --action-mask first_frame --ckpt-every 500 --out /mnt/runs/runs/afm-dinov3-s0`
+  - FLAGS (stage 2 `pairings-dinov3-s0`, saved log): the same except no `--action-mask first_frame` and out `/mnt/runs/runs/pairings-dinov3-s0`.
+  - Micro-batch fit: `peak_reserved_bytes` 39,113,981,952 (36.4 GiB) from step 1, under 0.9 x the L40's 48 GB; `[gpu]` 37,839 MiB used. Pass.
+  - `[projection] after 20 steps: 6.102 s/step ... full run of 21696 steps = 36.77 h`, against the 63 h cap. Pass. (Stage 2 dinov3: 6.072 s/step, 36.60 h.)
+  - Data wait: 16.08 s at step 0 (startup), then 0.001 to 0.018 s per step against about 6 s; ratio under 0.01. Pass.
+  - GPU: 24 `[gpu]` samples 03:16:51 to 03:28:21, mean 81.4%; mostly 92 to 100% with a 0% sample about every 3 min. Stage 2 dinov3's train mean was 80.3%. Above the 40% rule.
+  - Host memory (Prometheus, main container): RSS 23.54 GiB, working set 29.13 GiB (max 30.63 GiB over 20 min), against 40Gi request / 48Gi limit. CPU 1.13 cores (10-min rate) of 2. Pass.
+  - Checkpoint write time: not yet (first write at step 500, about 52 min in).
+- **`[first batch]` loss at start beside stage 2 `pairings-dinov3-s0` (same initial model; the mask has no weights):** vae 2.5724155008792877 and dinov3 1.6089568175375462, both bit-equal to stage 2; predict_zero bit-equal in every term; action 1.9604345336556435 here against 1.957844264805317 in stage 2, total 6.141806781291962 against 6.13921657204628. Only the action term moves, as expected when only the action rows of the mask change. Step 0 loss 6.14201 (stage 2: 6.13911).
+- **Ledger:** start row added (ended_utc and run_h at the end).
+- **Watcher:** one blocking watcher on the two Pending pods restarted.
