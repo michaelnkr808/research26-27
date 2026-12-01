@@ -4,7 +4,7 @@ Asked by the planning lead (hear-lab-8c), 2026-12-01, for the scored run of `hea
 
 ## Short answer
 
-- **Speech: 40 utterances, one per LibriSpeech dev-clean speaker (20 F, 20 M)**, each 40 to 51 words (exceptions: speaker 3081 with 36 and 7850 with 77). All CC BY 4.0. Length is **not** in any metadata I can read; the word count suggests about 14 to 16 s (speculative, 2.8 words per second). **hear-experiment has the archive: please have it measure the 40 lengths** (a one-line request is in the report).
+- **Speech: 40 utterances, one per LibriSpeech dev-clean speaker (20 F, 20 M)**, all CC BY 4.0. Lengths measured by hear-experiment on 2026-12-01 (decoded samples / 16 kHz): 10.1 to 28.9 s, all at least 10 s. Five utterances fail the scored run's quiet-stretch rule (longest quiet stretch 1.0 s or more, looped): 174-50561-0008, 1462-170145-0000, 2035-152373-0009, 2086-149220-0010, 6319-64726-0018. **35 speakers qualify**; the yaml block lists only those 35. Sex of all 40 matches SPEAKERS.TXT (read by hear-experiment from the archive).
 - **Non-speech: 4 classes, 5 clips each, 20 clips, all CC0 on both ESC-50's LICENSE file and the Freesound page** (read 2026-12-01). Classes: vacuum cleaner, washing machine, alarm clock, dog. Five different authors per class, one clip per Freesound source recording. CC0 means no attribution is required; no CC-BY clips were needed.
 - Continuous or not: **unknown from metadata** for every clip. Expectation (speculative, from the sound type and from the long source recordings): vacuum cleaner and washing machine are continuous machine sounds (washing machine may move between fill, tumble and spin within its source); alarm clock and dog are bursty with silent gaps. The generator's quiet-frame share will measure it.
 - Same licence reading as PR #110: scored scenes and sharing renders are allowed on my reading (not legal advice). Which classes are scored is the PI's answer on 2026-12-03.
@@ -47,54 +47,54 @@ Use in scored scenes: licence yes. Share outside the lab: licence yes.
 
 ## Speech clips (LibriSpeech dev-clean, CC BY 4.0)
 
-Licence, download and credit exactly as in PR #110: openslr.org/12, `dev-clean.tar.gz` md5 `42e2234ba48799c1f50f24a7926300a1` (`md5sum.txt` on openslr, read 2026-11-30 and again by the reviewer on 2026-12-01: matches); credit "LibriSpeech ASR corpus (Panayotov, Chen, Povey, Khudanpur, ICASSP 2015), CC BY 4.0, openslr.org/12; clips looped, mixed to one channel, level-normalised and spatialised". Utterance ids and word counts come from the Hugging Face dataset viewer rows for `openslr/librispeech_asr`, config `clean`, split `validation` (2703 rows, verified today). Speaker sex from a third-party copy of SPEAKERS.TXT (gist, **secondary**; all 40 dev-clean speakers listed, 20 F and 20 M by that copy). I chose per speaker the shortest utterance with 40 to 55 words (ties broken by numeric id), so every speaker has one except 3081 and 7850, where the longest utterance was taken (36 and 77 words).
+Licence, download and credit exactly as in PR #110: openslr.org/12, `dev-clean.tar.gz` md5 `42e2234ba48799c1f50f24a7926300a1` (`md5sum.txt` on openslr, read 2026-11-30 and again by the reviewer on 2026-12-01: matches); credit "LibriSpeech ASR corpus (Panayotov, Chen, Povey, Khudanpur, ICASSP 2015), CC BY 4.0, openslr.org/12; clips looped, mixed to one channel, level-normalised and spatialised". Utterance ids and word counts come from the Hugging Face dataset viewer rows for `openslr/librispeech_asr`, config `clean`, split `validation` (2703 rows, verified today). Speaker sex: the third-party copy I used first (gist) matches the archive's SPEAKERS.TXT for all 40 speakers (20 F, 20 M), checked by hear-experiment on 2026-12-01. Lengths and the quiet-stretch column come from hear-experiment's measurement on the Mac (archive md5 matched; decoded samples / 16 kHz; quiet stretch = longest run of 10 ms frames more than 40 dB below the loudest frame, looped with wrap-around; reported to me by message, I did not re-measure). I chose per speaker the shortest utterance with 40 to 55 words (ties broken by numeric id), so every speaker has one except 3081 and 7850, where the longest utterance was taken (36 and 77 words).
 
-| clip id (suggest) | file id | sex (secondary) | words | est. length (speculative) |
-|---|---|---|---|---|
-| ls_84_121550_0013 | 84-121550-0013 | F | 45 | ~16 s |
-| ls_174_50561_0008 | 174-50561-0008 | M | 42 | ~15 s |
-| ls_251_136532_0003 | 251-136532-0003 | M | 44 | ~16 s |
-| ls_422_122949_0034 | 422-122949-0034 | M | 40 | ~14 s |
-| ls_652_130726_0021 | 652-130726-0021 | M | 43 | ~15 s |
-| ls_777_126732_0005 | 777-126732-0005 | M | 40 | ~14 s |
-| ls_1272_128104_0009 | 1272-128104-0009 | M | 43 | ~15 s |
-| ls_1462_170145_0000 | 1462-170145-0000 | F | 41 | ~15 s |
-| ls_1673_143396_0000 | 1673-143396-0000 | F | 40 | ~14 s |
-| ls_1919_142785_0011 | 1919-142785-0011 | F | 41 | ~15 s |
-| ls_1988_148538_0001 | 1988-148538-0001 | F | 40 | ~14 s |
-| ls_1993_147149_0024 | 1993-147149-0024 | F | 40 | ~14 s |
-| ls_2035_152373_0009 | 2035-152373-0009 | F | 43 | ~15 s |
-| ls_2078_142845_0031 | 2078-142845-0031 | M | 41 | ~15 s |
-| ls_2086_149220_0010 | 2086-149220-0010 | M | 41 | ~15 s |
-| ls_2277_149874_0000 | 2277-149874-0000 | F | 51 | ~18 s |
-| ls_2412_153947_0006 | 2412-153947-0006 | F | 41 | ~15 s |
-| ls_2428_83699_0000 | 2428-83699-0000 | M | 41 | ~15 s |
-| ls_2803_154328_0015 | 2803-154328-0015 | M | 46 | ~16 s |
-| ls_2902_9006_0003 | 2902-9006-0003 | M | 40 | ~14 s |
-| ls_3000_15664_0010 | 3000-15664-0010 | M | 42 | ~15 s |
-| ls_3081_166546_0030 | 3081-166546-0030 | F | 36 | ~13 s |
-| ls_3170_137482_0038 | 3170-137482-0038 | M | 42 | ~15 s |
-| ls_3536_8226_0005 | 3536-8226-0005 | F | 42 | ~15 s |
-| ls_3576_138058_0000 | 3576-138058-0000 | F | 41 | ~15 s |
-| ls_3752_4944_0022 | 3752-4944-0022 | M | 46 | ~16 s |
-| ls_3853_163249_0017 | 3853-163249-0017 | F | 41 | ~15 s |
-| ls_5338_24615_0005 | 5338-24615-0005 | F | 42 | ~15 s |
-| ls_5536_43358_0017 | 5536-43358-0017 | M | 45 | ~16 s |
-| ls_5694_64029_0024 | 5694-64029-0024 | M | 41 | ~15 s |
-| ls_5895_34622_0011 | 5895-34622-0011 | F | 40 | ~14 s |
-| ls_6241_61943_0027 | 6241-61943-0027 | M | 49 | ~18 s |
-| ls_6295_244435_0016 | 6295-244435-0016 | M | 40 | ~14 s |
-| ls_6313_76958_0021 | 6313-76958-0021 | F | 40 | ~14 s |
-| ls_6319_64726_0018 | 6319-64726-0018 | F | 42 | ~15 s |
-| ls_6345_93306_0022 | 6345-93306-0022 | F | 40 | ~14 s |
-| ls_7850_73752_0003 | 7850-73752-0003 | F | 77 | ~28 s |
-| ls_7976_110523_0017 | 7976-110523-0017 | M | 46 | ~16 s |
-| ls_8297_275154_0014 | 8297-275154-0014 | M | 45 | ~16 s |
-| ls_8842_302203_0004 | 8842-302203-0004 | F | 40 | ~14 s |
+| clip id (suggest) | file id | sex (SPEAKERS.TXT, measured) | words | length, measured | quiet-stretch rule (measured) |
+|---|---|---|---|---|---|
+| ls_84_121550_0013 | 84-121550-0013 | F | 45 | 19.11 s | passes |
+| ls_174_50561_0008 | 174-50561-0008 | M | 42 | 16.31 s | FAILS (quiet stretch of 1.0 s or more) |
+| ls_251_136532_0003 | 251-136532-0003 | M | 44 | 16.36 s | passes |
+| ls_422_122949_0034 | 422-122949-0034 | M | 40 | 14.985 s | passes |
+| ls_652_130726_0021 | 652-130726-0021 | M | 43 | 11.385 s | passes |
+| ls_777_126732_0005 | 777-126732-0005 | M | 40 | 11.12 s | passes |
+| ls_1272_128104_0009 | 1272-128104-0009 | M | 43 | 18.29 s | passes |
+| ls_1462_170145_0000 | 1462-170145-0000 | F | 41 | 15.405 s | FAILS (quiet stretch of 1.0 s or more) |
+| ls_1673_143396_0000 | 1673-143396-0000 | F | 40 | 14.675 s | passes |
+| ls_1919_142785_0011 | 1919-142785-0011 | F | 41 | 14 s | passes |
+| ls_1988_148538_0001 | 1988-148538-0001 | F | 40 | 11.02 s | passes |
+| ls_1993_147149_0024 | 1993-147149-0024 | F | 40 | 11.69 s | passes |
+| ls_2035_152373_0009 | 2035-152373-0009 | F | 43 | 17.32 s | FAILS (quiet stretch of 1.0 s or more) |
+| ls_2078_142845_0031 | 2078-142845-0031 | M | 41 | 16.74 s | passes |
+| ls_2086_149220_0010 | 2086-149220-0010 | M | 41 | 13.95 s | FAILS (quiet stretch of 1.0 s or more) |
+| ls_2277_149874_0000 | 2277-149874-0000 | F | 51 | 15.505 s | passes |
+| ls_2412_153947_0006 | 2412-153947-0006 | F | 41 | 11.68 s | passes |
+| ls_2428_83699_0000 | 2428-83699-0000 | M | 41 | 13.305 s | passes |
+| ls_2803_154328_0015 | 2803-154328-0015 | M | 46 | 20.55 s | passes |
+| ls_2902_9006_0003 | 2902-9006-0003 | M | 40 | 14.8 s | passes |
+| ls_3000_15664_0010 | 3000-15664-0010 | M | 42 | 15.545 s | passes |
+| ls_3081_166546_0030 | 3081-166546-0030 | F | 36 | 13.985 s | passes |
+| ls_3170_137482_0038 | 3170-137482-0038 | M | 42 | 13.955 s | passes |
+| ls_3536_8226_0005 | 3536-8226-0005 | F | 42 | 12.115 s | passes |
+| ls_3576_138058_0000 | 3576-138058-0000 | F | 41 | 14.14 s | passes |
+| ls_3752_4944_0022 | 3752-4944-0022 | M | 46 | 16.4 s | passes |
+| ls_3853_163249_0017 | 3853-163249-0017 | F | 41 | 11.895 s | passes |
+| ls_5338_24615_0005 | 5338-24615-0005 | F | 42 | 17.77 s | passes |
+| ls_5536_43358_0017 | 5536-43358-0017 | M | 45 | 13.805 s | passes |
+| ls_5694_64029_0024 | 5694-64029-0024 | M | 41 | 10.765 s | passes |
+| ls_5895_34622_0011 | 5895-34622-0011 | F | 40 | 15.54 s | passes |
+| ls_6241_61943_0027 | 6241-61943-0027 | M | 49 | 17.87 s | passes |
+| ls_6295_244435_0016 | 6295-244435-0016 | M | 40 | 11.51 s | passes |
+| ls_6313_76958_0021 | 6313-76958-0021 | F | 40 | 11.925 s | passes |
+| ls_6319_64726_0018 | 6319-64726-0018 | F | 42 | 14.11 s | FAILS (quiet stretch of 1.0 s or more) |
+| ls_6345_93306_0022 | 6345-93306-0022 | F | 40 | 10.11 s | passes |
+| ls_7850_73752_0003 | 7850-73752-0003 | F | 77 | 28.945 s | passes |
+| ls_7976_110523_0017 | 7976-110523-0017 | M | 46 | 13.26 s | passes |
+| ls_8297_275154_0014 | 8297-275154-0014 | M | 45 | 18.085 s | passes |
+| ls_8842_302203_0004 | 8842-302203-0004 | F | 40 | 13.045 s | passes |
 
 ## Paste-ready entries for clips.yaml
 
-Same fields as PR #110. `sha256` is filled on the machine after the fetch. `use: scored` is the licence position; whether a class is scored is the lead's call after the PI.
+Same fields as PR #110; the 5 speech utterances that fail the quiet-stretch rule are left out (35 speech + 20 ESC-50 = 55 entries). `sha256` is filled on the machine after the fetch. `use: scored` is the licence position; whether a class is scored is the lead's call after the PI.
 
 ```yaml
   - id: ls_84_121550_0013
@@ -102,13 +102,6 @@ Same fields as PR #110. `sha256` is filled on the machine after the fetch. `use:
     path: 84-121550-0013.flac
     sha256: FILL_ON_FETCH
     source: LibriSpeech dev-clean 84-121550-0013 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
-    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
-    use: scored
-  - id: ls_174_50561_0008
-    class: speech
-    path: 174-50561-0008.flac
-    sha256: FILL_ON_FETCH
-    source: LibriSpeech dev-clean 174-50561-0008 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
     licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
     use: scored
   - id: ls_251_136532_0003
@@ -146,13 +139,6 @@ Same fields as PR #110. `sha256` is filled on the machine after the fetch. `use:
     source: LibriSpeech dev-clean 1272-128104-0009 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
     licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
     use: scored
-  - id: ls_1462_170145_0000
-    class: speech
-    path: 1462-170145-0000.flac
-    sha256: FILL_ON_FETCH
-    source: LibriSpeech dev-clean 1462-170145-0000 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
-    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
-    use: scored
   - id: ls_1673_143396_0000
     class: speech
     path: 1673-143396-0000.flac
@@ -181,25 +167,11 @@ Same fields as PR #110. `sha256` is filled on the machine after the fetch. `use:
     source: LibriSpeech dev-clean 1993-147149-0024 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
     licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
     use: scored
-  - id: ls_2035_152373_0009
-    class: speech
-    path: 2035-152373-0009.flac
-    sha256: FILL_ON_FETCH
-    source: LibriSpeech dev-clean 2035-152373-0009 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
-    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
-    use: scored
   - id: ls_2078_142845_0031
     class: speech
     path: 2078-142845-0031.flac
     sha256: FILL_ON_FETCH
     source: LibriSpeech dev-clean 2078-142845-0031 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
-    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
-    use: scored
-  - id: ls_2086_149220_0010
-    class: speech
-    path: 2086-149220-0010.flac
-    sha256: FILL_ON_FETCH
-    source: LibriSpeech dev-clean 2086-149220-0010 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
     licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
     use: scored
   - id: ls_2277_149874_0000
@@ -333,13 +305,6 @@ Same fields as PR #110. `sha256` is filled on the machine after the fetch. `use:
     path: 6313-76958-0021.flac
     sha256: FILL_ON_FETCH
     source: LibriSpeech dev-clean 6313-76958-0021 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
-    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
-    use: scored
-  - id: ls_6319_64726_0018
-    class: speech
-    path: 6319-64726-0018.flac
-    sha256: FILL_ON_FETCH
-    source: LibriSpeech dev-clean 6319-64726-0018 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
     licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
     use: scored
   - id: ls_6345_93306_0022
@@ -521,8 +486,8 @@ Same fields as PR #110. `sha256` is filled on the machine after the fetch. `use:
 
 ## Not checked
 
-- Utterance lengths (hear-experiment to measure) and quiet stretches of every clip (unknown).
-- Speaker sex against the official SPEAKERS.TXT (the third-party copy covers all 40 speakers; hear-experiment has the archive and was asked).
+- Quiet stretches of the 20 ESC-50 clips are reported as passing the rule by hear-experiment (message, 2026-12-01); whether each is continuous or bursty is still not stated by any metadata I read.
+- Nothing further on speech: lengths and sex were measured by hear-experiment, not by me.
 - Whether the whole-set CC BY-NC of ESC-50 binds its CC0-tagged clips (a reading, as in PR #110); Freesound-direct downloads would avoid the question.
 - The author text of the openslr page was not re-read.
 - No papers read; this is a metadata and licence task.
