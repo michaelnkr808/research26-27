@@ -1254,3 +1254,5 @@ Local date; the experiment specialist's entry for the same run is dated 2026-11-
 **Not approved:** any rental; the 100-episode Step 2 full set; access requests; training.
 
 **Next:** the lead's check of the crossing pair; PR #106's merge; the lead's questions to the PI on 2026-12-03; then the scored run's `PLAN.md` (item 4), which fixes the level rule for model input.
+
+**Addendum, same day (the crossing pair, by ear):** asked which side the vacuum cleaner ends on in `b_cross-01` control and hard, with the expected pattern told to them first, the lead answered, 2026-12-01, in the planning window: "yeah that sounds like what happened in the hard they passed through each other and switched". The planning lead's reading: the swap in the hard version is audible to the lead. It is a confirmation with the answer known beforehand, not a blind test. Passed to the experiment specialist verbatim; its fresh review of PR #106 found no must-fix (its report), and the merge is asked of the lead in the experiment window. The presentations specialist was told what has landed since the last deck, for the PI meeting of 2026-12-03.
