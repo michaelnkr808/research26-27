@@ -655,3 +655,11 @@
 - Bring-up rental on one A100 (about 2.9 USD by credit): the model reproduced its own demo answers and its published STAR-Bench spatial scores; the left/right test on our renders stopped because 3 of 4 rooms could not give two clear listener spots. Instance destroyed.
 - Open loops: the user's yes to walking further down the frozen scene order for listener positions (PLAN amendment), then a new rental for Part 2 and Part 3; push the bring-up branch commit of this close; scene generator rental waits for licensed clips (PR #104); rentals ledger and the PR #88 storage follow-up still owed; tell the planning lead the bring-up results.
 - See: hear-lab/experiments/2026-11-29-midasheng-spatial-bringup/LOG.md, hear-lab/experiments/2026-11-26-step2-audio-check/LOG.md, hear-lab/experiments/2026-11-29-scene-generator/PLAN.md
+
+## 2026-11-30: hear-lab experiment session, scene generator listening batch rendered, rentals ledger
+
+- Rendered the scene generator's listening batch (listen-v1) on the user's go: all 12 scenes of the six pairs, no errors, the left/right preflight passed. It ran on a cheap CPU machine in New Zealand (the quoted Germany one was gone); the machine sat idle about 10 h waiting for the map look, so it cost about 63 cents against a quoted 5 cents and a promised 2 h stop.
+- Planning's direction: never hold a machine during a review wait (copy off, destroy, re-rent); RUN.md now says so. The renders peak above full scale by design, so 16-bit listening copies with one shared gain were made locally on planning's yes.
+- Rentals ledger hear-lab/compute/vastai-rentals.csv backfilled from the LOGs (11 rentals, about 59 USD of credit) and merged on the user's "merge 111".
+- Open loops: the lead listens to results/listen-v1-listening-copies/ (main checkout, local only) and looks at gen/topdown/; PR #106 needs a review and the user's merge OK; before item 4's level rule, read what the MiDashengLM release's load_audio does with samples above 1.0.
+- See: hear-lab/experiments/2026-11-29-scene-generator/LOG.md (2026-11-30 entries), RUN.md step 5, hear-lab/compute/README.md
