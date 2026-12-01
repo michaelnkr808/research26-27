@@ -76,3 +76,19 @@ all ok
 ## 2026-12-01 [agent, vis-experiment] afm-dinov3-s0 checkpoint writes (the last item of its first-minutes check)
 
 - Pod log read 05:43Z (verified): `[ckpt] step 500 written to /mnt/runs/runs/afm-dinov3-s0/ckpt.pt in 37.8s`; `[projection] with checkpoint writes: ... 6.247 s/step over 499 steps; full run of 21696 steps = 37.65 h compute + 43 writes x 37.8 s = 38.10 h` (stage 2 dinov3: 38.8 s, 37.77 h); step 1000 written in 35.1 s. 0 restarts. Under the 63 h cap. `none` and `c-radiov4` still Pending at 05:43Z.
+
+## 2026-12-01 [agent, vis-experiment] afm-c-radiov4-s0 started; first-minutes check passes; watcher fault
+
+- **Start (verified, kubectl):** pod `stacking-encoders-afm-train-c-radiov4-s0-hpsjl` created 2026-11-30T22:23:26Z, scheduled 09:26:11Z on `rci-tide-gpu-05.sdsu.edu`, container started 2026-12-01T09:27:46Z (queue 11.07 h), 0 restarts. `none` still Pending at 10:06Z (11.7 h).
+- **Watcher fault:** the blocking watcher did not end on this start (it printed the pod Running in its last block and "no change"). Cause, tested at 10:06Z: the shell's `grep` wrapper returns no match for `grep -qv ' Pending$'` on piped input where `/usr/bin/grep` matches. So the start was found at 10:06Z, 40 min late; the check below was read then. The next watcher uses `/usr/bin/grep`.
+- **First-minutes check (verified, pod log read 10:06Z, about 37 min in; Prometheus 10:06Z):**
+  - `CARD NVIDIA L40 -> --ckpt-every 500`; `MODE: fresh`; 7 `/src` and 4 Wan `: OK`; `PVC free: 877 GiB`. Phases: setup 09:27:46, stage-wan 09:28:11, train 09:29:33.
+  - FLAGS (this run): `... --config c-radiov4 --seed 0 --wan-dir /work/wan/Wan2.2-TI2V-5B --micro-batch 8 --first-batch-report --action-mask first_frame --ckpt-every 500 --out /mnt/runs/runs/afm-c-radiov4-s0`; stage 2 `pairings-c-radiov4-s0` (saved log): the same except no `--action-mask first_frame` and its own out folder.
+  - Micro-batch fit: `peak_reserved_bytes` 39,095,107,584 (36.4 GiB) from step 1, under 0.9 x 48 GB; `[gpu]` 37,821 MiB. Pass.
+  - `[projection] after 20 steps: 6.211 s/step ... full run = 37.43 h` against the 63 h cap (stage 2 c-radiov4: 6.319 s/step, 38.08 h). Pass.
+  - Data wait: 12.06 s at step 0 (startup), then about 0.001 s per step. Pass.
+  - GPU: 71 `[gpu]` samples from 09:31, mean 69.9% (0% about every 3 min, as in dinov3); stage 2 c-radiov4 train mean 79.1%.
+  - Host memory (Prometheus, main container): RSS 24.64 GiB, working set 30.35 GiB (max 33.90 GiB over 40 min) against 40Gi / 48Gi; CPU 1.18 cores of 2. Pass.
+  - Checkpoint write: first at step 500, not yet.
+- **`[first batch]` loss at start beside stage 2 `pairings-c-radiov4-s0` (same initial model):** vae 2.9412795081734657 and c-radiov4 1.916622519493103 bit-equal; predict_zero bit-equal in every term; action 1.6404903009533882 here against 1.7454480156302452, total 6.498392343521118 against 6.603350102901459. Only the action term moves, as with dinov3.
+- **Ledger:** start row added.
