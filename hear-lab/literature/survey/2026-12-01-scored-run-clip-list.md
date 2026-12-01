@@ -4,16 +4,16 @@ Asked by the planning lead (hear-lab-8c), 2026-12-01, for the scored run of `hea
 
 ## Short answer
 
-- **Speech: 40 utterances, one per LibriSpeech dev-clean speaker (20 F, 20 M)**, each 40 to 51 words (one 36, one 77, see the table; the exceptions are 3081 and 7850). All CC BY 4.0. Length is **not** in any metadata I can read; the word count suggests about 14 to 16 s (speculative, 2.8 words per second). **hear-experiment has the archive: please have it measure the 40 lengths** (a one-line request is in the report).
+- **Speech: 40 utterances, one per LibriSpeech dev-clean speaker (20 F, 20 M)**, each 40 to 51 words (exceptions: speaker 3081 with 36 and 7850 with 77). All CC BY 4.0. Length is **not** in any metadata I can read; the word count suggests about 14 to 16 s (speculative, 2.8 words per second). **hear-experiment has the archive: please have it measure the 40 lengths** (a one-line request is in the report).
 - **Non-speech: 4 classes, 5 clips each, 20 clips, all CC0 on both ESC-50's LICENSE file and the Freesound page** (read 2026-12-01). Classes: vacuum cleaner, washing machine, alarm clock, dog. Five different authors per class, one clip per Freesound source recording. CC0 means no attribution is required; no CC-BY clips were needed.
 - Continuous or not: **unknown from metadata** for every clip. Expectation (speculative, from the sound type and from the long source recordings): vacuum cleaner and washing machine are continuous machine sounds (washing machine may move between fill, tumble and spin within its source); alarm clock and dog are bursty with silent gaps. The generator's quiet-frame share will measure it.
 - Same licence reading as PR #110: scored scenes and sharing renders are allowed on my reading (not legal advice). Which classes are scored is the PI's answer on 2026-12-03.
 
 ## Changes found while rechecking
 
-- ESC-50 head is still commit `33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6` (verified); the sizes of all 20 files are 441044 bytes (5 s mono 16-bit 44.1 kHz, verified in the tree listing).
+- ESC-50 head is still commit `33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6` (verified); the sizes of all 20 files are 441044 bytes (verified in the tree listing); that equals 5 s of mono 16-bit 44.1 kHz audio plus a 44-byte header (inferred, no audio read).
 - Two ESC-50 clips are not usable: `3-152020` (vacuum, winsx87): its Freesound page is gone ("Page not found"), so the licence cannot be confirmed. `5-231551` (vacuum): CC BY 4.0 on Freesound, CC0 in ESC-50 (already dropped in PR #110).
-- Two clips have an author name that differs between ESC-50 and Freesound today (`3-148297`, `3-180977`; the account was renamed). I did not use them, to keep the credit trivial.
+- Two clips have an author name that differs between ESC-50 and Freesound today (`3-148297`, `3-180977`; Freesound now shows Felfa for `3-148297` and SuperStudioBR for `3-180977`, ESC-50 says are16ocean and Suprasummun; probably renamed accounts, unconfirmed). I did not use them, to keep the credit trivial.
 - Freesound source recordings shorter than 5 s were left out (a 5 s ESC-50 clip cut from them must be padded or repeated, how unknown); the shortest source used is 5.5 s (`3-155312`).
 
 ## Non-speech clips (ESC-50, all CC0)
@@ -47,7 +47,7 @@ Use in scored scenes: licence yes. Share outside the lab: licence yes.
 
 ## Speech clips (LibriSpeech dev-clean, CC BY 4.0)
 
-Licence, download and credit exactly as in PR #110: openslr.org/12, `dev-clean.tar.gz` md5 `42e2234ba48799c1f50f24a7926300a1` (re-verified: `md5sum.txt` on openslr, 2026-11-30; not re-read today); credit "LibriSpeech ASR corpus (Panayotov, Chen, Povey, Khudanpur, ICASSP 2015), CC BY 4.0, openslr.org/12; clips looped, mixed to one channel, level-normalised and spatialised". Utterance ids and word counts come from the Hugging Face dataset viewer rows for `openslr/librispeech_asr`, config `clean`, split `validation` (2703 rows, verified today). Speaker sex from a third-party copy of SPEAKERS.TXT (gist, **secondary**; all 40 dev-clean speakers listed, 20 F and 20 M by that copy). I chose per speaker the first utterance with 40 to 55 words (shortest such), so every speaker has one; where none exists the longest was taken (3081 has 36 words; 7850 has 77).
+Licence, download and credit exactly as in PR #110: openslr.org/12, `dev-clean.tar.gz` md5 `42e2234ba48799c1f50f24a7926300a1` (`md5sum.txt` on openslr, read 2026-11-30 and again by the reviewer on 2026-12-01: matches); credit "LibriSpeech ASR corpus (Panayotov, Chen, Povey, Khudanpur, ICASSP 2015), CC BY 4.0, openslr.org/12; clips looped, mixed to one channel, level-normalised and spatialised". Utterance ids and word counts come from the Hugging Face dataset viewer rows for `openslr/librispeech_asr`, config `clean`, split `validation` (2703 rows, verified today). Speaker sex from a third-party copy of SPEAKERS.TXT (gist, **secondary**; all 40 dev-clean speakers listed, 20 F and 20 M by that copy). I chose per speaker the shortest utterance with 40 to 55 words (ties broken by numeric id), so every speaker has one except 3081 and 7850, where the longest utterance was taken (36 and 77 words).
 
 | clip id (suggest) | file id | sex (secondary) | words | est. length (speculative) |
 |---|---|---|---|---|
@@ -522,7 +522,7 @@ Same fields as PR #110. `sha256` is filled on the machine after the fetch. `use:
 ## Not checked
 
 - Utterance lengths (hear-experiment to measure) and quiet stretches of every clip (unknown).
-- Speaker sex against the official SPEAKERS.TXT (needs the archive; hear-experiment has it).
+- Speaker sex against the official SPEAKERS.TXT (the third-party copy covers all 40 speakers; hear-experiment has the archive and was asked).
 - Whether the whole-set CC BY-NC of ESC-50 binds its CC0-tagged clips (a reading, as in PR #110); Freesound-direct downloads would avoid the question.
-- The md5 of `dev-clean.tar.gz` was not re-fetched today; the author text of the openslr page was not re-read.
+- The author text of the openslr page was not re-read.
 - No papers read; this is a metadata and licence task.
