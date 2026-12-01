@@ -7,7 +7,7 @@
 #   2026-12-01; sha256 is the converted WAV's and is filled by a commit after the conversion (RUN.md step 0b);
 #   prepare_run.py refuses while any FILL_ value is left.
 # - ESC-50: sha256 measured by the lead on the Mac on 2026-12-01; all 20 match their published git blob SHA-1.
-# - lead_mac_*: the lead's own measurement (his script: mono mean, native rate, the 40 dB quiet-frame rule, looped
+# - lead_mac_*: the lead's own measurement (the lead's script: mono mean, native rate, the 40 dB quiet-frame rule, looped
 #   with wrap-around), for reference only. The rule is applied on the machine by the generator's own loader
 #   (clip_rules.max_quiet_stretch_s) and src/prepare_run.py clip-check records what it measured there.
 #   lead_mac_longest_quiet_s at or above 1.0 (5 speakers) would fail the rule; near 1.0 a resample can flip a clip.
@@ -17,7 +17,7 @@ clips:
     class: speech
     speaker: "84"
     path: ls_84_121550_0013.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: d0e27b9f30bf4c6fe343f1c0580e3404d430a6a1f24c705f8806e0ec9cdc946e
     flac: 84-121550-0013.flac
     flac_sha256: ff8810a7734945876fe44ccf8e7b80bb44ca2a13e5a20e92019f3321a7d819ee
     lead_mac_duration_s: 19.11
@@ -29,7 +29,7 @@ clips:
     class: speech
     speaker: "174"
     path: ls_174_50561_0008.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 2f47b1756c73cb793b02b011cf5d1693a66abd7accfb3d75084b4df9c73be6ea
     flac: 174-50561-0008.flac
     flac_sha256: 8f3f63203b280f20216807a0c879b7af3612328a43284aafe101a5e167419933
     lead_mac_duration_s: 16.31
@@ -41,7 +41,7 @@ clips:
     class: speech
     speaker: "251"
     path: ls_251_136532_0003.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 825e745aef2a7688f11bf9422a690741a0e35412aa1fead2081d451ad4462862
     flac: 251-136532-0003.flac
     flac_sha256: 1c24e2afbf743466f2fad71cc987464b893a7ecc2241df3709834b1fe6095661
     lead_mac_duration_s: 16.36
@@ -53,7 +53,7 @@ clips:
     class: speech
     speaker: "422"
     path: ls_422_122949_0034.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 0a5be0d57284f6b13627e5474b3b3adab444b3fd916416f0d69490ad9bde9f2b
     flac: 422-122949-0034.flac
     flac_sha256: bae69197eaf68d51ede888baba5f2a9a1b2d74af945093a07d2e2f207f02a500
     lead_mac_duration_s: 14.985
@@ -65,7 +65,7 @@ clips:
     class: speech
     speaker: "652"
     path: ls_652_130726_0021.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 917e25070abe90f6e87789fc7514d578922dbf374a8608a309fcaeca001a7e0c
     flac: 652-130726-0021.flac
     flac_sha256: 4101dcce75662482c2879cf15e0fc12bd4180d0ca59f82b9a27aef835c8c148d
     lead_mac_duration_s: 11.385
@@ -77,7 +77,7 @@ clips:
     class: speech
     speaker: "777"
     path: ls_777_126732_0005.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 5f1839bd9007da64bca704f2b17f505c4930b4fe04297d3e53c8c7a8abc2cc22
     flac: 777-126732-0005.flac
     flac_sha256: b136883f21f170d0d2710f5245226191805f14f000332166018bb59751db55e6
     lead_mac_duration_s: 11.12
@@ -89,7 +89,7 @@ clips:
     class: speech
     speaker: "1272"
     path: ls_1272_128104_0009.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: f91fae94e75d6e831eede05bff930beab5300cfc484a806ea196df2d6f219e19
     flac: 1272-128104-0009.flac
     flac_sha256: 2bfbcdfab6024ccd3bfeb4e883cc7f9cc613235e504bfc068fd34069056513b7
     lead_mac_duration_s: 18.29
@@ -101,7 +101,7 @@ clips:
     class: speech
     speaker: "1462"
     path: ls_1462_170145_0000.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: e0bbb2ec1916d0f488387e68fa9aaf6e1e3fd9a753a8a6a0f11151da6b18bec5
     flac: 1462-170145-0000.flac
     flac_sha256: 89f8862dced9fa6ce5af9060b6c56fabbd647b21b1e6166bd33b5ddf6d245910
     lead_mac_duration_s: 15.405
@@ -113,7 +113,7 @@ clips:
     class: speech
     speaker: "1673"
     path: ls_1673_143396_0000.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: d6caba430847ce6cb23e678b80dbd9b2255507bea0e6b0a20dedd18ed4415c2f
     flac: 1673-143396-0000.flac
     flac_sha256: 3e04afe2f2ce5cb949db8dfb3750eb758c2ea7ce30cd318df2e80c883d620b3c
     lead_mac_duration_s: 14.675
@@ -125,7 +125,7 @@ clips:
     class: speech
     speaker: "1919"
     path: ls_1919_142785_0011.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 2470141d03509fc1ade49375925385b179e2dbbb991564d2601ac26556a28ec7
     flac: 1919-142785-0011.flac
     flac_sha256: d63f777e1b42a963db9ddaecdb0ff30c74852e4fa2d3f7fb4d78f35b5c874052
     lead_mac_duration_s: 14
@@ -137,7 +137,7 @@ clips:
     class: speech
     speaker: "1988"
     path: ls_1988_148538_0001.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 1890472c4683649db326042e99951f192cca92f9f3fbe2b07d4da5019d6297ae
     flac: 1988-148538-0001.flac
     flac_sha256: 36804e8ffbf00f1afd5abefb60c1e2c9ef57bb8ca0f4c12fd41fe4af86f0af39
     lead_mac_duration_s: 11.02
@@ -149,7 +149,7 @@ clips:
     class: speech
     speaker: "1993"
     path: ls_1993_147149_0024.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: df161977c98bf58eaec22c8c377642a0f6ae4f1c26fa2046f30fd35e2aa09a49
     flac: 1993-147149-0024.flac
     flac_sha256: ee71bc90f820c61a1309a66967561fb015584e7ae9145a3454573b533369674b
     lead_mac_duration_s: 11.69
@@ -161,7 +161,7 @@ clips:
     class: speech
     speaker: "2035"
     path: ls_2035_152373_0009.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 7eefc28bff8136f09f1d7e819b3f571553b75f55dc9a4c8ab92a70fe3a9d497b
     flac: 2035-152373-0009.flac
     flac_sha256: ca12e65f14eb078593f549f48f2535f2503884003701c7f632ad5efb0e2b58c9
     lead_mac_duration_s: 17.32
@@ -173,7 +173,7 @@ clips:
     class: speech
     speaker: "2078"
     path: ls_2078_142845_0031.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: d881da3e7a74e49e3c9dc9d0797f5d5d229516cbe11d8ebd6be9cb77123ebb85
     flac: 2078-142845-0031.flac
     flac_sha256: f1175848faf2f137592765ee40fe532b79aefec0cc8ff54b1c0caf9cbe1ecdb3
     lead_mac_duration_s: 16.74
@@ -185,7 +185,7 @@ clips:
     class: speech
     speaker: "2086"
     path: ls_2086_149220_0010.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 24c39b09cd87f79afa6accde262734bb501fb88beaa843e7584e27ff6113c115
     flac: 2086-149220-0010.flac
     flac_sha256: 077a0738d83a23fb463027e522451f5ffade2d4b3d936536adf264a6d57156fc
     lead_mac_duration_s: 13.95
@@ -197,7 +197,7 @@ clips:
     class: speech
     speaker: "2277"
     path: ls_2277_149874_0000.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 1c83b6ab1c175d4dfd5b54445cda0cbdf281c59f0f650cb831edd65c355544f3
     flac: 2277-149874-0000.flac
     flac_sha256: c68896fa95aff5c7fdb3da1818829abe1b2f8b8c3a2660a92d739895e8294949
     lead_mac_duration_s: 15.505
@@ -209,7 +209,7 @@ clips:
     class: speech
     speaker: "2412"
     path: ls_2412_153947_0006.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 4dc4f7738d577bc830f9865cd8964da49d36ac51ba1e601a48d4203b365cda14
     flac: 2412-153947-0006.flac
     flac_sha256: 5589236e9cfc6699811692f86ab97be850d422e3fca764fad5376bd4b63d1787
     lead_mac_duration_s: 11.68
@@ -221,7 +221,7 @@ clips:
     class: speech
     speaker: "2428"
     path: ls_2428_83699_0000.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 4c6257e104fe909a37f61da4d7957b6822a2ef916b733aba44fce7e96b3b9c2d
     flac: 2428-83699-0000.flac
     flac_sha256: dbdfe7afcc75aa9229e7f888a060a909931215062aa7a87a3c2adccb6af35d2a
     lead_mac_duration_s: 13.305
@@ -233,7 +233,7 @@ clips:
     class: speech
     speaker: "2803"
     path: ls_2803_154328_0015.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: ea32b48ad39a2ccdd3b33805d47437fcab3edbf948cec8733221c795b86918d3
     flac: 2803-154328-0015.flac
     flac_sha256: 67a728e1459c1a1e3b8d29523858501992ff172ed1d4ef6e4a521ad63e03e04c
     lead_mac_duration_s: 20.55
@@ -245,7 +245,7 @@ clips:
     class: speech
     speaker: "2902"
     path: ls_2902_9006_0003.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: b89e0cf8da6973c0cec45708654b7840c25e5cb34c31770d5b3919f9f29bafc2
     flac: 2902-9006-0003.flac
     flac_sha256: 154f9c9b5c12d643dbc745bffae1058af0eac0e99fb0e509234d56155a69274e
     lead_mac_duration_s: 14.8
@@ -257,7 +257,7 @@ clips:
     class: speech
     speaker: "3000"
     path: ls_3000_15664_0010.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: dbb317078cf94981f2603823010eb3f6c8bad9f4793411cfd43dc076dc3a38e5
     flac: 3000-15664-0010.flac
     flac_sha256: c68621a3cc9cdbbf4e5fa0e2c6073c6634e0bfea6f9d87ecc0b4f898c3c35512
     lead_mac_duration_s: 15.545
@@ -269,7 +269,7 @@ clips:
     class: speech
     speaker: "3081"
     path: ls_3081_166546_0030.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: b0ddeb4f07baebddb3a477ee229d04a46b8a46794ab6818a73a86264bb47a49c
     flac: 3081-166546-0030.flac
     flac_sha256: 2141705c03f94669a77dfc0b7b73e7345dc2b413a017f2fa6350177b01b5d967
     lead_mac_duration_s: 13.985
@@ -281,7 +281,7 @@ clips:
     class: speech
     speaker: "3170"
     path: ls_3170_137482_0038.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: f5e8236c0e49f8d1984393d0dd40db5ee01f9613ac37c482dc033997488d9a99
     flac: 3170-137482-0038.flac
     flac_sha256: a0477614070a0ea3f09f257a3b75bbc0cbe10292b03c9951adafacf85934d53a
     lead_mac_duration_s: 13.955
@@ -293,7 +293,7 @@ clips:
     class: speech
     speaker: "3536"
     path: ls_3536_8226_0005.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: ed6d7288c87d4c791b4bddc17060d1abee9240a4d2e4a812159101e0a435daae
     flac: 3536-8226-0005.flac
     flac_sha256: 9589727e0fdf7c10afd49c7d90c14db37e73f1ee7be974209d210d346b6a397f
     lead_mac_duration_s: 12.115
@@ -305,7 +305,7 @@ clips:
     class: speech
     speaker: "3576"
     path: ls_3576_138058_0000.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 75d0c8596a406ee60ae32bab0c0804af62e316a2fae84ea43a6296da18827155
     flac: 3576-138058-0000.flac
     flac_sha256: f4247837be6caf9dd06ba62280042a31b7ab98ee0646d68d94b85af0e31cd52f
     lead_mac_duration_s: 14.14
@@ -317,7 +317,7 @@ clips:
     class: speech
     speaker: "3752"
     path: ls_3752_4944_0022.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 9c9a9591311b03407087ea34613d3314fb81e73eda91b9ec43071ce7ee288cc6
     flac: 3752-4944-0022.flac
     flac_sha256: 92bc7e76b20eb02822b62294b366e817cecda57728405e51112ebc53246b087d
     lead_mac_duration_s: 16.4
@@ -329,7 +329,7 @@ clips:
     class: speech
     speaker: "3853"
     path: ls_3853_163249_0017.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 39fc4f18c3e5be0b44da8391063afb9a427fb8efe9dfbf37ce26e051e86991a2
     flac: 3853-163249-0017.flac
     flac_sha256: 0a5f3237d4b4cf0221a72fba64b6c2d4a5928ddfd8167058783bc354b79c44b6
     lead_mac_duration_s: 11.895
@@ -341,7 +341,7 @@ clips:
     class: speech
     speaker: "5338"
     path: ls_5338_24615_0005.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 3a595d304e8a39d3c077fc5f677566a43b0f6e9035f685c01aee7c8fcd510996
     flac: 5338-24615-0005.flac
     flac_sha256: 8c6a5d20c820b658337d3309701999535dd01594b3e6605ceb1c72d0a49e414c
     lead_mac_duration_s: 17.77
@@ -353,7 +353,7 @@ clips:
     class: speech
     speaker: "5536"
     path: ls_5536_43358_0017.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: be3c95994761a6cf4de8c00351831297bcd92c0a990b22f11c3e71e8eb16eff5
     flac: 5536-43358-0017.flac
     flac_sha256: 97e6ee09ad0c7d651c63e5d6d7b76204d37503cdb7218c2e016b77b95db0804c
     lead_mac_duration_s: 13.805
@@ -365,7 +365,7 @@ clips:
     class: speech
     speaker: "5694"
     path: ls_5694_64029_0024.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: d7b8d7cb0014684e9ac6698f9a5969e27f46656a05b0c11547a633bf094e0ae6
     flac: 5694-64029-0024.flac
     flac_sha256: 9842f2c6585a23299bf4d9813c5373651314e1b4d9958a10b2b5a5018f13f38b
     lead_mac_duration_s: 10.765
@@ -377,7 +377,7 @@ clips:
     class: speech
     speaker: "5895"
     path: ls_5895_34622_0011.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 7d07989f77a6776f75fbefc1b51dbd4e6600898295230d02570156b379188de1
     flac: 5895-34622-0011.flac
     flac_sha256: 66128e1a0b0ceaaebd6585446ce67efaabf4c0a73b4973f608969d1ba7b54528
     lead_mac_duration_s: 15.54
@@ -389,7 +389,7 @@ clips:
     class: speech
     speaker: "6241"
     path: ls_6241_61943_0027.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: ae404f34b76b1b4081d4af6de85f1f2ceb8fe6093197db2122911e32254ba6dc
     flac: 6241-61943-0027.flac
     flac_sha256: adb628c43634b28a2a7626b5ba303c7d3f398a56edcae5134ebaea3e185ea036
     lead_mac_duration_s: 17.87
@@ -401,7 +401,7 @@ clips:
     class: speech
     speaker: "6295"
     path: ls_6295_244435_0016.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 042b9ca896f0ae19c2adf150d57267c9e59e78b3dc848cb8c4829bf299e1dd23
     flac: 6295-244435-0016.flac
     flac_sha256: df2a142d3546f76bb2a86746eedb38662a941c7c161fe0d935e84bf6fe93220c
     lead_mac_duration_s: 11.51
@@ -413,7 +413,7 @@ clips:
     class: speech
     speaker: "6313"
     path: ls_6313_76958_0021.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: ff4f37155e544025d1fe429d8ea700b15e672c71a7d10c7c2d72296cd9507cd1
     flac: 6313-76958-0021.flac
     flac_sha256: 0dd89e2bf8c60e05264bf2539f0ec35bc65efb55cd952b3510fa243de9cc16ff
     lead_mac_duration_s: 11.925
@@ -425,7 +425,7 @@ clips:
     class: speech
     speaker: "6319"
     path: ls_6319_64726_0018.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 97a9bcf33d9aa545ae8428d7d8229d5670c1d17d0ee82eb95f06a2626de324f2
     flac: 6319-64726-0018.flac
     flac_sha256: a1dd1766b91282a0908cfd53830388f9974c7b79b3f1b18705c3d0d44e9349e0
     lead_mac_duration_s: 14.11
@@ -437,7 +437,7 @@ clips:
     class: speech
     speaker: "6345"
     path: ls_6345_93306_0022.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: f41e7cff4af82b0e2a2104f1a47baa0eec89bb3e25d7a77c9ccc51e389f10740
     flac: 6345-93306-0022.flac
     flac_sha256: 54e43ee4e0d63f30e96e06018ddff44237173b2a39765b0bbc3dbfe3aee61587
     lead_mac_duration_s: 10.11
@@ -449,7 +449,7 @@ clips:
     class: speech
     speaker: "7850"
     path: ls_7850_73752_0003.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: faf52dde52fc2bf41be4fef0bba52229d55bff5d0f1650038928339708d847d8
     flac: 7850-73752-0003.flac
     flac_sha256: 34a76c6d693aa4037fb6c94a8abb8452e0abfb8f5bd8e4b311581bf42a81ecdc
     lead_mac_duration_s: 28.945
@@ -461,7 +461,7 @@ clips:
     class: speech
     speaker: "7976"
     path: ls_7976_110523_0017.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 548c5734297e58a77e82c0a3348b904f7bd8cb8b096c2855e69db12e699ffe0f
     flac: 7976-110523-0017.flac
     flac_sha256: 6f4d807a74740e3ca847ff3dd90923f8e95721ba777c4f53064c64d4da335ed0
     lead_mac_duration_s: 13.26
@@ -473,7 +473,7 @@ clips:
     class: speech
     speaker: "8297"
     path: ls_8297_275154_0014.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: 0082760255c79cc150c4267dcd1a03309f3ece5c330257137d90e8b9fa7d955e
     flac: 8297-275154-0014.flac
     flac_sha256: 870f9abc60829b303e2d7a263253e100ea862dac01e74a75177c4b18ae5f4178
     lead_mac_duration_s: 18.085
@@ -485,7 +485,7 @@ clips:
     class: speech
     speaker: "8842"
     path: ls_8842_302203_0004.wav
-    sha256: FILL_AFTER_CONVERSION
+    sha256: ebd47ecc42acafefea1f4820da40c0bac10e7196b1c068f5846e76cbee0f6a5b
     flac: 8842-302203-0004.flac
     flac_sha256: 0a572dcc233344ae9b6dc4ef8b1c81915abfde7d5ec453c8286cffdc1f150f84
     lead_mac_duration_s: 13.045

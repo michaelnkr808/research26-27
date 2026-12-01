@@ -121,3 +121,13 @@ planned. Not built, not run. PROPOSED values not confirmed.
 
 ## Amendments
 <!-- ### YYYY-MM-DD: what changed, why, and whether any results had been seen yet -->
+
+### 2026-12-01: build readings, confirmed by the planning lead 2026-12-01, before anything was run
+Points the design above left open, as the build (PR #120) reads them; no scene rendered, no model run, no result seen.
+- Scoring uses the release's answer parser (the vendored copy) alone; the check that the vendored and release parsers agree on every scored response still sets INVALID.
+- Bin edges are inclusive: within 10 degrees of straight ahead is "Directly ahead"; 30 to 150 degrees on either side is that side.
+- C1 and C2 read the source's side at its first sounding step (the (c) sources are static, so any step gives the same side).
+- A2's "in the middle" ignores silences that touch the start or the end of the recording.
+- The per-clip tallies for K, A2 and B3 count each run against every clip in the scene.
+- If leaving one clip out removes every pair of a scenario, that scenario's verdict is GAP_NOT_ROBUST.
+- A pair retried in the next scene keeps its uid; the failed attempt's files are renamed `-try<N>`.
