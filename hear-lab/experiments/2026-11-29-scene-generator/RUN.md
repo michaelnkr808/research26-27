@@ -15,7 +15,7 @@ Placeholders: `<REPO>` the research26-27 main checkout on the Mac (not a worktre
     [ -f $D/.gitignore ] || git -C <REPO> show <COMMIT>:$X/results/.gitignore > $D/.gitignore
     git -C <REPO> check-ignore -q $D/inputs/clips/telephone.wav && git -C <REPO> check-ignore -q $D/<RUN>/gen/clips/x.wav && git -C <REPO> check-ignore -q $D/<RUN>/gen/local/p/placement.json && echo "ignored OK"   # must print "ignored OK"
 
-**0b. The clips.** Every clip in `clips.yaml` goes into `$D/inputs/clips/` under the `path` the list gives. Now only the telephone ring (Step 2's copy, read-only there):
+**0b. The clips.** Every clip in `clips.yaml` goes into `$D/inputs/clips/` under the `path` the list gives. The telephone ring (Step 2's copy, read-only there):
 
     cp <REPO>/hear-lab/experiments/2026-11-26-step2-audio-check/results/inputs/telephone.wav $D/inputs/clips/telephone.wav
     shasum -a 256 $D/inputs/clips/telephone.wav     # 3522b2ebadc2893d09bcff02755bee6471029579897eec750745a711673fe9bd
@@ -127,7 +127,7 @@ Copy the dry run to the main checkout (on the Mac; the results folder's `.gitign
     rsync -av -e "ssh -p <port>" root@<host>:/workspace/scenegen/out/<RUN>/place-only root@<host>:/workspace/scenegen/out/<RUN>/place-only-console.log <REPO>/$X/results/<RUN>/
     git -C <REPO> status --short $X/results/<RUN>/place-only         # must print nothing (all local only)
 
-**Stop here for the lead's look.** Do not hold the machine while waiting (planning's direction, 2026-11-30, after listen-v1 sat idle about 10 h): copy the dry run off, destroy the instance, and rent again for the render (steps 2 to 4 again; placements are seeded, so the same scenes come back), unless the lead said at the quote to keep it. Keep the stop time given in the quote. The lead reads `place-only/pairs.jsonl` (scenes, skipped scenes, tries, rejection reasons, clips per variant), `place-only/scenes.jsonl` (what will and will not be rendered, and why) and the pictures `place-only/topdown/*.png`. The render starts only after the lead says so.
+**Stop here for the lead's look.** Do not hold the machine while waiting (planning's direction, 2026-11-30, after listen-v1 sat idle about 10 h): copy the dry run off, destroy the instance, and rent again for the render (a fresh quote and the user's own yes in the experiment window first, since one OK covers one rental; steps 2 to 4 again; placements are seeded, so the same scenes come back), unless the lead said at the quote to keep it. Keep the stop time given in the quote. The lead reads `place-only/pairs.jsonl` (scenes, skipped scenes, tries, rejection reasons, clips per variant), `place-only/scenes.jsonl` (what will and will not be rendered, and why) and the pictures `place-only/topdown/*.png`. The render starts only after the lead says so.
 
 Then the render (preflight first; it stops before any scene if a side is wrong):
 
