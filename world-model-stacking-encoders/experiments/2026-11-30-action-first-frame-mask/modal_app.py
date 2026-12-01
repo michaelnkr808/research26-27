@@ -351,8 +351,8 @@ def train_segment(segment: int):
     over = None
     for line in proc.stdout:
         say(line.rstrip("\n"))
-        m = re.search(r"\[projection\].*?full run of \d+ steps = ([0-9.]+) h", line) or \
-            re.search(r"\[projection\] with checkpoint writes:.*?= ([0-9.]+) h; remaining", line)
+        m = re.search(r"\[projection\] with checkpoint writes:.*?= ([0-9.]+) h; remaining", line) or \
+            re.search(r"\[projection\].*?full run of \d+ steps = ([0-9.]+) h", line)
         if m and over is None:
             usd = (float(m.group(1)) + OVERHEAD_H) * RATE_PER_H + FIXED_USD
             say(f"[spend] projection {float(m.group(1)):.2f} h -> about ${usd:.0f} in all (cap ${CAP_USD:.0f})")

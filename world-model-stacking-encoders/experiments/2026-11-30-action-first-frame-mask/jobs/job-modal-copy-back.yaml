@@ -46,7 +46,7 @@ spec:
           N=$(wc -l < /work/run-manifest.sha256); echo "manifest: $N files"; cat /work/run-manifest.sha256
           [ "$N" -ge 5 ] || { echo "ABORT: run manifest lists $N files"; exit 13; }
           T0=$(date +%s)
-          while read -r sha f; do modal volume get stacking-afm /runs/afm-none-s0/$f $IN/$f; done < /work/run-manifest.sha256
+          while read -r sha f; do modal volume get stacking-afm /runs/afm-none-s0/$f $IN/$f < /dev/null; done < /work/run-manifest.sha256
           echo "download took $(( $(date +%s) - T0 )) s"
           ls -la $IN
           [ "$(ls $IN | wc -l)" = "$N" ] || { echo "ABORT: $(ls $IN | wc -l) files downloaded, manifest lists $N"; exit 13; }
