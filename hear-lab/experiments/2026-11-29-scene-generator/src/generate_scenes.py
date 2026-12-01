@@ -140,35 +140,78 @@ def quiet_share(x: np.ndarray, sr: int) -> float:
 SCENE_WALKS = ("shared", "per_scenario")
 
 
+class ScenarioWalk:
+    """One scenario's own walk down the frozen order (batch.scene_walk: per_scenario, added 2026-12-01 for the scored
+    run, PLAN amendment of that date). Pairs are placed until n_wanted good pairs exist or the order ends; a pair the
+    caller drops (on_pair returns False: clips, audibility) or later drops after the render (drop(): a failed pair) does
+    not count, and the walk goes on to the next scene. A scene with no pose is skipped without using a pair index, as
+    in the shared walk, so a placement still depends only on seed, scenario, pair index and scene."""
+
+    def __init__(self, scenario: str, order, n_wanted: int):
+        self.scenario, self.order, self.n_wanted = scenario, list(order), int(n_wanted)
+        self.cursor = self.next_index = self.good = 0
+        self.dropped, self.exhausted, self.skipped_tail = [], False, []
+
+    def fill(self, try_place, on_pair, say=print) -> None:
+        while self.good < self.n_wanted:
+            skipped = []
+            while True:
+                if self.cursor >= len(self.order):
+                    self.exhausted, self.skipped_tail = True, skipped
+                    say(f"[place] {self.scenario}: scene order exhausted with {self.good} of {self.n_wanted} pairs")
+                    return
+                scene_id = self.order[self.cursor]
+                self.cursor += 1
+                pidx = self.next_index
+                pr = try_place(self.scenario, pidx, scene_id)
+                if pr["placement"] is not None:
+                    break
+                skipped.append({"scene_id": scene_id, "place_s": pr["place_s"]})
+                say(f"[place] {self.scenario}-{pidx:02d}: no valid listener pose in {scene_id}; next scene")
+            uid = f"{self.scenario}-{pidx:02d}"
+            self.next_index += 1
+            if on_pair(self.scenario, pidx, uid, scene_id, pr, skipped) is False:
+                self.dropped.append(uid)
+            else:
+                self.good += 1
+
+    def drop(self, uid: str) -> None:
+        self.good -= 1
+        self.dropped.append(uid)
+
+    def summary(self) -> dict:
+        return {"pairs_wanted": self.n_wanted, "pairs_good": self.good, "pairs_placed": self.next_index,
+                "pairs_dropped": list(self.dropped), "order_exhausted": self.exhausted, "scenes_tried": self.cursor,
+                "skipped_after_last_pair": self.skipped_tail}
+
+
 def walk_pairs(cfg: dict, order, try_place, on_pair, say=print) -> dict:
     """Pairs take scenes from the frozen order; a scene where try_place finds no pose is skipped and the next is tried.
     batch.scene_walk (absent = "shared"):
       shared       the listening batch: one walk for all scenarios in the order (a), (b), (c), one scene per pair;
-                   running out of scenes raises "scene order exhausted".
-      per_scenario added 2026-12-01 for the scored run (PLAN amendment of that date): each scenario walks the order from
-                   its start on its own, one pair per scene per scenario; a scenario that runs out of scenes stops
-                   with the pairs it has (recorded), the others go on.
+                   running out of scenes raises "scene order exhausted"; on_pair's return value is ignored.
+      per_scenario added 2026-12-01 for the scored run: each scenario walks the order from its start on its own
+                   (ScenarioWalk); dropped pairs do not count; a scenario that runs out of scenes stops with what it has.
     try_place(scenario, pair_index, scene_id) -> dict with "placement" (None = no pose) and "place_s";
     on_pair(scenario, pair_index, pair_uid, scene_id, place_result, skipped) is called for every placed pair, in order.
-    Returns the per-scenario summary."""
+    Returns {"mode", "scenarios": per-scenario summary, "walkers": the ScenarioWalk objects (per_scenario only)}."""
     mode = cfg["batch"].get("scene_walk", "shared")
     if mode not in SCENE_WALKS:
         raise ValueError(f"batch.scene_walk {mode!r}; one of {SCENE_WALKS}")
     n_wanted = int(cfg["batch"]["pairs_per_scenario"])
-    summary, cursor = {}, 0
+    if mode == "per_scenario":
+        walkers = {sc: ScenarioWalk(sc, order, n_wanted) for sc in sl.SCENARIOS}
+        for w in walkers.values():
+            w.fill(try_place, on_pair, say)
+        return {"mode": mode, "scenarios": {sc: w.summary() for sc, w in walkers.items()}, "walkers": walkers}
+    cursor = 0
     for scenario in sl.SCENARIOS:
-        if mode == "per_scenario":
-            cursor = 0
-        placed, exhausted, skipped = 0, False, []
         for pidx in range(n_wanted):
             pair_uid = f"{scenario}-{pidx:02d}"
             skipped = []
             while True:
                 if cursor >= len(order):
-                    if mode == "shared":
-                        raise RuntimeError("scene order exhausted")
-                    exhausted = True
-                    break
+                    raise RuntimeError("scene order exhausted")
                 scene_id = order[cursor]
                 cursor += 1
                 pr = try_place(scenario, pidx, scene_id)
@@ -176,15 +219,8 @@ def walk_pairs(cfg: dict, order, try_place, on_pair, say=print) -> dict:
                     break
                 skipped.append({"scene_id": scene_id, "place_s": pr["place_s"]})
                 say(f"[place] {pair_uid}: no valid listener pose in {scene_id}; next scene")
-            if exhausted:
-                say(f"[place] {scenario}: scene order exhausted after {placed} of {n_wanted} pairs")
-                break
             on_pair(scenario, pidx, pair_uid, scene_id, pr, skipped)
-            placed += 1
-        summary[scenario] = {"pairs_wanted": n_wanted, "pairs_placed": placed, "order_exhausted": exhausted,
-                             "scenes_tried": cursor if mode == "per_scenario" else None,
-                             "skipped_after_last_pair": skipped if exhausted else []}
-    return {"mode": mode, "scenarios": summary}
+    return {"mode": mode, "scenarios": {}, "walkers": None}
 
 
 # ----------------------------------------------------------------------------- one pair
@@ -221,6 +257,32 @@ def choose_clips(cfg: dict, scenario: str, pair_index: int, design: sl.PairDesig
         r = sl.assign_clips(scenario, "hard", nslots, clips, cfg["clip_rules"], rng)
         return {"hard": r, "control": r}
     return {v: sl.assign_clips(scenario, v, nslots, clips, cfg["clip_rules"], rng) for v in sl.VARIANTS}
+
+
+def pair_audibility(cfg: dict, scenario: str, pair_index: int, design: sl.PairDesign, cc: dict) -> dict:
+    """The audibility rule (config audibility, added 2026-12-01 for the scored run): per variant and source the
+    scenelib.source_audibility record of its emitted signal (same offsets as render_pair), and the reasons the pair
+    fails: a source with less than audibility.min_nonquiet_per_interval_s of non-quiet frames in one of its intervals."""
+    au = cfg["audibility"]
+    sr, tm = int(cfg["rlr"]["sample_rate_hz"]), cfg["timing"]
+    n_samples = int(round(sl.n_steps(tm["length_s"], tm["step_s"]) * float(tm["step_s"]) * sr))
+    offset_u = sl.pair_rng(cfg["seed"], scenario, pair_index, "offset").random(len(design.variants["hard"]))
+    out, fail = {}, []
+    for variant in sl.VARIANTS:
+        c = cc[variant]
+        if "error" in c:
+            continue
+        recs = []
+        for si, (sp, clip) in enumerate(zip(design.variants[variant], c["clips"])):
+            off = int(math.floor(offset_u[si] * len(clip.signal)))
+            dry = sl.dry_signal(clip.signal, sp.intervals, n_samples, sr, off, cfg["sound"]["edge_ramp_s"])
+            r = sl.source_audibility(dry, clip.signal, sp.intervals, sr, au["windows_s"])
+            recs.append(r)
+            for (a, b), v in zip(sp.intervals, r["nonquiet_s_by_interval"]):
+                if v < float(au["min_nonquiet_per_interval_s"]):
+                    fail.append(f"{variant} {sp.source_id} ({clip.clip_id}): {v:.2f} s non-quiet in [{a}, {b})")
+        out[variant] = recs
+    return {"per_variant": out, "fail": fail}
 
 
 def render_pair(job: dict) -> dict:
@@ -287,7 +349,7 @@ def render_pair(job: dict) -> dict:
         sources, clips = design.variants[variant], cc["clips"]
         n_samples = nst * N
         mix = np.zeros((2, n_samples))
-        checks, offsets = [], []
+        checks, offsets, extra = [], [], []
         for si, (sp, clip) in enumerate(zip(sources, clips)):
             off = int(math.floor(offset_u[si] * len(clip.signal)))
             offsets.append(off)
@@ -297,12 +359,16 @@ def render_pair(job: dict) -> dict:
             y = sl.render_source(dry, irs, N, C)
             mix += y
             checks.append(sl.interval_check(dry, y, sp.intervals, sr, float(tm["length_s"])))
+            if cfg.get("audibility"):
+                extra.append({"audibility": sl.source_audibility(dry, clip.signal, sp.intervals, sr,
+                                                                 cfg["audibility"]["windows_s"])})
         mono = s2.downmix(mix)
         (out / "clips").mkdir(exist_ok=True)
         wavfile.write(str(out / "clips" / f"{uid}_two_ear.wav"), sr, mix.T.astype(np.float32))
         wavfile.write(str(out / "clips" / f"{uid}_one_channel.wav"), sr, mono.astype(np.float32))
         gt = sl.ground_truth(uid, pair_uid, scenario, variant, job["scene_id"], sources, clips, plc, design,
-                             tm["length_s"], tm["step_s"], los_engine, offsets)
+                             tm["length_s"], tm["step_s"], los_engine, offsets,
+                             per_source_extra=extra if cfg.get("audibility") else None)
         (out / "ground_truth").mkdir(exist_ok=True)
         (out / "ground_truth" / f"{uid}.json").write_text(json.dumps(gt, indent=1), encoding="utf-8")
         scene_recs.append(dict(rec, status="rendered", clip_ids=[c.clip_id for c in clips],

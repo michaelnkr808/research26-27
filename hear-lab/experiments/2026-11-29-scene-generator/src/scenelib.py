@@ -371,7 +371,7 @@ class Clip:
     licence: str
     use: str                     # "listening_only" or "scored"
     signal: Optional[np.ndarray] = None
-    longest_quiet_s: Optional[float] = None   # longest_quiet_stretch_s of the loaded clip (read by the a_gap rule)
+    longest_quiet_s: Optional[float] = None   # longest_quiet_stretch_s of the loaded clip (clip_rules.max_quiet_stretch_s)
 
 
 def quiet_frames(x: np.ndarray, sr: int) -> np.ndarray:
@@ -385,10 +385,40 @@ def quiet_frames(x: np.ndarray, sr: int) -> np.ndarray:
     return e < e.max() * 10 ** (-40 / 20)
 
 
+def loudest_frame_rms(x: np.ndarray, sr: int) -> float:
+    """RMS of the loudest 10 ms frame (the reference of quiet_frames)."""
+    fr = max(1, int(0.01 * sr))
+    n = len(x) // fr
+    if n == 0:
+        return 0.0
+    return float(np.sqrt(np.mean(np.asarray(x[: n * fr], dtype=np.float64).reshape(n, fr) ** 2, axis=1)).max())
+
+
+def source_audibility(dry: np.ndarray, clip_signal: np.ndarray, intervals, sr: int, windows: dict) -> dict:
+    """Audibility record of one source (added 2026-12-01 for the scored run): the emitted signal (dry, scene time,
+    sample 0 = t 0) cut into 10 ms frames from t = 0; a frame is non-quiet when its RMS is not more than 40 dB below the
+    clip's loudest frame (the quiet_frames rule, with the clip's own reference). Seconds of non-quiet frames lying
+    wholly inside each sounding interval, and inside each named window [a, b) (seconds)."""
+    fr = max(1, int(0.01 * sr))
+    n = len(dry) // fr
+    ref = loudest_frame_rms(clip_signal, sr)
+    e = np.sqrt(np.mean(np.asarray(dry[: n * fr], dtype=np.float64).reshape(n, fr) ** 2, axis=1))
+    loud = e >= ref * 10 ** (-40 / 20) if ref > 0 else np.zeros(n, dtype=bool)
+    loud &= e > 0
+    starts = np.arange(n) * fr
+
+    def secs(a, b):
+        i0, i1 = a * sr - 1e-6, b * sr + 1e-6
+        inside = (starts >= i0) & (starts + fr <= i1)
+        return round(float(np.sum(loud & inside)) * fr / sr, 6)
+    return {"nonquiet_s_by_interval": [secs(float(a), float(b)) for a, b in intervals],
+            "nonquiet_s_window": {k: secs(float(w[0]), float(w[1])) for k, w in windows.items()}}
+
+
 def longest_quiet_stretch_s(x: np.ndarray, sr: int) -> float:
     """Longest run of quiet 10 ms frames (quiet_frames) over the looped clip, so a quiet end joins a quiet start
-    (wrap-around), in seconds (frames x 0.01 s). Every frame quiet: inf. Added 2026-12-01 for the scored run's a_gap rule
-    (PLAN amendment of that date)."""
+    (wrap-around), in seconds (frames x 0.01 s). Every frame quiet: inf. Added 2026-12-01 for the scored run's clip rule
+    (clip_rules.max_quiet_stretch_s; PLAN amendment of that date)."""
     q = quiet_frames(x, sr)
     if len(q) == 0 or q.all() or not np.any(np.asarray(x)):     # an all-zero clip has no loudest frame: all quiet
         return math.inf
@@ -406,8 +436,7 @@ def longest_quiet_stretch_s(x: np.ndarray, sr: int) -> float:
 
 def assign_clips(scenario: str, variant: str, n_slots: int, clips: Sequence[Clip], rules: dict, rng) -> dict:
     """Clips for the slots of one variant, or {"error": why} when the clip list cannot satisfy the rule.
-    a_gap: any clip, or (rules["a_max_quiet_stretch_s"] set) only clips whose longest_quiet_s is under it. c_same_class
-    hard: rules["c_hard_class"] set fixes the class (no draw). b_cross: rules["b_cross"] ("distinct_classes" PROPOSED, or "distinct_clips", or "any").
+    a_gap: any clip. c_same_class hard: rules["c_hard_class"] set (2026-12-01) fixes the class (no draw). b_cross: rules["b_cross"] ("distinct_classes" PROPOSED, or "distinct_clips", or "any").
     c_same_class hard: one class for every slot, distinct clips of it when there are enough, else (if
     rules["c_allow_repeated_clip"]) the same clip repeated. c_same_class control: n_slots distinct classes."""
     by_class: Dict[str, List[Clip]] = {}
@@ -421,13 +450,7 @@ def assign_clips(scenario: str, variant: str, n_slots: int, clips: Sequence[Clip
         return seq[int(rng.integers(len(seq)))]
 
     if scenario == "a_gap":
-        limit = rules.get("a_max_quiet_stretch_s")          # absent or null: any clip (the listening batch)
-        if limit is None:
-            return {"clips": [pick(list(clips)) for _ in range(n_slots)]}
-        pool = [c for c in clips if c.longest_quiet_s is not None and c.longest_quiet_s < float(limit)]
-        if not pool:
-            return {"error": f"no clip has a longest quiet stretch under {float(limit)} s"}
-        return {"clips": [pick(pool) for _ in range(n_slots)]}
+        return {"clips": [pick(list(clips)) for _ in range(n_slots)]}
     if scenario == "b_cross":
         rule = rules["b_cross"]
         if rule == "distinct_classes":
@@ -584,7 +607,8 @@ GT_SCHEMA_VERSION = 1
 
 def ground_truth(scene_uid: str, pair_uid: str, scenario: str, variant: str, scene_id: str, sources: Sequence[SourceSpec],
                  clips: Sequence[Clip], placement: Placement, design: PairDesign, length_s: float, step_s: float,
-                 los_rlr: Optional[Dict[str, np.ndarray]] = None, offsets: Optional[Sequence[int]] = None) -> dict:
+                 los_rlr: Optional[Dict[str, np.ndarray]] = None, offsets: Optional[Sequence[int]] = None,
+                 per_source_extra: Optional[Sequence[dict]] = None) -> dict:
     """The committed ground-truth record of one scene (schema: PLAN.md, "Ground truth"). Listener-relative values
     only; nothing in scene coordinates."""
     n = n_steps(length_s, step_s)
@@ -608,6 +632,7 @@ def ground_truth(scene_uid: str, pair_uid: str, scenario: str, variant: str, sce
             "sounding_intervals_s": [[float(a), float(b)] for a, b in sp.intervals],
             "start_offset_samples": None if offsets is None else int(offsets[si]),
             "steps": steps,
+            **(per_source_extra[si] if per_source_extra is not None else {}),
         })
     return {"schema_version": GT_SCHEMA_VERSION, "scene_uid": scene_uid, "pair_uid": pair_uid, "scenario": scenario,
             "variant": variant, "scene_id": scene_id, "length_s": float(length_s), "step_s": float(step_s),
