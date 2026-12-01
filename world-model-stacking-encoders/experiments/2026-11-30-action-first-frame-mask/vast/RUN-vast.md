@@ -44,6 +44,13 @@ First connection from the Mac records the host key (used by the copy Jobs, with 
     ssh -i ~/.ssh/vis-afm-vast -p PORT -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=~/.ssh/vis-afm-vast.known_hosts root@HOST true
 Credit read just before and after the create, in the LOG. Race rule: if stacking-encoders-afm-train-none-s0 starts on
 Nautilus before the first optimizer step here, destroy the instance and stop.
+## 4b. Link test (added 2026-12-01 after host 269862 in Japan delivered 1.7 MB/s; before any copy Job exists)
+Within minutes of the instance running:
+    S 'curl -sL -o /dev/null -w "%{speed_download} B/s\n" --max-time 30 https://download.pytorch.org/whl/cu128/torch-2.7.1%2Bcu128-cp311-cp311-manylinux_2_28_x86_64.whl'
+Under about 20 MB/s (20000000 B/s): destroy the instance at once (step 10's destroy lines) and tell the lead; no copy Job.
+The copy-up Job's first minutes are the Nautilus-side check: read the instance's received bytes twice, 60 s apart, once
+the streams start; under about 20 MB/s combined, stop the Job, destroy the instance, tell the lead.
+
 ## 5. Prepare the instance (from the Mac, in bash or zsh; S is a function so it works in both)
     S() { ssh -i ~/.ssh/vis-afm-vast -p PORT -o UserKnownHostsFile=~/.ssh/vis-afm-vast.known_hosts -o StrictHostKeyChecking=yes root@HOST "$@"; }
     S 'mkdir -p /mnt/proxy/logs /mnt/runs/runs /src /work /root/afm; nvidia-smi; nproc; free -g; df -h / /dev/shm; head -2 /etc/os-release'
