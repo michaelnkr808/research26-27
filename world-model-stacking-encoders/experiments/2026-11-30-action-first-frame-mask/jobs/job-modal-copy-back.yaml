@@ -1,8 +1,8 @@
 # MODAL COPY-BACK JOB (RUN-modal.md step 10). NOT SUBMITTED until the Modal run has printed "=== MODEL <sha256>" and the
 # user has typed the go for it. CPU only. Downloads from the Modal Volume stacking-afm runs/afm-none-s0/ the files the
-# clean-eval Jobs and the records need (model.pt, config.json, train.json, history.jsonl, load.json, first-batch.json,
-# config-resume-step*.json; ckpt.pt stays on Modal) into /mnt/runs/runs/afm-none-s0.incoming, checks model.pt against
-# EXPECT_MODEL_SHA (FILL at submit from the Modal log's === MODEL line) and config.json for "action_mask": "first_frame",
+# clean-eval Jobs and the records need: every file listed in logs/run-manifest-afm-none-s0.sha256, which segment 2 writes
+# (all files of the run folder but ckpt.pt, which stays on Modal), into /mnt/runs/runs/afm-none-s0.incoming; checks the
+# file count and every sha256 against that manifest, model.pt against EXPECT_MODEL_SHA (FILL at submit from the Modal log's === MODEL line) and config.json for "action_mask": "first_frame",
 # then renames the folder to /mnt/runs/runs/afm-none-s0. It never overwrites: it stops if afm-none-s0 exists and is not
 # empty. Same short-lived token Secret as the copy-up (created before, deleted right after).
 apiVersion: batch/v1
@@ -41,14 +41,16 @@ spec:
           [ -e $IN ] && { echo "ABORT: $IN exists (an earlier attempt); move it aside by hand"; exit 10; }
           pip install --no-cache-dir -q modal==1.6.4
           modal token info
-          mkdir -p $IN
-          modal volume ls stacking-afm /runs/afm-none-s0
+          mkdir -p $IN /work
+          modal volume get stacking-afm /logs/run-manifest-afm-none-s0.sha256 /work/run-manifest.sha256
+          N=$(wc -l < /work/run-manifest.sha256); echo "manifest: $N files"; cat /work/run-manifest.sha256
+          [ "$N" -ge 5 ] || { echo "ABORT: run manifest lists $N files"; exit 13; }
           T0=$(date +%s)
-          for f in $(modal volume ls stacking-afm /runs/afm-none-s0 --json | python -c 'import json,sys; print(" ".join(e["filename"].rsplit("/",1)[-1] for e in json.load(sys.stdin) if e["type"]=="file" and not e["filename"].endswith(("ckpt.pt",".tmp"))))'); do
-            modal volume get stacking-afm /runs/afm-none-s0/$f $IN/$f
-          done
+          while read -r sha f; do modal volume get stacking-afm /runs/afm-none-s0/$f $IN/$f; done < /work/run-manifest.sha256
           echo "download took $(( $(date +%s) - T0 )) s"
           ls -la $IN
+          [ "$(ls $IN | wc -l)" = "$N" ] || { echo "ABORT: $(ls $IN | wc -l) files downloaded, manifest lists $N"; exit 13; }
+          ( cd $IN && sha256sum -c /work/run-manifest.sha256 ) || { echo "ABORT: a downloaded file differs from the Modal manifest"; exit 13; }
           echo "$EXPECT_MODEL_SHA  $IN/model.pt" | sha256sum -c - || { echo "ABORT: model.pt sha256 differs from the Modal log's === MODEL"; exit 13; }
           python -c 'import json,sys; c=json.load(open(sys.argv[1])); print("action_mask", c.get("action_mask"), "config", c["config"], "seed", c["seed"]); sys.exit(c.get("action_mask")!="first_frame")' $IN/config.json || { echo "ABORT: config.json lacks action_mask first_frame"; exit 13; }
           for f in $(cd $IN && ls); do echo "=== FILE $f sha256 $(sha256sum < $IN/$f | cut -d' ' -f1) bytes $(stat -c %s $IN/$f)"; done
@@ -68,6 +70,9 @@ spec:
           limits:   {cpu: "1200m", memory: 4800Mi, ephemeral-storage: 2400Mi}
         volumeMounts:
         - {name: runs, mountPath: /mnt/runs}
+        - {name: work, mountPath: /work}
       volumes:
+      - name: work
+        emptyDir: {sizeLimit: 1Gi}
       - name: runs
         persistentVolumeClaim: {claimName: stacking-encoders-runs}

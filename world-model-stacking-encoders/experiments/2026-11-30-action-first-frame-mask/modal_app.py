@@ -22,8 +22,10 @@ stop and resume, because Modal caps a function at 24 h (86,400 s) and the run is
   segment 2  the same flags without --stop-after; the trainer finds ckpt.pt and resumes (its own path, lines 588-616: ckpt.pt found, identity checked, state loaded).
              stop_after is not in run_identity (lines 495-502). config.json keeps segment 1's args (stop_after 18200);
              config-resume-step18200.json and model.pt carry segment 2's.
-A function that hits its time limit, or a container Modal restarts, resumes from the last ckpt.pt the same way (the
-Job's retried-pod path); segment 2 is spawned only after a segment-1 exit 3 or 124 (inner time limit).
+Segment 2 is spawned only after a segment-1 exit 3 (the planned stop) or 124 (inner time limit). No retries are set:
+any other end (out of memory, watchdog exit 17, a lost container, the spend guard) stops the chain, and segment 2 is
+started by hand with the resume entrypoint (RUN-modal.md step 10), which resumes from the last ckpt.pt like the Job's
+retried pod. A segment-1 call that runs again after segment 2 was spawned stops at once (SEG2_MARK).
 
 Volume stacking-afm (created by hand, RUN-modal.md; never created here), mounted at /vol:
   feats/{meta,vae,vae_b,t5}/...          copied from /mnt/proxy/feats by the Nautilus copy Job (jobs/job-modal-copy-up.yaml)
@@ -36,6 +38,7 @@ Volume stacking-afm (created by hand, RUN-modal.md; never created here), mounted
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -47,6 +50,16 @@ import modal
 
 HERE = Path(__file__).resolve().parent
 LOCAL_SRC = HERE.parents[1] / "src" if modal.is_local() else Path("/root/src")
+
+
+def _git(*args):
+    return subprocess.run(["git", *args], capture_output=True, text=True, cwd=HERE).stdout.strip()
+
+
+# The commit of this app as deployed: read on the Mac at deploy/run time and baked into the image env, so the logs name
+# the code that runs (a dirty tree is marked; launch refuses one).
+APP_COMMIT = (_git("rev-parse", "HEAD") + ("-dirty" if _git("status", "--porcelain", "--", str(HERE / "modal_app.py"),
+              str(LOCAL_SRC)) else "")) if modal.is_local() else os.environ.get("APP_COMMIT", "unknown")
 
 APP_NAME = "stacking-encoders-afm"
 VOLUME_NAME = "stacking-afm"
@@ -72,6 +85,13 @@ STOP_AFTER_1 = 18200                               # 26 x 700; module docstring
 FUNC_TIMEOUT_S = 86400                             # Modal's maximum
 TRAIN_TIMEOUT_S = 82800                            # 23 h: leaves 1 h for start-up, staging, model sha256 and commits
 GPU = "L40S"
+# Spend guard (PLAN Amendment: stop and ask above $65). Rates read 2026-12-01 (modal billing rates): L40S $1.95/h, 2 cores x
+# $0.0473, 32 GiB x $0.008, so $2.30 per hour of this function; $2 for volume storage, egress and CPU functions; 1 h of
+# start-ups and model sha256. A [projection] line whose full-run hours put the total over $65 stops the trainer.
+RATE_PER_H, FIXED_USD, OVERHEAD_H, CAP_USD = 2.30, 2.0, 1.0, 65.0
+WORK_MIN_GIB = 40                                  # Wan staging (10 GB) and the container's own writes
+SEG2_MARK = "segment2-spawned"                     # written in OUT before segment 2 is spawned; a rerun segment 1 stops
+RUN_MANIFEST = f"{LOGS}/run-manifest-{TAG}.sha256"  # sha256 of every file in OUT but ckpt.pt, for the copy-back
 
 SRC_SHA = {   # the Job's /src pins
     "pretrained_train.py": "75cd623434b2a287bdb8bd395be34d906930f37626567bb5dcbd6ed3d9f9c16c",
@@ -94,7 +114,7 @@ image = (
     .add_local_file(LOCAL_SRC / "setup_env.sh", "/root/setup_env.sh", copy=True)
     .run_commands("bash -c 'set -o pipefail; bash /root/setup_env.sh 2>&1 | tee /root/pip-env.log'")
     .env({"PYTHONUNBUFFERED": "1", "PYTHONPATH": SRC, "OMP_NUM_THREADS": "3", "MALLOC_ARENA_MAX": "2",
-          "HF_HOME": f"{WORK}/hf", "SRC_GIT_COMMIT": SRC_GIT_COMMIT})
+          "HF_HOME": f"{WORK}/hf", "SRC_GIT_COMMIT": SRC_GIT_COMMIT, "APP_COMMIT": APP_COMMIT})
 )
 for _f in SRC_SHA:
     image = image.add_local_file(LOCAL_SRC / _f, f"{SRC}/{_f}")
@@ -129,7 +149,7 @@ def _read_manifest(path):
     for ln in Path(path).read_text().splitlines():
         if ln.strip():
             sha, rel = ln.split(None, 1)
-            out[rel.strip().lstrip("./")] = sha
+            out[rel.strip().removeprefix("./")] = sha
     return out
 
 
@@ -204,9 +224,13 @@ def _host_sampler(stop, pid_box, say, every=60):
             say(f"[host] sample failed: {e!r}")
 
 
-@app.function(image=image, gpu=GPU, volumes={MOUNT: vol}, cpu=(2.0, 2.4), memory=(32768, 38912),
-              timeout=FUNC_TIMEOUT_S)
-def train_segment(segment: int, app_commit: str):
+# max_containers=1: never two trainers on one run folder (a second call waits; launch and resume also refuse when the
+# folder's state says the call is not needed). Memory: the Job's 32 GiB request; the limit is 48 GiB, not the Job's 38 GiB,
+# because segment 2 loads the 20 GB checkpoint into RAM, untried at full size (review of PR #115); billing follows the
+# request or the use, so the higher limit costs nothing unless used.
+@app.function(image=image, gpu=GPU, volumes={MOUNT: vol}, cpu=(2.0, 2.4), memory=(32768, 49152),
+              timeout=FUNC_TIMEOUT_S, max_containers=1)
+def train_segment(segment: int):
     """One L40S. The Job's script steps in Python: pins, card, mode, Wan staging, GPU sampler, the trainer, model sha256."""
     D = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
     Path(LOGS).mkdir(parents=True, exist_ok=True)
@@ -218,7 +242,7 @@ def train_segment(segment: int, app_commit: str):
         logf.write(msg + "\n")
 
     say(f"=== ACTION FIRST-FRAME MASK TRAINING on Modal (--action-mask first_frame): config {CONFIG} seed {SEED}, "
-        f"21,696 steps, segment {segment}, out {OUT}; app commit {app_commit}")
+        f"21,696 steps, segment {segment}, out {OUT}; app commit {APP_COMMIT}")
     say(time.strftime("%a %b %d %H:%M:%S UTC %Y", time.gmtime()))
     say(f"SRC_GIT_COMMIT={SRC_GIT_COMMIT} CONFIG={CONFIG} CFGK={CFGK} SEED={SEED} MICRO_BATCH={MICRO_BATCH} "
         f"TRAIN_TIMEOUT_S={TRAIN_TIMEOUT_S} CKPT_L40S={CKPT_L40S} STOP_AFTER={STOP_AFTER_1 if segment == 1 else None} "
@@ -232,6 +256,16 @@ def train_segment(segment: int, app_commit: str):
         raise RuntimeError("not an L40S")
     say(f"CARD {card} -> --ckpt-every {CKPT_L40S}")
     out = Path(OUT)
+    if segment == 1 and (out / SEG2_MARK).exists():
+        say(f"STOP: {out / SEG2_MARK} exists, segment 2 was already spawned; this segment-1 call does nothing")
+        logf.close()
+        vol.commit()
+        return {"segment": segment, "mode": "already-chained"}
+    if segment == 2 and not (out / "ckpt.pt").exists():
+        say("ABORT: segment 2 found no ckpt.pt; nothing moved or written")
+        logf.close()
+        vol.commit()
+        raise RuntimeError("segment 2 without a checkpoint")
     mode = "fresh"
     if (out / "model.pt").exists() and (out / "train.json").exists():
         mode = "complete"
@@ -253,14 +287,16 @@ def train_segment(segment: int, app_commit: str):
         return {"segment": segment, "mode": mode}
     if segment == 1 and mode == "resume":
         say("NOTE: segment 1 found ckpt.pt (a restarted container); it resumes, with --stop-after as before")
-    if segment == 2 and mode == "fresh":
-        say("ABORT: segment 2 found no ckpt.pt")
-        logf.close()
-        raise RuntimeError("segment 2 without a checkpoint")
     say(subprocess.run(["nvidia-smi"], capture_output=True, text=True).stdout)
     out.mkdir(parents=True, exist_ok=True)
     Path(WAN).mkdir(parents=True, exist_ok=True)
-    say(f"local disk free on {WORK}: {shutil.disk_usage(WORK).free / 2**30:.0f} GiB; nproc {os.cpu_count()}")
+    free = shutil.disk_usage(WORK).free / 2**30
+    say(f"local disk free on {WORK}: {free:.0f} GiB (need {WORK_MIN_GIB}); nproc {os.cpu_count()}")
+    if free < WORK_MIN_GIB:
+        say("ABORT: not enough local disk")
+        logf.close()
+        vol.commit()
+        raise RuntimeError("not enough local disk")
 
     say(f"=== PHASE stage-wan {time.strftime('%H:%M:%S', time.gmtime())}")
     t0 = time.time()
@@ -312,8 +348,18 @@ def train_segment(segment: int, app_commit: str):
             time.sleep(1)
     except Exception as e:              # noqa: BLE001
         say(f"[host] trainer pid not found ({e!r}); sampling the timeout process")
+    over = None
     for line in proc.stdout:
         say(line.rstrip("\n"))
+        m = re.search(r"\[projection\].*?full run of \d+ steps = ([0-9.]+) h", line) or \
+            re.search(r"\[projection\] with checkpoint writes:.*?= ([0-9.]+) h; remaining", line)
+        if m and over is None:
+            usd = (float(m.group(1)) + OVERHEAD_H) * RATE_PER_H + FIXED_USD
+            say(f"[spend] projection {float(m.group(1)):.2f} h -> about ${usd:.0f} in all (cap ${CAP_USD:.0f})")
+            if usd > CAP_USD:
+                over = usd
+                say(f"ABORT: projected ${usd:.0f} is over the ${CAP_USD:.0f} stop-and-ask line; stopping the trainer")
+                proc.terminate()
     rc = proc.wait()
     stop.set()
     smi.terminate()
@@ -328,25 +374,37 @@ def train_segment(segment: int, app_commit: str):
             say(f"=== FILE {name} sha256 {_sha256(out / name)} bytes {(out / name).stat().st_size}")
     if rc == 0:
         result["model_sha256"] = _sha256(out / "model.pt")
-        say(f"=== MODEL {result['model_sha256']}  {out / 'model.pt'}")
-        say("=== done")
+        files = sorted(p.name for p in out.iterdir() if p.is_file() and p.name != "ckpt.pt"
+                       and not p.name.endswith(".tmp") and p.name != SEG2_MARK)
+        Path(RUN_MANIFEST).write_text("".join(f"{_sha256(out / f)}  {f}\n" for f in files))
+        say(f"[modal] wrote {RUN_MANIFEST} ({len(files)} files)")
     logf.flush()
     vol.commit()
-    if segment == 1 and rc in (3, 124):
+    if rc == 0:   # printed only after the commit, so model.pt is visible outside this container when the marker shows
+        say(f"=== MODEL {result['model_sha256']}  {out / 'model.pt'}")
+        say("=== done")
+    if over is not None:
+        say(f"[modal] stopped by the spend guard (projected ${over:.0f}); not chained; stop for the lead")
+    elif segment == 1 and rc in (3, 124):
         why = "--stop-after 18200, as planned" if rc == 3 else "the inner time limit (124)"
         say(f"[modal] segment 1 ended by {why}; volume committed; spawning segment 2 (resume from ckpt.pt)")
-        call = train_segment.spawn(2, app_commit)
+        (out / SEG2_MARK).write_text(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+        vol.commit()
+        call = train_segment.spawn(2)
         say(f"[modal] segment 2 call id {call.object_id}")
         result["segment2_call"] = call.object_id
     elif rc != 0:
-        say(f"[modal] exit {rc}: not chained; stop for the lead (RUN-modal.md)")
+        say(f"[modal] exit {rc}: not chained; stop for the lead (RUN-modal.md step 10: resume by hand)")
     logf.close()
     vol.commit()
     return result
 
 
-def _git(*args):
-    return subprocess.run(["git", *args], capture_output=True, text=True, cwd=HERE).stdout.strip()
+def _run_files():
+    try:
+        return {e.path.rsplit("/", 1)[-1] for e in vol.listdir(f"runs/{TAG}")}
+    except Exception:       # noqa: BLE001 - not found: nothing there yet
+        return set()
 
 
 @app.local_entrypoint()
@@ -369,10 +427,23 @@ def check():
 def launch():
     """Spawns segment 1 on the DEPLOYED app (modal deploy first), so it runs on without this machine. Refuses
     uncommitted changes in the code the container runs, so the logs name a real commit."""
-    dirty = _git("status", "--porcelain", "--", str(LOCAL_SRC), str(HERE / "modal_app.py"))
-    if dirty:
-        raise SystemExit(f"commit these first:\n{dirty}")
-    commit = _git("rev-parse", "HEAD")
+    if APP_COMMIT.endswith("-dirty"):
+        raise SystemExit("commit first: the app or src has uncommitted changes")
+    have = _run_files()
+    if have:
+        raise SystemExit(f"runs/{TAG} on the volume already holds {sorted(have)}; launch is for a fresh run only "
+                         f"(a second trainer would share the folder). For segment 2 by hand: modal run modal_app.py::resume")
     f = modal.Function.from_name(APP_NAME, "train_segment")
-    call = f.spawn(1, commit)
-    print(f"segment 1 spawned on the deployed app {APP_NAME}: call id {call.object_id}, app commit {commit}")
+    call = f.spawn(1)
+    print(f"segment 1 spawned on the deployed app {APP_NAME}: call id {call.object_id}; this checkout {APP_COMMIT} "
+          f"(must be the deployed commit, RUN-modal.md step 8)")
+
+
+@app.local_entrypoint()
+def resume():
+    """Segment 2 by hand (RUN-modal.md step 10), only when the chain did not spawn it: needs ckpt.pt and no model.pt."""
+    have = _run_files()
+    if "ckpt.pt" not in have or "model.pt" in have:
+        raise SystemExit(f"resume needs ckpt.pt and no model.pt in runs/{TAG}; found {sorted(have)}")
+    call = modal.Function.from_name(APP_NAME, "train_segment").spawn(2)
+    print(f"segment 2 spawned by hand: call id {call.object_id}")
