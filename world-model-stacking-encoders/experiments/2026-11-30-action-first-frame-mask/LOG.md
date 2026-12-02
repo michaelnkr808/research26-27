@@ -138,3 +138,11 @@ all ok
   - Checkpoint write: first at step 700 (about 00:50Z), not yet.
   - `[first batch]` against stage 1's none sanity (c0ad302, Nautilus L40, driver 615, default mask): predict_zero bit-equal in every term (2.8983758091926575, 1.7385327741503716, 1.159843023866415); vae 3.0033286660909653 against 3.0036653131246567 (not bit-equal; different card, driver and commit; cause not tested); action 1.6477597206830978 against 1.6651545353233814 (the mask moves it).
 - **Price:** Japan instance about $2.65 (destroyed). UK: 23.96 h compute + 30 writes + about 1.2 h before the start + about 0.5 h copy-back = about 26 h x $0.882 = about $22.9 + bandwidth about $0.35; about $26 for afm-none-s0 on Vast in all, under the lead's about $28 line. Credit 22.35 at the start runs out about 25 h after 23:01Z, so the user must top up before about 2026-12-03 00:00Z.
+
+## 2026-12-02 [agent, vis-experiment] afm-none-s0 on Vast: first checkpoint; Nautilus none Job deleted; credit topped up
+
+- **Checkpoint (verified, the instance's full log, read 01:32Z):** `[ckpt] step 700 written to /mnt/runs/runs/afm-none-s0/ckpt.pt in 51.1s`; `[projection] with checkpoint writes: ... 3.999 s/step over 699 steps; full run of 21696 steps = 24.10 h compute + 30 writes x 51.1 s = 24.53 h`. ckpt.pt 20,173,391,841 bytes. Step 1,299 at 01:32Z. Expected end about 2026-12-03 00:36Z.
+- **Launch session:** the SSH session that started the wrapper stayed open and dropped at 00:31:58Z (exit 255); training was not affected (nohup; trainer and logs advancing at 00:32Z, step 415).
+- **Race closed:** Nautilus Job stacking-encoders-afm-train-none-s0 (suspended since 00:03:13Z, its pod never scheduled in 25.7 h) deleted 01:32:39Z (verified NotFound). Ledger row added. The Vast run won.
+- **Credit:** the user added $5 (about 00:15Z); `show user` credit 24.99 at 01:32Z, about 28 h at $0.882/h, past the expected end and copy-back.
+- **Watcher:** the first watcher's checkpoint trigger never fired (my pattern; it kept printing the line) and was stopped at 01:32Z; a replacement watches attempts and the log tail every 20 min.
