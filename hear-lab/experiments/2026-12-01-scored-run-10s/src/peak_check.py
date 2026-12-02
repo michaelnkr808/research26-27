@@ -31,6 +31,16 @@ def peaks(gen_dir: Path, scene_uids) -> dict:
     return out
 
 
+def shared_gain(cfg: dict) -> tuple:
+    """PLAN S3's one shared gain: (gain in dB or None, linear factor). None (the default) is no gain."""
+    g = (cfg.get("peak_check") or {}).get("shared_gain_db")
+    if g is None:
+        return None, 1.0
+    if isinstance(g, bool) or not isinstance(g, (int, float)) or not math.isfinite(float(g)):
+        raise ValueError(f"peak_check.shared_gain_db must be a number of dB or null, not {g!r}")
+    return float(g), 10 ** (float(g) / 20)
+
+
 def scenes_sha256(gen_dir: Path) -> str:
     import hashlib
     return hashlib.sha256((Path(gen_dir) / "scenes.jsonl").read_bytes()).hexdigest()
@@ -64,12 +74,18 @@ def main(argv=None) -> int:
           f"not asked: {built['not_asked']}")
     uids = sorted(g["scene_uid"] for g in gts)
     pc = cfg["peak_check"]
-    pk = peaks(a.gen_dir, uids)
+    gain_db, gain = shared_gain(cfg)
+    raw = peaks(a.gen_dir, uids)
+    pk = {k: p * gain for k, p in raw.items()}          # the files as the model will get them (run_scored.py applies it)
     v = verdict(pk, float(pc["bringup_max_two_ear_peak"]), float(pc["max_db_above"]))
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / "peaks.json").write_text(json.dumps({"gen_dir": str(a.gen_dir.resolve()),
-                                                  "scenes_jsonl_sha256": scenes_sha256(a.gen_dir), **v, "peaks": pk}, indent=1),
+                                                  "scenes_jsonl_sha256": scenes_sha256(a.gen_dir),
+                                                  "shared_gain_db": gain_db, "shared_gain_linear": gain, **v, "peaks": pk,
+                                                  **({"peaks_before_gain": raw} if gain_db is not None else {})}, indent=1),
                                       encoding="utf-8")
+    if gain_db is not None:
+        print(f"[peaks] shared gain {gain_db:+.2f} dB (x{gain:.4f}) applied to every file (PLAN S3)")
     print(f"[peaks] {v['n_files']} files; largest two-ear {v['max_two_ear']}, one-channel {v['max_one_channel']}; "
           f"{v['db_above_bringup']:+.2f} dB against the bring-up's {v['bringup_max_two_ear_peak']} (limit {v['max_db_above']} dB): "
           f"{'PASS' if v['pass'] else 'STOP'}")

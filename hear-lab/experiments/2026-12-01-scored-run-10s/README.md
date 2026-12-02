@@ -2,14 +2,15 @@
 
 Item 4 of the baseline evaluation plan's order of work: does the model answer worse on a scene with one of three difficulties (a source that stops and returns, two sources that cross, three sources of one class) than on the same scene without it? Design, predictions and reading rules in `PLAN.md` (fixed before the run). How to run in `RUN.md`. Parameters in `config.yaml`, clips in `clips.yaml`. Progress in `LOG.md`.
 
-**Status:** run scored-v1 (2026-12-02) rendered all 360 scenes and stopped at the peak check (PLAN S3: the largest peak is 6.83 dB above the bring-up's, limit 6 dB); no model run. Waiting for the lead's decision on one shared gain. PROPOSED values (S1 to S6) confirmed by the lead 2026-12-01. Details in LOG.md.
+**Status:** run scored-v1 (2026-12-02) rendered all 360 scenes and stopped at the peak check (PLAN S3: the largest peak is 6.83 dB above the bring-up's, limit 6 dB); no model run. The lead chose one shared gain of -1 dB on every file, a known-answer check at that level before the model stage, and a descriptive readout of the louder scenes (PLAN amendment 2026-12-02); built, the model stage on scored-v1's saved audio waits for a rental (RUN.md section 13). PROPOSED values (S1 to S6) confirmed by the lead 2026-12-01. Details in LOG.md.
 
 Code (`src/`), all run on the Mac except the model stage:
 - `questions.py`: every question and its answer key from the generator's ground-truth records only; the release's cyclic rotations and prompt form through the bring-up's `rotate_options` and `build_prompt` (imported).
 - `prepare_run.py`: the scene generator's config with this run's overrides only, and the clip check (quiet-stretch rule, one clip per speaker, at least three non-speech classes).
-- `peak_check.py`: the S3 stop between the render and the model.
+- `peak_check.py`: the S3 stop between the render and the model, on the files with the shared gain (`config.yaml` `peak_check.shared_gain_db`).
+- `known_answer_check.py`: the known-answer check at the scored level (PLAN amendment 2026-12-02, part 2), the bring-up's Part 2 stage (`run_model.py --stages ka --ka-gain-db`) on bringup-v2's 48 clips turned up to the scored batch's largest two-ear peak; `run_scored.py` refuses without its PASS.
 - `run_scored.py`: the model stage, the release's own loader and generate function through the bring-up's `run_model.ReleaseModel`, one record per run, both parsers.
-- `score.py`: scene and pair values, headlines with percentile bootstrap over pairs, leave-one-clip-out and leave-one-class-out, gates, verdicts, the (b) excess over the (a) floor, secondaries.
+- `score.py`: scene and pair values, headlines with percentile bootstrap over pairs, leave-one-clip-out and leave-one-class-out, gates, verdicts, the (b) excess over the (a) floor, secondaries, and the descriptive readout by level (`level_readout`, PLAN amendment 2026-12-02, part 3).
 - `dry_pass.py`: listen-v1's committed ground truth through questions, made-up responses and the scorer, reaching every verdict.
 - Tests: `cd src && /opt/homebrew/bin/python3.11 -m unittest test_questions test_score test_run_scored`.
 

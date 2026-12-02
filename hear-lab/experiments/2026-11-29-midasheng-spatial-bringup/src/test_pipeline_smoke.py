@@ -295,6 +295,35 @@ class Smoke(unittest.TestCase):
             sb.main(["--config", str(cfgfile), "--run-dir", str(run)])
             self.assertEqual(json.loads((run / "summary.json").read_text())["part1"]["verdict"], "REPRODUCED")
 
+    def test_known_answer_shared_gain(self):
+        """The scored run's check (its PLAN amendment 2026-12-02): one gain on every clip's arrays, recorded; none by default."""
+        class Peaks(FakeModel):
+            def generate(self, audio, text, max_new_tokens):
+                self.peak = max(self.peak, float(np.abs(np.asarray(audio)).max()))
+                return super().generate(audio, text, max_new_tokens)
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            cfg, kdir, res = self.render(td)
+            clips_dir = td / "run" / "known_answer"
+            with open(clips_dir / "clips.csv", "w", newline="") as fh:
+                w = csv.DictWriter(fh, fieldnames=rk.CLIPS_CSV_FIELDS)
+                w.writeheader()
+                for r in res["rows"]:
+                    w.writerow(r)
+            plain, loud = Peaks(), Peaks()
+            a = rm.stage_known_answer(plain, cfg, clips_dir, td / "plain")
+            b = rm.stage_known_answer(loud, cfg, clips_dir, td / "loud", gain_db=6.0)
+            self.assertEqual((a["shared_gain_db"], a["shared_gain_linear"]), (None, 1.0))
+            self.assertEqual(b["shared_gain_db"], 6.0)
+            self.assertAlmostEqual(b["shared_gain_linear"], 10 ** 0.3)
+            self.assertAlmostEqual(loud.peak, plain.peak * 10 ** 0.3, places=5)    # every condition's array scaled
+            self.assertEqual(b["tally"], a["tally"])                               # the louder ear stays the louder ear
+            recs = [json.loads(l) for l in (td / "loud" / "known_answer" / "ka_runs.jsonl").read_text().splitlines()]
+            self.assertEqual({r["shared_gain_db"] for r in recs}, {6.0})
+        for stages, g in (("demo,ka", "1.0"), ("cost", "1.0"), ("ka", "nan")):
+            self.assertEqual(rm.main(["--model-dir", "m", "--repo-dir", "r", "--clips-dir", "c", "--out", "o",
+                                      "--stages", stages, "--ka-gain-db", g]), 2)
+
     def test_check_pins(self):
         with tempfile.TemporaryDirectory() as td:
             td = Path(td)

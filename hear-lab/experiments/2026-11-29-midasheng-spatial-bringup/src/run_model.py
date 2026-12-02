@@ -126,8 +126,12 @@ def stage_demo(model, cfg: dict, repo_dir: Path, out: Path) -> dict:
     return summ
 
 
-def stage_known_answer(model, cfg: dict, clips_dir: Path, out: Path) -> dict:
+def stage_known_answer(model, cfg: dict, clips_dir: Path, out: Path, gain_db=None) -> dict:
+    """gain_db (None = none, the bring-up's own run): one shared gain on every clip's loaded arrays, both files, before the
+    three conditions are made. Added for the scored run's known-answer check at the scored level (its PLAN amendment
+    2026-12-02, part 2); recorded in every run record and in ka_summary.json."""
     p2 = cfg["part2"]
+    gain = 1.0 if gain_db is None else 10 ** (float(gain_db) / 20)
     d = out / "known_answer"                      # render_known_answer.py wrote its files here; this stage adds its own
     if (d / "ka_summary.json").exists() or (d / "ka_runs.jsonl").exists():
         raise FileExistsError(f"{d} already holds known-answer results; they are never overwritten")
@@ -143,6 +147,8 @@ def stage_known_answer(model, cfg: dict, clips_dir: Path, out: Path) -> dict:
                 "azimuth_deg": float(c["azimuth_deg"]), "true_side": c["true_side"]}
         two = model.load_audio(Path(clips_dir) / "clips" / f"{c['clip_id']}_two_ear.wav")
         mono = model.load_audio(Path(clips_dir) / "clips" / f"{c['clip_id']}_one_channel.wav")
+        if gain_db is not None:
+            two, mono = two * gain, mono * gain            # linear, so the same as scaling the files before the resample
         for cond in ml.CONDITIONS:
             audio = ml.make_condition(two, mono, cond)
             truth = ml.run_truth(clip["true_side"], cond)
@@ -157,7 +163,8 @@ def stage_known_answer(model, cfg: dict, clips_dir: Path, out: Path) -> dict:
                 n_parse_diff += int(theirs != ml.parse_multi_choice_response(resp, rot["options"]))
                 lead_differs = rec["letter"] != ml.to_letter(theirs)     # scoring takes a leading letter first; log where it differs
                 n_lead_diff += int(lead_differs)
-                rec.update({"gen_s": secs, "prompt": prompt, "release_parse": theirs, "leading_letter_differs_from_release_parse": lead_differs})
+                rec.update({"gen_s": secs, "prompt": prompt, "release_parse": theirs, "leading_letter_differs_from_release_parse": lead_differs,
+                            "shared_gain_db": gain_db})
                 runs.append(rec)
                 ml.jsonl_append(d / "ka_runs.jsonl", rec)
         print(f"[known-answer] {clip['clip_id']}: " + " ".join(
@@ -168,7 +175,8 @@ def stage_known_answer(model, cfg: dict, clips_dir: Path, out: Path) -> dict:
     if n_parse_diff:
         verdict = {"verdict": "INVALID", "reason": f"the vendored parser and the release's disagree on {n_parse_diff} of {n_parse} responses", "was": verdict}
     summ = {"verdict": verdict, "tally": tally, "parser_check": {"n_checked": n_parse, "n_different": n_parse_diff, "n_leading_letter_differs_from_release_parse": n_lead_diff},
-            "n_clips": len(clips), "n_runs": len(runs), "gen_s_10s_clips": ml.timing_stats([r["gen_s"] for r in runs])}
+            "n_clips": len(clips), "n_runs": len(runs), "gen_s_10s_clips": ml.timing_stats([r["gen_s"] for r in runs]),
+            "shared_gain_db": gain_db, "shared_gain_linear": gain}
     with open(d / "ka_runs.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow(["clip_id", "scene", "position_index", "azimuth_deg", "condition", "rotate_id", "options", "truth", "letter",
@@ -218,7 +226,12 @@ def main(argv=None) -> int:
     ap.add_argument("--clips-dir", type=Path, required=True, help="render_known_answer.py output folder")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--stages", default="demo,ka,cost")
+    ap.add_argument("--ka-gain-db", type=float, default=None,
+                    help="one shared gain in dB on every known-answer clip (stage ka alone); the scored run's check, its PLAN amendment 2026-12-02")
     a = ap.parse_args(argv)
+    if a.ka_gain_db is not None and ([s for s in a.stages.split(",") if s] != ["ka"] or not np.isfinite(a.ka_gain_db)):
+        print("REFUSED: --ka-gain-db needs --stages ka alone and a finite number", file=sys.stderr)
+        return 2
 
     cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
     pend = ml.gate_problems(cfg)
@@ -256,7 +269,7 @@ def main(argv=None) -> int:
         "argv": sys.argv, "stages": stages, "config": cfg, "versions": {**got, "python": sys.version, "numpy": np.__version__,
                                                                           "cuda": torch.version.cuda, "platform": platform.platform()},
         "gpu": torch.cuda.get_device_name(0), "gpu_total_bytes": torch.cuda.get_device_properties(0).total_memory,
-        "authors_repo_commit": commit, "repo_commit": os.environ.get("REPO_COMMIT", "not set"),
+        "authors_repo_commit": commit, "repo_commit": os.environ.get("REPO_COMMIT", "not set"), "ka_gain_db": a.ka_gain_db,
         "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, indent=2, default=str), encoding="utf-8")
 
     rs = cfg["release_settings"]
@@ -269,7 +282,7 @@ def main(argv=None) -> int:
                 print("[stop] Part 1A is not PASS: the model does not behave as released. Parts 2 and 3 are not run. Tell the lead.", file=sys.stderr)
                 return 5
         if "ka" in stages:
-            stage_known_answer(model, cfg, a.clips_dir, a.out)
+            stage_known_answer(model, cfg, a.clips_dir, a.out, gain_db=a.ka_gain_db)
         if "cost" in stages:
             cd = a.out / "cost"
             if cd.exists():
