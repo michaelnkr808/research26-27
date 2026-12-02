@@ -7,6 +7,7 @@ seeded noise written by the test.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import tempfile
 import unittest
@@ -223,7 +224,12 @@ class Prepare(unittest.TestCase):
 
     def test_refuses_pending(self):
         with tempfile.TemporaryDirectory() as td:
-            self.assertEqual(prepare_run.main(["gen-config", "--out", str(Path(td) / "g.yaml")]), 2)
+            cfg = (_paths.EXP / "config.yaml").read_text(encoding="utf-8")
+            pending = re.sub(r"(?m)^proposals_confirmed_by_lead:.*$", "proposals_confirmed_by_lead: pending", cfg)
+            self.assertNotEqual(pending, cfg)
+            (Path(td) / "config.yaml").write_text(pending, encoding="utf-8")
+            self.assertEqual(prepare_run.main(["--config", str(Path(td) / "config.yaml"),
+                                               "gen-config", "--out", str(Path(td) / "g.yaml")]), 2)
 
 
 if __name__ == "__main__":

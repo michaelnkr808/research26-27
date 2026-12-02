@@ -2,7 +2,7 @@
 
 Item 4 of the baseline evaluation plan's order of work: does the model answer worse on a scene with one of three difficulties (a source that stops and returns, two sources that cross, three sources of one class) than on the same scene without it? Design, predictions and reading rules in `PLAN.md` (fixed before the run). How to run in `RUN.md`. Parameters in `config.yaml`, clips in `clips.yaml`. Progress in `LOG.md`.
 
-**Status:** built, not run. PROPOSED values (S1 to S6) wait for the lead: every script refuses until `config.yaml` `proposals_confirmed_by_lead` holds the date. The 40 speech clips' WAV hashes are filled after the conversion (RUN.md step 0b).
+**Status:** built, not run. PROPOSED values (S1 to S6) confirmed by the lead 2026-12-01 (`config.yaml` `proposals_confirmed_by_lead: 2026-12-01`; PLAN amendment of that date). The 40 speech clips' WAV hashes are filled (RUN.md step 0b). Next: the place-only pass on the Mac (approved by the lead 2026-12-01), then the rental.
 
 Code (`src/`), all run on the Mac except the model stage:
 - `questions.py`: every question and its answer key from the generator's ground-truth records only; the release's cyclic rotations and prompt form through the bring-up's `rotate_options` and `build_prompt` (imported).

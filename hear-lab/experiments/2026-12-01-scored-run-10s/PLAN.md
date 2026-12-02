@@ -117,7 +117,7 @@ Render: the listening batch took about 20 to 45 s per moving pair and about 3 s 
 | S6 | two inputs (two-ear, one-channel); no ears-exchanged input in this run | the swap was shown in the bring-up; keeps the run to one short rental |
 
 ## Status
-planned. Not built, not run. PROPOSED values not confirmed.
+planned, PROPOSED values confirmed by the lead 2026-12-01; built, not run.
 
 ## Amendments
 <!-- ### YYYY-MM-DD: what changed, why, and whether any results had been seen yet -->
@@ -134,3 +134,6 @@ Points the design above left open, as the build (PR #120) reads them; no scene r
 
 ### 2026-12-01: gates when a scenario is TOO_FEW; the planning lead, 2026-12-01, before anything was run; found by the review of PR #120
 A scenario with fewer than 40 pairs is not rendered or run and its verdict is TOO_FEW (section 1). Gates are then taken over the scenarios that were run. The per-scenario K gates apply to those scenarios. The pooled K gate is taken over those scenarios with equal weight, and its bar is the best score one constant answer would get across them: one third when three scenarios were run, one half when two were run. If only one scenario was run, K cannot be gated (its truth is the same in every scene) and a headline that rests on K is NOT_READABLE. If (a) was not run, (b) is read on its B1 and B2 gates alone, the excess is not computed, the words 'identity switch' are not used for (b), and the report says that the single-moving-source gate was not available. "The scenarios that were run" means scenarios with at least 40 scored pairs at the end; one that was rendered but fell below 40 through failed pairs is TOO_FEW and counts as not run for the gates. Its runs are still kept and reported without a verdict (the planning lead, 2026-12-01, confirming the build's reading).
+
+### 2026-12-01: PROPOSED choices S1 to S6 confirmed by the lead, before anything was run
+The planning lead asked the lead in its window: "1. Here: yes or no to the six choices for the scored run. I recommend yes to all." The lead's reply, word for word: "1. yes to all". Passed on by the planning lead on 2026-12-01. PR #117 (this PLAN) merged at 0eaf312. At that point no scene had been rendered, no model had been run and no result had been seen. `config.yaml` `proposals_confirmed_by_lead` is set to 2026-12-01 by this commit. In the same reply the lead approved the place-only pass on the Mac before renting ("2. yes"; no audio, no model, nothing paid).

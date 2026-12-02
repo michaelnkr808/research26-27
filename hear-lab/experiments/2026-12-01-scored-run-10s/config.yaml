@@ -3,7 +3,7 @@
 # file). Values marked PROPOSED in PLAN.md (S1 to S6) wait for the lead: every script refuses until
 # proposals_confirmed_by_lead holds the date of the lead's OK (a commit), as the two experiments before this one.
 seed: 20261201                          # B3's name order per pair (questions.pair_draw)
-proposals_confirmed_by_lead: pending
+proposals_confirmed_by_lead: "2026-12-01"   # the lead, via the planning lead: "1. yes to all"
 
 batch_purpose: scored                   # no listening_only clip (the telephone) can enter
 pairs_per_scenario: 60                  # PROPOSED (S1)
