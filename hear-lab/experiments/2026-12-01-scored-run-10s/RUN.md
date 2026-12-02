@@ -212,16 +212,17 @@ Then on the machine `ls ~/.cache/huggingface/token /dev/shm/hft` (both absent), 
 
 ## 13. Model stage on scored-v1's rendered audio (PLAN amendment 2026-12-02)
 
-Shared gain -1 dB (`config.yaml` `peak_check.shared_gain_db`), the known-answer check at the scored level, then the model and the scores. Nothing is rendered again and no scene file is downloaded, so steps 3c (render environment), 4, 5, 6 and 7 are skipped and no Hugging Face token is uploaded (the model is not gated). New run name `<RUN2>` (for example `scored-v1-gain`); `$V1` is scored-v1's run folder on the machine.
+Shared gain -1 dB (`config.yaml` `peak_check.shared_gain_db`), the known-answer check at the scored level, then the model and the scores. Nothing is rendered again and no scene file is downloaded, so steps 4, 5, 6 and 7 are skipped, and of step 3c only the scenegen environment is built and no Hugging Face token is uploaded (the model is not gated). New run name `<RUN2>` (for example `scored-v1-gain`); `$V1` is scored-v1's run folder on the machine.
 
 **Machine:** as step 1 but the render is not run: one A100 or H100 80 GB, at least 64 GB RAM, about 80 GB disk (model 33.5 GB, audio 1.8 GB). Time (estimate): setup about 15 min (bring-up model setup 8 min), upload of 1.8 GB a few minutes, known-answer check 432 runs at about 0.25 s plus a model load (about 5 min), model stage 8,616 runs (about 40 to 90 min as step 1), scores a few minutes: about 1.2 to 2 h.
 
 **Upload (from the Mac):** the code as in step 2 (without the clips and without the token), then only what the model stage reads from scored-v1 and the 48 known-answer clips of bringup-v2:
 
-    ssh -p <port> root@<host> mkdir -p /workspace/scored/out/scored-v1/gen /workspace/scored/out/<RUN2>/env /workspace/scored/ka
+    ssh -p <port> root@<host> mkdir -p /workspace/scored/out/scored-v1/gen /workspace/scored/out/<RUN2>/env /workspace/scored/bringup-v2/known_answer
     rsync -av -e "ssh -p <port>" $X/results/scored-v1/manifest.sha256 root@<host>:/workspace/scored/out/scored-v1/
     rsync -av -e "ssh -p <port>" $X/results/scored-v1/gen/scenes.jsonl $X/results/scored-v1/gen/clips $X/results/scored-v1/gen/ground_truth root@<host>:/workspace/scored/out/scored-v1/gen/
-    rsync -av -e "ssh -p <port>" $B/results/bringup-v2/known_answer/clips.csv $B/results/bringup-v2/known_answer/clips root@<host>:/workspace/scored/ka/
+    rsync -av -e "ssh -p <port>" $B/results/bringup-v2/manifest.sha256 root@<host>:/workspace/scored/bringup-v2/
+    rsync -av -e "ssh -p <port>" $B/results/bringup-v2/known_answer/clips.csv $B/results/bringup-v2/known_answer/clips root@<host>:/workspace/scored/bringup-v2/known_answer/
 
 **Setup on the machine:** steps 3a and 3b, with `export R=/workspace/scored/out/<RUN2> V1=/workspace/scored/out/scored-v1`; of step 3c only its first two lines (the scenegen environment, for the peak check, the tests and the scores; no RLR, HRTF or clips); of step 3d only the run tests and the dry pass (`test_questions test_score test_run_scored` OK, "all cases as expected"). Then check the audio against scored-v1's manifest (1,081 files: 720 WAVs, 360 ground-truth records, scenes.jsonl):
 
@@ -229,7 +230,10 @@ Shared gain -1 dB (`config.yaml` `peak_check.shared_gain_db`), the known-answer 
     wc -l < $R/env/v1-inputs.sha256                                  # 1081
     sha256sum -c --quiet $R/env/v1-inputs.sha256 && echo "scored-v1 audio OK"
     find gen -type f | wc -l                                         # 1081, nothing extra
-    cd /workspace/scored/ka && sha256sum clips.csv clips/* > $R/env/ka-clips.sha256 && ls clips | wc -l   # 96
+    cd /workspace/scored/bringup-v2 && awk '$3 ~ /^known_answer\/clips\// || $3 == "known_answer/clips.csv" {print $1 "  " $3}' manifest.sha256 > $R/env/ka-inputs.sha256
+    wc -l < $R/env/ka-inputs.sha256                                  # 97 (96 WAVs and clips.csv)
+    sha256sum -c --quiet $R/env/ka-inputs.sha256 && echo "bringup-v2 known-answer clips OK"
+    find known_answer -type f | wc -l                                # 97
 
 Any difference: stop as in step 3.
 
@@ -243,10 +247,10 @@ Any difference: stop as in step 3.
 **Known-answer check at the scored level** (PLAN amendment 2026-12-02, part 2; the release's environment):
 
     conda activate midasheng && cd $EXP
-    REPO_COMMIT=<COMMIT> python src/known_answer_check.py --gen-dir $V1/gen --out $R/model --clips-dir /workspace/scored/ka \
+    REPO_COMMIT=<COMMIT> python src/known_answer_check.py --gen-dir $V1/gen --out $R/model --clips-dir /workspace/scored/bringup-v2/known_answer \
       --model-dir /workspace/scored/model --repo-dir /workspace/scored/midashenglm-spatial 2>&1 | tee $R/ka-check-console.log
     echo "exit ${PIPESTATUS[0]}"
 
-The first line gives the gain (48 clips, largest two-ear 3.4894 to 6.8307: about +5.834 dB, x1.9576). Exit 0: PASS, go on. **Exit 7: any other verdict: the scored model stage is not run at this gain; copy off as in step 11, destroy, tell the lead.** Exit 2: refused (peak check, clips not bringup-v2's, results already there). Exit 3: the bring-up stage failed (its pins, versions or CUDA checks): stop the same way. Results: `$R/model/ka_check.json` (verdict, shares, gain) and `$R/model/known_answer_check/known_answer/` (the bring-up's ka files).
+The first line gives the gain (48 clips, largest two-ear 3.4894 to 6.8307: about +5.834 dB, x1.9576). Exit 0: PASS, go on. **Exit 7: any other verdict: the scored model stage is not run at this gain; copy off as in step 11, destroy, tell the lead.** Exit 2: refused (peak check, clips not bringup-v2's, an unreadable clip, results already there). Exit 3: the bring-up stage failed (its pins, versions, CUDA checks, or a crash such as the model load): stop the same way; its folder `$R/model/known_answer_check/` is never overwritten, so any later try starts from a fresh `$R`. Results: `$R/model/ka_check.json` (verdict, shares, gain) and `$R/model/known_answer_check/known_answer/` (the bring-up's ka files).
 
 **Model and scores:** step 9 with `--gen-dir $V1/gen --out $R/model` (it refuses without a passing `ka_check.json` for this gain); step 10 with `--run-dir $R/model`; `score_summary.json` `level_readout` holds the readout by level. Then step 11 for `<RUN2>` (copy `$R` only; scored-v1 is already on the Mac).

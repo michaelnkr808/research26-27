@@ -103,8 +103,9 @@ class Scoring(unittest.TestCase):
         self.assertEqual(keys, {"n_scenes", "mean_scene_value", "mean_split_rate"})          # no interval, no verdict
         self.assertNotIn("status", lr["cells"]["c_same_class|hard|K|two_ear"])          # (c) was run here: no TOO_FEW label
         self.assertIn("level_readout", s.summary())
-        with self.assertRaises(ValueError):
-            score.Scorer(recs, inst, CFG, min_pairs=2, two_ear_peaks=dict(list(pk.items())[1:])).level_readout()
+        bad = score.Scorer(recs, inst, CFG, min_pairs=2, two_ear_peaks=dict(list(pk.items())[1:]))
+        self.assertTrue(bad.level_readout()["note"].startswith("not computed: peaks.json has no peak"))
+        self.assertIn("scenarios", bad.summary())                                      # the verdicts are still written
 
     def test_excess_and_leave_one_out(self):
         recs, inst = setup("hard_wrong")

@@ -128,7 +128,8 @@ def ka_ok(cfg: dict, out: Path, gain_db=None) -> tuple:
         return False, "ka_check.json not found in --out: run known_answer_check.py first (RUN.md)"
     k = json.loads(p.read_text(encoding="utf-8"))
     pk = json.loads((out / "peaks.json").read_text(encoding="utf-8"))
-    if k.get("scored_shared_gain_db") != gain_db or k.get("scenes_jsonl_sha256") != pk.get("scenes_jsonl_sha256"):
+    if (k.get("scored_shared_gain_db") != gain_db or k.get("scenes_jsonl_sha256") != pk.get("scenes_jsonl_sha256")
+            or k.get("scored_max_two_ear_after_gain") != pk.get("max_two_ear")):
         return False, "ka_check.json was made for another shared gain or another scenes.jsonl: run known_answer_check.py again"
     if not k.get("pass"):
         return False, f"the known-answer check at the scored level is {k.get('verdict')}, not PASS: the lead decides"

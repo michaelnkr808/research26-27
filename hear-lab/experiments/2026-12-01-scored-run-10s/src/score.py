@@ -382,8 +382,8 @@ class Scorer:
             meta[r["scene_uid"]] = (r["scenario"], r["variant"])
         for (fam, uid, inp) in sorted(self.by):
             key = f"{uid}_two_ear"
-            if key not in self.two_ear_peaks:
-                raise ValueError(f"peaks.json has no peak for {key}")
+            if key not in self.two_ear_peaks:       # descriptive only: never blocks the verdicts
+                return {"note": f"not computed: peaks.json has no peak for {key} (another generator output?)"}
             g = groups[0] if self.two_ear_peaks[key] > thr else groups[1]
             sc, var = meta[uid]
             c = cells[f"{sc}|{var}|{fam}|{inp}"][g]

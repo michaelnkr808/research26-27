@@ -96,8 +96,8 @@ def main(argv=None, run_stage=run_bringup_stage) -> int:
         return 2
     try:
         p = plan(cfg, a.out, a.gen_dir, a.clips_dir)
-    except (ValueError, KeyError, FileNotFoundError) as e:
-        print(f"REFUSED: {e}", file=sys.stderr)
+    except (ValueError, KeyError, OSError, RuntimeError, ImportError) as e:   # soundfile raises a RuntimeError subclass
+        print(f"REFUSED: {type(e).__name__}: {e}", file=sys.stderr)
         return 2
     print(f"[known-answer] {p['ka_n_clips']} clips, largest two-ear {p['ka_max_two_ear_peak']:.4f} to the scored batch's "
           f"{p['scored_max_two_ear_after_gain']:.4f}: gain {p['ka_gain_db']:+.3f} dB (x{p['ka_gain_linear']:.4f})", flush=True)
