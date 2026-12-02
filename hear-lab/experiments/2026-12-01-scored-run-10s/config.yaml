@@ -69,9 +69,17 @@ model:                                  # the release's path as in the bring-up 
 peak_check:                             # PROPOSED (S3): after the render, before any model run
   bringup_max_two_ear_peak: 3.4894      # the 48 bring-up clips, measured 2026-12-01 (lead's brief)
   max_db_above: 6.0
-  shared_gain_db: null                  # PLAN S3: one gain in dB for every scored file (both inputs), set only by a dated
-                                        # PLAN amendment after the lead's decision; null = no gain (0 dB). peak_check.py
-                                        # checks the gained files, run_scored.py applies it after the loader and records it
+  shared_gain_db: -1.0                  # PLAN S3: one gain in dB for every scored file (both inputs), set only by a dated
+                                        # PLAN amendment after the lead's decision (2026-12-02: -1 dB, factor 0.8913); null =
+                                        # no gain. peak_check.py checks the gained files, run_scored.py applies it after the
+                                        # loader and records it
+
+known_answer_check:                     # PLAN amendment 2026-12-02, part 2: before the scored model stage, same rental
+  required: true                        # run_scored.py refuses without a passing ka_check.json for this gain
+  n_clips: 48                           # bringup-v2's known-answer clips (its results/bringup-v2/known_answer: clips.csv, clips/)
+  peak_tolerance: 0.00005               # their largest two-ear peak, read on the machine, must be peak_check.bringup_max_two_ear_peak
+                                        # (4 decimals) to this; the gain takes it to the scored batch's largest two-ear peak after
+                                        # the shared gain. Same inputs, prompt, rotations, scoring and pass bar as the bring-up's Part 2
 
 scoring:                                # PLAN sections 5 and 6 (PROPOSED S5)
   bootstrap_seed: 20261202

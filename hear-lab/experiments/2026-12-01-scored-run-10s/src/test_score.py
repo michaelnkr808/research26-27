@@ -1,6 +1,7 @@
 """Unit tests of score.py on the Mac (statistics, gates, verdict order, the (b) floor) and the dry pass end to end."""
 from __future__ import annotations
 
+import json
 import unittest
 
 import numpy as np
@@ -77,6 +78,33 @@ class Scoring(unittest.TestCase):
         self.assertFalse(g["K_c_same_class"]["pass"])               # 0.25: not above 0.25
         self.assertFalse(g["K_pooled"]["pass"])
         self.assertAlmostEqual(g["K_pooled"]["ci"]["estimate"], (0.5 + 0.25 + 0.25) / 3)
+
+    def test_level_readout(self):
+        """PLAN amendment 2026-12-02, part 3: scenes split by the two-ear peak before the gain; means and counts only."""
+        recs, inst = setup("hard_wrong")
+        self.assertEqual(score.Scorer(recs, inst, CFG, min_pairs=2).level_readout()["note"],
+                         "not computed: no peaks.json in the run folder")
+        uids = sorted({r["scene_uid"] for r in recs})
+        thr = CFG["peak_check"]["bringup_max_two_ear_peak"]
+        pk = {f"{u}_two_ear": (thr + 1 if u.endswith("-hard") else thr) for u in uids}   # equal to the bar: not above
+        s = score.Scorer(recs, inst, CFG, min_pairs=2, two_ear_peaks=pk)
+        lr = s.level_readout()
+        self.assertEqual((lr["n_scenes_above"], lr["n_scenes_at_or_below"]),
+                         (sum(u.endswith("-hard") for u in uids), sum(u.endswith("-control") for u in uids)))
+        hard = [u for u in uids if u.startswith("b_cross") and u.endswith("-hard")]
+        cell = lr["cells"]["b_cross|hard|B2|two_ear"]
+        self.assertEqual(cell["above_bringup_max"]["n_scenes"], len(hard))
+        self.assertEqual(cell["at_or_below_bringup_max"], {"n_scenes": 0, "mean_scene_value": None})
+        self.assertAlmostEqual(cell["above_bringup_max"]["mean_scene_value"],
+                               float(np.mean([s.scene_value("B2", u, "two_ear") for u in hard])))
+        k = lr["cells"]["a_gap|control|K|one_channel"]["at_or_below_bringup_max"]
+        self.assertIn("mean_split_rate", k)
+        keys = {k for c in lr["cells"].values() for g in c.values() if isinstance(g, dict) for k in g}
+        self.assertEqual(keys, {"n_scenes", "mean_scene_value", "mean_split_rate"})          # no interval, no verdict
+        self.assertNotIn("status", lr["cells"]["c_same_class|hard|K|two_ear"])          # (c) was run here: no TOO_FEW label
+        self.assertIn("level_readout", s.summary())
+        with self.assertRaises(ValueError):
+            score.Scorer(recs, inst, CFG, min_pairs=2, two_ear_peaks=dict(list(pk.items())[1:])).level_readout()
 
     def test_excess_and_leave_one_out(self):
         recs, inst = setup("hard_wrong")

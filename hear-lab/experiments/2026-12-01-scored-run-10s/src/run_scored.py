@@ -11,7 +11,8 @@ is passed for each of the scene's runs.
 
 Refuses (exit 2) until: config proposals_confirmed_by_lead is a date; the bring-up's pins hold (authors' repo commit,
 demo manifest hash, torch and transformers versions, a CUDA device); the peak check (peak_check.py) has passed for this
-generator output. Exit 6: the release's loader clipped a test file with samples beyond 1.0 (PLAN S3: then the lead
+generator output; the known-answer check at the scored level (known_answer_check.py, PLAN amendment 2026-12-02) has
+passed for the same gain and scenes.jsonl. Exit 6: the release's loader clipped a test file with samples beyond 1.0 (PLAN S3: then the lead
 decides on a shared gain). Every response is parsed by the vendored parser and by the release's own; the counts are in
 run_summary.json (score.py turns a disagreement into INVALID).
 
@@ -118,6 +119,22 @@ def peaks_ok(out: Path, gen_dir: Path, gain_db=None) -> tuple:
     return True, ""
 
 
+def ka_ok(cfg: dict, out: Path, gain_db=None) -> tuple:
+    """PLAN amendment 2026-12-02, part 2: the known-answer check at the scored level passed for this gain and these scenes."""
+    if not (cfg.get("known_answer_check") or {}).get("required"):
+        return True, ""
+    p = out / "ka_check.json"
+    if not p.is_file():
+        return False, "ka_check.json not found in --out: run known_answer_check.py first (RUN.md)"
+    k = json.loads(p.read_text(encoding="utf-8"))
+    pk = json.loads((out / "peaks.json").read_text(encoding="utf-8"))
+    if k.get("scored_shared_gain_db") != gain_db or k.get("scenes_jsonl_sha256") != pk.get("scenes_jsonl_sha256"):
+        return False, "ka_check.json was made for another shared gain or another scenes.jsonl: run known_answer_check.py again"
+    if not k.get("pass"):
+        return False, f"the known-answer check at the scored level is {k.get('verdict')}, not PASS: the lead decides"
+    return True, ""
+
+
 def main(argv=None) -> int:
     import yaml
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -141,6 +158,8 @@ def main(argv=None) -> int:
         print(f"REFUSED: {e}", file=sys.stderr)
         return 2
     ok, why = peaks_ok(a.out, a.gen_dir, gain_db)
+    if ok:
+        ok, why = ka_ok(cfg, a.out, gain_db)
     if not ok:
         print(f"REFUSED: {why}", file=sys.stderr)
         return 2

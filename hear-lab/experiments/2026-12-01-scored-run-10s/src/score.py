@@ -76,7 +76,8 @@ def scored_runs(records: Sequence[dict], parser: str) -> List[dict]:
 
 class Scorer:
     def __init__(self, records: Sequence[dict], instances: Sequence[dict], cfg: dict, parser: str = "vendored",
-                 min_pairs: Optional[int] = None):
+                 min_pairs: Optional[int] = None, two_ear_peaks: Optional[Dict[str, float]] = None):
+        self.two_ear_peaks = two_ear_peaks          # "<scene_uid>_two_ear" -> peak before the shared gain (level readout)
         if parser not in ("vendored", "release"):
             raise ValueError(parser)
         self.cfg, self.sc = cfg, cfg["scoring"]
@@ -366,6 +367,41 @@ class Scorer:
         pv = self.pair_values(scenario, fam, kind, inp)
         return {"family": fam, "kind": kind, "n_pairs": len(pv), "ci": self.boot([list(pv.values())])}
 
+    def level_readout(self) -> dict:
+        """PLAN amendment 2026-12-02, part 3 (descriptive, outside every gate and verdict): scenes split by their two-ear
+        file's peak before the shared gain, above the bring-up's largest two-ear peak or at or below it; per scenario,
+        variant, question family and input, the mean scene value in each group with the number of scenes (for K also
+        the mean split rate, the (a) headline's kind). No interval, no test, no verdict."""
+        note = "descriptive only (PLAN amendment 2026-12-02, part 3): no interval, no test, no verdict"
+        if self.two_ear_peaks is None:
+            return {"note": "not computed: no peaks.json in the run folder"}
+        thr = float(self.cfg["peak_check"]["bringup_max_two_ear_peak"])
+        groups = ("above_bringup_max", "at_or_below_bringup_max")
+        meta, cells = {}, defaultdict(lambda: {g: {"acc": [], "split": []} for g in groups})
+        for r in self.runs:
+            meta[r["scene_uid"]] = (r["scenario"], r["variant"])
+        for (fam, uid, inp) in sorted(self.by):
+            key = f"{uid}_two_ear"
+            if key not in self.two_ear_peaks:
+                raise ValueError(f"peaks.json has no peak for {key}")
+            g = groups[0] if self.two_ear_peaks[key] > thr else groups[1]
+            sc, var = meta[uid]
+            c = cells[f"{sc}|{var}|{fam}|{inp}"][g]
+            c["acc"].append(self.scene_value(fam, uid, inp))
+            if fam == "K":
+                c["split"].append(self.scene_value(fam, uid, inp, "split"))
+        out = {}
+        for k, d in sorted(cells.items()):
+            out[k] = {g: {"n_scenes": len(v["acc"]), "mean_scene_value": float(np.mean(v["acc"])) if v["acc"] else None,
+                          **({"mean_split_rate": float(np.mean(v["split"])) if v["split"] else None}
+                             if k.split("|")[2] == "K" else {})} for g, v in d.items()}
+            if self.label(k.split("|")[0]):
+                out[k]["status"] = self.label(k.split("|")[0])
+        scenes = {u for (_f, u, _i) in self.by}
+        n_above = sum(self.two_ear_peaks[f"{u}_two_ear"] > thr for u in scenes)
+        return {"note": note, "threshold_two_ear_peak_before_gain": thr, "n_scenes_above": n_above,
+                "n_scenes_at_or_below": len(scenes) - n_above, "cells": out}
+
     TOO_FEW_LABEL = "TOO_FEW: reported without a verdict (under min_pairs pairs; not in the gates)"
 
     def label(self, scenario: str) -> Optional[str]:
@@ -378,7 +414,17 @@ class Scorer:
         return {"parser": self.parser, "parser_check": {"n_runs": len(self.runs), "n_disagree": self.n_disagree,
                                                        "run_invalid": bool(self.n_disagree) and self.parser == "vendored"},
                 "n_unparsed": sum(r["unparsed"] for r in self.runs), **v, "excess_b_over_a_floor": self.excess(),
-                "secondary": self.secondaries(), "min_pairs": self.min_pairs}
+                "secondary": self.secondaries(), "level_readout": self.level_readout(), "min_pairs": self.min_pairs}
+
+
+def two_ear_peaks_before_gain(run_dir: Path) -> Optional[Dict[str, float]]:
+    """peaks.json of the run folder (peak_check.py): every two-ear file's peak before the shared gain; None without it."""
+    p = Path(run_dir) / "peaks.json"
+    if not p.is_file():
+        return None
+    pk = json.loads(p.read_text(encoding="utf-8"))
+    raw = pk["peaks"] if pk.get("shared_gain_db") is None else pk["peaks_before_gain"]
+    return {k: float(v) for k, v in raw.items() if k.endswith("_two_ear")}
 
 
 def main(argv=None) -> int:
@@ -391,7 +437,7 @@ def main(argv=None) -> int:
     cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
     recs = ml.jsonl_read(a.run_dir / "runs.jsonl")
     inst = json.loads((a.run_dir / "questions.json").read_text(encoding="utf-8"))["instances"]
-    s = Scorer(recs, inst, cfg, a.parser).summary()
+    s = Scorer(recs, inst, cfg, a.parser, two_ear_peaks=two_ear_peaks_before_gain(a.run_dir)).summary()
     name = "score_summary.json" if a.parser == "vendored" else "score_summary_release_parser.json"
     (a.run_dir / name).write_text(json.dumps(s, indent=1, default=float), encoding="utf-8")
     for sc, r in s["scenarios"].items():

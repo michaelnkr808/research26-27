@@ -135,10 +135,14 @@ class Peaks(unittest.TestCase):
     def test_on_files(self):
         with tempfile.TemporaryDirectory() as td:
             td = Path(td)
+            c = json.loads(json.dumps(CFG, default=str))
+            c["peak_check"]["shared_gain_db"] = None                  # no gain here (test_shared_gain has the gain)
+            cp = td / "cfg-nogain.yaml"
+            cp.write_text(yaml.safe_dump(c))
             for peak, rc in ((5.0, 0), (8.0, 4)):
                 g = fake_gen_dir(td / f"p{peak}", peak, scored=True)
                 out = td / f"o{peak}"
-                self.assertEqual(peak_check.main(["--gen-dir", str(g), "--out", str(out)]), rc)
+                self.assertEqual(peak_check.main(["--config", str(cp), "--gen-dir", str(g), "--out", str(out)]), rc)
                 pk = json.loads((out / "peaks.json").read_text())
                 self.assertEqual(pk["n_files"], 24)
                 self.assertAlmostEqual(pk["max_two_ear"], peak, places=4)
@@ -157,7 +161,8 @@ class Peaks(unittest.TestCase):
     def test_shared_gain(self):
         """PLAN S3's one shared gain: null is none; a number scales every file's peak in the check, peaks.json records it,
         the runner refuses a peaks.json made with another gain, and run_all scales the loader's array and records it."""
-        self.assertEqual(peak_check.shared_gain(CFG), (None, 1.0))     # the committed config sets none
+        self.assertEqual(peak_check.shared_gain({"peak_check": {"shared_gain_db": None}}), (None, 1.0))
+        self.assertEqual(peak_check.shared_gain(CFG)[0], -1.0)          # the committed config: PLAN amendment 2026-12-02
         self.assertAlmostEqual(peak_check.shared_gain({"peak_check": {"shared_gain_db": -6.0}})[1], 0.501187, places=5)
         for bad in ("pending", True, float("nan")):
             with self.assertRaises(ValueError):
@@ -290,6 +295,98 @@ class Prepare(unittest.TestCase):
             (Path(td) / "config.yaml").write_text(pending, encoding="utf-8")
             self.assertEqual(prepare_run.main(["--config", str(Path(td) / "config.yaml"),
                                                "gen-config", "--out", str(Path(td) / "g.yaml")]), 2)
+
+
+def fake_ka_clips(root: Path, n=6, top=3.4894) -> Path:
+    """Stand-in known-answer clips (seeded noise, the louder ear on the true side), largest two-ear peak = top. Test only."""
+    import csv
+    d = root / "ka"
+    (d / "clips").mkdir(parents=True)
+    rng = np.random.default_rng(1)
+    with open(d / "clips.csv", "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["clip_id", "scene", "position_index", "azimuth_deg", "true_side"])
+        for i in range(n):
+            side = ml.LEFT if i % 2 == 0 else ml.RIGHT
+            x = rng.standard_normal((4410, 2)) * 0.1
+            x[:, 1 if side == ml.LEFT else 0] *= 0.3
+            x *= (top if i == 0 else top / 2) / np.abs(x).max()
+            wavfile.write(str(d / "clips" / f"k{i}_two_ear.wav"), 44100, x.astype(np.float32))
+            wavfile.write(str(d / "clips" / f"k{i}_one_channel.wav"), 44100, x.mean(axis=1).astype(np.float32))
+            w.writerow([f"k{i}", "s", 0, 30.0 if side == ml.LEFT else -30.0, side])
+    return d
+
+
+class KnownAnswerCheck(unittest.TestCase):
+    def test_check_gain_verdict_and_runner_gate(self):
+        """PLAN amendment 2026-12-02, part 2: the gain takes the clips' largest two-ear peak to the scored batch's after
+        its gain; the bring-up's stage runs with it; a PASS lets the runner on, anything else stops it (exit 7)."""
+        import known_answer_check as kac
+        import run_model as brm
+        bcfg_path = (_paths.EXP / CFG["model"]["bringup_config"]).resolve()
+        bcfg = yaml.safe_load(bcfg_path.read_text())
+
+        def stage(model):
+            def run(args):
+                a = dict(zip(args[::2], args[1::2]))
+                self.assertEqual((a["--stages"], a["--config"]), ("ka", str(bcfg_path)))
+                brm.stage_known_answer(model, bcfg, Path(a["--clips-dir"]), Path(a["--out"]), gain_db=float(a["--ka-gain-db"]))
+                return 0
+            return run
+
+        class Left(FakeModel):
+            def generate(self, audio, text, max_new_tokens):
+                return next(f"{k}: {t}" for k, t in ml.prompt_options(text).items() if ml.direction_of_option(t) == "left")
+
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            g = fake_gen_dir(td / "p8", 8.0, scored=True)
+            c = json.loads(json.dumps(CFG, default=str))
+            c["peak_check"]["shared_gain_db"] = -2.0
+            c["known_answer_check"]["n_clips"] = 6
+            c["model"]["bringup_config"] = str(bcfg_path)               # the copy lives in a temporary folder
+            cp = td / "cfg.yaml"
+            cp.write_text(yaml.safe_dump(c))
+            ka = fake_ka_clips(td)
+            common = ["--config", str(cp), "--gen-dir", str(g), "--clips-dir", str(ka), "--model-dir", "m", "--repo-dir", "r"]
+            out = td / "o"
+            self.assertEqual(kac.main(common + ["--out", str(out)], run_stage=stage(FakeModel())), 2)   # no peaks.json yet
+            self.assertEqual(peak_check.main(["--config", str(cp), "--gen-dir", str(g), "--out", str(out)]), 0)
+            self.assertFalse(rs.ka_ok(c, out, -2.0)[0])                                   # no ka_check.json: refused
+            self.assertEqual(kac.main(common + ["--out", str(out)], run_stage=stage(FakeModel())), 0)
+            k = json.loads((out / "ka_check.json").read_text())
+            top = 8.0 * 10 ** (-2.0 / 20)
+            self.assertEqual((k["verdict"], k["pass"], k["n_runs"], k["scored_shared_gain_db"]), ("PASS", True, 6 * 3 * 3, -2.0))
+            self.assertAlmostEqual(k["scored_max_two_ear_after_gain"], top, places=4)
+            self.assertAlmostEqual(k["ka_max_two_ear_peak"] * k["ka_gain_linear"], k["scored_max_two_ear_after_gain"], places=9)
+            recs = ml.jsonl_read(out / "known_answer_check" / "known_answer" / "ka_runs.jsonl")
+            self.assertTrue(all(r["shared_gain_db"] == k["ka_gain_db"] for r in recs))
+            self.assertEqual(rs.ka_ok(c, out, -2.0), (True, ""))
+            self.assertFalse(rs.ka_ok(c, out, None)[0])                                   # made for another gain
+            self.assertEqual(rs.ka_ok({**c, "known_answer_check": {"required": False}}, out, None), (True, ""))
+            self.assertEqual(kac.main(common + ["--out", str(out)], run_stage=stage(FakeModel())), 2)   # never overwritten
+            # a model that always says "left": FAIL, exit 7, the runner refuses
+            out2 = td / "o2"
+            peak_check.main(["--config", str(cp), "--gen-dir", str(g), "--out", str(out2)])
+            self.assertEqual(kac.main(common + ["--out", str(out2)], run_stage=stage(Left())), 7)
+            ok, why = rs.ka_ok(c, out2, -2.0)
+            self.assertFalse(ok)
+            self.assertIn("FAIL", why)
+            # clips that are not the bring-up's (another peak), or another count: refused before any model run
+            for n, pk in ((6, 2.0), (5, 3.4894)):
+                o = td / f"o{n}{pk}"
+                peak_check.main(["--config", str(cp), "--gen-dir", str(g), "--out", str(o)])
+                bad = fake_ka_clips(td / f"bad{n}{pk}", n, pk)
+                args = ["--config", str(cp), "--gen-dir", str(g), "--clips-dir", str(bad), "--model-dir", "m", "--repo-dir", "r"]
+                self.assertEqual(kac.main(args + ["--out", str(o)], run_stage=stage(FakeModel())), 2)
+                self.assertFalse((o / "known_answer_check").exists())
+            # a peak check that fails (-1 dB on 8.0): refused
+            c1 = dict(c, peak_check=dict(c["peak_check"], shared_gain_db=-1.0))
+            cp1 = td / "cfg1.yaml"
+            cp1.write_text(yaml.safe_dump(c1))
+            o1 = td / "o1"
+            self.assertEqual(peak_check.main(["--config", str(cp1), "--gen-dir", str(g), "--out", str(o1)]), 4)
+            self.assertEqual(kac.main(["--config", str(cp1)] + common[2:] + ["--out", str(o1)], run_stage=stage(FakeModel())), 2)
 
 
 if __name__ == "__main__":
