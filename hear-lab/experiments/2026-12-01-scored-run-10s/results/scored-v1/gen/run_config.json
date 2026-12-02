@@ -1,0 +1,996 @@
+{
+  "argv": [
+    "/workspace/scored/repo/hear-lab/experiments/2026-11-29-scene-generator/src/generate_scenes.py",
+    "--config",
+    "/workspace/scored/out/scored-v1/prep/gen_config.yaml",
+    "--scenes-root",
+    "/workspace/scored/scenes",
+    "--rlr-root",
+    "/workspace/scored/rlr-audio-propagation",
+    "--hrtf",
+    "/workspace/scored/hrtf/mit_kemar_normal_pinna.sofa",
+    "--clips-root",
+    "/workspace/scored/inputs/clips",
+    "--out",
+    "/workspace/scored/out/scored-v1/gen",
+    "--workers",
+    "30"
+  ],
+  "config": {
+    "seed": 20261129,
+    "proposals_confirmed_by_lead": "2026-11-29",
+    "pins": {
+      "rlr_audio_propagation": "4fd446b4abb5c71fb7a232a083bbddd65f25fc6f",
+      "rlr_library_sha256": "31e948eef4908d8cbb403b5f445d9d0eab59fc81b05a658538f8795984f9bfb4",
+      "interiorgs": {
+        "repo": "spatialverse/InteriorGS",
+        "revision": "334dfeea4e0241033b4e5de97c01bc7c9c080530"
+      },
+      "sound_spaces": "287184fd7067a0385558492716355c54875500ee"
+    },
+    "scenes": {
+      "split": "InteriorGS_train_seen",
+      "scenes_jsonl": "../2026-11-20-route-a-checks/results/2026-11-20-check3-rerun/check3_full/scenes.jsonl",
+      "scenes_jsonl_sha256": "f7931ea18109e7f45f5eaff10ed6ca681dfbd5b149fbe1212ec40717920ce0a3",
+      "order_seed": 20261129,
+      "order_file": "scene_order.txt",
+      "order_length": 98,
+      "order_sha256": "6aaa2e87f2f83fc1d1122da6527db3044aad7772884928b35112d143489623d3",
+      "files_needed": [
+        "structure.json",
+        "labels.json"
+      ]
+    },
+    "timing": {
+      "length_s": 10.0,
+      "step_s": 0.1,
+      "crossfade_s": 0.05
+    },
+    "listener": {
+      "ear_height_m": 1.3
+    },
+    "placement": {
+      "source_height_above_ears_m": 0.0,
+      "clearance_m": 0.3,
+      "min_source_distance_m": 1.0,
+      "line_of_sight": "every_source_every_step",
+      "los_end_margin_m": 0.01,
+      "max_tries_per_scene": 3000
+    },
+    "scenarios": {
+      "a_gap": {
+        "depth_m": 2.0,
+        "half_width_m": 2.0,
+        "gap_s": [
+          3.5,
+          6.5
+        ]
+      },
+      "b_cross": {
+        "depth_m": 2.0,
+        "half_width_m": 2.0
+      },
+      "c_same_class": {
+        "n_sources": 3,
+        "azimuth_range_deg": 150.0,
+        "min_separation_deg": 40.0,
+        "distance_m": [
+          1.5,
+          3.0
+        ],
+        "intervals_s": [
+          [
+            0.0,
+            4.0
+          ],
+          [
+            3.0,
+            7.0
+          ],
+          [
+            6.0,
+            10.0
+          ]
+        ]
+      }
+    },
+    "clip_rules": {
+      "b_cross": "distinct_classes",
+      "c_allow_repeated_clip": false,
+      "max_quiet_stretch_s": 1.0,
+      "c_hard_class": "speech"
+    },
+    "sound": {
+      "loudness": {
+        "measure": "rms_dbfs_whole_clip",
+        "target_dbfs": -14.0
+      },
+      "start_offset": "seeded_uniform_whole_clip",
+      "edge_ramp_s": 0.01,
+      "clip_list": "/workspace/scored/repo/hear-lab/experiments/2026-12-01-scored-run-10s/clips.yaml"
+    },
+    "batch": {
+      "name": "scored-v1",
+      "purpose": "scored",
+      "pairs_per_scenario": 60,
+      "scene_walk": "per_scenario",
+      "min_pairs_to_render": 40,
+      "max_pair_indices": 1200
+    },
+    "rlr": {
+      "sample_rate_hz": 44100,
+      "overrides": {
+        "transmission": true,
+        "indirectRayCount": 500,
+        "temporalCoherence": true,
+        "threadCount": 1,
+        "sampleRate": 44100
+      },
+      "materials": false,
+      "hrtf": {
+        "file": "mit_kemar_normal_pinna.sofa",
+        "url": "https://sofacoustics.org/data/database/mit/mit_kemar_normal_pinna.sofa",
+        "bytes": 1171764,
+        "sha256": "e7035994f5fd754058424c061380ee92b1d5ed58fccef2887a4266916616acdf"
+      },
+      "material_config": "RLRAudioPropagationPkg/data/mp3d_material_config.json",
+      "preflight": {
+        "distance_m": 2.0,
+        "headings_deg": [
+          0,
+          90,
+          180,
+          270
+        ],
+        "source_toward_front_deg": 1.0
+      },
+      "direction_check": {
+        "onset_rel": 0.1,
+        "window_pre_ms": 0.25,
+        "window_post_ms": 2.0,
+        "max_lag_ms": 1.0
+      }
+    },
+    "run": {
+      "workers": 6,
+      "remote_root": "/workspace/scenegen"
+    },
+    "audibility": {
+      "min_nonquiet_per_interval_s": 1.0,
+      "windows_s": {
+        "start": [
+          0.0,
+          1.0
+        ],
+        "end": [
+          9.0,
+          10.0
+        ]
+      }
+    }
+  },
+  "config_sha256": "ea30d6df154d43f76727df2b400b80fba181fe21ed575f23a912da95a3a5919c",
+  "clip_list_sha256": "3749abcaa6a10c688bb85286f1d70c049456a13f3d61030350a81ad92a451976",
+  "clips": [
+    {
+      "id": "ls_84_121550_0013",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "d0e27b9f30bf4c6fe343f1c0580e3404d430a6a1f24c705f8806e0ec9cdc946e",
+      "native_rate_hz": 16000,
+      "samples": 842751,
+      "gain": 3.252171662922017,
+      "peak_abs": 1.1867668419299495,
+      "share_of_10ms_frames_below_minus40db": 0.14390371533228677,
+      "longest_quiet_stretch_s": 0.86
+    },
+    {
+      "id": "ls_174_50561_0008",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "2f47b1756c73cb793b02b011cf5d1693a66abd7accfb3d75084b4df9c73be6ea",
+      "native_rate_hz": 16000,
+      "samples": 719271,
+      "gain": 11.114005615944713,
+      "peak_abs": 2.2410101985955766,
+      "share_of_10ms_frames_below_minus40db": 0.25137952176578787,
+      "longest_quiet_stretch_s": 1.06
+    },
+    {
+      "id": "ls_251_136532_0003",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "825e745aef2a7688f11bf9422a690741a0e35412aa1fead2081d451ad4462862",
+      "native_rate_hz": 16000,
+      "samples": 721476,
+      "gain": 4.051218893290674,
+      "peak_abs": 1.8673560603516155,
+      "share_of_10ms_frames_below_minus40db": 0.19559902200489,
+      "longest_quiet_stretch_s": 0.77
+    },
+    {
+      "id": "ls_422_122949_0034",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "0a5be0d57284f6b13627e5474b3b3adab444b3fd916416f0d69490ad9bde9f2b",
+      "native_rate_hz": 16000,
+      "samples": 660839,
+      "gain": 2.7731583051287227,
+      "peak_abs": 1.9777818769763482,
+      "share_of_10ms_frames_below_minus40db": 0.08678237650200267,
+      "longest_quiet_stretch_s": 0.13
+    },
+    {
+      "id": "ls_652_130726_0021",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "917e25070abe90f6e87789fc7514d578922dbf374a8608a309fcaeca001a7e0c",
+      "native_rate_hz": 16000,
+      "samples": 502079,
+      "gain": 3.892494696615416,
+      "peak_abs": 2.161344508252135,
+      "share_of_10ms_frames_below_minus40db": 0.027240773286467488,
+      "longest_quiet_stretch_s": 0.05
+    },
+    {
+      "id": "ls_777_126732_0005",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "5f1839bd9007da64bca704f2b17f505c4930b4fe04297d3e53c8c7a8abc2cc22",
+      "native_rate_hz": 16000,
+      "samples": 490392,
+      "gain": 6.306809340149151,
+      "peak_abs": 2.2581743286926526,
+      "share_of_10ms_frames_below_minus40db": 0.14028776978417265,
+      "longest_quiet_stretch_s": 0.39
+    },
+    {
+      "id": "ls_1272_128104_0009",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "f91fae94e75d6e831eede05bff930beab5300cfc484a806ea196df2d6f219e19",
+      "native_rate_hz": 16000,
+      "samples": 806589,
+      "gain": 2.822203941515841,
+      "peak_abs": 1.755420391949727,
+      "share_of_10ms_frames_below_minus40db": 0.18042646254784034,
+      "longest_quiet_stretch_s": 0.59
+    },
+    {
+      "id": "ls_1462_170145_0000",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "e0bbb2ec1916d0f488387e68fa9aaf6e1e3fd9a753a8a6a0f11151da6b18bec5",
+      "native_rate_hz": 16000,
+      "samples": 679361,
+      "gain": 2.6209353112886893,
+      "peak_abs": 1.4829155372212917,
+      "share_of_10ms_frames_below_minus40db": 0.19155844155844157,
+      "longest_quiet_stretch_s": 1.0250113378684806
+    },
+    {
+      "id": "ls_1673_143396_0000",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "d6caba430847ce6cb23e678b80dbd9b2255507bea0e6b0a20dedd18ed4415c2f",
+      "native_rate_hz": 16000,
+      "samples": 647168,
+      "gain": 1.990792381370298,
+      "peak_abs": 1.629451995498834,
+      "share_of_10ms_frames_below_minus40db": 0.2222222222222222,
+      "longest_quiet_stretch_s": 0.8850113378684807
+    },
+    {
+      "id": "ls_1919_142785_0011",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "2470141d03509fc1ade49375925385b179e2dbbb991564d2601ac26556a28ec7",
+      "native_rate_hz": 16000,
+      "samples": 617400,
+      "gain": 2.795033223276549,
+      "peak_abs": 1.5204280435796917,
+      "share_of_10ms_frames_below_minus40db": 0.12142857142857143,
+      "longest_quiet_stretch_s": 0.53
+    },
+    {
+      "id": "ls_1988_148538_0001",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "1890472c4683649db326042e99951f192cca92f9f3fbe2b07d4da5019d6297ae",
+      "native_rate_hz": 16000,
+      "samples": 485982,
+      "gain": 5.656913785026393,
+      "peak_abs": 2.1116149593885396,
+      "share_of_10ms_frames_below_minus40db": 0.1515426497277677,
+      "longest_quiet_stretch_s": 0.45
+    },
+    {
+      "id": "ls_1993_147149_0024",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "df161977c98bf58eaec22c8c377642a0f6ae4f1c26fa2046f30fd35e2aa09a49",
+      "native_rate_hz": 16000,
+      "samples": 515529,
+      "gain": 18.652702686489388,
+      "peak_abs": 1.3178175073077942,
+      "share_of_10ms_frames_below_minus40db": 0.0641573994867408,
+      "longest_quiet_stretch_s": 0.05
+    },
+    {
+      "id": "ls_2035_152373_0009",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "7eefc28bff8136f09f1d7e819b3f571553b75f55dc9a4c8ab92a70fe3a9d497b",
+      "native_rate_hz": 16000,
+      "samples": 763812,
+      "gain": 3.7726992111944497,
+      "peak_abs": 2.734968993662739,
+      "share_of_10ms_frames_below_minus40db": 0.2840646651270208,
+      "longest_quiet_stretch_s": 1.13
+    },
+    {
+      "id": "ls_2078_142845_0031",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "d881da3e7a74e49e3c9dc9d0797f5d5d229516cbe11d8ebd6be9cb77123ebb85",
+      "native_rate_hz": 16000,
+      "samples": 738234,
+      "gain": 2.943754107871558,
+      "peak_abs": 1.819700974460285,
+      "share_of_10ms_frames_below_minus40db": 0.008363201911589008,
+      "longest_quiet_stretch_s": 0.02
+    },
+    {
+      "id": "ls_2086_149220_0010",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "24c39b09cd87f79afa6accde262734bb501fb88beaa843e7584e27ff6113c115",
+      "native_rate_hz": 16000,
+      "samples": 615195,
+      "gain": 2.9382918047466835,
+      "peak_abs": 2.410075834332388,
+      "share_of_10ms_frames_below_minus40db": 0.2931899641577061,
+      "longest_quiet_stretch_s": 1.11
+    },
+    {
+      "id": "ls_2277_149874_0000",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "1c83b6ab1c175d4dfd5b54445cda0cbdf281c59f0f650cb831edd65c355544f3",
+      "native_rate_hz": 16000,
+      "samples": 683771,
+      "gain": 4.167823487012074,
+      "peak_abs": 2.614689567071187,
+      "share_of_10ms_frames_below_minus40db": 0.09290322580645162,
+      "longest_quiet_stretch_s": 0.4750113378684807
+    },
+    {
+      "id": "ls_2412_153947_0006",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "4dc4f7738d577bc830f9865cd8964da49d36ac51ba1e601a48d4203b365cda14",
+      "native_rate_hz": 16000,
+      "samples": 515088,
+      "gain": 5.4727836260372875,
+      "peak_abs": 2.977971905387944,
+      "share_of_10ms_frames_below_minus40db": 0.04965753424657534,
+      "longest_quiet_stretch_s": 0.03
+    },
+    {
+      "id": "ls_2428_83699_0000",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "4c6257e104fe909a37f61da4d7957b6822a2ef916b733aba44fce7e96b3b9c2d",
+      "native_rate_hz": 16000,
+      "samples": 586751,
+      "gain": 4.990793181446678,
+      "peak_abs": 2.2547294242798612,
+      "share_of_10ms_frames_below_minus40db": 0.1887218045112782,
+      "longest_quiet_stretch_s": 0.36
+    },
+    {
+      "id": "ls_2803_154328_0015",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "ea32b48ad39a2ccdd3b33805d47437fcab3edbf948cec8733221c795b86918d3",
+      "native_rate_hz": 16000,
+      "samples": 906253,
+      "gain": 2.8953719885261022,
+      "peak_abs": 2.4040238943506007,
+      "share_of_10ms_frames_below_minus40db": 0.2059396299902629,
+      "longest_quiet_stretch_s": 0.53
+    },
+    {
+      "id": "ls_2902_9006_0003",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "b89e0cf8da6973c0cec45708654b7840c25e5cb34c31770d5b3919f9f29bafc2",
+      "native_rate_hz": 16000,
+      "samples": 652680,
+      "gain": 2.9133335198717023,
+      "peak_abs": 1.8298167448721796,
+      "share_of_10ms_frames_below_minus40db": 0.16554054054054054,
+      "longest_quiet_stretch_s": 0.89
+    },
+    {
+      "id": "ls_3000_15664_0010",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "dbb317078cf94981f2603823010eb3f6c8bad9f4793411cfd43dc076dc3a38e5",
+      "native_rate_hz": 16000,
+      "samples": 685535,
+      "gain": 2.671193612874358,
+      "peak_abs": 1.6856860009752677,
+      "share_of_10ms_frames_below_minus40db": 0.20913770913770913,
+      "longest_quiet_stretch_s": 0.8750113378684807
+    },
+    {
+      "id": "ls_3081_166546_0030",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "b0ddeb4f07baebddb3a477ee229d04a46b8a46794ab6818a73a86264bb47a49c",
+      "native_rate_hz": 16000,
+      "samples": 616739,
+      "gain": 8.552222411027046,
+      "peak_abs": 4.183852279879141,
+      "share_of_10ms_frames_below_minus40db": 0.06366237482117311,
+      "longest_quiet_stretch_s": 0.11
+    },
+    {
+      "id": "ls_3170_137482_0038",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "f5e8236c0e49f8d1984393d0dd40db5ee01f9613ac37c482dc033997488d9a99",
+      "native_rate_hz": 16000,
+      "samples": 615416,
+      "gain": 2.7077547072715324,
+      "peak_abs": 1.1469994422864724,
+      "share_of_10ms_frames_below_minus40db": 0.2078853046594982,
+      "longest_quiet_stretch_s": 0.6350113378684807
+    },
+    {
+      "id": "ls_3536_8226_0005",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "ed6d7288c87d4c791b4bddc17060d1abee9240a4d2e4a812159101e0a435daae",
+      "native_rate_hz": 16000,
+      "samples": 534272,
+      "gain": 7.012622965829217,
+      "peak_abs": 2.7485421339861644,
+      "share_of_10ms_frames_below_minus40db": 0.09661436829066887,
+      "longest_quiet_stretch_s": 0.24
+    },
+    {
+      "id": "ls_3576_138058_0000",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "75d0c8596a406ee60ae32bab0c0804af62e316a2fae84ea43a6296da18827155",
+      "native_rate_hz": 16000,
+      "samples": 623574,
+      "gain": 2.577314100266989,
+      "peak_abs": 1.370562377775765,
+      "share_of_10ms_frames_below_minus40db": 0.04455445544554455,
+      "longest_quiet_stretch_s": 0.06
+    },
+    {
+      "id": "ls_3752_4944_0022",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "9c9a9591311b03407087ea34613d3314fb81e73eda91b9ec43071ce7ee288cc6",
+      "native_rate_hz": 16000,
+      "samples": 723240,
+      "gain": 2.425215350414906,
+      "peak_abs": 1.6318754144990755,
+      "share_of_10ms_frames_below_minus40db": 0.21890243902439024,
+      "longest_quiet_stretch_s": 0.45
+    },
+    {
+      "id": "ls_3853_163249_0017",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "39fc4f18c3e5be0b44da8391063afb9a427fb8efe9dfbf37ce26e051e86991a2",
+      "native_rate_hz": 16000,
+      "samples": 524570,
+      "gain": 2.394361375538956,
+      "peak_abs": 1.609056658116365,
+      "share_of_10ms_frames_below_minus40db": 0.0008410428931875525,
+      "longest_quiet_stretch_s": 0.01
+    },
+    {
+      "id": "ls_5338_24615_0005",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "3a595d304e8a39d3c077fc5f677566a43b0f6e9035f685c01aee7c8fcd510996",
+      "native_rate_hz": 16000,
+      "samples": 783657,
+      "gain": 4.0720469029258854,
+      "peak_abs": 1.9069237902487732,
+      "share_of_10ms_frames_below_minus40db": 0.144625773776027,
+      "longest_quiet_stretch_s": 0.89
+    },
+    {
+      "id": "ls_5536_43358_0017",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "be3c95994761a6cf4de8c00351831297bcd92c0a990b22f11c3e71e8eb16eff5",
+      "native_rate_hz": 16000,
+      "samples": 608801,
+      "gain": 3.4166830915019237,
+      "peak_abs": 1.540638049762962,
+      "share_of_10ms_frames_below_minus40db": 0.12753623188405797,
+      "longest_quiet_stretch_s": 0.7650113378684807
+    },
+    {
+      "id": "ls_5694_64029_0024",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "d7b8d7cb0014684e9ac6698f9a5969e27f46656a05b0c11547a633bf094e0ae6",
+      "native_rate_hz": 16000,
+      "samples": 474737,
+      "gain": 2.9585569642884324,
+      "peak_abs": 1.2646393156249531,
+      "share_of_10ms_frames_below_minus40db": 0.15148698884758363,
+      "longest_quiet_stretch_s": 0.4750113378684807
+    },
+    {
+      "id": "ls_5895_34622_0011",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "7d07989f77a6776f75fbefc1b51dbd4e6600898295230d02570156b379188de1",
+      "native_rate_hz": 16000,
+      "samples": 685314,
+      "gain": 4.374196980473596,
+      "peak_abs": 1.94597269939615,
+      "share_of_10ms_frames_below_minus40db": 0.005791505791505791,
+      "longest_quiet_stretch_s": 0.02
+    },
+    {
+      "id": "ls_6241_61943_0027",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "ae404f34b76b1b4081d4af6de85f1f2ceb8fe6093197db2122911e32254ba6dc",
+      "native_rate_hz": 16000,
+      "samples": 788067,
+      "gain": 3.8876956097288393,
+      "peak_abs": 3.111442567427842,
+      "share_of_10ms_frames_below_minus40db": 0.1600447677672076,
+      "longest_quiet_stretch_s": 0.32
+    },
+    {
+      "id": "ls_6295_244435_0016",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "042b9ca896f0ae19c2adf150d57267c9e59e78b3dc848cb8c4829bf299e1dd23",
+      "native_rate_hz": 16000,
+      "samples": 507591,
+      "gain": 1.97619453282225,
+      "peak_abs": 1.621185360765786,
+      "share_of_10ms_frames_below_minus40db": 0.09643788010425716,
+      "longest_quiet_stretch_s": 0.23
+    },
+    {
+      "id": "ls_6313_76958_0021",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "ff4f37155e544025d1fe429d8ea700b15e672c71a7d10c7c2d72296cd9507cd1",
+      "native_rate_hz": 16000,
+      "samples": 525893,
+      "gain": 5.4299003704038435,
+      "peak_abs": 2.441905124733583,
+      "share_of_10ms_frames_below_minus40db": 0.1535234899328859,
+      "longest_quiet_stretch_s": 0.5650113378684807
+    },
+    {
+      "id": "ls_6319_64726_0018",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "97a9bcf33d9aa545ae8428d7d8229d5670c1d17d0ee82eb95f06a2626de324f2",
+      "native_rate_hz": 16000,
+      "samples": 622251,
+      "gain": 5.269215861955637,
+      "peak_abs": 1.8837400580795527,
+      "share_of_10ms_frames_below_minus40db": 0.3104181431608788,
+      "longest_quiet_stretch_s": 1.06
+    },
+    {
+      "id": "ls_6345_93306_0022",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "f41e7cff4af82b0e2a2104f1a47baa0eec89bb3e25d7a77c9ccc51e389f10740",
+      "native_rate_hz": 16000,
+      "samples": 445851,
+      "gain": 4.125229281518373,
+      "peak_abs": 1.7919580438819227,
+      "share_of_10ms_frames_below_minus40db": 0.2265084075173096,
+      "longest_quiet_stretch_s": 0.78
+    },
+    {
+      "id": "ls_7850_73752_0003",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "faf52dde52fc2bf41be4fef0bba52229d55bff5d0f1650038928339708d847d8",
+      "native_rate_hz": 16000,
+      "samples": 1276475,
+      "gain": 3.423469726141882,
+      "peak_abs": 2.561224792327247,
+      "share_of_10ms_frames_below_minus40db": 0.1938493434692467,
+      "longest_quiet_stretch_s": 0.9150113378684808
+    },
+    {
+      "id": "ls_7976_110523_0017",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "548c5734297e58a77e82c0a3348b904f7bd8cb8b096c2855e69db12e699ffe0f",
+      "native_rate_hz": 16000,
+      "samples": 584766,
+      "gain": 3.0591179222068554,
+      "peak_abs": 2.1129708377291965,
+      "share_of_10ms_frames_below_minus40db": 0.2526395173453997,
+      "longest_quiet_stretch_s": 0.91
+    },
+    {
+      "id": "ls_8297_275154_0014",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "0082760255c79cc150c4267dcd1a03309f3ece5c330257137d90e8b9fa7d955e",
+      "native_rate_hz": 16000,
+      "samples": 797549,
+      "gain": 2.7895850817945607,
+      "peak_abs": 1.7602090021674452,
+      "share_of_10ms_frames_below_minus40db": 0.23783185840707965,
+      "longest_quiet_stretch_s": 0.99
+    },
+    {
+      "id": "ls_8842_302203_0004",
+      "class": "speech",
+      "licence": "CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)",
+      "use": "scored",
+      "sha256": "ebd47ecc42acafefea1f4820da40c0bac10e7196b1c068f5846e76cbee0f6a5b",
+      "native_rate_hz": 16000,
+      "samples": 575285,
+      "gain": 4.753995517820647,
+      "peak_abs": 2.017731032552949,
+      "share_of_10ms_frames_below_minus40db": 0.2921779141104294,
+      "longest_quiet_stretch_s": 0.7550113378684807
+    },
+    {
+      "id": "esc_vacuum_181999",
+      "class": "vacuum_cleaner",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "10fdd12ca0a1d4dde025138f18da53c290e853e652d54691254bbee3f2bd40a5",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 0.7712183481852884,
+      "peak_abs": 0.7712183481852884,
+      "share_of_10ms_frames_below_minus40db": 0.0,
+      "longest_quiet_stretch_s": 0.0
+    },
+    {
+      "id": "esc_vacuum_194680",
+      "class": "vacuum_cleaner",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "7cfaaaa5fd15d746f66a0131d44cbdd6b0f0ddb3690da99b6f8857ea3f69b2b5",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 4.615262805903067,
+      "peak_abs": 1.180294870406119,
+      "share_of_10ms_frames_below_minus40db": 0.0,
+      "longest_quiet_stretch_s": 0.0
+    },
+    {
+      "id": "esc_vacuum_141681",
+      "class": "vacuum_cleaner",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "026fec8e7c4352de859263c9ddd2e1550b43c88508c34df8fb5b36ece4f11c1c",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 2.3838133964782227,
+      "peak_abs": 1.1412011947800866,
+      "share_of_10ms_frames_below_minus40db": 0.0,
+      "longest_quiet_stretch_s": 0.0
+    },
+    {
+      "id": "esc_vacuum_159348",
+      "class": "vacuum_cleaner",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "5e2a850746457f0823b26ae31227d340b3dafab392e1b5714bbc63502be6cdc0",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 7.944766091712443,
+      "peak_abs": 1.37956906316662,
+      "share_of_10ms_frames_below_minus40db": 0.0,
+      "longest_quiet_stretch_s": 0.0
+    },
+    {
+      "id": "esc_vacuum_146200",
+      "class": "vacuum_cleaner",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "41db87e753f13f238ba7f8ffca60421d08f8ab3e315c4d79f0557caed80ee9d8",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 0.6820811664014653,
+      "peak_abs": 0.6820811664014653,
+      "share_of_10ms_frames_below_minus40db": 0.0,
+      "longest_quiet_stretch_s": 0.0
+    },
+    {
+      "id": "esc_washing_32373",
+      "class": "washing_machine",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "b80e92b0c3b019a593601686fb2475e51294dfd9b1a36a1f34ce4e5edd9d5b0a",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 1.0350253605430035,
+      "peak_abs": 0.6362146243913933,
+      "share_of_10ms_frames_below_minus40db": 0.0,
+      "longest_quiet_stretch_s": 0.0
+    },
+    {
+      "id": "esc_washing_51173",
+      "class": "washing_machine",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "7eccffff137ad586328f05daa5cb3147bf665ebfe9a7b66c88feab499f995a10",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 1.3674944580212018,
+      "peak_abs": 1.1483564758718692,
+      "share_of_10ms_frames_below_minus40db": 0.0,
+      "longest_quiet_stretch_s": 0.0
+    },
+    {
+      "id": "esc_washing_182710",
+      "class": "washing_machine",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "732e1123c1e2979c81990e2c239c51cac79cbbf969e46d8f675b94c147205af3",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 1.2166832421106575,
+      "peak_abs": 0.7863810542194096,
+      "share_of_10ms_frames_below_minus40db": 0.0,
+      "longest_quiet_stretch_s": 0.0
+    },
+    {
+      "id": "esc_washing_223810",
+      "class": "washing_machine",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "02e4e66d27a690a3bc994f799fe79c04826d205d7ba100920aacd4b80e283ba4",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 7.894459511532854,
+      "peak_abs": 2.7580496975106237,
+      "share_of_10ms_frames_below_minus40db": 0.0,
+      "longest_quiet_stretch_s": 0.0
+    },
+    {
+      "id": "esc_washing_238021",
+      "class": "washing_machine",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "5b3fb9d4fa999f75e8e7ca37e96304322beb04a73949a64012eabba0834f6fbf",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 1.621317617611771,
+      "peak_abs": 0.8652832793211258,
+      "share_of_10ms_frames_below_minus40db": 0.0,
+      "longest_quiet_stretch_s": 0.0
+    },
+    {
+      "id": "esc_clock_169508",
+      "class": "clock_alarm",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "1b78f0e61352c9d8d4c95987ba852cc3f9e84c3d6a4f3be7424e2704057570a2",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 2.6815757937490456,
+      "peak_abs": 1.214188844355914,
+      "share_of_10ms_frames_below_minus40db": 0.0,
+      "longest_quiet_stretch_s": 0.0
+    },
+    {
+      "id": "esc_clock_14262",
+      "class": "clock_alarm",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "220c3d127df2f0d8979a2edde5318aaaa3aed19d8c5d3b4a40d529f979bba453",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 2.8635605426865727,
+      "peak_abs": 1.1826344245659604,
+      "share_of_10ms_frames_below_minus40db": 0.052,
+      "longest_quiet_stretch_s": 0.23
+    },
+    {
+      "id": "esc_clock_120526",
+      "class": "clock_alarm",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "9e45012b982eeb50eeaeb84f1ba27035027f1d5967b593707840306e880e4ab3",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 4.708671972074282,
+      "peak_abs": 0.9188003109571216,
+      "share_of_10ms_frames_below_minus40db": 0.546,
+      "longest_quiet_stretch_s": 0.28
+    },
+    {
+      "id": "esc_clock_219242",
+      "class": "clock_alarm",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "1c5a500bc3c9d8546bf57377724aad24957d8a8c67cba7c0f3f2d4a4ed7ba9d1",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 4.871694781920472,
+      "peak_abs": 0.9801966460327659,
+      "share_of_10ms_frames_below_minus40db": 0.122,
+      "longest_quiet_stretch_s": 0.05
+    },
+    {
+      "id": "esc_clock_210612",
+      "class": "clock_alarm",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "c08a0615afcfbe6b30ba536eeb3cc555d4bd25580a36f12f8b32330b83228dfb",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 1.1781800265780178,
+      "peak_abs": 1.1781800265780178,
+      "share_of_10ms_frames_below_minus40db": 0.12,
+      "longest_quiet_stretch_s": 0.21
+    },
+    {
+      "id": "esc_dog_155312",
+      "class": "dog",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "cd91728dada57b9083122f0991dad5de4010287f91847bca4ac828d6402080e4",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 1.153029198890704,
+      "peak_abs": 1.1069333660493093,
+      "share_of_10ms_frames_below_minus40db": 0.362,
+      "longest_quiet_stretch_s": 0.93
+    },
+    {
+      "id": "esc_dog_184575",
+      "class": "dog",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "417a923837951edc374447528f1387b6bfb961a9605b165cfcb3d9d63735d179",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 2.6957368978383993,
+      "peak_abs": 2.4432583657502023,
+      "share_of_10ms_frames_below_minus40db": 0.456,
+      "longest_quiet_stretch_s": 0.31
+    },
+    {
+      "id": "esc_dog_192236",
+      "class": "dog",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "cea20645e18a4ad56ad53905a6185e891b53f65989e4208f3014aba838096f08",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 2.374555493721696,
+      "peak_abs": 2.0163576236818295,
+      "share_of_10ms_frames_below_minus40db": 0.32,
+      "longest_quiet_stretch_s": 0.87
+    },
+    {
+      "id": "esc_dog_208030",
+      "class": "dog",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "8b3f5052dad5383ea171aa8feaead47879bf7b5ae3acaf5a26c5167838a49494",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 0.6587182007749715,
+      "peak_abs": 0.6293283689410784,
+      "share_of_10ms_frames_below_minus40db": 0.27,
+      "longest_quiet_stretch_s": 0.37
+    },
+    {
+      "id": "esc_dog_207124",
+      "class": "dog",
+      "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+      "use": "scored",
+      "sha256": "4172efa07482e36b67f50bc730d9ecaf95da20c81f79242d0439ac6bae21f53c",
+      "native_rate_hz": 44100,
+      "samples": 220500,
+      "gain": 2.142719424413164,
+      "peak_abs": 1.7345512528071165,
+      "share_of_10ms_frames_below_minus40db": 0.46,
+      "longest_quiet_stretch_s": 0.56
+    }
+  ],
+  "clips_excluded_by_quiet_rule": [
+    {
+      "id": "ls_174_50561_0008",
+      "class": "speech",
+      "longest_quiet_stretch_s": 1.06
+    },
+    {
+      "id": "ls_1462_170145_0000",
+      "class": "speech",
+      "longest_quiet_stretch_s": 1.0250113378684806
+    },
+    {
+      "id": "ls_2035_152373_0009",
+      "class": "speech",
+      "longest_quiet_stretch_s": 1.13
+    },
+    {
+      "id": "ls_2086_149220_0010",
+      "class": "speech",
+      "longest_quiet_stretch_s": 1.11
+    },
+    {
+      "id": "ls_6319_64726_0018",
+      "class": "speech",
+      "longest_quiet_stretch_s": 1.06
+    }
+  ],
+  "order_sha256": "6aaa2e87f2f83fc1d1122da6527db3044aad7772884928b35112d143489623d3",
+  "hashes": {
+    "library": "31e948eef4908d8cbb403b5f445d9d0eab59fc81b05a658538f8795984f9bfb4",
+    "hrtf": "e7035994f5fd754058424c061380ee92b1d5ed58fccef2887a4266916616acdf"
+  },
+  "place_only": false,
+  "repo_commit": "65a9f181dc8a682c04b23d5d3839aa231f2e3404",
+  "python": "3.11.18 (main, Oct 26 2026, 18:19:35) [GCC 14.3.0]",
+  "numpy": "1.26.4",
+  "scipy": "1.16.3",
+  "platform": "Linux-6.8.0-124-generic-x86_64-with-glibc2.35",
+  "cpu_count": 128,
+  "started_utc": "2026-12-02T05:02:42Z"
+}

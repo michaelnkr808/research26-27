@@ -1,0 +1,197 @@
+................................../workspace/scored/miniconda3/envs/scenegen/lib/python3.11/site-packages/numpy/core/fromnumeric.py:3504: RuntimeWarning: Mean of empty slice.
+  return _methods._mean(a, axis=axis, dtype=dtype,
+/workspace/scored/miniconda3/envs/scenegen/lib/python3.11/site-packages/numpy/core/_methods.py:129: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+.REFUSED: proposals_confirmed_by_lead is '2026-11-3O', not a YYYY-MM-DD date (the date of the lead's OK on the PROPOSED values)
+.[preflight] heading   0 left             itd +0.680 ms PASS
+[preflight] heading   0 right_after_move itd -0.680 ms PASS
+[preflight] heading  90 left             itd +0.680 ms PASS
+[preflight] heading  90 right_after_move itd -0.680 ms PASS
+[preflight] heading 180 left             itd +0.680 ms PASS
+[preflight] heading 180 right_after_move itd -0.680 ms PASS
+[preflight] heading 270 left             itd +0.680 ms PASS
+[preflight] heading 270 right_after_move itd -0.680 ms PASS
+[place] a_gap-00: no valid listener pose in TINY_000001; next scene
+[place] a_gap-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['blocked_0'], 'control': ['blocked_0']}
+[place] b_cross-00: ROOM_000001, pose found after 2 tries (0.1 s); clips {'hard': 'needs 2 clips of different classes; the clip list has 1 class(es)', 'control': 'needs 2 clips of different classes; the clip list has 1 class(es)'}
+[place] c_same_class-00: ROOM_000002, pose found after 3 tries (0.0 s); clips {'hard': ['blocked_0', 'blocked_0', 'blocked_0'], 'control': 'needs 3 clips of different classes; the clip list has 1 class(es)'}
+[render] a_gap-00: 100 positions, 0.1 s; hard failed, control failed
+[render] c_same_class-00: 3 positions, 0.0 s; hard failed, control not_rendered
+[done] {'failed': 3, 'not_rendered': 3} in 1.3 s; 0 pair errors
+.[place] a_gap-00: no valid listener pose in TINY_000001; next scene
+[place] a_gap-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['dflt0_0'], 'control': ['dflt0_0']}
+[place] b_cross-00: ROOM_000001, pose found after 2 tries (0.1 s); clips {'hard': ['dflt0_0', 'dflt0_4'], 'control': ['dflt0_0', 'dflt0_4']}
+[place] c_same_class-00: ROOM_000002, pose found after 3 tries (0.0 s); clips {'hard': ['dflt0_2', 'dflt0_4', 'dflt0_3'], 'control': ['dflt0_1', 'dflt0_2', 'dflt0_0']}
+[done] {'placed_only': 6} in 0.9 s; 0 pair errors
+[place] a_gap-00: no valid listener pose in TINY_000001; next scene
+[place] a_gap-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['dflt1_0'], 'control': ['dflt1_0']}
+[place] b_cross-00: ROOM_000001, pose found after 2 tries (0.1 s); clips {'hard': ['dflt1_0', 'dflt1_4'], 'control': ['dflt1_0', 'dflt1_4']}
+[place] c_same_class-00: ROOM_000002, pose found after 3 tries (0.0 s); clips {'hard': ['dflt1_2', 'dflt1_4', 'dflt1_3'], 'control': ['dflt1_1', 'dflt1_2', 'dflt1_0']}
+[done] {'placed_only': 6} in 0.9 s; 0 pair errors
+.[preflight] heading   0 left             itd +0.680 ms PASS
+[preflight] heading   0 right_after_move itd -0.680 ms PASS
+[preflight] heading  90 left             itd +0.680 ms PASS
+[preflight] heading  90 right_after_move itd -0.680 ms PASS
+[preflight] heading 180 left             itd +0.680 ms PASS
+[preflight] heading 180 right_after_move itd -0.680 ms PASS
+[preflight] heading 270 left             itd +0.680 ms PASS
+[preflight] heading 270 right_after_move itd -0.680 ms PASS
+[place] a_gap-00: no valid listener pose in TINY_000001; next scene
+[place] a_gap-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['one_0'], 'control': ['one_0']}
+[place] b_cross-00: ROOM_000001, pose found after 2 tries (0.1 s); clips {'hard': 'needs 2 clips of different classes; the clip list has 1 class(es)', 'control': 'needs 2 clips of different classes; the clip list has 1 class(es)'}
+[place] c_same_class-00: ROOM_000002, pose found after 3 tries (0.0 s); clips {'hard': ['one_0', 'one_0', 'one_0'], 'control': 'needs 3 clips of different classes; the clip list has 1 class(es)'}
+[render] a_gap-00: 100 positions, 0.4 s; hard rendered, control rendered
+[render] c_same_class-00: 3 positions, 0.2 s; hard rendered, control not_rendered
+[done] {'not_rendered': 3, 'rendered': 3} in 1.5 s; 0 pair errors
+.[place] a_gap-00: no valid listener pose in TINY_000001; next scene
+[place] a_gap-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['perscen_0'], 'control': ['perscen_0']}
+[place] a_gap-01: ROOM_000001, pose found after 4 tries (0.0 s); clips {'hard': ['perscen_2'], 'control': ['perscen_2']}
+[place] b_cross-00: no valid listener pose in TINY_000001; next scene
+[place] b_cross-00: ROOM_000000, pose found after 2 tries (0.1 s); clips {'hard': ['perscen_1', 'perscen_0'], 'control': ['perscen_1', 'perscen_0']}
+[place] b_cross-01: ROOM_000001, pose found after 1 tries (0.0 s); clips {'hard': ['perscen_0', 'perscen_1'], 'control': ['perscen_0', 'perscen_1']}
+[place] c_same_class-00: no valid listener pose in TINY_000001; next scene
+[place] c_same_class-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['perscen_2', 'perscen_2', 'perscen_2'], 'control': ['perscen_2', 'perscen_0', 'perscen_1']}
+[place] c_same_class-01: ROOM_000001, pose found after 2 tries (0.0 s); clips {'hard': ['perscen_2', 'perscen_2', 'perscen_2'], 'control': ['perscen_0', 'perscen_1', 'perscen_2']}
+[done] {'placed_only': 12} in 2.6 s; 0 pair errors
+.[place] a_gap-00: no valid listener pose in TINY_000001; next scene
+[place] a_gap-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['place_0'], 'control': ['place_0']}
+[place] b_cross-00: ROOM_000001, pose found after 2 tries (0.1 s); clips {'hard': 'needs 2 clips of different classes; the clip list has 1 class(es)', 'control': 'needs 2 clips of different classes; the clip list has 1 class(es)'}
+[place] c_same_class-00: ROOM_000002, pose found after 3 tries (0.0 s); clips {'hard': ['place_0', 'place_0', 'place_0'], 'control': 'needs 3 clips of different classes; the clip list has 1 class(es)'}
+[done] {'not_rendered': 3, 'placed_only': 3} in 0.9 s; 0 pair errors
+..REFUSED: clip 'ss_telephone': file telephone.wav not found under --clips-root; clip 'ls_1272_135031_0024': file ls_1272_135031_0024.wav not found under --clips-root; clip 'ls_2277_149896_0032': file ls_2277_149896_0032.wav not found under --clips-root; clip 'ls_251_136532_0017': file ls_251_136532_0017.wav not found under --clips-root; clip 'esc_vacuum_181999': file 4-181999-A-36.wav not found under --clips-root; clip 'esc_alarm_169508': file 4-169508-A-37.wav not found under --clips-root
+.[preflight] heading   0 left             itd +0.680 ms PASS
+[preflight] heading   0 right_after_move itd -0.680 ms PASS
+[preflight] heading  90 left             itd +0.680 ms PASS
+[preflight] heading  90 right_after_move itd -0.680 ms PASS
+[preflight] heading 180 left             itd +0.680 ms PASS
+[preflight] heading 180 right_after_move itd -0.680 ms PASS
+[preflight] heading 270 left             itd +0.680 ms PASS
+[preflight] heading 270 right_after_move itd -0.680 ms PASS
+[place] a_gap-00: no valid listener pose in TINY_000001; next scene
+[place] a_gap-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['scored_0'], 'control': ['scored_0']}
+[place] b_cross-00: no valid listener pose in TINY_000001; next scene
+[place] b_cross-00: ROOM_000000, pose found after 2 tries (0.1 s); clips {'hard': ['scored_5', 'scored_2'], 'control': ['scored_5', 'scored_2']}
+[place] c_same_class-00: no valid listener pose in TINY_000001; next scene
+[place] c_same_class-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['scored_0', 'scored_2', 'scored_1'], 'control': ['scored_4', 'scored_0', 'scored_5']}
+[render] a_gap-00: 100 positions, 0.4 s; hard rendered, control rendered
+[render] b_cross-00: 200 positions, 0.8 s; hard rendered, control rendered
+[render] c_same_class-00: 3 positions, 0.3 s; hard rendered, control rendered
+[done] {'rendered': 6} in 3.8 s; 0 pair errors
+.[preflight] heading   0 left             itd +0.680 ms PASS
+[preflight] heading   0 right_after_move itd -0.680 ms PASS
+[preflight] heading  90 left             itd +0.680 ms PASS
+[preflight] heading  90 right_after_move itd -0.680 ms PASS
+[preflight] heading 180 left             itd +0.680 ms PASS
+[preflight] heading 180 right_after_move itd -0.680 ms PASS
+[preflight] heading 270 left             itd +0.680 ms PASS
+[preflight] heading 270 right_after_move itd -0.680 ms PASS
+[place] a_gap-00: no valid listener pose in TINY_000001; next scene
+[place] a_gap-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['retry_0'], 'control': ['retry_0']}
+[place] b_cross-00: no valid listener pose in TINY_000001; next scene
+[place] b_cross-00: ROOM_000000, pose found after 2 tries (0.1 s); clips {'hard': ['retry_4', 'retry_2'], 'control': ['retry_4', 'retry_2']}
+[place] c_same_class-00: no valid listener pose in TINY_000001; next scene
+[place] c_same_class-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['retry_0', 'retry_2', 'retry_1'], 'control': ['retry_3', 'retry_0', 'retry_4']}
+[render] a_gap-00: 100 positions, 0.1 s; hard failed, control failed
+[render] b_cross-00: 200 positions, 0.2 s; hard failed, control failed
+[render] c_same_class-00: 3 positions, 0.0 s; hard failed, control failed
+[place] a_gap-00: ROOM_000001, pose found after 3 tries (0.0 s); clips {'hard': ['retry_0'], 'control': ['retry_0']}
+[place] b_cross-00: ROOM_000001, pose found after 2 tries (0.1 s); clips {'hard': ['retry_4', 'retry_2'], 'control': ['retry_4', 'retry_2']}
+[place] c_same_class-00: ROOM_000001, pose found after 3 tries (0.0 s); clips {'hard': ['retry_0', 'retry_2', 'retry_1'], 'control': ['retry_3', 'retry_0', 'retry_4']}
+[render] a_gap-00: 100 positions, 0.1 s; hard failed, control failed
+[render] b_cross-00: 200 positions, 0.2 s; hard failed, control failed
+[render] c_same_class-00: 3 positions, 0.0 s; hard failed, control failed
+[place] a_gap-00: ROOM_000002, pose found after 3 tries (0.0 s); clips {'hard': ['retry_0'], 'control': ['retry_0']}
+[place] b_cross-00: ROOM_000002, pose found after 2 tries (0.1 s); clips {'hard': ['retry_4', 'retry_2'], 'control': ['retry_4', 'retry_2']}
+[place] c_same_class-00: ROOM_000002, pose found after 3 tries (0.0 s); clips {'hard': ['retry_0', 'retry_2', 'retry_1'], 'control': ['retry_3', 'retry_0', 'retry_4']}
+[render] a_gap-00: 100 positions, 0.1 s; hard failed, control failed
+[render] b_cross-00: 200 positions, 0.2 s; hard failed, control failed
+[render] c_same_class-00: 3 positions, 0.0 s; hard failed, control failed
+[place] a_gap-00: ROOM_000003, pose found after 3 tries (0.0 s); clips {'hard': ['retry_0'], 'control': ['retry_0']}
+[place] b_cross-00: ROOM_000003, pose found after 2 tries (0.1 s); clips {'hard': ['retry_4', 'retry_2'], 'control': ['retry_4', 'retry_2']}
+[place] c_same_class-00: ROOM_000003, pose found after 3 tries (0.0 s); clips {'hard': ['retry_0', 'retry_2', 'retry_1'], 'control': ['retry_3', 'retry_0', 'retry_4']}
+[render] a_gap-00: 100 positions, 0.1 s; hard failed, control failed
+[render] b_cross-00: 200 positions, 0.2 s; hard failed, control failed
+[render] c_same_class-00: 3 positions, 0.0 s; hard failed, control failed
+[place] a_gap: scene order exhausted with 0 of 1 pairs
+[place] b_cross: scene order exhausted with 0 of 1 pairs
+[place] c_same_class: scene order exhausted with 0 of 1 pairs
+[done] {'failed': 24} in 4.2 s; 0 pair errors
+[preflight] heading   0 left             itd +0.680 ms PASS
+[preflight] heading   0 right_after_move itd -0.680 ms PASS
+[preflight] heading  90 left             itd +0.680 ms PASS
+[preflight] heading  90 right_after_move itd -0.680 ms PASS
+[preflight] heading 180 left             itd +0.680 ms PASS
+[preflight] heading 180 right_after_move itd -0.680 ms PASS
+[preflight] heading 270 left             itd +0.680 ms PASS
+[preflight] heading 270 right_after_move itd -0.680 ms PASS
+[place] a_gap-00: no valid listener pose in TINY_000001; next scene
+[place] a_gap-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['toofew_0'], 'control': ['toofew_0']}
+[place] b_cross-00: no valid listener pose in TINY_000001; next scene
+[place] b_cross-00: ROOM_000000, pose found after 2 tries (0.1 s); clips {'hard': ['toofew_4', 'toofew_2'], 'control': ['toofew_4', 'toofew_2']}
+[place] c_same_class-00: no valid listener pose in TINY_000001; next scene
+[place] c_same_class-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['toofew_0', 'toofew_2', 'toofew_1'], 'control': ['toofew_3', 'toofew_0', 'toofew_4']}
+[place] a_gap: 1 pairs, under 2: not rendered (TOO_FEW)
+[place] b_cross: 1 pairs, under 2: not rendered (TOO_FEW)
+[place] c_same_class: 1 pairs, under 2: not rendered (TOO_FEW)
+[done] {'not_rendered_too_few': 6} in 2.3 s; 0 pair errors
+..[preflight] heading   0 left             itd +0.680 ms PASS
+[preflight] heading   0 right_after_move itd -0.680 ms PASS
+[preflight] heading  90 left             itd +0.680 ms PASS
+[preflight] heading  90 right_after_move itd -0.680 ms PASS
+[preflight] heading 180 left             itd +0.680 ms PASS
+[preflight] heading 180 right_after_move itd -0.680 ms PASS
+[preflight] heading 270 left             itd +0.680 ms PASS
+[preflight] heading 270 right_after_move itd -0.680 ms PASS
+[place] a_gap-00: no valid listener pose in TINY_000001; next scene
+[place] a_gap-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['three_0'], 'control': ['three_0']}
+[place] b_cross-00: ROOM_000001, pose found after 2 tries (0.1 s); clips {'hard': ['three_0', 'three_2'], 'control': ['three_0', 'three_2']}
+[place] c_same_class-00: ROOM_000002, pose found after 3 tries (0.0 s); clips {'hard': ['three_1', 'three_1', 'three_1'], 'control': ['three_1', 'three_2', 'three_0']}
+[render] a_gap-00: 100 positions, 0.4 s; hard rendered, control rendered
+[render] b_cross-00: 200 positions, 0.8 s; hard rendered, control rendered
+[render] c_same_class-00: 3 positions, 0.4 s; hard rendered, control rendered
+[done] {'rendered': 6} in 2.5 s; 0 pair errors
+.[place] a_gap-00: mesh: ear clipping failed (polygon not simple?) in BOWTIE_00001; next scene
+[place] a_gap-00: mesh: walls with other than two end points (the mesh builder takes two): wall 0 has 3 in POLYWALL_001; next scene
+[place] a_gap-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['unmesh_0'], 'control': ['unmesh_0']}
+[place] b_cross-00: mesh: ear clipping failed (polygon not simple?) in BOWTIE_00001; next scene
+[place] b_cross-00: mesh: walls with other than two end points (the mesh builder takes two): wall 0 has 3 in POLYWALL_001; next scene
+[place] b_cross-00: ROOM_000000, pose found after 2 tries (0.1 s); clips {'hard': ['unmesh_1', 'unmesh_0'], 'control': ['unmesh_1', 'unmesh_0']}
+[place] c_same_class-00: mesh: ear clipping failed (polygon not simple?) in BOWTIE_00001; next scene
+[place] c_same_class-00: mesh: walls with other than two end points (the mesh builder takes two): wall 0 has 3 in POLYWALL_001; next scene
+[place] c_same_class-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['unmesh_2', 'unmesh_2', 'unmesh_2'], 'control': ['unmesh_2', 'unmesh_0', 'unmesh_1']}
+[done] {'placed_only': 6} in 0.4 s; 0 pair errors
+.[preflight] heading   0 left             itd +0.680 ms PASS
+[preflight] heading   0 right_after_move itd -0.680 ms PASS
+[preflight] heading  90 left             itd +0.680 ms PASS
+[preflight] heading  90 right_after_move itd -0.680 ms PASS
+[preflight] heading 180 left             itd +0.680 ms PASS
+[preflight] heading 180 right_after_move itd -0.680 ms PASS
+[preflight] heading 270 left             itd +0.680 ms PASS
+[preflight] heading 270 right_after_move itd -0.680 ms PASS
+[place] a_gap-00: no valid listener pose in TINY_000001; next scene
+[place] a_gap-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['spawned_0'], 'control': ['spawned_0']}
+[place] b_cross-00: ROOM_000001, pose found after 2 tries (0.1 s); clips {'hard': 'needs 2 clips of different classes; the clip list has 1 class(es)', 'control': 'needs 2 clips of different classes; the clip list has 1 class(es)'}
+[place] c_same_class-00: ROOM_000002, pose found after 3 tries (0.0 s); clips {'hard': ['spawned_0', 'spawned_0', 'spawned_0'], 'control': 'needs 3 clips of different classes; the clip list has 1 class(es)'}
+[render] a_gap-00: 100 positions, 0.4 s; hard rendered, control rendered
+[render] c_same_class-00: 3 positions, 0.2 s; hard rendered, control not_rendered
+[done] {'not_rendered': 3, 'rendered': 3} in 1.6 s; 0 pair errors
+[preflight] heading   0 left             itd +0.680 ms PASS
+[preflight] heading   0 right_after_move itd -0.680 ms PASS
+[preflight] heading  90 left             itd +0.680 ms PASS
+[preflight] heading  90 right_after_move itd -0.680 ms PASS
+[preflight] heading 180 left             itd +0.680 ms PASS
+[preflight] heading 180 right_after_move itd -0.680 ms PASS
+[preflight] heading 270 left             itd +0.680 ms PASS
+[preflight] heading 270 right_after_move itd -0.680 ms PASS
+[place] a_gap-00: no valid listener pose in TINY_000001; next scene
+[place] a_gap-00: ROOM_000000, pose found after 3 tries (0.0 s); clips {'hard': ['spawned_0'], 'control': ['spawned_0']}
+[place] b_cross-00: ROOM_000001, pose found after 2 tries (0.1 s); clips {'hard': 'needs 2 clips of different classes; the clip list has 1 class(es)', 'control': 'needs 2 clips of different classes; the clip list has 1 class(es)'}
+[place] c_same_class-00: ROOM_000002, pose found after 3 tries (0.0 s); clips {'hard': ['spawned_0', 'spawned_0', 'spawned_0'], 'control': 'needs 3 clips of different classes; the clip list has 1 class(es)'}
+[render] a_gap-00: ERROR OSError('/tmp/tmp0o2k_xx8/rlr/RLRAudioPropagationPkg/libs/linux/x64/libRLRAudioPropagation.so: file too short')
+[render] c_same_class-00: ERROR OSError('/tmp/tmp0o2k_xx8/rlr/RLRAudioPropagationPkg/libs/linux/x64/libRLRAudioPropagation.so: file too short')
+[done] {'error': 4, 'not_rendered': 2} in 1.1 s; 2 pair errors
+.
+----------------------------------------------------------------------
+Ran 49 tests in 25.313s
+
+OK

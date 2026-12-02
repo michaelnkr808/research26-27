@@ -1,0 +1,116 @@
+seed: 20261129
+proposals_confirmed_by_lead: '2026-11-29'
+pins:
+  rlr_audio_propagation: 4fd446b4abb5c71fb7a232a083bbddd65f25fc6f
+  rlr_library_sha256: 31e948eef4908d8cbb403b5f445d9d0eab59fc81b05a658538f8795984f9bfb4
+  interiorgs:
+    repo: spatialverse/InteriorGS
+    revision: 334dfeea4e0241033b4e5de97c01bc7c9c080530
+  sound_spaces: 287184fd7067a0385558492716355c54875500ee
+scenes:
+  split: InteriorGS_train_seen
+  scenes_jsonl: ../2026-11-20-route-a-checks/results/2026-11-20-check3-rerun/check3_full/scenes.jsonl
+  scenes_jsonl_sha256: f7931ea18109e7f45f5eaff10ed6ca681dfbd5b149fbe1212ec40717920ce0a3
+  order_seed: 20261129
+  order_file: scene_order.txt
+  order_length: 98
+  order_sha256: 6aaa2e87f2f83fc1d1122da6527db3044aad7772884928b35112d143489623d3
+  files_needed:
+  - structure.json
+  - labels.json
+timing:
+  length_s: 10.0
+  step_s: 0.1
+  crossfade_s: 0.05
+listener:
+  ear_height_m: 1.3
+placement:
+  source_height_above_ears_m: 0.0
+  clearance_m: 0.3
+  min_source_distance_m: 1.0
+  line_of_sight: every_source_every_step
+  los_end_margin_m: 0.01
+  max_tries_per_scene: 3000
+scenarios:
+  a_gap:
+    depth_m: 2.0
+    half_width_m: 2.0
+    gap_s:
+    - 3.5
+    - 6.5
+  b_cross:
+    depth_m: 2.0
+    half_width_m: 2.0
+  c_same_class:
+    n_sources: 3
+    azimuth_range_deg: 150.0
+    min_separation_deg: 40.0
+    distance_m:
+    - 1.5
+    - 3.0
+    intervals_s:
+    - - 0.0
+      - 4.0
+    - - 3.0
+      - 7.0
+    - - 6.0
+      - 10.0
+clip_rules:
+  b_cross: distinct_classes
+  c_allow_repeated_clip: false
+  max_quiet_stretch_s: 1.0
+  c_hard_class: speech
+sound:
+  loudness:
+    measure: rms_dbfs_whole_clip
+    target_dbfs: -14.0
+  start_offset: seeded_uniform_whole_clip
+  edge_ramp_s: 0.01
+  clip_list: /workspace/scored/repo/hear-lab/experiments/2026-12-01-scored-run-10s/clips.yaml
+batch:
+  name: scored-v1
+  purpose: scored
+  pairs_per_scenario: 60
+  scene_walk: per_scenario
+  min_pairs_to_render: 40
+  max_pair_indices: 1200
+rlr:
+  sample_rate_hz: 44100
+  overrides:
+    transmission: true
+    indirectRayCount: 500
+    temporalCoherence: true
+    threadCount: 1
+    sampleRate: 44100
+  materials: false
+  hrtf:
+    file: mit_kemar_normal_pinna.sofa
+    url: https://sofacoustics.org/data/database/mit/mit_kemar_normal_pinna.sofa
+    bytes: 1171764
+    sha256: e7035994f5fd754058424c061380ee92b1d5ed58fccef2887a4266916616acdf
+  material_config: RLRAudioPropagationPkg/data/mp3d_material_config.json
+  preflight:
+    distance_m: 2.0
+    headings_deg:
+    - 0
+    - 90
+    - 180
+    - 270
+    source_toward_front_deg: 1.0
+  direction_check:
+    onset_rel: 0.1
+    window_pre_ms: 0.25
+    window_post_ms: 2.0
+    max_lag_ms: 1.0
+run:
+  workers: 6
+  remote_root: /workspace/scenegen
+audibility:
+  min_nonquiet_per_interval_s: 1.0
+  windows_s:
+    start:
+    - 0.0
+    - 1.0
+    end:
+    - 9.0
+    - 10.0

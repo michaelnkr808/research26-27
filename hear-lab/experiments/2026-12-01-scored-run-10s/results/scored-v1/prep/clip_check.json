@@ -1,0 +1,629 @@
+{
+ "problems": [],
+ "clips": [
+  {
+   "id": "ls_84_121550_0013",
+   "class": "speech",
+   "speaker": "84",
+   "duration_s": 19.11,
+   "quiet_share": 0.14390371533228677,
+   "longest_quiet_stretch_s": 0.86,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.86
+  },
+  {
+   "id": "ls_174_50561_0008",
+   "class": "speech",
+   "speaker": "174",
+   "duration_s": 16.31,
+   "quiet_share": 0.25137952176578787,
+   "longest_quiet_stretch_s": 1.06,
+   "passes": false,
+   "lead_mac_longest_quiet_s": 1.06
+  },
+  {
+   "id": "ls_251_136532_0003",
+   "class": "speech",
+   "speaker": "251",
+   "duration_s": 16.36,
+   "quiet_share": 0.19559902200489,
+   "longest_quiet_stretch_s": 0.77,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.77
+  },
+  {
+   "id": "ls_422_122949_0034",
+   "class": "speech",
+   "speaker": "422",
+   "duration_s": 14.98501133786848,
+   "quiet_share": 0.08678237650200267,
+   "longest_quiet_stretch_s": 0.13,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.13
+  },
+  {
+   "id": "ls_652_130726_0021",
+   "class": "speech",
+   "speaker": "652",
+   "duration_s": 11.38501133786848,
+   "quiet_share": 0.027240773286467488,
+   "longest_quiet_stretch_s": 0.05,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.05
+  },
+  {
+   "id": "ls_777_126732_0005",
+   "class": "speech",
+   "speaker": "777",
+   "duration_s": 11.12,
+   "quiet_share": 0.14028776978417265,
+   "longest_quiet_stretch_s": 0.39,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.39
+  },
+  {
+   "id": "ls_1272_128104_0009",
+   "class": "speech",
+   "speaker": "1272",
+   "duration_s": 18.29,
+   "quiet_share": 0.18042646254784034,
+   "longest_quiet_stretch_s": 0.59,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.59
+  },
+  {
+   "id": "ls_1462_170145_0000",
+   "class": "speech",
+   "speaker": "1462",
+   "duration_s": 15.40501133786848,
+   "quiet_share": 0.19155844155844157,
+   "longest_quiet_stretch_s": 1.0250113378684806,
+   "passes": false,
+   "lead_mac_longest_quiet_s": 1.02
+  },
+  {
+   "id": "ls_1673_143396_0000",
+   "class": "speech",
+   "speaker": "1673",
+   "duration_s": 14.675011337868481,
+   "quiet_share": 0.2222222222222222,
+   "longest_quiet_stretch_s": 0.8850113378684807,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.88
+  },
+  {
+   "id": "ls_1919_142785_0011",
+   "class": "speech",
+   "speaker": "1919",
+   "duration_s": 14.0,
+   "quiet_share": 0.12142857142857143,
+   "longest_quiet_stretch_s": 0.53,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.53
+  },
+  {
+   "id": "ls_1988_148538_0001",
+   "class": "speech",
+   "speaker": "1988",
+   "duration_s": 11.02,
+   "quiet_share": 0.1515426497277677,
+   "longest_quiet_stretch_s": 0.45,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.45
+  },
+  {
+   "id": "ls_1993_147149_0024",
+   "class": "speech",
+   "speaker": "1993",
+   "duration_s": 11.69,
+   "quiet_share": 0.0641573994867408,
+   "longest_quiet_stretch_s": 0.05,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.05
+  },
+  {
+   "id": "ls_2035_152373_0009",
+   "class": "speech",
+   "speaker": "2035",
+   "duration_s": 17.32,
+   "quiet_share": 0.2840646651270208,
+   "longest_quiet_stretch_s": 1.13,
+   "passes": false,
+   "lead_mac_longest_quiet_s": 1.13
+  },
+  {
+   "id": "ls_2078_142845_0031",
+   "class": "speech",
+   "speaker": "2078",
+   "duration_s": 16.74,
+   "quiet_share": 0.008363201911589008,
+   "longest_quiet_stretch_s": 0.02,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.02
+  },
+  {
+   "id": "ls_2086_149220_0010",
+   "class": "speech",
+   "speaker": "2086",
+   "duration_s": 13.95,
+   "quiet_share": 0.2931899641577061,
+   "longest_quiet_stretch_s": 1.11,
+   "passes": false,
+   "lead_mac_longest_quiet_s": 1.11
+  },
+  {
+   "id": "ls_2277_149874_0000",
+   "class": "speech",
+   "speaker": "2277",
+   "duration_s": 15.505011337868481,
+   "quiet_share": 0.09290322580645162,
+   "longest_quiet_stretch_s": 0.4750113378684807,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.47
+  },
+  {
+   "id": "ls_2412_153947_0006",
+   "class": "speech",
+   "speaker": "2412",
+   "duration_s": 11.68,
+   "quiet_share": 0.04965753424657534,
+   "longest_quiet_stretch_s": 0.03,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.03
+  },
+  {
+   "id": "ls_2428_83699_0000",
+   "class": "speech",
+   "speaker": "2428",
+   "duration_s": 13.30501133786848,
+   "quiet_share": 0.1887218045112782,
+   "longest_quiet_stretch_s": 0.36,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.36
+  },
+  {
+   "id": "ls_2803_154328_0015",
+   "class": "speech",
+   "speaker": "2803",
+   "duration_s": 20.54995464852608,
+   "quiet_share": 0.2059396299902629,
+   "longest_quiet_stretch_s": 0.53,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.53
+  },
+  {
+   "id": "ls_2902_9006_0003",
+   "class": "speech",
+   "speaker": "2902",
+   "duration_s": 14.8,
+   "quiet_share": 0.16554054054054054,
+   "longest_quiet_stretch_s": 0.89,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.89
+  },
+  {
+   "id": "ls_3000_15664_0010",
+   "class": "speech",
+   "speaker": "3000",
+   "duration_s": 15.54501133786848,
+   "quiet_share": 0.20913770913770913,
+   "longest_quiet_stretch_s": 0.8750113378684807,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.87
+  },
+  {
+   "id": "ls_3081_166546_0030",
+   "class": "speech",
+   "speaker": "3081",
+   "duration_s": 13.98501133786848,
+   "quiet_share": 0.06366237482117311,
+   "longest_quiet_stretch_s": 0.11,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.11
+  },
+  {
+   "id": "ls_3170_137482_0038",
+   "class": "speech",
+   "speaker": "3170",
+   "duration_s": 13.95501133786848,
+   "quiet_share": 0.2078853046594982,
+   "longest_quiet_stretch_s": 0.6350113378684807,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.63
+  },
+  {
+   "id": "ls_3536_8226_0005",
+   "class": "speech",
+   "speaker": "3536",
+   "duration_s": 12.11501133786848,
+   "quiet_share": 0.09661436829066887,
+   "longest_quiet_stretch_s": 0.24,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.24
+  },
+  {
+   "id": "ls_3576_138058_0000",
+   "class": "speech",
+   "speaker": "3576",
+   "duration_s": 14.14,
+   "quiet_share": 0.04455445544554455,
+   "longest_quiet_stretch_s": 0.06,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.06
+  },
+  {
+   "id": "ls_3752_4944_0022",
+   "class": "speech",
+   "speaker": "3752",
+   "duration_s": 16.4,
+   "quiet_share": 0.21890243902439024,
+   "longest_quiet_stretch_s": 0.45,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.45
+  },
+  {
+   "id": "ls_3853_163249_0017",
+   "class": "speech",
+   "speaker": "3853",
+   "duration_s": 11.89501133786848,
+   "quiet_share": 0.0008410428931875525,
+   "longest_quiet_stretch_s": 0.01,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.01
+  },
+  {
+   "id": "ls_5338_24615_0005",
+   "class": "speech",
+   "speaker": "5338",
+   "duration_s": 17.77,
+   "quiet_share": 0.144625773776027,
+   "longest_quiet_stretch_s": 0.89,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.89
+  },
+  {
+   "id": "ls_5536_43358_0017",
+   "class": "speech",
+   "speaker": "5536",
+   "duration_s": 13.80501133786848,
+   "quiet_share": 0.12753623188405797,
+   "longest_quiet_stretch_s": 0.7650113378684807,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.76
+  },
+  {
+   "id": "ls_5694_64029_0024",
+   "class": "speech",
+   "speaker": "5694",
+   "duration_s": 10.765011337868481,
+   "quiet_share": 0.15148698884758363,
+   "longest_quiet_stretch_s": 0.4750113378684807,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.47
+  },
+  {
+   "id": "ls_5895_34622_0011",
+   "class": "speech",
+   "speaker": "5895",
+   "duration_s": 15.54,
+   "quiet_share": 0.005791505791505791,
+   "longest_quiet_stretch_s": 0.02,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.02
+  },
+  {
+   "id": "ls_6241_61943_0027",
+   "class": "speech",
+   "speaker": "6241",
+   "duration_s": 17.87,
+   "quiet_share": 0.1600447677672076,
+   "longest_quiet_stretch_s": 0.32,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.32
+  },
+  {
+   "id": "ls_6295_244435_0016",
+   "class": "speech",
+   "speaker": "6295",
+   "duration_s": 11.51,
+   "quiet_share": 0.09643788010425716,
+   "longest_quiet_stretch_s": 0.23,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.23
+  },
+  {
+   "id": "ls_6313_76958_0021",
+   "class": "speech",
+   "speaker": "6313",
+   "duration_s": 11.925011337868481,
+   "quiet_share": 0.1535234899328859,
+   "longest_quiet_stretch_s": 0.5650113378684807,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.56
+  },
+  {
+   "id": "ls_6319_64726_0018",
+   "class": "speech",
+   "speaker": "6319",
+   "duration_s": 14.11,
+   "quiet_share": 0.3104181431608788,
+   "longest_quiet_stretch_s": 1.06,
+   "passes": false,
+   "lead_mac_longest_quiet_s": 1.06
+  },
+  {
+   "id": "ls_6345_93306_0022",
+   "class": "speech",
+   "speaker": "6345",
+   "duration_s": 10.11,
+   "quiet_share": 0.2265084075173096,
+   "longest_quiet_stretch_s": 0.78,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.78
+  },
+  {
+   "id": "ls_7850_73752_0003",
+   "class": "speech",
+   "speaker": "7850",
+   "duration_s": 28.94501133786848,
+   "quiet_share": 0.1938493434692467,
+   "longest_quiet_stretch_s": 0.9150113378684808,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.91
+  },
+  {
+   "id": "ls_7976_110523_0017",
+   "class": "speech",
+   "speaker": "7976",
+   "duration_s": 13.26,
+   "quiet_share": 0.2526395173453997,
+   "longest_quiet_stretch_s": 0.91,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.91
+  },
+  {
+   "id": "ls_8297_275154_0014",
+   "class": "speech",
+   "speaker": "8297",
+   "duration_s": 18.08501133786848,
+   "quiet_share": 0.23783185840707965,
+   "longest_quiet_stretch_s": 0.99,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.99
+  },
+  {
+   "id": "ls_8842_302203_0004",
+   "class": "speech",
+   "speaker": "8842",
+   "duration_s": 13.04501133786848,
+   "quiet_share": 0.2921779141104294,
+   "longest_quiet_stretch_s": 0.7550113378684807,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.75
+  },
+  {
+   "id": "esc_vacuum_181999",
+   "class": "vacuum_cleaner",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.0,
+   "longest_quiet_stretch_s": 0.0,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0
+  },
+  {
+   "id": "esc_vacuum_194680",
+   "class": "vacuum_cleaner",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.0,
+   "longest_quiet_stretch_s": 0.0,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0
+  },
+  {
+   "id": "esc_vacuum_141681",
+   "class": "vacuum_cleaner",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.0,
+   "longest_quiet_stretch_s": 0.0,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0
+  },
+  {
+   "id": "esc_vacuum_159348",
+   "class": "vacuum_cleaner",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.0,
+   "longest_quiet_stretch_s": 0.0,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0
+  },
+  {
+   "id": "esc_vacuum_146200",
+   "class": "vacuum_cleaner",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.0,
+   "longest_quiet_stretch_s": 0.0,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0
+  },
+  {
+   "id": "esc_washing_32373",
+   "class": "washing_machine",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.0,
+   "longest_quiet_stretch_s": 0.0,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0
+  },
+  {
+   "id": "esc_washing_51173",
+   "class": "washing_machine",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.0,
+   "longest_quiet_stretch_s": 0.0,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0
+  },
+  {
+   "id": "esc_washing_182710",
+   "class": "washing_machine",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.0,
+   "longest_quiet_stretch_s": 0.0,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0
+  },
+  {
+   "id": "esc_washing_223810",
+   "class": "washing_machine",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.0,
+   "longest_quiet_stretch_s": 0.0,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0
+  },
+  {
+   "id": "esc_washing_238021",
+   "class": "washing_machine",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.0,
+   "longest_quiet_stretch_s": 0.0,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0
+  },
+  {
+   "id": "esc_clock_169508",
+   "class": "clock_alarm",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.0,
+   "longest_quiet_stretch_s": 0.0,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0
+  },
+  {
+   "id": "esc_clock_14262",
+   "class": "clock_alarm",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.052,
+   "longest_quiet_stretch_s": 0.23,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.23
+  },
+  {
+   "id": "esc_clock_120526",
+   "class": "clock_alarm",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.546,
+   "longest_quiet_stretch_s": 0.28,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.28
+  },
+  {
+   "id": "esc_clock_219242",
+   "class": "clock_alarm",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.122,
+   "longest_quiet_stretch_s": 0.05,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.05
+  },
+  {
+   "id": "esc_clock_210612",
+   "class": "clock_alarm",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.12,
+   "longest_quiet_stretch_s": 0.21,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.21
+  },
+  {
+   "id": "esc_dog_155312",
+   "class": "dog",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.362,
+   "longest_quiet_stretch_s": 0.93,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.93
+  },
+  {
+   "id": "esc_dog_184575",
+   "class": "dog",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.456,
+   "longest_quiet_stretch_s": 0.31,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.31
+  },
+  {
+   "id": "esc_dog_192236",
+   "class": "dog",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.32,
+   "longest_quiet_stretch_s": 0.87,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.87
+  },
+  {
+   "id": "esc_dog_208030",
+   "class": "dog",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.27,
+   "longest_quiet_stretch_s": 0.37,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.37
+  },
+  {
+   "id": "esc_dog_207124",
+   "class": "dog",
+   "speaker": null,
+   "duration_s": 5.0,
+   "quiet_share": 0.46,
+   "longest_quiet_stretch_s": 0.56,
+   "passes": true,
+   "lead_mac_longest_quiet_s": 0.56
+  }
+ ],
+ "max_quiet_stretch_s": 1.0,
+ "kept_per_class": {
+  "speech": 35,
+  "vacuum_cleaner": 5,
+  "washing_machine": 5,
+  "clock_alarm": 5,
+  "dog": 5
+ },
+ "failed": [
+  "ls_174_50561_0008",
+  "ls_1462_170145_0000",
+  "ls_2035_152373_0009",
+  "ls_2086_149220_0010",
+  "ls_6319_64726_0018"
+ ],
+ "nonspeech_classes_kept": [
+  "clock_alarm",
+  "dog",
+  "vacuum_cleaner",
+  "washing_machine"
+ ],
+ "min_nonspeech_classes": 3,
+ "enough_classes": true,
+ "differs_from_lead_mac_measure": []
+}

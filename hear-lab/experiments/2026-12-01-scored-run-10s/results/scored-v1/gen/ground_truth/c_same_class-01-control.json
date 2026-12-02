@@ -1,0 +1,2804 @@
+{
+ "schema_version": 1,
+ "scene_uid": "c_same_class-01-control",
+ "pair_uid": "c_same_class-01",
+ "scenario": "c_same_class",
+ "variant": "control",
+ "scene_id": "0003_839989",
+ "length_s": 10.0,
+ "step_s": 0.1,
+ "listener": {
+  "stays_in_place": true,
+  "frame": "azimuth +left of the listener's heading, 0 ahead; elevation +up; distance from the ears (step2lib.source_direction)"
+ },
+ "design": {
+  "azimuths_deg_design": [
+   70.47844584857432,
+   -74.2886314873523,
+   22.90513525591612
+  ]
+ },
+ "sources": [
+  {
+   "source_id": "s0",
+   "clip_id": "esc_clock_169508",
+   "class": "clock_alarm",
+   "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+   "clip_use": "scored",
+   "same_clip_as": [],
+   "moving": false,
+   "sounding_intervals_s": [
+    [
+     6.0,
+     10.0
+    ]
+   ],
+   "start_offset_samples": 100638,
+   "steps": [
+    {
+     "k": 0,
+     "t_s": 0.0,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 1,
+     "t_s": 0.1,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 2,
+     "t_s": 0.2,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 3,
+     "t_s": 0.3,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 4,
+     "t_s": 0.4,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 5,
+     "t_s": 0.5,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 6,
+     "t_s": 0.6,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 7,
+     "t_s": 0.7,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 8,
+     "t_s": 0.8,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 9,
+     "t_s": 0.9,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 10,
+     "t_s": 1.0,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 11,
+     "t_s": 1.1,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 12,
+     "t_s": 1.2,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 13,
+     "t_s": 1.3,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 14,
+     "t_s": 1.4,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 15,
+     "t_s": 1.5,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 16,
+     "t_s": 1.6,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 17,
+     "t_s": 1.7,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 18,
+     "t_s": 1.8,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 19,
+     "t_s": 1.9,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 20,
+     "t_s": 2.0,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 21,
+     "t_s": 2.1,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 22,
+     "t_s": 2.2,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 23,
+     "t_s": 2.3,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 24,
+     "t_s": 2.4,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 25,
+     "t_s": 2.5,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 26,
+     "t_s": 2.6,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 27,
+     "t_s": 2.7,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 28,
+     "t_s": 2.8,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 29,
+     "t_s": 2.9,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 30,
+     "t_s": 3.0,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 31,
+     "t_s": 3.1,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 32,
+     "t_s": 3.2,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 33,
+     "t_s": 3.3,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 34,
+     "t_s": 3.4,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 35,
+     "t_s": 3.5,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 36,
+     "t_s": 3.6,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 37,
+     "t_s": 3.7,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 38,
+     "t_s": 3.8,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 39,
+     "t_s": 3.9,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 40,
+     "t_s": 4.0,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 41,
+     "t_s": 4.1,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 42,
+     "t_s": 4.2,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 43,
+     "t_s": 4.3,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 44,
+     "t_s": 4.4,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 45,
+     "t_s": 4.5,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 46,
+     "t_s": 4.6,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 47,
+     "t_s": 4.7,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 48,
+     "t_s": 4.8,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 49,
+     "t_s": 4.9,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 50,
+     "t_s": 5.0,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 51,
+     "t_s": 5.1,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 52,
+     "t_s": 5.2,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 53,
+     "t_s": 5.3,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 54,
+     "t_s": 5.4,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 55,
+     "t_s": 5.5,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 56,
+     "t_s": 5.6,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 57,
+     "t_s": 5.7,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 58,
+     "t_s": 5.8,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 59,
+     "t_s": 5.9,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 60,
+     "t_s": 6.0,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 61,
+     "t_s": 6.1,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 62,
+     "t_s": 6.2,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 63,
+     "t_s": 6.3,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 64,
+     "t_s": 6.4,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 65,
+     "t_s": 6.5,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 66,
+     "t_s": 6.6,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 67,
+     "t_s": 6.7,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 68,
+     "t_s": 6.8,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 69,
+     "t_s": 6.9,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 70,
+     "t_s": 7.0,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 71,
+     "t_s": 7.1,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 72,
+     "t_s": 7.2,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 73,
+     "t_s": 7.3,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 74,
+     "t_s": 7.4,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 75,
+     "t_s": 7.5,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 76,
+     "t_s": 7.6,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 77,
+     "t_s": 7.7,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 78,
+     "t_s": 7.8,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 79,
+     "t_s": 7.9,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 80,
+     "t_s": 8.0,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 81,
+     "t_s": 8.1,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 82,
+     "t_s": 8.2,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 83,
+     "t_s": 8.3,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 84,
+     "t_s": 8.4,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 85,
+     "t_s": 8.5,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 86,
+     "t_s": 8.6,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 87,
+     "t_s": 8.7,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 88,
+     "t_s": 8.8,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 89,
+     "t_s": 8.9,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 90,
+     "t_s": 9.0,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 91,
+     "t_s": 9.1,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 92,
+     "t_s": 9.2,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 93,
+     "t_s": 9.3,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 94,
+     "t_s": 9.4,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 95,
+     "t_s": 9.5,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 96,
+     "t_s": 9.6,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 97,
+     "t_s": 9.7,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 98,
+     "t_s": 9.8,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 99,
+     "t_s": 9.9,
+     "azimuth_deg": 70.4784,
+     "elevation_deg": 0.0,
+     "distance_m": 2.6406,
+     "los": true,
+     "los_engine": true
+    }
+   ],
+   "audibility": {
+    "nonquiet_s_by_interval": [
+     4.0
+    ],
+    "nonquiet_s_window": {
+     "start": 0.0,
+     "end": 1.0
+    }
+   }
+  },
+  {
+   "source_id": "s1",
+   "clip_id": "esc_vacuum_159348",
+   "class": "vacuum_cleaner",
+   "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+   "clip_use": "scored",
+   "same_clip_as": [],
+   "moving": false,
+   "sounding_intervals_s": [
+    [
+     3.0,
+     7.0
+    ]
+   ],
+   "start_offset_samples": 8141,
+   "steps": [
+    {
+     "k": 0,
+     "t_s": 0.0,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 1,
+     "t_s": 0.1,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 2,
+     "t_s": 0.2,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 3,
+     "t_s": 0.3,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 4,
+     "t_s": 0.4,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 5,
+     "t_s": 0.5,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 6,
+     "t_s": 0.6,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 7,
+     "t_s": 0.7,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 8,
+     "t_s": 0.8,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 9,
+     "t_s": 0.9,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 10,
+     "t_s": 1.0,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 11,
+     "t_s": 1.1,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 12,
+     "t_s": 1.2,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 13,
+     "t_s": 1.3,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 14,
+     "t_s": 1.4,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 15,
+     "t_s": 1.5,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 16,
+     "t_s": 1.6,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 17,
+     "t_s": 1.7,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 18,
+     "t_s": 1.8,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 19,
+     "t_s": 1.9,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 20,
+     "t_s": 2.0,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 21,
+     "t_s": 2.1,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 22,
+     "t_s": 2.2,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 23,
+     "t_s": 2.3,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 24,
+     "t_s": 2.4,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 25,
+     "t_s": 2.5,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 26,
+     "t_s": 2.6,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 27,
+     "t_s": 2.7,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 28,
+     "t_s": 2.8,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 29,
+     "t_s": 2.9,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 30,
+     "t_s": 3.0,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 31,
+     "t_s": 3.1,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 32,
+     "t_s": 3.2,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 33,
+     "t_s": 3.3,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 34,
+     "t_s": 3.4,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 35,
+     "t_s": 3.5,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 36,
+     "t_s": 3.6,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 37,
+     "t_s": 3.7,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 38,
+     "t_s": 3.8,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 39,
+     "t_s": 3.9,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 40,
+     "t_s": 4.0,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 41,
+     "t_s": 4.1,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 42,
+     "t_s": 4.2,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 43,
+     "t_s": 4.3,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 44,
+     "t_s": 4.4,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 45,
+     "t_s": 4.5,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 46,
+     "t_s": 4.6,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 47,
+     "t_s": 4.7,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 48,
+     "t_s": 4.8,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 49,
+     "t_s": 4.9,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 50,
+     "t_s": 5.0,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 51,
+     "t_s": 5.1,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 52,
+     "t_s": 5.2,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 53,
+     "t_s": 5.3,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 54,
+     "t_s": 5.4,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 55,
+     "t_s": 5.5,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 56,
+     "t_s": 5.6,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 57,
+     "t_s": 5.7,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 58,
+     "t_s": 5.8,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 59,
+     "t_s": 5.9,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 60,
+     "t_s": 6.0,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 61,
+     "t_s": 6.1,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 62,
+     "t_s": 6.2,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 63,
+     "t_s": 6.3,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 64,
+     "t_s": 6.4,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 65,
+     "t_s": 6.5,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 66,
+     "t_s": 6.6,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 67,
+     "t_s": 6.7,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 68,
+     "t_s": 6.8,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 69,
+     "t_s": 6.9,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 70,
+     "t_s": 7.0,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 71,
+     "t_s": 7.1,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 72,
+     "t_s": 7.2,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 73,
+     "t_s": 7.3,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 74,
+     "t_s": 7.4,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 75,
+     "t_s": 7.5,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 76,
+     "t_s": 7.6,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 77,
+     "t_s": 7.7,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 78,
+     "t_s": 7.8,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 79,
+     "t_s": 7.9,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 80,
+     "t_s": 8.0,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 81,
+     "t_s": 8.1,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 82,
+     "t_s": 8.2,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 83,
+     "t_s": 8.3,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 84,
+     "t_s": 8.4,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 85,
+     "t_s": 8.5,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 86,
+     "t_s": 8.6,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 87,
+     "t_s": 8.7,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 88,
+     "t_s": 8.8,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 89,
+     "t_s": 8.9,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 90,
+     "t_s": 9.0,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 91,
+     "t_s": 9.1,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 92,
+     "t_s": 9.2,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 93,
+     "t_s": 9.3,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 94,
+     "t_s": 9.4,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 95,
+     "t_s": 9.5,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 96,
+     "t_s": 9.6,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 97,
+     "t_s": 9.7,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 98,
+     "t_s": 9.8,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 99,
+     "t_s": 9.9,
+     "azimuth_deg": -74.2886,
+     "elevation_deg": 0.0,
+     "distance_m": 2.1779,
+     "los": true,
+     "los_engine": true
+    }
+   ],
+   "audibility": {
+    "nonquiet_s_by_interval": [
+     4.0
+    ],
+    "nonquiet_s_window": {
+     "start": 0.0,
+     "end": 0.0
+    }
+   }
+  },
+  {
+   "source_id": "s2",
+   "clip_id": "esc_dog_184575",
+   "class": "dog",
+   "licence": "CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)",
+   "clip_use": "scored",
+   "same_clip_as": [],
+   "moving": false,
+   "sounding_intervals_s": [
+    [
+     0.0,
+     4.0
+    ]
+   ],
+   "start_offset_samples": 41400,
+   "steps": [
+    {
+     "k": 0,
+     "t_s": 0.0,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 1,
+     "t_s": 0.1,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 2,
+     "t_s": 0.2,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 3,
+     "t_s": 0.3,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 4,
+     "t_s": 0.4,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 5,
+     "t_s": 0.5,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 6,
+     "t_s": 0.6,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 7,
+     "t_s": 0.7,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 8,
+     "t_s": 0.8,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 9,
+     "t_s": 0.9,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 10,
+     "t_s": 1.0,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 11,
+     "t_s": 1.1,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 12,
+     "t_s": 1.2,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 13,
+     "t_s": 1.3,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 14,
+     "t_s": 1.4,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 15,
+     "t_s": 1.5,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 16,
+     "t_s": 1.6,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 17,
+     "t_s": 1.7,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 18,
+     "t_s": 1.8,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 19,
+     "t_s": 1.9,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 20,
+     "t_s": 2.0,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 21,
+     "t_s": 2.1,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 22,
+     "t_s": 2.2,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 23,
+     "t_s": 2.3,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 24,
+     "t_s": 2.4,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 25,
+     "t_s": 2.5,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 26,
+     "t_s": 2.6,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 27,
+     "t_s": 2.7,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 28,
+     "t_s": 2.8,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 29,
+     "t_s": 2.9,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 30,
+     "t_s": 3.0,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 31,
+     "t_s": 3.1,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 32,
+     "t_s": 3.2,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 33,
+     "t_s": 3.3,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 34,
+     "t_s": 3.4,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 35,
+     "t_s": 3.5,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 36,
+     "t_s": 3.6,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 37,
+     "t_s": 3.7,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 38,
+     "t_s": 3.8,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 39,
+     "t_s": 3.9,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 40,
+     "t_s": 4.0,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 41,
+     "t_s": 4.1,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 42,
+     "t_s": 4.2,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 43,
+     "t_s": 4.3,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 44,
+     "t_s": 4.4,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 45,
+     "t_s": 4.5,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 46,
+     "t_s": 4.6,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 47,
+     "t_s": 4.7,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 48,
+     "t_s": 4.8,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 49,
+     "t_s": 4.9,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 50,
+     "t_s": 5.0,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 51,
+     "t_s": 5.1,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 52,
+     "t_s": 5.2,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 53,
+     "t_s": 5.3,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 54,
+     "t_s": 5.4,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 55,
+     "t_s": 5.5,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 56,
+     "t_s": 5.6,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 57,
+     "t_s": 5.7,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 58,
+     "t_s": 5.8,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 59,
+     "t_s": 5.9,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 60,
+     "t_s": 6.0,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 61,
+     "t_s": 6.1,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 62,
+     "t_s": 6.2,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 63,
+     "t_s": 6.3,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 64,
+     "t_s": 6.4,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 65,
+     "t_s": 6.5,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 66,
+     "t_s": 6.6,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 67,
+     "t_s": 6.7,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 68,
+     "t_s": 6.8,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 69,
+     "t_s": 6.9,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 70,
+     "t_s": 7.0,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 71,
+     "t_s": 7.1,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 72,
+     "t_s": 7.2,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 73,
+     "t_s": 7.3,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 74,
+     "t_s": 7.4,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 75,
+     "t_s": 7.5,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 76,
+     "t_s": 7.6,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 77,
+     "t_s": 7.7,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 78,
+     "t_s": 7.8,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 79,
+     "t_s": 7.9,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 80,
+     "t_s": 8.0,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 81,
+     "t_s": 8.1,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 82,
+     "t_s": 8.2,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 83,
+     "t_s": 8.3,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 84,
+     "t_s": 8.4,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 85,
+     "t_s": 8.5,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 86,
+     "t_s": 8.6,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 87,
+     "t_s": 8.7,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 88,
+     "t_s": 8.8,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 89,
+     "t_s": 8.9,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 90,
+     "t_s": 9.0,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 91,
+     "t_s": 9.1,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 92,
+     "t_s": 9.2,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 93,
+     "t_s": 9.3,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 94,
+     "t_s": 9.4,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 95,
+     "t_s": 9.5,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 96,
+     "t_s": 9.6,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 97,
+     "t_s": 9.7,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 98,
+     "t_s": 9.8,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    },
+    {
+     "k": 99,
+     "t_s": 9.9,
+     "azimuth_deg": 22.9051,
+     "elevation_deg": 0.0,
+     "distance_m": 2.9344,
+     "los": true,
+     "los_engine": true
+    }
+   ],
+   "audibility": {
+    "nonquiet_s_by_interval": [
+     2.28
+    ],
+    "nonquiet_s_window": {
+     "start": 0.64,
+     "end": 0.0
+    }
+   }
+  }
+ ]
+}
