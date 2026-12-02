@@ -1,0 +1,80 @@
+# Parameters of the first scored run (PLAN.md). Every value the scripts use is read from here; the scene generator's
+# own settings come from its config.yaml with only the overrides below (src/prepare_run.py gen-config writes the merged
+# file). Values marked PROPOSED in PLAN.md (S1 to S6) wait for the lead: every script refuses until
+# proposals_confirmed_by_lead holds the date of the lead's OK (a commit), as the two experiments before this one.
+seed: 20261201                          # B3's name order per pair (questions.pair_draw)
+proposals_confirmed_by_lead: pending
+
+batch_purpose: scored                   # no listening_only clip (the telephone) can enter
+pairs_per_scenario: 60                  # PROPOSED (S1)
+min_pairs: 40                           # PROPOSED (S1): under this a scenario is TOO_FEW (not rendered, not run)
+clip_list: clips.yaml                   # PROPOSED (S2): the 60 clips of PR #118
+
+generator:                              # the scene generator at this branch's commit; its PLAN amendment of 2026-12-01
+  config: ../2026-11-29-scene-generator/config.yaml
+  overrides:                            # only these keys may differ from the generator's config (prepare_run.py checks)
+    batch:
+      name: scored-v1
+      purpose: scored
+      pairs_per_scenario: 60
+      scene_walk: per_scenario          # PLAN section 1, change 1
+      min_pairs_to_render: 40
+      max_pair_indices: 1200            # a scenario stops after this many pair indices (20 x 60), a guard only
+    clip_rules:
+      max_quiet_stretch_s: 1.0          # PLAN section 2, clip rule (change 2), all scenarios
+      c_hard_class: speech              # change 3: (c) hard is three different speakers
+      c_allow_repeated_clip: false      # change 4
+    audibility:                         # PLAN section 2, audibility rule (change 2)
+      min_nonquiet_per_interval_s: 1.0
+      windows_s: {start: [0.0, 1.0], end: [9.0, 10.0]}
+
+clip_check:                             # prepare_run.py clip-check, before any scene is drawn
+  speech_class: speech
+  min_nonspeech_classes: 3              # fewer non-speech classes keeping a clip: stop, the lead decides
+
+class_names:                            # {X} and {Y} of B1 to B3 (PLAN section 4)
+  speech: the person speaking
+  vacuum_cleaner: the vacuum cleaner
+  washing_machine: the washing machine
+  clock_alarm: the alarm clock
+  dog: the dog
+
+questions:                              # PLAN section 4, word for word (PROPOSED S4)
+  start_step: 0                         # t 0.0 s
+  end_step: 99                          # t 9.9 s
+  bins: {ahead_max_deg: 10.0, side_min_deg: 30.0, side_max_deg: 150.0}
+  interval_min_nonquiet_s: 1.0          # the audibility rule, checked again on every ground-truth record
+  side_window_min_nonquiet_s: 0.3       # start window 0 to 1 s, end window 9 to 10 s
+  window_scenarios: [a_gap, b_cross]    # C1 and C2 rely on the interval rule
+  voice_class: speech                   # (c) is also reported split by whether the control has a voice
+  texts:
+    K: How many different sound sources are in the recording?
+    A1: Which side is the sound on at the end of the recording?
+    A2: Is there a silence of more than two seconds in the middle of the recording?
+    B1: At the start of the recording, which side is {X} on?
+    B2: At the end of the recording, which side is {X} on?
+    B3: Do {X} and {Y} swap sides during the recording?
+    C1: Three sounds start one after another. Which side does the first one come from?
+    C2: Three sounds start one after another. Which side does the last one come from?
+  options:
+    count: [One, Two, Three, Four]
+    side: [Left side, Right side, Directly ahead]
+    yes_no: ["Yes", "No"]
+
+model:                                  # the release's path as in the bring-up (PLAN section 3)
+  bringup_config: ../2026-11-29-midasheng-spatial-bringup/config.yaml   # model revision, authors' repo commit, environment pins, dtype
+  inputs: [two_ear, one_channel]        # PROPOSED (S6); one_channel = the generator's mean of the ears, up-mixed by the loader
+  max_new_tokens: 1024
+
+peak_check:                             # PROPOSED (S3): after the render, before any model run
+  bringup_max_two_ear_peak: 3.4894      # the 48 bring-up clips, measured 2026-12-01 (lead's brief)
+  max_db_above: 6.0
+
+scoring:                                # PLAN sections 5 and 6 (PROPOSED S5)
+  bootstrap_seed: 20261202
+  resamples: 10000
+  level: 0.95
+  k_bar: 0.25
+  # the pooled K bar is computed: the best constant answer across the scenarios run (PLAN amendment 2026-12-01)
+  reweight_side_share: 0.60
+  azimuth_bands_deg: [[0, 10], [30, 60], [60, 90], [90, 150]]   # C1, C2 tallies; behind 90 shown apart

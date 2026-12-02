@@ -121,3 +121,16 @@ planned. Not built, not run. PROPOSED values not confirmed.
 
 ## Amendments
 <!-- ### YYYY-MM-DD: what changed, why, and whether any results had been seen yet -->
+
+### 2026-12-01: build readings, confirmed by the planning lead 2026-12-01, before anything was run
+Points the design above left open, as the build (PR #120) reads them; no scene rendered, no model run, no result seen.
+- Scoring uses the release's answer parser (the vendored copy) alone; the check that the vendored and release parsers agree on every scored response still sets INVALID.
+- Bin edges are inclusive: within 10 degrees of straight ahead is "Directly ahead"; 30 to 150 degrees on either side is that side.
+- C1 and C2 read the source's side at its first sounding step (the (c) sources are static, so any step gives the same side).
+- A2's "in the middle" ignores silences that touch the start or the end of the recording.
+- The per-clip tallies for K, A2 and B3 count each run against every clip in the scene.
+- If leaving one clip out removes every pair of a scenario, that scenario's verdict is GAP_NOT_ROBUST.
+- A pair retried in the next scene keeps its uid; the failed attempt's files are renamed `-try<N>`.
+
+### 2026-12-01: gates when a scenario is TOO_FEW; the planning lead, 2026-12-01, before anything was run; found by the review of PR #120
+A scenario with fewer than 40 pairs is not rendered or run and its verdict is TOO_FEW (section 1). Gates are then taken over the scenarios that were run. The per-scenario K gates apply to those scenarios. The pooled K gate is taken over those scenarios with equal weight, and its bar is the best score one constant answer would get across them: one third when three scenarios were run, one half when two were run. If only one scenario was run, K cannot be gated (its truth is the same in every scene) and a headline that rests on K is NOT_READABLE. If (a) was not run, (b) is read on its B1 and B2 gates alone, the excess is not computed, the words 'identity switch' are not used for (b), and the report says that the single-moving-source gate was not available. "The scenarios that were run" means scenarios with at least 40 scored pairs at the end; one that was rendered but fell below 40 through failed pairs is TOO_FEW and counts as not run for the gates. Its runs are still kept and reported without a verdict (the planning lead, 2026-12-01, confirming the build's reading).

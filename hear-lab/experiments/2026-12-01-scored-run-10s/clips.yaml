@@ -1,0 +1,675 @@
+# Clips of the first scored run (PLAN.md section 2, S2): the 60 clips of
+# hear-lab/literature/survey/2026-12-01-scored-run-clip-list.md (PR #118, merged 2026-12-01), in its order. Same fields
+# as the generator's clips.yaml, which this run's generator config points to (src/prepare_run.py gen-config).
+# - Speech: the list's .flac files are converted to 16-bit PCM WAV at their own 16 kHz, exactly as the generator's
+#   RUN.md step 0b (ffmpeg -map_metadata -1 -fflags +bitexact -flags:a +bitexact -c:a pcm_s16le), because the
+#   generator reads WAV only (scipy). flac_sha256 is the source file's hash, measured by the lead on the Mac on
+#   2026-12-01; sha256 is the converted WAV's and is filled by a commit after the conversion (RUN.md step 0b);
+#   prepare_run.py refuses while any FILL_ value is left.
+# - ESC-50: sha256 measured by the lead on the Mac on 2026-12-01; all 20 match their published git blob SHA-1.
+# - lead_mac_*: the lead's own measurement (the lead's script: mono mean, native rate, the 40 dB quiet-frame rule, looped
+#   with wrap-around), for reference only. The rule is applied on the machine by the generator's own loader
+#   (clip_rules.max_quiet_stretch_s) and src/prepare_run.py clip-check records what it measured there.
+#   lead_mac_longest_quiet_s at or above 1.0 (5 speakers) would fail the rule; near 1.0 a resample can flip a clip.
+# - speaker: the LibriSpeech speaker id (one utterance per speaker; checked by prepare_run.py clip-check).
+clips:
+  - id: ls_84_121550_0013
+    class: speech
+    speaker: "84"
+    path: ls_84_121550_0013.wav
+    sha256: d0e27b9f30bf4c6fe343f1c0580e3404d430a6a1f24c705f8806e0ec9cdc946e
+    flac: 84-121550-0013.flac
+    flac_sha256: ff8810a7734945876fe44ccf8e7b80bb44ca2a13e5a20e92019f3321a7d819ee
+    lead_mac_duration_s: 19.11
+    lead_mac_longest_quiet_s: 0.86
+    source: LibriSpeech dev-clean 84-121550-0013 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_174_50561_0008
+    class: speech
+    speaker: "174"
+    path: ls_174_50561_0008.wav
+    sha256: 2f47b1756c73cb793b02b011cf5d1693a66abd7accfb3d75084b4df9c73be6ea
+    flac: 174-50561-0008.flac
+    flac_sha256: 8f3f63203b280f20216807a0c879b7af3612328a43284aafe101a5e167419933
+    lead_mac_duration_s: 16.31
+    lead_mac_longest_quiet_s: 1.06
+    source: LibriSpeech dev-clean 174-50561-0008 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_251_136532_0003
+    class: speech
+    speaker: "251"
+    path: ls_251_136532_0003.wav
+    sha256: 825e745aef2a7688f11bf9422a690741a0e35412aa1fead2081d451ad4462862
+    flac: 251-136532-0003.flac
+    flac_sha256: 1c24e2afbf743466f2fad71cc987464b893a7ecc2241df3709834b1fe6095661
+    lead_mac_duration_s: 16.36
+    lead_mac_longest_quiet_s: 0.77
+    source: LibriSpeech dev-clean 251-136532-0003 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_422_122949_0034
+    class: speech
+    speaker: "422"
+    path: ls_422_122949_0034.wav
+    sha256: 0a5be0d57284f6b13627e5474b3b3adab444b3fd916416f0d69490ad9bde9f2b
+    flac: 422-122949-0034.flac
+    flac_sha256: bae69197eaf68d51ede888baba5f2a9a1b2d74af945093a07d2e2f207f02a500
+    lead_mac_duration_s: 14.985
+    lead_mac_longest_quiet_s: 0.13
+    source: LibriSpeech dev-clean 422-122949-0034 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_652_130726_0021
+    class: speech
+    speaker: "652"
+    path: ls_652_130726_0021.wav
+    sha256: 917e25070abe90f6e87789fc7514d578922dbf374a8608a309fcaeca001a7e0c
+    flac: 652-130726-0021.flac
+    flac_sha256: 4101dcce75662482c2879cf15e0fc12bd4180d0ca59f82b9a27aef835c8c148d
+    lead_mac_duration_s: 11.385
+    lead_mac_longest_quiet_s: 0.05
+    source: LibriSpeech dev-clean 652-130726-0021 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_777_126732_0005
+    class: speech
+    speaker: "777"
+    path: ls_777_126732_0005.wav
+    sha256: 5f1839bd9007da64bca704f2b17f505c4930b4fe04297d3e53c8c7a8abc2cc22
+    flac: 777-126732-0005.flac
+    flac_sha256: b136883f21f170d0d2710f5245226191805f14f000332166018bb59751db55e6
+    lead_mac_duration_s: 11.12
+    lead_mac_longest_quiet_s: 0.39
+    source: LibriSpeech dev-clean 777-126732-0005 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_1272_128104_0009
+    class: speech
+    speaker: "1272"
+    path: ls_1272_128104_0009.wav
+    sha256: f91fae94e75d6e831eede05bff930beab5300cfc484a806ea196df2d6f219e19
+    flac: 1272-128104-0009.flac
+    flac_sha256: 2bfbcdfab6024ccd3bfeb4e883cc7f9cc613235e504bfc068fd34069056513b7
+    lead_mac_duration_s: 18.29
+    lead_mac_longest_quiet_s: 0.59
+    source: LibriSpeech dev-clean 1272-128104-0009 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_1462_170145_0000
+    class: speech
+    speaker: "1462"
+    path: ls_1462_170145_0000.wav
+    sha256: e0bbb2ec1916d0f488387e68fa9aaf6e1e3fd9a753a8a6a0f11151da6b18bec5
+    flac: 1462-170145-0000.flac
+    flac_sha256: 89f8862dced9fa6ce5af9060b6c56fabbd647b21b1e6166bd33b5ddf6d245910
+    lead_mac_duration_s: 15.405
+    lead_mac_longest_quiet_s: 1.02
+    source: LibriSpeech dev-clean 1462-170145-0000 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_1673_143396_0000
+    class: speech
+    speaker: "1673"
+    path: ls_1673_143396_0000.wav
+    sha256: d6caba430847ce6cb23e678b80dbd9b2255507bea0e6b0a20dedd18ed4415c2f
+    flac: 1673-143396-0000.flac
+    flac_sha256: 3e04afe2f2ce5cb949db8dfb3750eb758c2ea7ce30cd318df2e80c883d620b3c
+    lead_mac_duration_s: 14.675
+    lead_mac_longest_quiet_s: 0.88
+    source: LibriSpeech dev-clean 1673-143396-0000 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_1919_142785_0011
+    class: speech
+    speaker: "1919"
+    path: ls_1919_142785_0011.wav
+    sha256: 2470141d03509fc1ade49375925385b179e2dbbb991564d2601ac26556a28ec7
+    flac: 1919-142785-0011.flac
+    flac_sha256: d63f777e1b42a963db9ddaecdb0ff30c74852e4fa2d3f7fb4d78f35b5c874052
+    lead_mac_duration_s: 14
+    lead_mac_longest_quiet_s: 0.53
+    source: LibriSpeech dev-clean 1919-142785-0011 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_1988_148538_0001
+    class: speech
+    speaker: "1988"
+    path: ls_1988_148538_0001.wav
+    sha256: 1890472c4683649db326042e99951f192cca92f9f3fbe2b07d4da5019d6297ae
+    flac: 1988-148538-0001.flac
+    flac_sha256: 36804e8ffbf00f1afd5abefb60c1e2c9ef57bb8ca0f4c12fd41fe4af86f0af39
+    lead_mac_duration_s: 11.02
+    lead_mac_longest_quiet_s: 0.45
+    source: LibriSpeech dev-clean 1988-148538-0001 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_1993_147149_0024
+    class: speech
+    speaker: "1993"
+    path: ls_1993_147149_0024.wav
+    sha256: df161977c98bf58eaec22c8c377642a0f6ae4f1c26fa2046f30fd35e2aa09a49
+    flac: 1993-147149-0024.flac
+    flac_sha256: ee71bc90f820c61a1309a66967561fb015584e7ae9145a3454573b533369674b
+    lead_mac_duration_s: 11.69
+    lead_mac_longest_quiet_s: 0.05
+    source: LibriSpeech dev-clean 1993-147149-0024 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_2035_152373_0009
+    class: speech
+    speaker: "2035"
+    path: ls_2035_152373_0009.wav
+    sha256: 7eefc28bff8136f09f1d7e819b3f571553b75f55dc9a4c8ab92a70fe3a9d497b
+    flac: 2035-152373-0009.flac
+    flac_sha256: ca12e65f14eb078593f549f48f2535f2503884003701c7f632ad5efb0e2b58c9
+    lead_mac_duration_s: 17.32
+    lead_mac_longest_quiet_s: 1.13
+    source: LibriSpeech dev-clean 2035-152373-0009 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_2078_142845_0031
+    class: speech
+    speaker: "2078"
+    path: ls_2078_142845_0031.wav
+    sha256: d881da3e7a74e49e3c9dc9d0797f5d5d229516cbe11d8ebd6be9cb77123ebb85
+    flac: 2078-142845-0031.flac
+    flac_sha256: f1175848faf2f137592765ee40fe532b79aefec0cc8ff54b1c0caf9cbe1ecdb3
+    lead_mac_duration_s: 16.74
+    lead_mac_longest_quiet_s: 0.02
+    source: LibriSpeech dev-clean 2078-142845-0031 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_2086_149220_0010
+    class: speech
+    speaker: "2086"
+    path: ls_2086_149220_0010.wav
+    sha256: 24c39b09cd87f79afa6accde262734bb501fb88beaa843e7584e27ff6113c115
+    flac: 2086-149220-0010.flac
+    flac_sha256: 077a0738d83a23fb463027e522451f5ffade2d4b3d936536adf264a6d57156fc
+    lead_mac_duration_s: 13.95
+    lead_mac_longest_quiet_s: 1.11
+    source: LibriSpeech dev-clean 2086-149220-0010 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_2277_149874_0000
+    class: speech
+    speaker: "2277"
+    path: ls_2277_149874_0000.wav
+    sha256: 1c83b6ab1c175d4dfd5b54445cda0cbdf281c59f0f650cb831edd65c355544f3
+    flac: 2277-149874-0000.flac
+    flac_sha256: c68896fa95aff5c7fdb3da1818829abe1b2f8b8c3a2660a92d739895e8294949
+    lead_mac_duration_s: 15.505
+    lead_mac_longest_quiet_s: 0.47
+    source: LibriSpeech dev-clean 2277-149874-0000 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_2412_153947_0006
+    class: speech
+    speaker: "2412"
+    path: ls_2412_153947_0006.wav
+    sha256: 4dc4f7738d577bc830f9865cd8964da49d36ac51ba1e601a48d4203b365cda14
+    flac: 2412-153947-0006.flac
+    flac_sha256: 5589236e9cfc6699811692f86ab97be850d422e3fca764fad5376bd4b63d1787
+    lead_mac_duration_s: 11.68
+    lead_mac_longest_quiet_s: 0.03
+    source: LibriSpeech dev-clean 2412-153947-0006 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_2428_83699_0000
+    class: speech
+    speaker: "2428"
+    path: ls_2428_83699_0000.wav
+    sha256: 4c6257e104fe909a37f61da4d7957b6822a2ef916b733aba44fce7e96b3b9c2d
+    flac: 2428-83699-0000.flac
+    flac_sha256: dbdfe7afcc75aa9229e7f888a060a909931215062aa7a87a3c2adccb6af35d2a
+    lead_mac_duration_s: 13.305
+    lead_mac_longest_quiet_s: 0.36
+    source: LibriSpeech dev-clean 2428-83699-0000 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_2803_154328_0015
+    class: speech
+    speaker: "2803"
+    path: ls_2803_154328_0015.wav
+    sha256: ea32b48ad39a2ccdd3b33805d47437fcab3edbf948cec8733221c795b86918d3
+    flac: 2803-154328-0015.flac
+    flac_sha256: 67a728e1459c1a1e3b8d29523858501992ff172ed1d4ef6e4a521ad63e03e04c
+    lead_mac_duration_s: 20.55
+    lead_mac_longest_quiet_s: 0.53
+    source: LibriSpeech dev-clean 2803-154328-0015 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_2902_9006_0003
+    class: speech
+    speaker: "2902"
+    path: ls_2902_9006_0003.wav
+    sha256: b89e0cf8da6973c0cec45708654b7840c25e5cb34c31770d5b3919f9f29bafc2
+    flac: 2902-9006-0003.flac
+    flac_sha256: 154f9c9b5c12d643dbc745bffae1058af0eac0e99fb0e509234d56155a69274e
+    lead_mac_duration_s: 14.8
+    lead_mac_longest_quiet_s: 0.89
+    source: LibriSpeech dev-clean 2902-9006-0003 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_3000_15664_0010
+    class: speech
+    speaker: "3000"
+    path: ls_3000_15664_0010.wav
+    sha256: dbb317078cf94981f2603823010eb3f6c8bad9f4793411cfd43dc076dc3a38e5
+    flac: 3000-15664-0010.flac
+    flac_sha256: c68621a3cc9cdbbf4e5fa0e2c6073c6634e0bfea6f9d87ecc0b4f898c3c35512
+    lead_mac_duration_s: 15.545
+    lead_mac_longest_quiet_s: 0.87
+    source: LibriSpeech dev-clean 3000-15664-0010 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_3081_166546_0030
+    class: speech
+    speaker: "3081"
+    path: ls_3081_166546_0030.wav
+    sha256: b0ddeb4f07baebddb3a477ee229d04a46b8a46794ab6818a73a86264bb47a49c
+    flac: 3081-166546-0030.flac
+    flac_sha256: 2141705c03f94669a77dfc0b7b73e7345dc2b413a017f2fa6350177b01b5d967
+    lead_mac_duration_s: 13.985
+    lead_mac_longest_quiet_s: 0.11
+    source: LibriSpeech dev-clean 3081-166546-0030 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_3170_137482_0038
+    class: speech
+    speaker: "3170"
+    path: ls_3170_137482_0038.wav
+    sha256: f5e8236c0e49f8d1984393d0dd40db5ee01f9613ac37c482dc033997488d9a99
+    flac: 3170-137482-0038.flac
+    flac_sha256: a0477614070a0ea3f09f257a3b75bbc0cbe10292b03c9951adafacf85934d53a
+    lead_mac_duration_s: 13.955
+    lead_mac_longest_quiet_s: 0.63
+    source: LibriSpeech dev-clean 3170-137482-0038 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_3536_8226_0005
+    class: speech
+    speaker: "3536"
+    path: ls_3536_8226_0005.wav
+    sha256: ed6d7288c87d4c791b4bddc17060d1abee9240a4d2e4a812159101e0a435daae
+    flac: 3536-8226-0005.flac
+    flac_sha256: 9589727e0fdf7c10afd49c7d90c14db37e73f1ee7be974209d210d346b6a397f
+    lead_mac_duration_s: 12.115
+    lead_mac_longest_quiet_s: 0.24
+    source: LibriSpeech dev-clean 3536-8226-0005 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_3576_138058_0000
+    class: speech
+    speaker: "3576"
+    path: ls_3576_138058_0000.wav
+    sha256: 75d0c8596a406ee60ae32bab0c0804af62e316a2fae84ea43a6296da18827155
+    flac: 3576-138058-0000.flac
+    flac_sha256: f4247837be6caf9dd06ba62280042a31b7ab98ee0646d68d94b85af0e31cd52f
+    lead_mac_duration_s: 14.14
+    lead_mac_longest_quiet_s: 0.06
+    source: LibriSpeech dev-clean 3576-138058-0000 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_3752_4944_0022
+    class: speech
+    speaker: "3752"
+    path: ls_3752_4944_0022.wav
+    sha256: 9c9a9591311b03407087ea34613d3314fb81e73eda91b9ec43071ce7ee288cc6
+    flac: 3752-4944-0022.flac
+    flac_sha256: 92bc7e76b20eb02822b62294b366e817cecda57728405e51112ebc53246b087d
+    lead_mac_duration_s: 16.4
+    lead_mac_longest_quiet_s: 0.45
+    source: LibriSpeech dev-clean 3752-4944-0022 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_3853_163249_0017
+    class: speech
+    speaker: "3853"
+    path: ls_3853_163249_0017.wav
+    sha256: 39fc4f18c3e5be0b44da8391063afb9a427fb8efe9dfbf37ce26e051e86991a2
+    flac: 3853-163249-0017.flac
+    flac_sha256: 0a5f3237d4b4cf0221a72fba64b6c2d4a5928ddfd8167058783bc354b79c44b6
+    lead_mac_duration_s: 11.895
+    lead_mac_longest_quiet_s: 0.01
+    source: LibriSpeech dev-clean 3853-163249-0017 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_5338_24615_0005
+    class: speech
+    speaker: "5338"
+    path: ls_5338_24615_0005.wav
+    sha256: 3a595d304e8a39d3c077fc5f677566a43b0f6e9035f685c01aee7c8fcd510996
+    flac: 5338-24615-0005.flac
+    flac_sha256: 8c6a5d20c820b658337d3309701999535dd01594b3e6605ceb1c72d0a49e414c
+    lead_mac_duration_s: 17.77
+    lead_mac_longest_quiet_s: 0.89
+    source: LibriSpeech dev-clean 5338-24615-0005 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_5536_43358_0017
+    class: speech
+    speaker: "5536"
+    path: ls_5536_43358_0017.wav
+    sha256: be3c95994761a6cf4de8c00351831297bcd92c0a990b22f11c3e71e8eb16eff5
+    flac: 5536-43358-0017.flac
+    flac_sha256: 97e6ee09ad0c7d651c63e5d6d7b76204d37503cdb7218c2e016b77b95db0804c
+    lead_mac_duration_s: 13.805
+    lead_mac_longest_quiet_s: 0.76
+    source: LibriSpeech dev-clean 5536-43358-0017 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_5694_64029_0024
+    class: speech
+    speaker: "5694"
+    path: ls_5694_64029_0024.wav
+    sha256: d7b8d7cb0014684e9ac6698f9a5969e27f46656a05b0c11547a633bf094e0ae6
+    flac: 5694-64029-0024.flac
+    flac_sha256: 9842f2c6585a23299bf4d9813c5373651314e1b4d9958a10b2b5a5018f13f38b
+    lead_mac_duration_s: 10.765
+    lead_mac_longest_quiet_s: 0.47
+    source: LibriSpeech dev-clean 5694-64029-0024 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_5895_34622_0011
+    class: speech
+    speaker: "5895"
+    path: ls_5895_34622_0011.wav
+    sha256: 7d07989f77a6776f75fbefc1b51dbd4e6600898295230d02570156b379188de1
+    flac: 5895-34622-0011.flac
+    flac_sha256: 66128e1a0b0ceaaebd6585446ce67efaabf4c0a73b4973f608969d1ba7b54528
+    lead_mac_duration_s: 15.54
+    lead_mac_longest_quiet_s: 0.02
+    source: LibriSpeech dev-clean 5895-34622-0011 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_6241_61943_0027
+    class: speech
+    speaker: "6241"
+    path: ls_6241_61943_0027.wav
+    sha256: ae404f34b76b1b4081d4af6de85f1f2ceb8fe6093197db2122911e32254ba6dc
+    flac: 6241-61943-0027.flac
+    flac_sha256: adb628c43634b28a2a7626b5ba303c7d3f398a56edcae5134ebaea3e185ea036
+    lead_mac_duration_s: 17.87
+    lead_mac_longest_quiet_s: 0.32
+    source: LibriSpeech dev-clean 6241-61943-0027 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_6295_244435_0016
+    class: speech
+    speaker: "6295"
+    path: ls_6295_244435_0016.wav
+    sha256: 042b9ca896f0ae19c2adf150d57267c9e59e78b3dc848cb8c4829bf299e1dd23
+    flac: 6295-244435-0016.flac
+    flac_sha256: df2a142d3546f76bb2a86746eedb38662a941c7c161fe0d935e84bf6fe93220c
+    lead_mac_duration_s: 11.51
+    lead_mac_longest_quiet_s: 0.23
+    source: LibriSpeech dev-clean 6295-244435-0016 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_6313_76958_0021
+    class: speech
+    speaker: "6313"
+    path: ls_6313_76958_0021.wav
+    sha256: ff4f37155e544025d1fe429d8ea700b15e672c71a7d10c7c2d72296cd9507cd1
+    flac: 6313-76958-0021.flac
+    flac_sha256: 0dd89e2bf8c60e05264bf2539f0ec35bc65efb55cd952b3510fa243de9cc16ff
+    lead_mac_duration_s: 11.925
+    lead_mac_longest_quiet_s: 0.56
+    source: LibriSpeech dev-clean 6313-76958-0021 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_6319_64726_0018
+    class: speech
+    speaker: "6319"
+    path: ls_6319_64726_0018.wav
+    sha256: 97a9bcf33d9aa545ae8428d7d8229d5670c1d17d0ee82eb95f06a2626de324f2
+    flac: 6319-64726-0018.flac
+    flac_sha256: a1dd1766b91282a0908cfd53830388f9974c7b79b3f1b18705c3d0d44e9349e0
+    lead_mac_duration_s: 14.11
+    lead_mac_longest_quiet_s: 1.06
+    source: LibriSpeech dev-clean 6319-64726-0018 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_6345_93306_0022
+    class: speech
+    speaker: "6345"
+    path: ls_6345_93306_0022.wav
+    sha256: f41e7cff4af82b0e2a2104f1a47baa0eec89bb3e25d7a77c9ccc51e389f10740
+    flac: 6345-93306-0022.flac
+    flac_sha256: 54e43ee4e0d63f30e96e06018ddff44237173b2a39765b0bbc3dbfe3aee61587
+    lead_mac_duration_s: 10.11
+    lead_mac_longest_quiet_s: 0.78
+    source: LibriSpeech dev-clean 6345-93306-0022 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_7850_73752_0003
+    class: speech
+    speaker: "7850"
+    path: ls_7850_73752_0003.wav
+    sha256: faf52dde52fc2bf41be4fef0bba52229d55bff5d0f1650038928339708d847d8
+    flac: 7850-73752-0003.flac
+    flac_sha256: 34a76c6d693aa4037fb6c94a8abb8452e0abfb8f5bd8e4b311581bf42a81ecdc
+    lead_mac_duration_s: 28.945
+    lead_mac_longest_quiet_s: 0.91
+    source: LibriSpeech dev-clean 7850-73752-0003 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_7976_110523_0017
+    class: speech
+    speaker: "7976"
+    path: ls_7976_110523_0017.wav
+    sha256: 548c5734297e58a77e82c0a3348b904f7bd8cb8b096c2855e69db12e699ffe0f
+    flac: 7976-110523-0017.flac
+    flac_sha256: 6f4d807a74740e3ca847ff3dd90923f8e95721ba777c4f53064c64d4da335ed0
+    lead_mac_duration_s: 13.26
+    lead_mac_longest_quiet_s: 0.91
+    source: LibriSpeech dev-clean 7976-110523-0017 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_8297_275154_0014
+    class: speech
+    speaker: "8297"
+    path: ls_8297_275154_0014.wav
+    sha256: 0082760255c79cc150c4267dcd1a03309f3ece5c330257137d90e8b9fa7d955e
+    flac: 8297-275154-0014.flac
+    flac_sha256: 870f9abc60829b303e2d7a263253e100ea862dac01e74a75177c4b18ae5f4178
+    lead_mac_duration_s: 18.085
+    lead_mac_longest_quiet_s: 0.99
+    source: LibriSpeech dev-clean 8297-275154-0014 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: ls_8842_302203_0004
+    class: speech
+    speaker: "8842"
+    path: ls_8842_302203_0004.wav
+    sha256: ebd47ecc42acafefea1f4820da40c0bac10e7196b1c068f5846e76cbee0f6a5b
+    flac: 8842-302203-0004.flac
+    flac_sha256: 0a572dcc233344ae9b6dc4ef8b1c81915abfde7d5ec453c8286cffdc1f150f84
+    lead_mac_duration_s: 13.045
+    lead_mac_longest_quiet_s: 0.75
+    source: LibriSpeech dev-clean 8842-302203-0004 (openslr.org/12; archive md5 42e2234ba48799c1f50f24a7926300a1)
+    licence: CC BY 4.0 (credit LibriSpeech, Panayotov et al. 2015; mark changes)
+    use: scored
+  - id: esc_vacuum_181999
+    class: vacuum_cleaner
+    path: 4-181999-A-36.wav
+    sha256: 10fdd12ca0a1d4dde025138f18da53c290e853e652d54691254bbee3f2bd40a5   # git blob sha1 1102ab0255ddb5dc203eb1e89acd4c67a5725d18, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0
+    source: ESC-50 commit 33c8ce9 audio/4-181999-A-36.wav; Freesound 181999
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
+  - id: esc_vacuum_194680
+    class: vacuum_cleaner
+    path: 4-194680-A-36.wav
+    sha256: 7cfaaaa5fd15d746f66a0131d44cbdd6b0f0ddb3690da99b6f8857ea3f69b2b5   # git blob sha1 c90b5fd2cbbf65ceaa16a8398925fa522a98d5ed, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0
+    source: ESC-50 commit 33c8ce9 audio/4-194680-A-36.wav; Freesound 194680
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
+  - id: esc_vacuum_141681
+    class: vacuum_cleaner
+    path: 2-141681-A-36.wav
+    sha256: 026fec8e7c4352de859263c9ddd2e1550b43c88508c34df8fb5b36ece4f11c1c   # git blob sha1 8d68b6c16d791584d1bd4941d2273a2d10a2f8be, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0
+    source: ESC-50 commit 33c8ce9 audio/2-141681-A-36.wav; Freesound 141681
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
+  - id: esc_vacuum_159348
+    class: vacuum_cleaner
+    path: 3-159348-A-36.wav
+    sha256: 5e2a850746457f0823b26ae31227d340b3dafab392e1b5714bbc63502be6cdc0   # git blob sha1 71c2d59de55d0cacd9b4ca6daa878e6462cf1e18, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0
+    source: ESC-50 commit 33c8ce9 audio/3-159348-A-36.wav; Freesound 159348
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
+  - id: esc_vacuum_146200
+    class: vacuum_cleaner
+    path: 4-146200-A-36.wav
+    sha256: 41db87e753f13f238ba7f8ffca60421d08f8ab3e315c4d79f0557caed80ee9d8   # git blob sha1 8f45b5dd557ea0d70521de16197b891517fbbe42, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0
+    source: ESC-50 commit 33c8ce9 audio/4-146200-A-36.wav; Freesound 146200
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
+  - id: esc_washing_32373
+    class: washing_machine
+    path: 1-32373-A-35.wav
+    sha256: b80e92b0c3b019a593601686fb2475e51294dfd9b1a36a1f34ce4e5edd9d5b0a   # git blob sha1 c976a37cb961e4aff31f254ec8f0c3db010f5899, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0
+    source: ESC-50 commit 33c8ce9 audio/1-32373-A-35.wav; Freesound 32373
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
+  - id: esc_washing_51173
+    class: washing_machine
+    path: 2-51173-A-35.wav
+    sha256: 7eccffff137ad586328f05daa5cb3147bf665ebfe9a7b66c88feab499f995a10   # git blob sha1 6f42416fc31e114cc546925e9597cdf83d73afe2, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0
+    source: ESC-50 commit 33c8ce9 audio/2-51173-A-35.wav; Freesound 51173
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
+  - id: esc_washing_182710
+    class: washing_machine
+    path: 3-182710-A-35.wav
+    sha256: 732e1123c1e2979c81990e2c239c51cac79cbbf969e46d8f675b94c147205af3   # git blob sha1 e394894023595723bc2f9054beab77c44b5c9aab, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0
+    source: ESC-50 commit 33c8ce9 audio/3-182710-A-35.wav; Freesound 182710
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
+  - id: esc_washing_223810
+    class: washing_machine
+    path: 5-223810-A-35.wav
+    sha256: 02e4e66d27a690a3bc994f799fe79c04826d205d7ba100920aacd4b80e283ba4   # git blob sha1 f4c2711bc311ea76f4dd6db6bd718dad649a525f, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0
+    source: ESC-50 commit 33c8ce9 audio/5-223810-A-35.wav; Freesound 223810
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
+  - id: esc_washing_238021
+    class: washing_machine
+    path: 5-238021-A-35.wav
+    sha256: 5b3fb9d4fa999f75e8e7ca37e96304322beb04a73949a64012eabba0834f6fbf   # git blob sha1 da4d410dd3d0eba6b46f731e044cedb1bd986e17, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0
+    source: ESC-50 commit 33c8ce9 audio/5-238021-A-35.wav; Freesound 238021
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
+  - id: esc_clock_169508
+    class: clock_alarm
+    path: 4-169508-A-37.wav
+    sha256: 1b78f0e61352c9d8d4c95987ba852cc3f9e84c3d6a4f3be7424e2704057570a2   # git blob sha1 6ad6ed87ff689ff72fb93e25faa15e8b009a469d, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0
+    source: ESC-50 commit 33c8ce9 audio/4-169508-A-37.wav; Freesound 169508
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
+  - id: esc_clock_14262
+    class: clock_alarm
+    path: 1-14262-A-37.wav
+    sha256: 220c3d127df2f0d8979a2edde5318aaaa3aed19d8c5d3b4a40d529f979bba453   # git blob sha1 002a5857febaa882dc86fc18383f6fa06cd92b18, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0.23
+    source: ESC-50 commit 33c8ce9 audio/1-14262-A-37.wav; Freesound 14262
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
+  - id: esc_clock_120526
+    class: clock_alarm
+    path: 3-120526-A-37.wav
+    sha256: 9e45012b982eeb50eeaeb84f1ba27035027f1d5967b593707840306e880e4ab3   # git blob sha1 a21f74c7fe025d1cab0980d56b81c7605f883061, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0.28
+    source: ESC-50 commit 33c8ce9 audio/3-120526-A-37.wav; Freesound 120526
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
+  - id: esc_clock_219242
+    class: clock_alarm
+    path: 5-219242-A-37.wav
+    sha256: 1c5a500bc3c9d8546bf57377724aad24957d8a8c67cba7c0f3f2d4a4ed7ba9d1   # git blob sha1 be3433b6d43deeae92edc227fd6264c520d30590, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0.05
+    source: ESC-50 commit 33c8ce9 audio/5-219242-A-37.wav; Freesound 219242
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
+  - id: esc_clock_210612
+    class: clock_alarm
+    path: 5-210612-A-37.wav
+    sha256: c08a0615afcfbe6b30ba536eeb3cc555d4bd25580a36f12f8b32330b83228dfb   # git blob sha1 ea6db0c1189b0cda8aa68bc4ab38a9c2cdcb8170, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0.21
+    source: ESC-50 commit 33c8ce9 audio/5-210612-A-37.wav; Freesound 210612
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
+  - id: esc_dog_155312
+    class: dog
+    path: 3-155312-A-0.wav
+    sha256: cd91728dada57b9083122f0991dad5de4010287f91847bca4ac828d6402080e4   # git blob sha1 111a621fcbaf8bf2975d4c7f74ba6a3528dde76e, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0.93
+    source: ESC-50 commit 33c8ce9 audio/3-155312-A-0.wav; Freesound 155312
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
+  - id: esc_dog_184575
+    class: dog
+    path: 4-184575-A-0.wav
+    sha256: 417a923837951edc374447528f1387b6bfb961a9605b165cfcb3d9d63735d179   # git blob sha1 2fed2c957b743de546df489ebe90242aab95c4ec, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0.31
+    source: ESC-50 commit 33c8ce9 audio/4-184575-A-0.wav; Freesound 184575
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
+  - id: esc_dog_192236
+    class: dog
+    path: 4-192236-A-0.wav
+    sha256: cea20645e18a4ad56ad53905a6185e891b53f65989e4208f3014aba838096f08   # git blob sha1 88618e9d65c74bd42aed6bc0e452f0062787e1d1, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0.87
+    source: ESC-50 commit 33c8ce9 audio/4-192236-A-0.wav; Freesound 192236
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
+  - id: esc_dog_208030
+    class: dog
+    path: 5-208030-A-0.wav
+    sha256: 8b3f5052dad5383ea171aa8feaead47879bf7b5ae3acaf5a26c5167838a49494   # git blob sha1 a2cd0eee56099c83e4d580d3ce3903e6496af5c9, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0.37
+    source: ESC-50 commit 33c8ce9 audio/5-208030-A-0.wav; Freesound 208030
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
+  - id: esc_dog_207124
+    class: dog
+    path: 4-207124-A-0.wav
+    sha256: 4172efa07482e36b67f50bc730d9ecaf95da20c81f79242d0439ac6bae21f53c   # git blob sha1 a0f603ea031b1b82237d713c30d9112501c13acd, 441044 bytes (published)
+    lead_mac_duration_s: 5
+    lead_mac_longest_quiet_s: 0.56
+    source: ESC-50 commit 33c8ce9 audio/4-207124-A-0.wav; Freesound 207124
+    licence: CC0 (ESC-50 LICENSE and Freesound page, checked 2026-12-01)
+    use: scored
