@@ -127,7 +127,10 @@ def main():
         assert len({x["pid"] for x in rs}) == 4                   # a fresh process per config x weights
         assert all(x["outcome"] == "ok" for x in rs if x["weights"] == "fp32")
         sm = json.loads((out / "summary.json").read_text())
-        assert len(sm["rows"]) == 8 and "missing" not in {x["outcome"] for x in sm["rows"]}
+        assert len(sm["rows"]) == 8 and "not run" not in {x["outcome"] for x in sm["rows"]}
+        planned = [("none", "fp32", "eager", 1), ("dinov3", "bf16", "eager", 1)]
+        part = FDI.summarize([x for x in rs if x["config"] == "none"], planned)
+        assert part[0]["outcome"] == "ok" and part[1]["outcome"] == "not run" and "never started" in part[1]["error"]
         p2 = run_launch(d, out, "test_full_depth_infer:fake_featurizer")
         assert p2.returncode != 0 and "FileExistsError" in p2.stderr
         assert rows(out / "rows.jsonl") == rs

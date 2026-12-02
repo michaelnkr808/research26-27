@@ -8,18 +8,22 @@ Nothing here runs on import. Each step is a separate `modal run` the experiment 
             Wan files against the manifest, checks the slice's VAE file against its pin and opens it, loads DINOv3
             OFFLINE from the volume's Hugging Face cache (HF_HOME on the volume, HF_HUB_OFFLINE=1, pinned revision; no
             Hugging Face token goes to Modal), picks the instruction, reports the free local disk.
-  run       one H200, function timeout 3,000 s (50 minutes, the most one container can bill): first full_depth_infer.py
-            (inference cost, under its own 600 s limit), then the pretrained_sizing.py launcher (unchanged; route A,
-            keep 0-29, configs none,dinov3, micro-batches 1,2,4,8,16, seed 0; inner limit 2,100 s); results and run.log
-            are written to the volume as each process ends and committed every 2 minutes.
-  fetch     downloads results/<run-id>/ from the volume into this folder's results/<run-id>/, never overwriting a file.
+  run       one H200, function timeout 2,880 s (48 minutes, the most one container can bill), 96 GiB memory (the ~72 GB
+            saved state stays in page cache), 200 GiB ephemeral disk requested: re-checks the Wan files against the
+            manifest and the VAE file against its pin, then full_depth_infer.py (inference cost, under its own 600 s
+            limit), then the pretrained_sizing.py launcher (unchanged; route A, keep 0-29, configs none,dinov3,
+            micro-batches 1,2,4,8,16, seed 0) under whatever time the 2,880 s leave (minus a 120 s margin); results and
+            run.log are written to the volume as each process ends and committed every 2 minutes.
+  fetch     downloads results/full-depth/<run-id>/ from the volume into this folder's results/<run-id>/, never
+            overwriting a file.
 
 Volume `stacking-sizing` layout (mounted at /vol; created 2026-11-14, holds only results/ of the 8-layer check before this):
   data/sizing-slice/{meta,vae,dinov3,t5,models/Wan2.2_VAE.safetensors,slice.json,MANIFEST.sha256}   modal volume put
   hf/hub/models--facebook--dinov3-vitl16-pretrain-lvd1689m/snapshots/<DINOV3_REVISION>/{config.json,
       preprocessor_config.json,model.safetensors}                                                     modal volume put
   wan/Wan2.2-TI2V-5B/{config.json, diffusion_pytorch_model.safetensors.index.json, 3 shards, manifest.json}   stage
-  results/<run-id>/{infer/{rows.jsonl,summary.json}, measure-*.json, load-*.json, sanity-*.json, rows/, run.log}
+  results/full-depth/<run-id>/{infer/{rows.jsonl,summary.json}, measure-*.json, load-*.json, sanity-*.json, rows/,
+      run.log}   (under full-depth/, so no run id can collide with the 8-layer check's results/run1 on this volume)
 """
 
 import json
@@ -59,18 +63,24 @@ WAN_REVISION = "921dbaf3f1674a56f47e83fb80a34bac8a8f203e"     # PLAN "Weights"; 
 WAN_DIR = f"{MOUNT}/wan/Wan2.2-TI2V-5B"
 DINOV3_ID = "facebook/dinov3-vitl16-pretrain-lvd1689m"
 DINOV3_REVISION = "ea8dc2863c51be0a264bab82070e3e8836b02d51"   # src/extract_features.py REVISIONS["dinov3"]
-RESULTS = "results"                       # on the volume, and under this folder locally
+DINOV3_DIR = f"{HF_HOME}/hub/models--facebook--dinov3-vitl16-pretrain-lvd1689m/snapshots/{DINOV3_REVISION}"
+# (bytes, sha256) of the snapshot's model.safetensors: the sha256 is its Hugging Face blob name in the Mac's cache
+# (~/.cache/huggingface/hub/models--facebook--dinov3-vitl16-pretrain-lvd1689m/blobs/, read 2026-12-02), size by stat
+DINOV3_WEIGHTS_PIN = (1_212_559_808, "dcb2e45127cccbf1601e5f42fef165eea275c8e5213197e8dcf3f48822718179")
+RESULTS = "results/full-depth"            # on the volume (this check's own folder; the 8-layer check used results/)
+LOCAL_RESULTS = "results"                 # under this folder locally
 STATE_DIR = "/tmp/sizing-state"           # container-local disk for the saved model + AdamW state
 KEEP = "0-29"                             # all 30 blocks (PLAN Question)
 KEEP_TAG = "all 30 (PI suggestion 2026-12-02)"
 CONFIGS = "none,dinov3"
 MS = "1,2,4,8,16"                         # PLAN "Measurements": micro-batch sweep 1, 2, 4, 8, 16
 GPU = "H200"
-GPU_CPU, GPU_MEMORY_MIB = 4, 65536
-OUTER_TIMEOUT_S = 3000                    # Modal function timeout on the GPU function: one container is <= 50 minutes
+GPU_CPU, GPU_MEMORY_MIB = 4, 98304          # 96 GiB, so the ~72 GB saved state stays in page cache between processes
+EPHEMERAL_DISK_MIB = 204800               # 200 GiB local disk for the saved state (Modal 1.6.4 app.function ephemeral_disk)
+OUTER_TIMEOUT_S = 2880                    # Modal function timeout on the GPU function: one container is <= 48 minutes
 INFER_TIMEOUT_S = 600                     # full_depth_infer.py, first
-INNER_TIMEOUT_S = 2100                    # pretrained_sizing.py launcher, second
-STAGE_TIMEOUT_S = 1200                    # CPU staging (RUN.md: the three containers together stay inside 80 minutes)
+TRAIN_MARGIN_S = 120                      # kept back from the training limit: its 60 s kill-after and the final commit
+STAGE_TIMEOUT_S = 900                     # CPU staging (RUN.md: the three containers together stay inside 80 minutes)
 CHECK_TIMEOUT_S = 600                     # CPU preflight
 STATE_DISK_MIN_GIB = 160                  # ~6B params x 12 bytes (fp32 weights + 2 AdamW moments) ~ 72 GB, x 2 margin
 
@@ -194,6 +204,14 @@ def _check_manifest():
     return manifest
 
 
+def _check_vae():
+    """The slice's VAE file has the pinned size and sha256 (raises otherwise). Returns the seconds the hash took."""
+    vae, t = Path(VAE_PATH), time.time()
+    if not (vae.exists() and vae.stat().st_size == VAE_PIN[0] and _sha256(vae) == VAE_PIN[1]):
+        raise RuntimeError(f"{VAE_PATH} missing or not the pinned file {VAE_PIN}")
+    return time.time() - t
+
+
 @app.function(image=run_image, volumes={MOUNT: vol}, cpu=4, memory=32768, timeout=CHECK_TIMEOUT_S)
 def preflight(configs: str = CONFIGS):
     """CPU only, on the run image. Fails on anything the GPU run would need and does not have."""
@@ -215,17 +233,17 @@ def preflight(configs: str = CONFIGS):
         data, suites = S.load_data(SLICE_DIR, c)
         report[c] = {"suites": suites, "episodes": len(data.episodes),
                      "frames": int(sum(n for _, _, n, _ in data.episodes)), "dims": data.dims, "tasks": len(data.tasks)}
-    vae = Path(VAE_PATH)
-    t = time.time()
-    vae_ok = vae.exists() and vae.stat().st_size == VAE_PIN[0] and _sha256(vae) == VAE_PIN[1]
-    report["vae_file"] = {"path": VAE_PATH, "matches_pin": vae_ok, "hash_s": time.time() - t}
-    if not vae_ok:
-        raise RuntimeError(f"{VAE_PATH} missing or not the pinned file {VAE_PIN}")
+    report["vae_file"] = {"path": VAE_PATH, "hash_s": _check_vae(), "matches_pin": True}
     v = load_vae(VAE_PATH, "cpu", torch.bfloat16)
     report["vae_file"]["opened"] = f"z_dim {v.model.z_dim}, upsampling {v.upsampling_factor}"
     del v
     if REVISIONS["dinov3"] != DINOV3_REVISION:
         raise RuntimeError(f"extract_features pins DINOv3 {REVISIONS['dinov3']}, this app {DINOV3_REVISION}")
+    w = Path(DINOV3_DIR) / "model.safetensors"
+    t = time.time()
+    if not (w.exists() and w.stat().st_size == DINOV3_WEIGHTS_PIN[0] and _sha256(w) == DINOV3_WEIGHTS_PIN[1]):
+        raise RuntimeError(f"{w} missing or not the pinned file {DINOV3_WEIGHTS_PIN}")
+    report["dinov3_weights_file"] = {"path": str(w), "matches_pin": True, "hash_s": time.time() - t}
     enc = load_dinov3("cpu", torch.float32)
     import numpy as np
     _, tok = enc.encode(np.zeros((1, 224, 224, 3), np.uint8))
@@ -236,10 +254,9 @@ def preflight(configs: str = CONFIGS):
     report["instruction"] = FDI.pick_instruction(SLICE_DIR, f"{SLICE_DIR}/t5")
     Path(STATE_DIR).mkdir(parents=True, exist_ok=True)
     report["local_disk_free_gib"] = shutil.disk_usage(STATE_DIR).free / 2**30
+    report["local_disk_note"] = (f"this CPU container's disk; the GPU function requests {EPHEMERAL_DISK_MIB} MiB and "
+                                 f"checks >= {STATE_DISK_MIN_GIB} GiB at its start")
     print(json.dumps(report, indent=1))
-    if report["local_disk_free_gib"] < STATE_DISK_MIN_GIB:
-        raise RuntimeError(f"local disk {report['local_disk_free_gib']:.0f} GiB < {STATE_DISK_MIN_GIB} GiB on the CPU "
-                           f"container (the GPU container is checked again at its start)")
     return report
 
 
@@ -261,10 +278,12 @@ def _stream(cmd, log, env):
 
 
 @app.function(image=run_image, gpu=GPU, volumes={MOUNT: vol}, cpu=GPU_CPU, memory=GPU_MEMORY_MIB,
-              timeout=OUTER_TIMEOUT_S)
+              ephemeral_disk=EPHEMERAL_DISK_MIB, timeout=OUTER_TIMEOUT_S)
 def run_sizing(run_id: str, repo_commit: str, configs: str = CONFIGS):
-    """One H200: the inference measurement, then the route A training measurement, results/<run_id>/ on the volume."""
+    """One H200: the inference measurement, then the route A training measurement, results/full-depth/<run_id>/ on
+    the volume. The training launcher gets the time the function timeout leaves after the inference step."""
     import shutil
+    t_start = time.time()
     out = Path(MOUNT) / RESULTS / run_id
     if out.exists() and any(out.iterdir()):
         raise FileExistsError(f"{out} already holds results; use a new run id (never overwrite results)")
@@ -286,6 +305,15 @@ def run_sizing(run_id: str, repo_commit: str, configs: str = CONFIGS):
         log.close()
         vol.commit()
         raise RuntimeError("not enough local disk for the saved state")
+    try:
+        manifest = _check_manifest()
+        say(f"[modal] Wan files match the manifest and pins (revision {manifest['revision']})")
+        say(f"[modal] VAE file matches its pin (hashed in {_check_vae():.0f}s)")
+    except Exception as e:
+        say(f"[modal] stopping before any measurement: {e}")
+        log.close()
+        vol.commit()
+        raise
     env = {**os.environ, "SRC_GIT_COMMIT": repo_commit}
     stop = threading.Event()
     th = threading.Thread(target=_committer, args=(stop,), daemon=True)
@@ -301,7 +329,16 @@ def run_sizing(run_id: str, repo_commit: str, configs: str = CONFIGS):
         f"{time.time() - t0:.0f}s")
     vol.commit()
 
-    cmd = ["timeout", "--signal=TERM", "--kill-after=60", str(INNER_TIMEOUT_S), sys.executable,
+    train_s = int(OUTER_TIMEOUT_S - (time.time() - t_start) - TRAIN_MARGIN_S)
+    say(f"[modal] training launcher limit {train_s}s (function timeout {OUTER_TIMEOUT_S}s minus "
+        f"{time.time() - t_start:.0f}s used minus {TRAIN_MARGIN_S}s margin)")
+    if train_s < 60:
+        stop.set()
+        say("[modal] stopping: no time left for the training measurement")
+        log.close()
+        vol.commit()
+        return {"infer": rc_infer, "train": None}
+    cmd = ["timeout", "--signal=TERM", "--kill-after=60", str(train_s), sys.executable,
            str(CONTAINER_SRC / "pretrained_sizing.py"), "launch", "--feats", SLICE_DIR, "--wan-dir", WAN_DIR,
            "--configs", configs, "--keep", KEEP, "--keep-tag", KEEP_TAG, "--ms", MS, "--out", str(out),
            "--state-dir", STATE_DIR, "--device", "cuda", "--seed", "0"]
@@ -345,7 +382,7 @@ def run(run_id: str, configs: str = CONFIGS):
     if dirty:
         raise SystemExit(f"commit these first, the results must name the code's commit:\n{dirty}")
     if _has_results(run_id):
-        raise SystemExit(f"results/{run_id} already exists on the volume; use a new run id (never overwrite)")
+        raise SystemExit(f"{RESULTS}/{run_id} already exists on the volume; use a new run id (never overwrite)")
     commit = _git("rev-parse", "HEAD")
     rc = run_sizing.remote(run_id, commit, configs)
     print(f"run_sizing returned {rc}")
@@ -354,7 +391,8 @@ def run(run_id: str, configs: str = CONFIGS):
 
 @app.local_entrypoint()
 def fetch(run_id: str):
-    """Download results/<run_id>/ from the volume into this folder; files that already exist locally are kept."""
+    """Download results/full-depth/<run_id>/ from the volume into this folder's results/<run_id>/; files that already
+    exist locally are kept. Run from the main checkout, never a worktree (git worktree remove deletes ignored files)."""
     _fetch(run_id)
 
 
@@ -364,7 +402,7 @@ def _fetch(run_id):
     for e in vol.iterdir(base, recursive=True):
         if e.type != FileEntryType.FILE:
             continue
-        dst = HERE / e.path
+        dst = HERE / LOCAL_RESULTS / run_id / Path(e.path).relative_to(base)
         if dst.exists():
             print(f"kept existing {dst} (not overwritten)")
             continue
@@ -373,4 +411,4 @@ def _fetch(run_id):
             for chunk in vol.read_file(e.path):
                 f.write(chunk)
         n += 1
-    print(f"fetched {n} files into {HERE / base}")
+    print(f"fetched {n} files into {HERE / LOCAL_RESULTS / run_id}")

@@ -25,7 +25,8 @@ Per (config in --configs) x (weights in --weights), one fresh Python process (th
     max_memory_allocated over the warm-up and timed calls, allocated bytes just before the warm-up (VAE, encoder, model,
     nothing else), median and all seconds per call, parameter count and bytes, card name and total memory.
 Each row is appended to <out>/rows.jsonl as it ends (one JSON object per line, flushed); the launcher adds a
-ProcessDied error row for every planned row a process did not write, and rewrites <out>/summary.json after each process.
+ProcessDied error row for every planned row a process did not write, and rewrites <out>/summary.json after each process
+(and once more at the end) with every planned row, 'not run' for those whose process never started.
 
 Example (Modal, inside the 600 s limit RUN.md sets):
   timeout --signal=TERM --kill-after=30 600 python full_depth_infer.py launch --slice /vol/data/sizing-slice \
@@ -243,19 +244,21 @@ def _rows(path):
 
 
 def summarize(rows, planned):
-    """Rows grouped by (config, weights, path, batch), in the planned order."""
+    """Rows grouped by (config, weights, path, batch), in the planned order. A planned row with no row in the file
+    (its process never started, e.g. after the time limit stopped the launcher) is an explicit 'not run' row."""
     by = {(r["config"], r["weights"], r["path"], r["batch"]): r for r in rows}
     out = []
     for k in planned:
         r = by.get(k)
         out.append({"config": k[0], "weights": k[1], "path": k[2], "batch": k[3],
-                    "outcome": r["outcome"] if r else "missing",
+                    "outcome": r["outcome"] if r else "not run",
                     "sec_per_call_median": (r.get("sec_per_call") or {}).get("median") if r else None,
                     "peak_reserved_bytes": r.get("peak_reserved_bytes") if r else None,
                     "peak_allocated_bytes": r.get("peak_allocated_bytes") if r else None,
                     "params": r.get("params") if r else None,
-                    "error": f"{r.get('error_type')}: {r.get('error_message', '')[:300]}"
-                    if r and r["outcome"] != "ok" else None})
+                    "error": (f"{r.get('error_type')}: {r.get('error_message', '')[:300]}"
+                              if r["outcome"] != "ok" else None) if r else
+                    "not run: its process never started (the launcher stopped first, e.g. at the time limit)"})
     return out
 
 
@@ -300,6 +303,9 @@ def launch(args):
             PS._write_json(summary, {"rows": summarize(_rows(rows_file), planned), "notes": NOTES,
                                      "repo_commit": PS.git_commit(), "elapsed_s": time.time() - t_all,
                                      "stopped_by_time_limit": _current["stop"]})
+    PS._write_json(summary, {"rows": summarize(_rows(rows_file), planned), "notes": NOTES,
+                             "repo_commit": PS.git_commit(), "elapsed_s": time.time() - t_all,
+                             "stopped_by_time_limit": _current["stop"]})
     print(f"=== infer launcher done in {time.time() - t_all:.0f}s", flush=True)
     return 124 if _current["stop"] else 0
 

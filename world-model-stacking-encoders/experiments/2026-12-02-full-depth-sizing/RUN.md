@@ -6,16 +6,18 @@ Nothing below runs without the user's go in the experiment session's window, giv
 
 Choices this run uses (fixed by the lead, 2026-12-02): blocks 0-29 kept, tagged `all 30 (PI suggestion 2026-12-02)` in every training results file; configs `none` and `dinov3`; micro-batch sweep 1, 2, 4, 8, 16; seed 0; route A precision (fp32 weights, bf16 autocast, fp32 AdamW), as at 8 layers. The inference step builds the 30-layer model with random values (the cost of a call does not depend on them), with fp32 weights and with the weights cast to bf16, eager and CUDA-graph paths, batch sizes 1, 4 and 16.
 
-All commands run from this folder (`world-model-stacking-encoders/experiments/2026-12-02-full-depth-sizing/`) unless a step says otherwise, with the Modal CLI 1.6.4 logged in (`modal profile current` shows the user's workspace).
+All commands run from this folder (`world-model-stacking-encoders/experiments/2026-12-02-full-depth-sizing/`) in the main checkout (after this code is merged), never in a git worktree: the run and the fetch write `results/<run-id>/` next to `modal_app.py`, and `git worktree remove` deletes files git ignores or has not been told about. The Modal CLI 1.6.4 is logged in (`modal profile current` shows the user's workspace).
+
+Run id: `fd-run1` (a rerun takes `fd-run2`, and so on). On the volume this check's results live under `results/full-depth/<run-id>/`, apart from the 8-layer check's `results/run1/` on the same volume, so neither the run's refusal of an existing run id nor the fetch can touch the 8-layer files. Locally they land in this folder's `results/<run-id>/`.
 
 ## Caps and how they are enforced
 PLAN "Cost and time cap": at most 80 minutes and at most $5 in all, storage and transfer included.
-- **Time.** Each Modal function has a hard timeout, so container time cannot pass 80 minutes even if every step runs to its limit: `stage_weights` 1,200 s (20 min), `preflight` 600 s (10 min), `run_sizing` 3,000 s (50 min). Inside `run_sizing`: `full_depth_infer.py` under `timeout --signal=TERM --kill-after=30 600`, then the `pretrained_sizing.py` launcher under `timeout --signal=TERM --kill-after=60 2100` (600 + 30 + 2,100 + 60 = 2,790 s, inside the 3,000 s). Container start and image pull before a function starts are outside its timeout (a few minutes, not measured for this image).
-- **Dollars.** At the rates read 2026-12-02 20:07 UTC (H200 $4.54/h, CPU $0.0473/core/h, memory $0.008/GiB/h; re-read in step 0): the GPU container (H200 + 4 cores + 64 GiB) is $5.24/h, so at most $4.37 for 50 minutes; staging (2 cores, 4 GiB) at most $0.04; preflight (4 cores, 32 GiB) at most $0.07; volume storage of about 26 GiB for a day is a few cents at the $0.09/GiB/month read 2026-11-15 (re-read in step 0). Worst case about $4.5, inside $5. Whether image builds bill is read on the day.
+- **Time.** Each Modal function has a hard timeout, so container time cannot pass 80 minutes even if every step runs to its limit: `stage_weights` 900 s (15 min), `preflight` 600 s (10 min), `run_sizing` 2,880 s (48 min), 73 minutes in all. Inside `run_sizing`: the pin checks of the Wan files and the VAE file, then `full_depth_infer.py` under `timeout --signal=TERM --kill-after=30 600`, then the `pretrained_sizing.py` launcher under `timeout --signal=TERM --kill-after=60 <T>`, where T is whatever the 2,880 s leave after the time already used, minus a 120 s margin for the kill-after and the last volume commit (so training gets all the time the inference step does not use; if under 60 s are left it is not started). Container start and image pull before a function starts are outside its timeout (a few minutes, not measured for this image).
+- **Dollars.** At the rates read 2026-12-02 20:07 UTC (H200 $4.54/h, CPU $0.0473/core/h, memory $0.008/GiB/h; re-read in step 0): the GPU container (H200 $4.54 + 4 cores x $0.0473 + 96 GiB x $0.008 = $5.50/h) is at most $4.40 for 48 minutes; staging (2 cores, 4 GiB) at most $0.03; preflight (4 cores, 32 GiB) at most $0.07; volume storage of about 26 GiB for a day is a few cents at the $0.09/GiB/month read 2026-11-15 (re-read in step 0). Worst case about $4.5, inside $5. Whether image builds bill is read on the day.
 - **No retries without asking.** A step that fails is not rerun before the session tells the user what failed and what a rerun adds to the time and the total (a rerun of step 5 alone could pass $5). The session checks `modal app list` after each step: nothing from `stacking-encoders-full-depth-sizing` may still be running (`modal app stop <app id>` if it is).
 
 ## Link test: deviation from PLAN, for the lead to confirm
-PLAN asks for a link test in the first two minutes (step 4b of the Vast.ai runbook in PR #121). That test checks a rented machine's network before a large copy to it. Here nothing large is copied to a rented machine by us: Modal pulls the Wan weights from Hugging Face itself (step 3), and the slice and DINOv3 go Mac to the Modal volume, which is storage, not a running rental (step 2). So the Vast.ai link test does not apply. Instead step 2 logs the put rate (MB/s) of each upload and step 3 logs the download rate of each Wan file; a rate that would push step 3 past its 20-minute timeout (under about 20 MB/s for 20 GB) shows in the first shard's line. This is a deviation from PLAN's link test; the lead confirms it or asks for another test.
+PLAN asks for a link test in the first two minutes (step 4b of the Vast.ai runbook in PR #121). That test checks a rented machine's network before a large copy to it. Here nothing large is copied to a rented machine by us: Modal pulls the Wan weights from Hugging Face itself (step 3), and the slice and DINOv3 go Mac to the Modal volume, which is storage, not a running rental (step 2). So the Vast.ai link test does not apply. Instead step 2 logs the put rate (MB/s) of each upload and step 3 logs the download rate of each Wan file; a rate that would push step 3 past its 15-minute timeout (under about 25 MB/s for 20 GB, leaving time for the hashing) shows in the first shard's line. This is a deviation from PLAN's link test; the lead confirms it or asks for another test.
 
 ## 0. Day's price (no compute)
 ```
@@ -69,9 +71,9 @@ du -sk ~/stacking-data/dinov3-snapshot/$REV
 time modal volume put stacking-sizing ~/stacking-data/dinov3-snapshot/$REV/ hf/hub/models--facebook--dinov3-vitl16-pretrain-lvd1689m/snapshots/$REV
 modal volume ls stacking-sizing hf/hub/models--facebook--dinov3-vitl16-pretrain-lvd1689m/snapshots/$REV
 ```
-Record both put rates and sizes in `LOG.md`. Whether the offline load works is checked in step 4, on CPU.
+Record both put rates and sizes in `LOG.md`. The weights file's size (1,212,559,808 bytes) and sha256 (its blob name, `dcb2e451...8179`) are pinned in `modal_app.py` (`DINOV3_WEIGHTS_PIN`) and checked on the volume in step 4, together with the offline load.
 
-## 3. Stage the Wan 2.2 weights (CPU only, bills CPU time; at most 20 minutes)
+## 3. Stage the Wan 2.2 weights (CPU only, bills CPU time; at most 15 minutes)
 ```
 modal run modal_app.py::stage 2>&1 | tee results/stage.log
 ```
@@ -83,24 +85,26 @@ Downloads from Hugging Face `Wan-AI/Wan2.2-TI2V-5B` (Apache-2.0, public) at revi
 ```
 modal run modal_app.py::check 2>&1 | tee results/check.log
 ```
-Normal output: a JSON with `transformers` 4.57.6, `hf_hub_offline` `1`, the Wan revision with `"pins": "all match"`; for `none` and `dinov3` the slice's suites, 16 episodes and dims (`dinov3: 1024`); `vae_file` with `matches_pin: true` and `opened`; `dinov3` with `loaded_commit` `ea8dc2863c51be0a264bab82070e3e8836b02d51` and grid `[1, 14, 14, 1024]` (loaded offline from the volume); the instruction the inference step will use; `local_disk_free_gib` (must be at least 160: the saved 30-layer model plus AdamW state is about 72 GB). Stop and report on any error.
+Normal output: a JSON with `transformers` 4.57.6, `hf_hub_offline` `1`, the Wan revision with `"pins": "all match"`; for `none` and `dinov3` the slice's suites, 16 episodes and dims (`dinov3: 1024`); `vae_file` with `matches_pin: true` and `opened`; `dinov3_weights_file` with `matches_pin: true`; `dinov3` with `loaded_commit` `ea8dc2863c51be0a264bab82070e3e8836b02d51` and grid `[1, 14, 14, 1024]` (loaded offline from the volume); the instruction the inference step will use; `local_disk_free_gib` of this CPU container (for information: the GPU function requests its own disk, below). Stop and report on any error.
 
-## 5. The run (one H200, bills GPU, CPU and memory; at most 50 minutes)
+Local disk of the GPU container: `run_sizing` requests `ephemeral_disk=204800` MiB (200 GiB; Modal 1.6.4's `app.function` takes `ephemeral_disk` in MiB, `modal/app.py` line 914, read 2026-12-02; the client does no range check, so the server's limits and whether it bills extra are read on the day) and stops at its start if under 160 GiB are free (the saved 30-layer model plus AdamW state is about 72 GB). The 8-layer check's containers had 512 GiB free without asking.
+
+## 5. The run (one H200, bills GPU, CPU and memory; at most 48 minutes)
 Commit first: `run` refuses uncommitted changes in `src/` or `modal_app.py` (the results name the commit, passed in as `SRC_GIT_COMMIT`), and refuses a run id that already has results on the volume.
 ```
-modal run --detach modal_app.py::run --run-id run1
+modal run --detach modal_app.py::run --run-id fd-run1
 ```
 `--detach` keeps the run going if the terminal disconnects; the fetch at the end then doesn't happen, so use step 6.
 
-Order inside the one container: `nvidia-smi`; the local-disk check (stops if under 160 GiB); then `full_depth_infer.py launch` (4 processes: `none` and `dinov3` x fp32 and bf16 weights; each runs eager and CUDA-graph calls at batch 1, 4 and 16; rows to `results/run1/infer/rows.jsonl` as each ends, `summary.json` after each process); then the `pretrained_sizing.py` launcher with `--keep 0-29 --keep-tag "all 30 (PI suggestion 2026-12-02)" --configs none,dinov3 --ms 1,2,4,8,16 --seed 0` (per config: the sweep from m = 1, stopping at the first `oom` or `error`, the m = 1 process loading Wan and writing `load-<config>.json` and `sanity-<config>.json`; then the full optimizer steps of 128 samples at m*, retried once at m*/2 if needed; `experiments/2026-11-12-pretrained-start-sizing/RUN.md` step 6 describes the harness). `run.log` holds every line, and the volume is committed every 2 minutes, so a run stopped by a limit keeps what it has.
+Order inside the one container (4 CPU cores, 96 GiB memory so the about 72 GB saved state stays in page cache between the sweep's processes): `nvidia-smi`; the local-disk check (stops if under 160 GiB); the Wan files against the manifest and pins and the VAE file against its size and sha256 (stops before any measurement if one differs); then `full_depth_infer.py launch` (4 processes: `none` and `dinov3` x fp32 and bf16 weights; each runs eager and CUDA-graph calls at batch 1, 4 and 16; rows to `results/full-depth/fd-run1/infer/rows.jsonl` on the volume as each ends, `summary.json` after each process with every planned row, `not run` for a process that never started); then the `pretrained_sizing.py` launcher, under the time left (see Caps), with `--keep 0-29 --keep-tag "all 30 (PI suggestion 2026-12-02)" --configs none,dinov3 --ms 1,2,4,8,16 --seed 0` (per config: the sweep from m = 1, stopping at the first `oom` or `error`, the m = 1 process loading Wan and writing `load-<config>.json` and `sanity-<config>.json`; then the full optimizer steps of 128 samples at m*, retried once at m*/2 if needed; `experiments/2026-11-12-pretrained-start-sizing/RUN.md` step 6 describes the harness). `run.log` holds every line, and the volume is committed every 2 minutes, so a run stopped by a limit keeps what it has.
 
 Watch (optional, no extra billing): `modal app logs <app id>` or `modal dashboard`. When the function returns or hits its timeout the app stops; confirm with `modal app list`.
 
 ## 6. Fetch the results (no compute)
 ```
-modal run modal_app.py::fetch --run-id run1
+modal run modal_app.py::fetch --run-id fd-run1
 ```
-(keeps any local file that already exists; `modal volume get stacking-sizing results/run1 results/` also works). Results land in `results/run1/`: `infer/rows.jsonl`, `infer/summary.json`, `measure-none.json`, `measure-dinov3.json`, `load-*.json`, `sanity-*.json`, `rows/` and `run.log`. A rerun uses a new run id (`_standards/03`).
+From the main checkout, never a worktree (see the top of this file). It reads `results/full-depth/fd-run1/` on the volume and keeps any local file that already exists. Results land in this folder's `results/fd-run1/`: `infer/rows.jsonl`, `infer/summary.json`, `measure-none.json`, `measure-dinov3.json`, `load-*.json`, `sanity-*.json`, `rows/` and `run.log`. A rerun uses a new run id (`_standards/03`).
 
 ## 7. Cost after the run (estimated vs actual dollars in LOG.md)
 ```
@@ -115,6 +119,6 @@ After the results are fetched, checked and logged, delete the volume's data so i
 modal volume rm -r stacking-sizing wan
 modal volume rm -r stacking-sizing data
 modal volume rm -r stacking-sizing hf
-modal volume ls stacking-sizing                  # only results/ left
+modal volume ls stacking-sizing                  # only results/ left (the 8-layer run1 and full-depth/)
 ```
 The slice pod and its ConfigMap on Nautilus were already deleted in step 1, right after the copy. The Mac copies under `~/stacking-data/` (slice, DINOv3 staging folder) can be deleted once the run is logged; the Mac's own Hugging Face cache is untouched.
