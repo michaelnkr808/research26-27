@@ -342,6 +342,46 @@ class GenerateSmoke(unittest.TestCase):
         self.assertEqual([p["scene_id"] for p in p0], ["ROOM_000000", "ROOM_000001", "ROOM_000002"])   # one walk
         self.assertNotIn("scene_walk", json.loads((o0 / "timing.json").read_text()))
 
+    def test_unmeshable_scene_is_skipped_with_reason(self):
+        """Scored-run amendment 2026-12-01: a room outline the mesh builder cannot triangulate, or a wall given with
+        other than two end points, means no placement in that scene (skipped, reason recorded); any other error from
+        the mesh build still raises."""
+        mat = self.rlr / "RLRAudioPropagationPkg/data/mp3d_material_config.json"
+        st, lb = room(12.0)
+        st["rooms"][0]["profile"] = [[0, 0], [12, 0], [12, 12], [8, 12], [8, -4], [4, -4], [4, 12], [0, 12]]
+        write_room(self.scenes / "BOWTIE_00001", st, lb)                         # self-crossing: not a simple polygon
+        st, lb = room(12.0)
+        st["walls"][0]["location"] = [[0, 0], [6, 0], [12, 0]]                   # a wall with three points
+        write_room(self.scenes / "POLYWALL_001", st, lb)
+        r = gs.place(self.cfg, "a_gap", 0, self.scenes / "BOWTIE_00001", mat)
+        self.assertIsNone(r["placement"])
+        self.assertIn("mesh: ear clipping failed", r["skip_reason"])
+        r = gs.place(self.cfg, "a_gap", 0, self.scenes / "POLYWALL_001", mat)
+        self.assertIsNone(r["placement"])
+        self.assertIn("wall 0 has 3", r["skip_reason"])
+        self.assertIsNotNone(gs.place(self.cfg, "a_gap", 0, self.scenes / "ROOM_000000", mat)["placement"])
+        orig = gs.build_mesh
+        def other_error(*_a):
+            raise ValueError("some other problem")
+        gs.build_mesh = other_error
+        try:
+            with self.assertRaises(ValueError):
+                gs.place(self.cfg, "a_gap", 0, self.scenes / "ROOM_000000", mat)
+        finally:
+            gs.build_mesh = orig
+        # in a walk the skipped scene and its reason are recorded
+        order = "BOWTIE_00001\nPOLYWALL_001\nROOM_000000\n"
+        (self.root / "order.txt").write_text(order)
+        self.cfg["scenes"]["order_sha256"] = s2.sha256_text(order)
+        rc, out = self.run_gen(["ring", "dog", "bell"], "unmesh", extra=("--place-only",),
+                               cfg_over={"batch": {"scene_walk": "per_scenario"}})
+        self.assertEqual(rc, 0)
+        _scenes, pairs = self.read(out)
+        sk = pairs["a_gap-00"]["scenes_skipped"]
+        self.assertEqual([s["scene_id"] for s in sk], ["BOWTIE_00001", "POLYWALL_001"])
+        self.assertTrue(all(s["reason"].startswith("mesh: ") for s in sk))
+        self.assertEqual(pairs["a_gap-00"]["scene_id"], "ROOM_000000")
+
     def test_per_scenario_walk_place_only(self):
         self.cfg["batch"]["pairs_per_scenario"] = 2
         rc, out = self.run_gen(["ring", "dog", "bell"], "perscen", extra=("--place-only",),
