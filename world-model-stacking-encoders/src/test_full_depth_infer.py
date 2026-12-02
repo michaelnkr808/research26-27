@@ -113,8 +113,26 @@ def main():
         (x,) = rows(f)
         assert x["param_dtypes"] == ["bfloat16"] and x["param_bytes"] * 2 == x["params"] * 4
         assert x["outcome"] in ("ok", "error") and (x["outcome"] == "ok" or x["error_message"])
-        print(f"3 ok: bf16 cast recorded as {x['outcome']}"
+        print(f"3 ok: bf16 cast through Policy on CPU (autocast off there) recorded as {x['outcome']}"
               + (f" ({x['error_type']}: {x['error_message'][:80]})" if x["outcome"] != "ok" else ""))
+
+        # 3b. The bf16-cast model under autocast, as Policy.act runs it on CUDA: proxy_wam.infer_actions under
+        #     torch.autocast(bf16) (CPU autocast here) with fp32 inputs as Policy builds them (current, context,
+        #     proprio and noise in fp32). It runs, and the actions are finite.
+        m = PS.build(54, "cpu", 1, TINY, 0).to(torch.bfloat16).eval()
+        assert {p.dtype for p in m.parameters()} == {torch.bfloat16}
+        g = torch.Generator().manual_seed(0)
+        B = 2
+        cur = torch.randn((B, 54, 1) + PW.GRID, generator=g)
+        ctx = torch.stack([t5_cache.load_context(t5, "b task")[0]] * B)
+        cmask = torch.ones(ctx.shape[:2], dtype=torch.bool)
+        prop = torch.zeros(B, 8)
+        noise = (torch.randn((B, 54, PW.LATENT_T) + PW.GRID, generator=g), torch.randn((B, PW.HORIZON, 7), generator=g))
+        assert all(t.dtype == torch.float32 for t in (cur, ctx, prop, *noise))
+        with torch.no_grad(), torch.autocast("cpu", dtype=torch.bfloat16):
+            a = PW.infer_actions(m, cur, ctx, cmask, prop, noise=noise)
+        assert a.shape == (B, PW.HORIZON, 7) and torch.isfinite(a).all()
+        print(f"3b ok: bf16-cast model runs under bf16 autocast with fp32 inputs (actions {a.dtype}, finite)")
 
         # 4. Launcher: one process per config x weights, every planned row written once, summary complete; a second
         #    launch into the same folder is refused (never overwrite)

@@ -8,12 +8,13 @@ Nothing here runs on import. Each step is a separate `modal run` the experiment 
             Wan files against the manifest, checks the slice's VAE file against its pin and opens it, loads DINOv3
             OFFLINE from the volume's Hugging Face cache (HF_HOME on the volume, HF_HUB_OFFLINE=1, pinned revision; no
             Hugging Face token goes to Modal), picks the instruction, reports the free local disk.
-  run       one H200, function timeout 2,880 s (48 minutes, the most one container can bill), 96 GiB memory (the ~72 GB
-            saved state stays in page cache), 200 GiB ephemeral disk requested: re-checks the Wan files against the
-            manifest and the VAE file against its pin, then full_depth_infer.py (inference cost, under its own 600 s
-            limit), then the pretrained_sizing.py launcher (unchanged; route A, keep 0-29, configs none,dinov3,
-            micro-batches 1,2,4,8,16, seed 0) under whatever time the 2,880 s leave (minus a 120 s margin); results and
-            run.log are written to the volume as each process ends and committed every 2 minutes.
+  run       one H200, 8 CPU cores, 96 GiB memory (the ~72 GB saved state stays in page cache), 200 GiB ephemeral disk
+            requested, function timeout 2,520 s (42 minutes, the most one container can bill after it starts):
+            re-checks the Wan files against the manifest and the VAE file against its pin, then FIRST the
+            pretrained_sizing.py launcher (unchanged; route A, keep 0-29, configs none,dinov3, micro-batches
+            1,2,4,8,16, seed 0) under the timeout minus 120 s margin, 420 s reserved for inference and its 60 s
+            kill-after, THEN full_depth_infer.py (inference cost) under whatever is left minus the margin (at least
+            420 s); results and run.log are written to the volume as each process ends and committed every 2 minutes.
   fetch     downloads results/full-depth/<run-id>/ from the volume into this folder's results/<run-id>/, never
             overwriting a file.
 
@@ -75,11 +76,14 @@ KEEP_TAG = "all 30 (PI suggestion 2026-12-02)"
 CONFIGS = "none,dinov3"
 MS = "1,2,4,8,16"                         # PLAN "Measurements": micro-batch sweep 1, 2, 4, 8, 16
 GPU = "H200"
-GPU_CPU, GPU_MEMORY_MIB = 4, 98304          # 96 GiB, so the ~72 GB saved state stays in page cache between processes
+GPU_CPU = 8                               # as the 8-layer check (cpu=8), so step times compare
+GPU_MEMORY_MIB = 98304                    # 96 GiB, so the ~72 GB saved state stays in page cache between processes
 EPHEMERAL_DISK_MIB = 204800               # 200 GiB local disk for the saved state (Modal 1.6.4 app.function ephemeral_disk)
-OUTER_TIMEOUT_S = 2880                    # Modal function timeout on the GPU function: one container is <= 48 minutes
-INFER_TIMEOUT_S = 600                     # full_depth_infer.py, first
-TRAIN_MARGIN_S = 120                      # kept back from the training limit: its 60 s kill-after and the final commit
+OUTER_TIMEOUT_S = 2520                    # Modal function timeout on the GPU function: one container is <= 42 minutes
+MARGIN_S = 120                            # kept back at the end: the inference timeout's kill-after and the final commit
+INFER_RESERVE_S = 420                     # reserved for the inference step, which runs after training
+TRAIN_KILL_AFTER_S = 60                   # training's timeout --kill-after, also kept out of its limit
+INFER_KILL_AFTER_S = 30
 STAGE_TIMEOUT_S = 900                     # CPU staging (RUN.md: the three containers together stay inside 80 minutes)
 CHECK_TIMEOUT_S = 600                     # CPU preflight
 STATE_DISK_MIN_GIB = 160                  # ~6B params x 12 bytes (fp32 weights + 2 AdamW moments) ~ 72 GB, x 2 margin
@@ -280,8 +284,8 @@ def _stream(cmd, log, env):
 @app.function(image=run_image, gpu=GPU, volumes={MOUNT: vol}, cpu=GPU_CPU, memory=GPU_MEMORY_MIB,
               ephemeral_disk=EPHEMERAL_DISK_MIB, timeout=OUTER_TIMEOUT_S)
 def run_sizing(run_id: str, repo_commit: str, configs: str = CONFIGS):
-    """One H200: the inference measurement, then the route A training measurement, results/full-depth/<run_id>/ on
-    the volume. The training launcher gets the time the function timeout leaves after the inference step."""
+    """One H200: the route A training measurement, then the inference measurement, results/full-depth/<run_id>/ on
+    the volume. Training gets the function timeout minus the margin and the inference reserve; inference the rest."""
     import shutil
     t_start = time.time()
     out = Path(MOUNT) / RESULTS / run_id
@@ -319,34 +323,36 @@ def run_sizing(run_id: str, repo_commit: str, configs: str = CONFIGS):
     th = threading.Thread(target=_committer, args=(stop,), daemon=True)
     th.start()
 
-    cmd = ["timeout", "--signal=TERM", "--kill-after=30", str(INFER_TIMEOUT_S), sys.executable,
-           str(CONTAINER_SRC / "full_depth_infer.py"), "launch", "--slice", SLICE_DIR, "--vae-path", VAE_PATH,
-           "--configs", configs, "--out", str(out / "infer"), "--device", "cuda", "--seed", "0"]
-    say("[modal] " + " ".join(cmd))
-    t0 = time.time()
-    rc_infer = _stream(cmd, log, env)
-    say(f"[modal] inference step exit code {rc_infer}{' (its time limit)' if rc_infer == 124 else ''} after "
-        f"{time.time() - t0:.0f}s")
-    vol.commit()
-
-    train_s = int(OUTER_TIMEOUT_S - (time.time() - t_start) - TRAIN_MARGIN_S)
-    say(f"[modal] training launcher limit {train_s}s (function timeout {OUTER_TIMEOUT_S}s minus "
-        f"{time.time() - t_start:.0f}s used minus {TRAIN_MARGIN_S}s margin)")
-    if train_s < 60:
-        stop.set()
-        say("[modal] stopping: no time left for the training measurement")
-        log.close()
-        vol.commit()
-        return {"infer": rc_infer, "train": None}
-    cmd = ["timeout", "--signal=TERM", "--kill-after=60", str(train_s), sys.executable,
+    # training first (the main measurement, and the one that needs the most time), under the function timeout minus
+    # the margin, the time reserved for inference and the training timeout's own kill-after
+    used = time.time() - t_start
+    train_s = int(OUTER_TIMEOUT_S - used - MARGIN_S - INFER_RESERVE_S - TRAIN_KILL_AFTER_S)
+    say(f"[modal] training launcher limit {train_s}s (function timeout {OUTER_TIMEOUT_S}s minus {used:.0f}s used, "
+        f"{MARGIN_S}s margin, {INFER_RESERVE_S}s reserved for inference, {TRAIN_KILL_AFTER_S}s kill-after)")
+    cmd = ["timeout", "--signal=TERM", f"--kill-after={TRAIN_KILL_AFTER_S}", str(train_s), sys.executable,
            str(CONTAINER_SRC / "pretrained_sizing.py"), "launch", "--feats", SLICE_DIR, "--wan-dir", WAN_DIR,
            "--configs", configs, "--keep", KEEP, "--keep-tag", KEEP_TAG, "--ms", MS, "--out", str(out),
            "--state-dir", STATE_DIR, "--device", "cuda", "--seed", "0"]
     say("[modal] " + " ".join(cmd))
     t0 = time.time()
     rc = _stream(cmd, log, env)
+    say(f"[modal] training launcher exit code {rc}{' (its time limit)' if rc == 124 else ''} after "
+        f"{time.time() - t0:.0f}s")
+    vol.commit()
+
+    # then inference, with whatever is left (at least INFER_RESERVE_S, since training ended by its limit + kill-after)
+    used = time.time() - t_start
+    infer_s = int(OUTER_TIMEOUT_S - used - MARGIN_S)
+    say(f"[modal] inference step limit {infer_s}s (function timeout {OUTER_TIMEOUT_S}s minus {used:.0f}s used, "
+        f"{MARGIN_S}s margin)")
+    cmd = ["timeout", "--signal=TERM", f"--kill-after={INFER_KILL_AFTER_S}", str(infer_s), sys.executable,
+           str(CONTAINER_SRC / "full_depth_infer.py"), "launch", "--slice", SLICE_DIR, "--vae-path", VAE_PATH,
+           "--configs", configs, "--out", str(out / "infer"), "--device", "cuda", "--seed", "0"]
+    say("[modal] " + " ".join(cmd))
+    t0 = time.time()
+    rc_infer = _stream(cmd, log, env)
     stop.set()
-    say(f"[modal] training launcher exit code {rc}{' (inner time limit)' if rc == 124 else ''} after "
+    say(f"[modal] inference step exit code {rc_infer}{' (its time limit)' if rc_infer == 124 else ''} after "
         f"{time.time() - t0:.0f}s")
     log.close()
     vol.commit()

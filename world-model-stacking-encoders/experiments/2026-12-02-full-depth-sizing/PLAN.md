@@ -61,4 +61,11 @@ Any full training run; any evaluation in a simulator; encoders other than DINOv3
 Design, 2026-12-02. Nothing run.
 
 ## Amendments
-None.
+### 2026-12-02, vis-experiment (code and run steps, PR #124)
+Deviations from the design above, each with its reason. Run steps in `RUN.md`, code in `modal_app.py` and `src/full_depth_infer.py`.
+1. **Provider: Modal, one H200** (141 GB class). The lead's choice. Modal was already set up on the user's account with Starter credits, and it ran the 8-layer check. The H200 is the card class this design asks for. Rates read 2026-12-02 20:07 UTC with `modal billing rates`: H200 $4.54/h, CPU $0.0473/core/h, memory $0.008/GiB/h.
+2. **Link test replaced** by the logged put rates (Mac to the Modal volume, `RUN.md` step 2), the logged per-file download rates (Hugging Face to Modal, step 3), and the hard function timeouts. The lead confirmed this. Reason: the test in the 2026-11-30 runbook checks a rented machine's network before we copy to it. Here no running rental receives a large copy from us. Modal pulls the weights itself, and the slice goes into a volume, which is storage.
+3. **Training before inference** inside the one GPU container. Training is the main measurement and the long one. Running it first means a slow training sweep can't be cut short by time spent on inference. Inference keeps a fixed reserve of at least 420 s.
+4. **8 CPU cores and 96 GiB of memory** on the GPU container. Eight cores match the 8-layer check, so step times compare. 96 GiB keeps the saved 30-layer model and AdamW state (about 72 GB) in page cache between the sweep's processes.
+5. **Training's time budget.** The GPU function's timeout is 2,520 s. The training launcher's limit is that timeout minus the time already used, a 120 s margin, 420 s reserved for inference and its own 60 s kill-after. Inference then gets the rest, at least 420 s. With the two CPU steps (900 s and 600 s) and about 5 minutes of container start, everything stays inside 80 minutes. The worst case is about $4.6 at the rates above, inside $5.
+6. **Inference uses random weights and placeholder normalization statistics.** The 30-layer model is built with seeded random values, not loaded from a checkpoint or from Wan. The action and state normalization (lo -1, hi 1) and the DINOv3 feature statistics (mean 0, std 1) are placeholders. Reason: no 30-layer model has been trained. The memory and time of a call depend on shapes and precision, not on the values.

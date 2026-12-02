@@ -1,5 +1,5 @@
 """Inference cost of one policy call of the full-depth model (experiments/2026-12-02-full-depth-sizing/PLAN.md,
-Question 3; the experiment's RUN.md runs it on Modal before the training measurement).
+Question 3; the experiment's RUN.md runs it on Modal after the training measurement, with the time left).
 
 What it measures: peak GPU memory and seconds per call of rollout.py's own policy path (rollout.Policy.act: the
 Featurizer's VAE latent and encoder grids of the current frame, then proxy_wam.infer_actions under bf16 autocast, 10
@@ -12,7 +12,11 @@ Per (config in --configs) x (weights in --weights), one fresh Python process (th
     (pretrained_sizing.WAN_KW) with --layers blocks in both experts. Its VALUES ARE RANDOM (seeded init, no checkpoint):
     the cost of a call does not depend on the values, so no trained or Wan weights are loaded. weights 'fp32' keeps the
     built fp32 parameters (the 8-layer evaluations' setting); 'bf16' casts them with model.to(torch.bfloat16) for
-    inference only. A bf16 model that raises is recorded as an error with its message, not fixed.
+    inference only, and runs through the same Policy.act as fp32: on CUDA under torch.autocast(bf16) with the fp32
+    inputs Policy builds, which is what a bf16-cast rollout would do (inputs are not cast). On CPU Policy.act turns
+    autocast off, so there a bf16 model fails on the fp32/bf16 dtype mismatch; test_full_depth_infer.py checks that
+    the bf16 model runs under CPU autocast with fp32 inputs. A bf16 model that raises is recorded as an error with its
+    message, not fixed.
   - policy config: PLACEHOLDERS that do not change cost: action_norm and state_norm lo = -1, hi = 1, and for an encoder
     feature_stats mean 0, std 1 (rollout's normalization is a few element-wise ops whatever the values).
   - requests: uint8 zero frames 224 x 224 x 3 for both cameras, state zeros(8), one instruction whose T5 file is in the
@@ -28,9 +32,9 @@ Each row is appended to <out>/rows.jsonl as it ends (one JSON object per line, f
 ProcessDied error row for every planned row a process did not write, and rewrites <out>/summary.json after each process
 (and once more at the end) with every planned row, 'not run' for those whose process never started.
 
-Example (Modal, inside the 600 s limit RUN.md sets):
-  timeout --signal=TERM --kill-after=30 600 python full_depth_infer.py launch --slice /vol/data/sizing-slice \
-      --vae-path /vol/data/sizing-slice/models/Wan2.2_VAE.safetensors --out /vol/results/run1/infer --device cuda
+Example (Modal, with the time RUN.md leaves after training, at least 420 s):
+  timeout --signal=TERM --kill-after=30 420 python full_depth_infer.py launch --slice /vol/data/sizing-slice \
+      --vae-path /vol/data/sizing-slice/models/Wan2.2_VAE.safetensors --out /vol/results/full-depth/fd-run1/infer --device cuda
 """
 
 import argparse
