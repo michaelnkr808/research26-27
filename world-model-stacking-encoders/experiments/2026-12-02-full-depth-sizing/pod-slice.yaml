@@ -1,0 +1,78 @@
+# Bare Pod, not a Job, because a Job that sleeps is banned (_standards/08).
+# Full-depth sizing check: build and pack the 16-episode data slice plus the Wan 2.2 VAE file (steps in RUN.md step 1).
+# A copy of experiments/2026-11-12-pretrained-start-sizing/pod-slice.yaml (same make_sizing_slice.py, --n 16 --seed 0,
+# ENCODERS dinov3, so the same episodes), with one addition: /mnt/proxy/models/Wan2.2_VAE.safetensors is checked against
+# its pin (the proxy round's, experiments/2026-10-27-proxy-calibration/jobs/job-download.yaml) and copied into the slice
+# as models/Wan2.2_VAE.safetensors, and a sha256 line for it is appended to MANIFEST.sha256 (make_sizing_slice.py writes
+# the MANIFEST at its end, before this copy, so without the appended line the VAE would not be covered), all before the
+# tar. The inference measurement on Modal loads the VAE from there.
+# CPU-only, no GPU. A bare Pod so it stays alive after the work for the copy to the Mac; _standards/08 bans `sleep` in a
+# Job but allows it in a bare Pod (max life 6 h; here 2 h of sleep and a hard deadline).
+# Requests are at or under NRP's exempt size (1 CPU, 2 GB), so the CPU/RAM range rule is not applied to it (docs
+# threshold, recheck before submitting); limits within 20% of requests. Sizing (speculative, arithmetic): slice ~2.5 GB
+# (DINOv3 only; 2.3 GB measured on 2026-11-14, 2026-11-12 LOG) + the VAE 1.41 GB = ~4 GB written to local disk, chunks
+# ~4 GB more, so ~8 GB of ephemeral storage; raised from 12Gi/14Gi to 16Gi/19Gi. The script streams files, RAM stays small.
+# Reads the PVC read-only; writes nothing to it. Code from ConfigMap stacking-encoders-full-depth-slice-src (RUN.md).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: stacking-encoders-full-depth-slice
+  namespace: aria-world
+  labels: {app: stacking-encoders-full-depth-slice}
+spec:
+  restartPolicy: Never
+  activeDeadlineSeconds: 9000          # 2.5 h hard stop: the work (minutes) + 2 h wait for the copy
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+        - matchExpressions:
+          - {key: feature.node.kubernetes.io/pci-10de.present, operator: NotIn, values: ["true"]}   # keep off GPU nodes
+          - {key: topology.kubernetes.io/region, operator: In, values: [us-west]}
+  containers:
+  - name: main
+    image: pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime      # used for numpy only (08: CPU-only Jobs use it)
+    command: ["bash", "-c"]
+    args:
+    - |
+      set -euo pipefail
+      echo "=== start $(date -u)"
+      python /src/make_sizing_slice.py --feats /mnt/proxy/feats --out /work/sizing-slice \
+        --n 16 --seed 0 --encoders "$ENCODERS"
+      head -c 1500 /work/sizing-slice/slice.json; echo
+      mkdir -p /work/sizing-slice/models
+      cp /mnt/proxy/models/Wan2.2_VAE.safetensors /work/sizing-slice/models/Wan2.2_VAE.safetensors
+      cd /work/sizing-slice
+      echo "$VAE_SHA256  models/Wan2.2_VAE.safetensors" | sha256sum -c -
+      sha256sum models/Wan2.2_VAE.safetensors >> MANIFEST.sha256
+      tail -1 MANIFEST.sha256
+      cd /work
+      mkdir -p /work/chunks
+      tar -cf - -C /work/sizing-slice . | split -b 80M -d -a 3 - /work/chunks/slice.tar.part
+      cd /work/chunks
+      cat slice.tar.part* | sha256sum > tar.sha256
+      sha256sum slice.tar.part* > SHA256SUMS
+      ls slice.tar.part* | wc -l
+      du -sh /work/sizing-slice /work/chunks
+      touch READY
+      echo "=== READY $(date -u): copy the chunks now (RUN.md step 1); this pod sleeps 2 h, then exits"
+      sleep 7200
+      echo "=== done $(date -u)"
+    env:
+    - {name: ENCODERS, value: "dinov3"}
+    - {name: VAE_SHA256, value: "0e913a2ca571c75fcb63385a8edadcca73454af5842596cb1ad11e4142590996"}
+    - {name: PYTHONUNBUFFERED, value: "1"}
+    resources:
+      requests: {cpu: 500m, memory: 1Gi, ephemeral-storage: 16Gi}
+      limits:   {cpu: 600m, memory: 1200Mi, ephemeral-storage: 19Gi}
+    volumeMounts:
+    - {name: work, mountPath: /work}
+    - {name: src, mountPath: /src, readOnly: true}
+    - {name: proxy, mountPath: /mnt/proxy, readOnly: true}
+  volumes:
+  - name: work
+    emptyDir: {sizeLimit: 19Gi}
+  - name: src
+    configMap: {name: stacking-encoders-full-depth-slice-src}
+  - name: proxy
+    persistentVolumeClaim: {claimName: stacking-encoders-proxy, readOnly: true}
