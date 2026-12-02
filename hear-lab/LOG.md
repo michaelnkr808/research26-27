@@ -1306,3 +1306,26 @@ Local date; the experiment specialist's entry for the same run is dated 2026-11-
 - The rental (its report; `vastai show instances` read by planning at this entry agrees on the id and the card): Vast.ai instance 63630503, A100 SXM4 80 GB, France, 1.00 USD per hour with disk (the quote was 1.10, a later search 1.18), created 2026-12-02T04:43:57Z, hard stop at 5 hours (09:44 UTC). Setup started. Nothing scored yet.
 
 **Later item (added to `PLAN.md`):** repair `src/geometry.py` for the two cases so the seven scenes come back. **Next:** the run's result from the experiment specialist; planning logs it, tells the lead in plain words and tells the presentations specialist for the PI meeting of 2026-12-03. The instance is the experiment specialist's to destroy after copying the results off.
+
+## 2026-12-02 [agent, lead, planning] (the scored run rendered its scenes and stopped at the plan's level check before any model run; the lead chose the shared gain and two additions)
+**Goal:** a first scored result before the PI meeting of 2026-12-03 (the scored-run entry of 2026-12-01 and its addenda).
+
+**Did:**
+- Took in the experiment specialist's report of run `scored-v1` (its `LOG.md` entry of 2026-12-02 and the rentals ledger, on main at 6acabc1; not recomputed here): all 360 scenes rendered, 60 pairs per scenario, no failed pairs, copied to `results/scored-v1/` in the main checkout. The run stopped at the S3 peak check, as the plan says, with no model run: the largest two-ear peak is 7.664, +6.83 dB over the bring-up's largest (3.4894), against a limit of 6 dB. Two of 720 files are over the limit; 110 of 360 two-ear files are above 3.4894; the two-ear median is 2.72. Instance 63630503 destroyed after 1.50 hours, 1.61 USD by the credit read. `vastai show instances` read by planning afterwards: none.
+- Put the decision to the lead (S3: one shared gain, never per clip) with the consequences: option 1, -1 dB on every file (the experiment specialist's and planning's recommendation; close to running the files as they are; about a third of the files stay louder than anything in the known-answer test, which the plan's limit allows; if level does confuse the model the run's gates return NOT_READABLE and a rerun at a lower level uses the saved audio); option 2, -6.83 dB (most files end up quieter than anything tested). Also proposed two additions: a replay of the bring-up's 48 known-answer clips at the scored batch's loudest level on the same machine, and a descriptive readout comparing the loud scenes with the rest, outside every verdict.
+- The lead's reply, word for word, 2026-12-02: "option 1 is fine 2. yes 3. yes". Passed on verbatim to the experiment specialist with what it does and does not cover (not the rental).
+- Wrote the amendment text for the experiment `PLAN.md` (gain -1 dB, factor 0.8913, largest peak then 6.831, +5.83 dB; the known-answer check with one shared gain of 1.9575 on the 48 clips, the bring-up's own pass bar, and the rule that anything but PASS means the scored stage is not run at this gain and the lead decides; the readout by level with no interval and no verdict). The experiment specialist adds it with its code change in one reviewed pull request. Decided after the render and with the peaks seen, before any model run and any answer.
+
+**Found** (the experiment specialist's, as reported): the shared gain is built as one config value on branch `hear-lab-scored-shared-gain` (a7f520c), null by default; the known-answer replay fits in the same rental (under 10 minutes of machine time, about an hour of build and review); every file's peak is recorded in `model/peaks.json`.
+
+**The planning lead's reading** (`speculative`): the 6 dB limit was a guard chosen without a measurement, and a -1 dB gain satisfies it by a thin margin. The known-answer replay is what makes the choice defensible: it tests the model at the level the scored files reach, instead of assuming level does not matter.
+
+**PR:** none by planning. This entry, `PLAN.md` and `README.md`: direct.
+
+**Not approved:** the new rental (the lead's yes in the experiment window after a fresh quote); the 100-episode Step 2 full set; access requests; training.
+
+**Not verified:** the experiment specialist's figures; that the rendered scenes sound right (nobody has listened to this batch; the generator's listening batch was the check of that).
+
+**Next:** the experiment specialist's pull request (gain, known-answer replay, readout, amendment), its review and merge; the rental; the known-answer replay, then the scored model stage on the saved audio, today; the result to the lead and the presentations specialist before the meeting of 2026-12-03. Budget: about 61 of 300 USD spent, credit read 239.08.
+
+**Open questions:** the parent plan's section 9 (for the PI); which classes are scored after the PI's answer; later, repair `src/geometry.py` so the seven unmeshable scenes come back.
