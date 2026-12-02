@@ -16,3 +16,9 @@ Code (`src/`), all run on the Mac except the model stage:
 The scene generator's changes for this run (per-scenario walk with the clip draw and audibility check before placement, retries in the next scene, the quiet-stretch clip rule, the audibility rule, (c) hard from speech only) are in `../2026-11-29-scene-generator/` (its PLAN amendment of 2026-12-01), each switched on only by this run's config.
 
 Not committed (`results/.gitignore`): rendered audio, placements and responses derived from InteriorGS coordinates, pictures, logs, the input clips. To regenerate them: `RUN.md` with the same commit and clips.
+
+## Limitations known before the run
+- The scene pool leaves out six of the 98 scenes of the frozen order that the mesh builder cannot mesh: rooms with a non-simple outline (5) and rooms with polyline walls (1) (PLAN amendment 2026-12-01; source: the skipped-scene records in `place-only/pairs.jsonl` and `gen/pairs.jsonl`, `scenes_skipped`, `reason` starting "mesh:").
+
+## Follow-ups
+- Repair `hear-lab/src/geometry.py` for the two cases (non-simple room outlines, polyline walls) so the six scenes come back. Not this run.

@@ -202,8 +202,8 @@ class ScenarioWalk:
                 pr = try_place(self.scenario, pidx, scene_id)
                 if pr["placement"] is not None:
                     break
-                skipped.append({"scene_id": scene_id, "place_s": pr["place_s"]})
-                say(f"[place] {self.scenario}-{pidx:02d}: no valid listener pose in {scene_id}; next scene")
+                skipped.append({"scene_id": scene_id, "place_s": pr["place_s"], **({"reason": pr["skip_reason"]} if "skip_reason" in pr else {})})
+                say(f"[place] {self.scenario}-{pidx:02d}: " + (pr.get("skip_reason") or "no valid listener pose") + f" in {scene_id}; next scene")
             on_pair(self.scenario, pidx, f"{self.scenario}-{pidx:02d}", scene_id, pr, skipped, prep)
             self.good += 1
 
@@ -255,8 +255,8 @@ def walk_pairs(cfg: dict, order, try_place, on_pair, say=print, prepare=None) ->
                 pr = try_place(scenario, pidx, scene_id)
                 if pr["placement"] is not None:
                     break
-                skipped.append({"scene_id": scene_id, "place_s": pr["place_s"]})
-                say(f"[place] {pair_uid}: no valid listener pose in {scene_id}; next scene")
+                skipped.append({"scene_id": scene_id, "place_s": pr["place_s"], **({"reason": pr["skip_reason"]} if "skip_reason" in pr else {})})
+                say(f"[place] {pair_uid}: " + (pr.get("skip_reason") or "no valid listener pose") + f" in {scene_id}; next scene")
             on_pair(scenario, pidx, pair_uid, scene_id, pr, skipped)
     return {"mode": mode, "scenarios": {}, "walkers": None}
 
@@ -274,7 +274,20 @@ def place(cfg: dict, scenario: str, pair_index: int, scene_dir: Path, material_c
     design = sl.design_pair(scenario, cfg["scenarios"][scenario], tm["length_s"], tm["step_s"],
                             float(pl["source_height_above_ears_m"]), sl.pair_rng(cfg["seed"], scenario, pair_index, "design"))
     structure, labels = geometry.load_scene_files(scene_dir)
-    mesh = build_mesh(scene_dir, material_config)
+    # Scenes the shared mesh builder (hear-lab/src/geometry.py) cannot mesh host no placement: skipped and recorded
+    # (PLAN amendment 2026-12-01, scored run). Only these two cases; any other error still raises.
+    multi = [(i, len(w["location"])) for i, w in enumerate(structure.get("walls", [])) if len(w["location"]) != 2]
+    if multi:
+        return {"design": design, "placement": None, "place_s": time.perf_counter() - t0,
+                "skip_reason": "mesh: walls with other than two end points (the mesh builder takes two): "
+                               + ", ".join(f"wall {i} has {n}" for i, n in multi)}
+    try:
+        mesh = build_mesh(scene_dir, material_config)
+    except ValueError as exc:   # a room outline the mesh builder cannot triangulate
+        if "ear clipping failed" not in str(exc):
+            raise
+        return {"design": design, "placement": None, "place_s": time.perf_counter() - t0,
+                "skip_reason": f"mesh: {exc}"}
     free = sl.FreeSpace(structure, labels, pl["clearance_m"])
     if pl["line_of_sight"] not in ("every_source_every_step", "not_required"):
         raise ValueError(pl["line_of_sight"])
