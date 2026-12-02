@@ -154,6 +154,66 @@ class Peaks(unittest.TestCase):
             self.assertFalse((td / "otruth" / "peaks.json").exists())
 
 
+    def test_shared_gain(self):
+        """PLAN S3's one shared gain: null is none; a number scales every file's peak in the check, peaks.json records it,
+        the runner refuses a peaks.json made with another gain, and run_all scales the loader's array and records it."""
+        self.assertEqual(peak_check.shared_gain(CFG), (None, 1.0))     # the committed config sets none
+        self.assertAlmostEqual(peak_check.shared_gain({"peak_check": {"shared_gain_db": -6.0}})[1], 0.501187, places=5)
+        for bad in ("pending", True, float("nan")):
+            with self.assertRaises(ValueError):
+                peak_check.shared_gain({"peak_check": {"shared_gain_db": bad}})
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            g = fake_gen_dir(td / "p8", 8.0, scored=True)       # 8.0 fails with no gain (test_on_files)
+            for gain_db, rc in ((-1.0, 4), (-2.0, 0)):           # 8.0 x 0.891 = 7.13 is over the 6.96 limit; x 0.794 = 6.35 passes
+                c = json.loads(json.dumps(CFG, default=str))
+                c["peak_check"]["shared_gain_db"] = gain_db
+                cp = td / f"cfg{gain_db}.yaml"
+                cp.write_text(yaml.safe_dump(c))
+                out = td / f"o{gain_db}"
+                self.assertEqual(peak_check.main(["--config", str(cp), "--gen-dir", str(g), "--out", str(out)]), rc)
+                pk = json.loads((out / "peaks.json").read_text())
+                self.assertEqual(pk["shared_gain_db"], gain_db)
+                self.assertAlmostEqual(pk["max_two_ear"], 8.0 * 10 ** (gain_db / 20), places=4)
+                self.assertAlmostEqual(max(pk["peaks_before_gain"].values()), 8.0, places=4)
+                self.assertEqual(rs.peaks_ok(out, g, gain_db)[0], rc == 0)
+            ok, why = rs.peaks_ok(td / "o-2.0", g, None)            # made with -2 dB, config without gain: refused
+            self.assertFalse(ok)
+            self.assertIn("shared gain", why)
+            ok, why = rs.peaks_ok(td / "o-2.0", g, -1.0)
+            self.assertFalse(ok)
+            # run_all applies the gain to what the model gets and records it
+            g1 = fake_gen_dir(td / "p1", 1.0)
+            built = qs.build_all(qs.load_scenes(g1), CFG, require_scored=False, require_audibility=False,
+                                 class_names={"telephone": "the telephone"})
+            seen = {}
+
+            class Peeking(FakeModel):
+                def generate(self, audio, text, max_new_tokens):
+                    seen.setdefault(self._key, float(np.abs(audio).max()))
+                    return super().generate(audio, text, max_new_tokens)
+
+                def load_audio(self, path):
+                    self._key = Path(path).name
+                    return super().load_audio(path)
+
+            for gain_db in (None, -6.0):
+                out = td / f"m{gain_db}"
+                out.mkdir()
+                seen.clear()
+                rs.run_all(Peeking(), built["runs"], g1, out, 1024, say=lambda s: None, gain_db=gain_db)
+                recs = ml.jsonl_read(out / "runs.jsonl")
+                self.assertTrue(all(r["shared_gain_db"] == gain_db for r in recs))
+                if gain_db is None:
+                    base = dict(seen)
+                else:
+                    for k, v in seen.items():
+                        self.assertAlmostEqual(v, base[k] * 10 ** (-6.0 / 20), places=5)
+            m0 = ml.jsonl_read(td / "mNone" / "runs.jsonl")
+            m6 = ml.jsonl_read(td / "m-6.0" / "runs.jsonl")
+            self.assertEqual([r["letter"] for r in m0], [r["letter"] for r in m6])   # the louder-ear fake is level-blind
+
+
 class Prepare(unittest.TestCase):
     def test_clip_list(self):
         cl = yaml.safe_load((_paths.EXP / "clips.yaml").read_text())

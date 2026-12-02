@@ -69,6 +69,9 @@ model:                                  # the release's path as in the bring-up 
 peak_check:                             # PROPOSED (S3): after the render, before any model run
   bringup_max_two_ear_peak: 3.4894      # the 48 bring-up clips, measured 2026-12-01 (lead's brief)
   max_db_above: 6.0
+  shared_gain_db: null                  # PLAN S3: one gain in dB for every scored file (both inputs), set only by a dated
+                                        # PLAN amendment after the lead's decision; null = no gain (0 dB). peak_check.py
+                                        # checks the gained files, run_scored.py applies it after the loader and records it
 
 scoring:                                # PLAN sections 5 and 6 (PROPOSED S5)
   bootstrap_seed: 20261202

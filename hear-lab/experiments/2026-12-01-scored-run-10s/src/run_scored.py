@@ -48,8 +48,11 @@ def make_record(run: dict, response: str, vendored: str, release: str, gen_s: fl
             "leading_letter": ml.leading_letter(response)}
 
 
-def run_all(model, runs, gen_dir: Path, out: Path, max_new_tokens: int, done=frozenset(), say=print) -> dict:
-    """Every run, grouped by scene and input so each file is loaded once; records appended to out/runs.jsonl."""
+def run_all(model, runs, gen_dir: Path, out: Path, max_new_tokens: int, done=frozenset(), say=print,
+            gain_db=None) -> dict:
+    """Every run, grouped by scene and input so each file is loaded once; records appended to out/runs.jsonl.
+    gain_db: PLAN S3's one shared gain (None = none), applied to the loader's array of every file and recorded per run."""
+    gain = 1.0 if gain_db is None else 10 ** (float(gain_db) / 20)
     by_scene = {}
     for r in runs:
         if r["run_id"] not in done:
@@ -58,6 +61,8 @@ def run_all(model, runs, gen_dir: Path, out: Path, max_new_tokens: int, done=fro
     for (uid, inp), rs in sorted(by_scene.items()):
         n_ok = 0
         audio = model.load_audio(Path(gen_dir) / "clips" / f"{uid}{INPUT_FILES[inp]}")
+        if gain_db is not None:
+            audio = audio * gain                      # linear, so the same as scaling the file before the resample
         for r in rs:
             model.sync()
             t0 = time.perf_counter()
@@ -66,6 +71,7 @@ def run_all(model, runs, gen_dir: Path, out: Path, max_new_tokens: int, done=fro
             dt = time.perf_counter() - t0
             rec = make_record(r, resp, ml.parse_multi_choice_response(resp, r["options"]),
                               model.release_parse(resp, r["options"]), dt)
+            rec["shared_gain_db"] = gain_db
             ml.jsonl_append(out / "runs.jsonl", rec)
             n += 1
             n_diff += int(not rec["parsers_agree"])
@@ -94,7 +100,7 @@ def loader_check(model, out: Path) -> dict:
     return res
 
 
-def peaks_ok(out: Path, gen_dir: Path) -> tuple:
+def peaks_ok(out: Path, gen_dir: Path, gain_db=None) -> tuple:
     p = out / "peaks.json"
     if not p.is_file():
         return False, "peaks.json not found in --out: run peak_check.py first (RUN.md)"
@@ -104,6 +110,9 @@ def peaks_ok(out: Path, gen_dir: Path) -> tuple:
     import peak_check
     if pk.get("scenes_jsonl_sha256") != peak_check.scenes_sha256(gen_dir):
         return False, "scenes.jsonl changed since the peak check (sha256 differs): run peak_check.py again"
+    if pk.get("shared_gain_db") != gain_db:
+        return False, (f"peaks.json was made with shared gain {pk.get('shared_gain_db')} dB, the config says {gain_db}: "
+                       "run peak_check.py again")
     if not pk["pass"]:
         return False, "the peak check did not pass: the lead decides on a shared gain (PLAN S3)"
     return True, ""
@@ -125,7 +134,13 @@ def main(argv=None) -> int:
     if bad:
         print(f"REFUSED: config values not confirmed: {bad}", file=sys.stderr)
         return 2
-    ok, why = peaks_ok(a.out, a.gen_dir)
+    import peak_check
+    try:
+        gain_db, _gain = peak_check.shared_gain(cfg)
+    except ValueError as e:
+        print(f"REFUSED: {e}", file=sys.stderr)
+        return 2
+    ok, why = peaks_ok(a.out, a.gen_dir, gain_db)
     if not ok:
         print(f"REFUSED: {why}", file=sys.stderr)
         return 2
@@ -168,7 +183,7 @@ def main(argv=None) -> int:
         "versions": {**got, "python": sys.version, "numpy": np.__version__, "cuda": torch.version.cuda,
                      "platform": platform.platform()}, "gpu": torch.cuda.get_device_name(0),
         "authors_repo_commit": commit, "repo_commit": os.environ.get("REPO_COMMIT", "not set"),
-        "n_scenes": len(gts), "n_runs": built["n_runs"], "resumed_after": len(done),
+        "n_scenes": len(gts), "n_runs": built["n_runs"], "resumed_after": len(done), "shared_gain_db": gain_db,
         "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, indent=1, default=str), encoding="utf-8")
 
     import run_model as brm            # the bring-up's wrapper of the release's eval/utils.py
@@ -179,8 +194,10 @@ def main(argv=None) -> int:
         if lc["clips"]:
             print("[stop] the release's loader clips samples beyond 1.0 (PLAN S3): no model run; the lead decides.", file=sys.stderr)
             return 6
+        if gain_db is not None:
+            print(f"[gain] shared gain {gain_db:+.2f} dB applied to every file after the loader (PLAN S3)", flush=True)
         res = run_all(model, built["runs"], a.gen_dir, a.out, int(cfg["model"]["max_new_tokens"]), done,
-                      say=lambda s: print(s, flush=True))
+                      say=lambda s: print(s, flush=True), gain_db=gain_db)
     finally:
         try:
             model.close()
