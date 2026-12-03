@@ -204,3 +204,13 @@ all ok
 - **Logs:** results/clean-e41/ in the main checkout (8 pod logs with the records; /usr/bin/grep for hf_ tokens and PRIVATE KEY: none). Jobs deleted 19:03Z; `get jobs,pods -l experiment=stacking-afm` returns nothing.
 - **c-radiov4 e41 not submitted:** no shard was caught Running to read its `=== MODEL` line from /mnt/proxy/logs/afm-c-radiov4-s0-*.log. Reading it now needs a new small pod that mounts the volume, a new cluster object: asked the user in this window. The 03:45Z go covers the evaluation Job itself.
 - **Next:** the c-radiov4 sha read (on the user's OK), then c-radiov4 e41. Seeds 42 and 43 need a new go each.
+
+## 2026-12-03T19:10Z [agent, vis-experiment] c-radiov4 sha read; clean evaluation submits: c-radiov4 e41, and seeds 42 and 43 for all three
+
+- **c-radiov4 sha (verified):** the user said "go read the C-RADIOv4 fingerprint" in this window. Bare pod stacking-encoders-afm-read-cr-sha (busybox:1.36, 100m CPU / 128Mi, no GPU, stacking-encoders-proxy mounted read-only; server dry run OK) on k8s-haosu-23.sdsc.optiputer.net, 19:04:38Z to 19:04:40Z, Succeeded. From /mnt/proxy/logs/afm-c-radiov4-s0-20261201-092746.log: `=== MODEL 04fb86cc0ba0fd6e7cc42ac44333f8a40a92f582190f874063c2c914f3a91357  /mnt/runs/runs/afm-c-radiov4-s0/model.pt`, then `=== exit 0`. Pod log in results/read-cr-sha.log; pod deleted; ledger row added.
+- **Goes:** c-radiov4 e41 by the user's "go for it" (about 03:45Z). Seeds 42 and 43 by the user's "go for seeds 42 and 43 also" (this window, about 19:05Z), read as the six Jobs none, dinov3, c-radiov4 x seeds 42, 43 (PLAN "Evaluation": three passes per checkpoint).
+- **Submitting (test-set use, logged before any outcome), 7 Jobs, each 4 L4 shards, try 1, commit C = 92edabcb56b63180b1a9292a742f556dac254219, ConfigMap stacking-encoders-afm-eval-src (created 2026-12-03T03:30:29Z):**
+  - stacking-encoders-afm-clean-c-radiov4-s0-e41, parallel 2 (cap 25,200 s, pod 27,600 s, Job 183,600 s).
+  - stacking-encoders-afm-clean-{none,dinov3,c-radiov4}-s0-e{42,43}, parallel 1 each.
+  - Pins: none 921a6402...24a, dinov3 dc682eb3...474, c-radiov4 04fb86cc...357. Each render: no FILL_ left, 11 pinned hashes, HF token Secret only for the encoder configs, no tolerations or priority class.
+- **GPU gate:** our GPUs held before submit 0; at most 2 + 6 x 1 = 8 at once (the 8 gate). Jobs open: 7 (under 20). With parallel 1, each seed 42/43 Job runs its shards one at a time; queue waits, not run time, set the end.
