@@ -1,0 +1,247 @@
+{
+  "argv": [
+    "/workspace/scored/repo/hear-lab/experiments/2026-11-29-midasheng-spatial-bringup/src/run_model.py",
+    "--config",
+    "/workspace/scored/repo/hear-lab/experiments/2026-11-29-midasheng-spatial-bringup/config.yaml",
+    "--model-dir",
+    "/workspace/scored/model",
+    "--repo-dir",
+    "/workspace/scored/midashenglm-spatial",
+    "--clips-dir",
+    "/workspace/scored/bringup-v2/known_answer",
+    "--out",
+    "/workspace/scored/out/scored-v1-gain/model/known_answer_check",
+    "--stages",
+    "ka",
+    "--ka-gain-db",
+    "5.8343748802344875"
+  ],
+  "stages": [
+    "ka"
+  ],
+  "config": {
+    "seed": 20261129,
+    "proposals_confirmed_by_lead": "2026-11-29",
+    "pins": {
+      "model": {
+        "repo": "mispeech/midashenglm-spatial",
+        "revision": "bc0ee48469f2e46925abfc8d4e1abb0534fabda4",
+        "license": "apache-2.0",
+        "safetensors_sha256": {
+          "model-00001-of-00007.safetensors": "dd92842e2dcdd7d2ee44e10c43762eb2f07916f2f6e2044d4a6f52c177697f80",
+          "model-00002-of-00007.safetensors": "834000f841ae9ab04c342d99a6844974e14c19951a78c8e977cb98414e8e893f",
+          "model-00003-of-00007.safetensors": "d15e9943ab39e7aba9f2e3e583080f1cc400219c84891cb18d7f343e3c8a16ed",
+          "model-00004-of-00007.safetensors": "1b3e008aa0578aa35c2fd0ff7dc05964250cd3f80a68cc6532875091e81f69a2",
+          "model-00005-of-00007.safetensors": "1ff49287569096bde15787019c1cfb70f22c0757041785ba42305bbd5e88c11d",
+          "model-00006-of-00007.safetensors": "5d004e2c77811d3a1086eeb162d15a67d427b32c01ba9ae6efc4304df52a5bd4",
+          "model-00007-of-00007.safetensors": "3606c5001ec133c25c670072bfdf75ae370f86c5d077edd7130b763f439c21dc"
+        },
+        "code_and_config_sha256": {
+          "configuration_midashenglm_spatial.py": "b88979f19756f07c85d0a5e0cb203fdcc303c1fa359067eb50c5524b3c34e0ab",
+          "modeling_midashenglm_spatial.py": "ea7954a6d78e35d684c14635765f48806956a629fc299553ee06cf188508bb51",
+          "processing_midashenglm_spatial.py": "0484377201f24eb1b2d4b9b7a965cb6612b25c69c7b9d9715dd94c768635a2ed",
+          "spatial_audio_encoder.py": "d2f2d9f05cb0ef8bea540df3622942b3830abf6ca325fdc293012c94739c558b",
+          "config.json": "dfe7e1799f391ccb3d662721a4c355877d44a8c5cd715e9ce72bce759324ed3a",
+          "generation_config.json": "910f3d431469f0773698b585f6ad65b231b1914e400dcf89ac1731feb8967e5a",
+          "chat_template.jinja": "90d1def3ba51ee98d157f5e4c2799e393c9ea84fedbe9ea6526465c70b6a7c1a",
+          "preprocessor_config.json": "91b506ca666854e907ca1878bf10b30ca97610cde96193355cf9200bcfa54cdf",
+          "processor_config.json": "91ce86f5bf7982b5fa80e4c14ccd30d38c32cc4aefdb5f6d1e57fba0e9fa8405"
+        }
+      },
+      "authors_repo": {
+        "url": "https://github.com/xiaomi-research/midashenglm-spatial.git",
+        "commit": "f314b3455e7fd94c60ad078655a39d69bcd05232",
+        "license": "apache-2.0",
+        "demo_manifest": "example/demo/demo_manifest.jsonl",
+        "demo_manifest_sha256": "1d2ffcf71628ef441d0490de93320942fb6a090aba01107d3c08de6b598b1a10"
+      },
+      "star_bench": {
+        "repo": "internlm/STAR-Bench",
+        "revision": "fb8ed547f760b1d2fdc01d3a8f8b1dade07793d0",
+        "meta_file": "meta_info/holistic_reasoning_spatial.json",
+        "meta_sha256": "0cd701d5ddb5203a70eed8bcd5b15ff0c11ecd9be901094d785e4b1e5f94f211",
+        "meta_n_items": 502,
+        "audio_tarball": "starbench_audios.tar.gz",
+        "audio_tarball_bytes": 2738479103,
+        "audio_tarball_sha256": "c8bcdaf5605430782672673adf834e0e16c6cbe12d66e530cd202e417dec0c49",
+        "audio_prefix": "starbench_audios/holistic_reasoning/spatial/"
+      },
+      "rlr_audio_propagation": "4fd446b4abb5c71fb7a232a083bbddd65f25fc6f",
+      "rlr_library_sha256": "31e948eef4908d8cbb403b5f445d9d0eab59fc81b05a658538f8795984f9bfb4",
+      "interiorgs": {
+        "repo": "spatialverse/InteriorGS",
+        "revision": "334dfeea4e0241033b4e5de97c01bc7c9c080530"
+      }
+    },
+    "environment": {
+      "python": "3.13.5",
+      "miniconda_installer": {
+        "file": "Miniconda3-py313_25.11.1-1-Linux-x86_64.sh",
+        "url": "https://repo.anaconda.com/miniconda/Miniconda3-py313_25.11.1-1-Linux-x86_64.sh",
+        "sha256": "e0b10e050e8928e2eb9aad2c522ee3b5d31d30048b8a9997663a8a460d538cef"
+      },
+      "requirements_file": "requirements.txt",
+      "torch": "2.8.0",
+      "torchaudio": "2.8.0",
+      "transformers": "4.57.6",
+      "einops": "0.8.1",
+      "accelerate": "1.12.0"
+    },
+    "release_settings": {
+      "sample_rate_hz": 16000,
+      "channels": 2,
+      "mono_input": "repeated to both channels by the processor",
+      "audio_before_text": true,
+      "system_prompt": "default (omitted)",
+      "dtype": "float32",
+      "do_sample": false,
+      "generation_config": {
+        "repetition_penalty": 1.05,
+        "eos_token_id": [
+          151643,
+          151645
+        ]
+      },
+      "max_new_tokens": {
+        "demo": 256,
+        "benchmark": 1024
+      }
+    },
+    "part1a": {
+      "expected_items": 30,
+      "expected_closed_choice": 22,
+      "min_share_match_authors": 0.9
+    },
+    "part1b": {
+      "enabled": false,
+      "mode": "both",
+      "robust_rotations": 3,
+      "published": {
+        "spatial_acc": 70.3,
+        "option_swap_acr": 64.1,
+        "channel_swap_acr": 72.6
+      },
+      "tolerance_points": 5.0
+    },
+    "part2": {
+      "scenes_n": 4,
+      "positions_per_scene": 2,
+      "scene_walk_max": 24,
+      "abs_azimuths_deg": [
+        30,
+        60,
+        90
+      ],
+      "distance_m": 2.0,
+      "source_height_m": 1.3,
+      "listener_height_m": 1.3,
+      "clip_duration_s": 10.0,
+      "grid_spacing_m": 0.25,
+      "wall_clearance_m": 0.5,
+      "box_clearance_m": 0.3,
+      "min_position_separation_m": 2.0,
+      "min_axis_offset_deg": 2.0,
+      "max_candidate_tests_per_scene": 400,
+      "one_simulate_per_clip": true,
+      "question": "What direction is the ringing telephone in?",
+      "options": [
+        "Left side",
+        "Right side",
+        "Directly ahead"
+      ],
+      "rotations": 3,
+      "max_new_tokens": 1024,
+      "bar": {
+        "two_ear_min": 0.9,
+        "swapped_min": 0.9,
+        "one_channel_max": 0.6,
+        "reversed_max": 0.1,
+        "reversed_one_channel_lo": 0.4,
+        "reversed_one_channel_hi": 0.6
+      }
+    },
+    "part3": {
+      "lengths_s": [
+        10,
+        30,
+        60,
+        120
+      ],
+      "warmup": 2,
+      "repeats": 5,
+      "dtypes": [
+        "float32",
+        "bfloat16"
+      ],
+      "prompt_rotation": 0
+    },
+    "sound": {
+      "name": "SoundSpaces telephone ring (data/sounds/1s_all/telephone.wav, the AudioGoal default)",
+      "archive_url": "http://dl.fbaipublicfiles.com/SoundSpaces/sounds.tar.xz",
+      "archive_member": "sounds/1s_all/telephone.wav",
+      "archive_sha256": "84152771a1a961b8461c397ef8b825c2727bba1b627aa2a61e26a734d352d8f8",
+      "wav_sha256": "3522b2ebadc2893d09bcff02755bee6471029579897eec750745a711673fe9bd",
+      "loudness": {
+        "measure": "rms_dbfs_whole_clip",
+        "target_dbfs": -14.0
+      },
+      "loop": true,
+      "start_offset": "seeded_uniform_first_step"
+    },
+    "rlr": {
+      "sample_rate_hz": 44100,
+      "overrides": {
+        "transmission": true,
+        "indirectRayCount": 500,
+        "temporalCoherence": true,
+        "threadCount": 1,
+        "sampleRate": 44100
+      },
+      "materials": false,
+      "hrtf": {
+        "file": "mit_kemar_normal_pinna.sofa",
+        "url": "https://sofacoustics.org/data/database/mit/mit_kemar_normal_pinna.sofa",
+        "bytes": 1171764,
+        "sha256": "e7035994f5fd754058424c061380ee92b1d5ed58fccef2887a4266916616acdf"
+      },
+      "preflight": {
+        "distance_m": 2.0,
+        "headings_deg": [
+          0,
+          90,
+          180,
+          270
+        ],
+        "source_toward_front_deg": 1.0
+      }
+    },
+    "direction_check": {
+      "onset_rel": 0.1,
+      "window_pre_ms": 0.25,
+      "window_post_ms": 2.0,
+      "max_lag_ms": 1.0,
+      "los_end_margin_m": 0.01
+    },
+    "step2": {
+      "order_file": "../2026-11-26-step2-audio-check/episode_order.txt",
+      "order_sha256": "953eb06c4e0585f1ba10e3ce6d0c2d221c4855c2dda566e80fa85f3fe9727bbf"
+    },
+    "run": {
+      "remote_root": "/workspace/bringup"
+    }
+  },
+  "versions": {
+    "torch": "2.8.0",
+    "transformers": "4.57.6",
+    "python": "3.13.5 | packaged by Anaconda, Inc. | (main, Jun 12 2025, 16:09:02) [GCC 11.2.0]",
+    "numpy": "2.5.5",
+    "cuda": "12.8",
+    "platform": "Linux-6.8.0-124-generic-x86_64-with-glibc2.35"
+  },
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "gpu_total_bytes": 85293072384,
+  "authors_repo_commit": "f314b3455e7fd94c60ad078655a39d69bcd05232",
+  "repo_commit": "608fdbdee857fb2f8f9b01df6a2d9afb30768790",
+  "ka_gain_db": 5.8343748802344875,
+  "started_utc": "2026-12-02T23:33:20Z"
+}

@@ -1,0 +1,75 @@
+...................REFUSED: ValueError: peaks.json not found in --out: run peak_check.py first (RUN.md)
+[dry] listen-v1 and the mirrored (a) copies: 16 scenes, 58 questions asked, 356 runs; not asked: {'C1': {'between 10 and 30 degrees off centre': 2}}
+[dry] all correct (oracle, min_pairs 2, parser vendored, disagreements 0): a_gap NO_GAP_SEEN +0.00 [+0.00, +0.00]; b_cross NO_GAP_SEEN +0.00 [+0.00, +0.00]; c_same_class NO_GAP_SEEN +0.00 [+0.00, +0.00]; excess +0.00; pooled K bar 0.333 OK
+[dry] hard answers wrong (hard_wrong, min_pairs 2, parser vendored, disagreements 0): a_gap GAP +1.00 [+1.00, +1.00]; b_cross GAP_NOT_ROBUST +1.00 [+1.00, +1.00]; c_same_class GAP_NOT_ROBUST +1.00 [+1.00, +1.00]; excess +1.00; pooled K bar 0.333 OK
+[dry] control a bit wrong (control_partly_off, min_pairs 2, parser vendored, disagreements 0): a_gap REVERSED -0.25 [-0.25, -0.25]; b_cross REVERSED -0.33 [-0.33, -0.33]; c_same_class REVERSED -0.25 [-0.25, -0.25]; excess +0.00; pooled K bar 0.333 OK
+[dry] control all wrong (control_wrong, min_pairs 2, parser vendored, disagreements 0): a_gap NOT_READABLE -1.00 [-1.00, -1.00] gates failed ['K_a_gap', 'K_b_cross', 'K_c_same_class', 'K_pooled', 'A1_a_gap']; b_cross NOT_READABLE -1.00 [-1.00, -1.00] gates failed ['B1_b_cross', 'B2_b_cross', 'A1_a_gap']; c_same_class NOT_READABLE -1.00 [-1.00, -1.00] gates failed ['K_a_gap', 'K_b_cross', 'K_c_same_class', 'K_pooled']; excess -0.50; pooled K bar 0.333 OK
+[dry] real min_pairs 40 (oracle, min_pairs 40, parser vendored, disagreements 0): a_gap TOO_FEW +0.00 [+0.00, +0.00]; b_cross TOO_FEW +0.00 [+0.00, +0.00]; c_same_class TOO_FEW +0.00 [+0.00, +0.00]; excess not computed; no pooled K gate OK
+[dry] parsers disagree (oracle, min_pairs 2, parser vendored, disagreements 1): a_gap INVALID +0.00 [+0.00, +0.00]; b_cross INVALID +0.00 [+0.00, +0.00]; c_same_class INVALID +0.00 [+0.00, +0.00]; excess +0.00; pooled K bar 0.333 OK
+[dry] re-scored with the release parser (oracle, min_pairs 2, parser release, disagreements 1): a_gap NO_GAP_SEEN +0.00 [+0.00, +0.00]; b_cross NO_GAP_SEEN +0.00 [+0.00, +0.00]; c_same_class NO_GAP_SEEN +0.00 [+0.00, +0.00]; excess +0.00; pooled K bar 0.333 OK
+[dry] (a) TOO_FEW (hard_wrong, min_pairs 2, parser vendored, disagreements 0): a_gap TOO_FEW; b_cross GAP_NOT_ROBUST +1.00 [+1.00, +1.00]; c_same_class GAP_NOT_ROBUST +1.00 [+1.00, +1.00]; excess not computed; pooled K bar 0.500 OK
+[dry] (c) TOO_FEW (hard_wrong, min_pairs 2, parser vendored, disagreements 0): a_gap GAP +1.00 [+1.00, +1.00]; b_cross GAP_NOT_ROBUST +1.00 [+1.00, +1.00]; c_same_class TOO_FEW; excess +1.00; pooled K bar 0.500 OK
+[dry] (a) and (c) TOO_FEW (oracle, min_pairs 2, parser vendored, disagreements 0): a_gap TOO_FEW; b_cross NO_GAP_SEEN +0.00 [+0.00, +0.00]; c_same_class TOO_FEW; excess not computed; no pooled K gate OK
+[dry] (b) and (c) TOO_FEW (oracle, min_pairs 2, parser vendored, disagreements 0): a_gap NOT_READABLE +0.00 [+0.00, +0.00] gates failed ['K not gated: only one scenario was run']; b_cross TOO_FEW; c_same_class TOO_FEW; excess not computed; no pooled K gate OK
+[dry] verdict paths reached: ['GAP', 'GAP_NOT_ROBUST', 'INVALID', 'NOT_READABLE', 'NO_GAP_SEEN', 'REVERSED', 'TOO_FEW']
+[dry] all cases as expected
+[questions] 12 scenes, 46 questions asked, 284 runs; not asked: {'C1': {'between 10 and 30 degrees off centre': 2}}
+[peaks] shared gain -2.00 dB (x0.7943) applied to every file (PLAN S3)
+[peaks] 24 files; largest two-ear 6.354625877794252, one-channel 3.7561548232553545; +5.21 dB against the bring-up's 3.4894 (limit 6.0 dB): PASS
+[known-answer] 6 clips, largest two-ear 3.4894 to the scored batch's 6.3546: gain +5.207 dB (x1.8211)
+[known-answer] k0: two_ear=3/3 one_channel=0/3 swapped=3/3
+[known-answer] k1: two_ear=3/3 one_channel=0/3 swapped=3/3
+[known-answer] k2: two_ear=3/3 one_channel=0/3 swapped=3/3
+[known-answer] k3: two_ear=3/3 one_channel=0/3 swapped=3/3
+[known-answer] k4: two_ear=3/3 one_channel=0/3 swapped=3/3
+[known-answer] k5: two_ear=3/3 one_channel=0/3 swapped=3/3
+[known-answer] verdict PASS; shares of runs correct: {'two_ear': 1.0, 'one_channel': 0.0, 'swapped': 1.0}
+[known-answer] verdict PASS; shares of runs correct {'two_ear': 1.0, 'one_channel': 0.0, 'swapped': 1.0}
+REFUSED: /tmp/tmpxrjtswyn/o/ka_check.json or /tmp/tmpxrjtswyn/o/known_answer_check exists; results are never overwritten
+[questions] 12 scenes, 46 questions asked, 284 runs; not asked: {'C1': {'between 10 and 30 degrees off centre': 2}}
+[peaks] shared gain -2.00 dB (x0.7943) applied to every file (PLAN S3)
+[peaks] 24 files; largest two-ear 6.354625877794252, one-channel 3.7561548232553545; +5.21 dB against the bring-up's 3.4894 (limit 6.0 dB): PASS
+[known-answer] 6 clips, largest two-ear 3.4894 to the scored batch's 6.3546: gain +5.207 dB (x1.8211)
+[known-answer] k0: two_ear=3/3 one_channel=3/3 swapped=0/3
+[known-answer] k1: two_ear=0/3 one_channel=0/3 swapped=3/3
+[known-answer] k2: two_ear=3/3 one_channel=3/3 swapped=0/3
+[known-answer] k3: two_ear=0/3 one_channel=0/3 swapped=3/3
+[known-answer] k4: two_ear=3/3 one_channel=3/3 swapped=0/3
+[known-answer] k5: two_ear=0/3 one_channel=0/3 swapped=3/3
+[known-answer] verdict FAIL; shares of runs correct: {'two_ear': 0.5, 'one_channel': 0.5, 'swapped': 0.5}
+[known-answer] verdict FAIL; shares of runs correct {'two_ear': 0.5, 'one_channel': 0.5, 'swapped': 0.5}
+[stop] the known-answer check did not pass at the scored level: the scored model stage is not run at this gain; copy off, destroy, the lead decides (PLAN amendment 2026-12-02).
+REFUSED: ValueError: the clips' largest two-ear peak is 2.0, not the bring-up's 3.4894: not bringup-v2's clips?
+REFUSED: ValueError: clips.csv lists 5 clips, the config wants 6 (bringup-v2's known-answer clips)
+[stop] the scored batch peaks more than 6 dB above the bring-up clips: no model run; the lead decides on one shared gain (PLAN S3).
+REFUSED: ValueError: the peak check did not pass: the lead decides on a shared gain (PLAN S3)
+.[stop] the scored batch peaks more than 6 dB above the bring-up clips: no model run; the lead decides on one shared gain (PLAN S3).
+[stop] a question's truth cannot be computed from the ground truth: a_gap-00-hard: a listening_only clip in a scored scene
+.[stop] the scored batch peaks more than 6 dB above the bring-up clips: no model run; the lead decides on one shared gain (PLAN S3).
+.....REFUSED: config values not confirmed: ['proposals_confirmed_by_lead']
+..REFUSED: peaks.json not found in --out: run peak_check.py first (RUN.md)
+REFUSED: peaks.json not found in --out: run peak_check.py first (RUN.md)
+..
+----------------------------------------------------------------------
+Ran 30 tests in 1.757s
+
+OK
+[questions] 12 scenes, 46 questions asked, 284 runs; not asked: {'C1': {'between 10 and 30 degrees off centre': 2}}
+[peaks] shared gain -2.00 dB (x0.7943) applied to every file (PLAN S3)
+[peaks] 24 files; largest two-ear 6.354625877794252, one-channel 3.7561548232553545; +5.21 dB against the bring-up's 3.4894 (limit 6.0 dB): PASS
+[questions] 12 scenes, 46 questions asked, 284 runs; not asked: {'C1': {'between 10 and 30 degrees off centre': 2}}
+[peaks] shared gain -2.00 dB (x0.7943) applied to every file (PLAN S3)
+[peaks] 24 files; largest two-ear 6.354625877794252, one-channel 3.7561548232553545; +5.21 dB against the bring-up's 3.4894 (limit 6.0 dB): PASS
+[questions] 12 scenes, 46 questions asked, 284 runs; not asked: {'C1': {'between 10 and 30 degrees off centre': 2}}
+[peaks] shared gain -1.00 dB (x0.8913) applied to every file (PLAN S3)
+[peaks] 24 files; largest two-ear 7.1300075050699645, one-channel 4.214475028907838; +6.21 dB against the bring-up's 3.4894 (limit 6.0 dB): STOP
+[questions] 12 scenes, 46 questions asked, 284 runs; not asked: {'C1': {'between 10 and 30 degrees off centre': 2}}
+[peaks] 24 files; largest two-ear 5.0, one-channel 2.955449342727661; +3.12 dB against the bring-up's 3.4894 (limit 6.0 dB): PASS
+[questions] 12 scenes, 46 questions asked, 284 runs; not asked: {'C1': {'between 10 and 30 degrees off centre': 2}}
+[peaks] 24 files; largest two-ear 8.0, one-channel 4.7287187576293945; +7.21 dB against the bring-up's 3.4894 (limit 6.0 dB): STOP
+[questions] 12 scenes, 46 questions asked, 284 runs; not asked: {'C1': {'between 10 and 30 degrees off centre': 2}}
+[peaks] shared gain -1.00 dB (x0.8913) applied to every file (PLAN S3)
+[peaks] 24 files; largest two-ear 7.1300075050699645, one-channel 4.214475028907838; +6.21 dB against the bring-up's 3.4894 (limit 6.0 dB): STOP
+[questions] 12 scenes, 46 questions asked, 284 runs; not asked: {'C1': {'between 10 and 30 degrees off centre': 2}}
+[peaks] shared gain -2.00 dB (x0.7943) applied to every file (PLAN S3)
+[peaks] 24 files; largest two-ear 6.354625877794252, one-channel 3.7561548232553545; +5.21 dB against the bring-up's 3.4894 (limit 6.0 dB): PASS

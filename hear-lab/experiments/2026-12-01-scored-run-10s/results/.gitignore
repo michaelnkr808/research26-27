@@ -31,6 +31,12 @@
 !*/model/run_summary.json
 !*/model/run_config*.json
 !*/model/score_summary*.json
+# the known-answer check at the scored level (PLAN amendment 2026-12-02): its summary and the bring-up stage's
+# committed files, as the bring-up's own results/.gitignore (ka_runs.jsonl stays local there and here)
+!*/model/ka_check.json
+!*/model/known_answer_check/run_config*.json
+!*/model/known_answer_check/known_answer/ka_runs.csv
+!*/model/known_answer_check/known_answer/ka_summary.json
 # environment lists and hashes
 !*/env/*.txt
 !*/env/*.sha256

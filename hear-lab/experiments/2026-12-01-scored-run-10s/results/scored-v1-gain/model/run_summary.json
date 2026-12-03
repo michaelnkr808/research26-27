@@ -1,0 +1,22 @@
+{
+ "n_runs_expected": 8616,
+ "n_runs_recorded": 8616,
+ "this_session": {
+  "n_runs": 8616,
+  "n_parser_disagree": 0,
+  "gen_s": {
+   "n": 8616,
+   "mean_s": 0.2759806663145039,
+   "median_s": 0.3019056345219724,
+   "min_s": 0.193566570058465,
+   "max_s": 0.813617589068599,
+   "stdev_s": 0.031747859328379126
+  }
+ },
+ "parser_check": {
+  "n_checked": 8616,
+  "n_disagree": 0
+ },
+ "n_leading_letter_differs": 12,
+ "finished_utc": "2026-12-03T00:15:23Z"
+}

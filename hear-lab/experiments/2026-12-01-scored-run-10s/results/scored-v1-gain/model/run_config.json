@@ -1,0 +1,236 @@
+{
+ "argv": [
+  "src/run_scored.py",
+  "--gen-dir",
+  "/workspace/scored/out/scored-v1/gen",
+  "--model-dir",
+  "/workspace/scored/model",
+  "--repo-dir",
+  "/workspace/scored/midashenglm-spatial",
+  "--out",
+  "/workspace/scored/out/scored-v1-gain/model"
+ ],
+ "config": {
+  "seed": 20261201,
+  "proposals_confirmed_by_lead": "2026-12-01",
+  "batch_purpose": "scored",
+  "pairs_per_scenario": 60,
+  "min_pairs": 40,
+  "clip_list": "clips.yaml",
+  "generator": {
+   "config": "../2026-11-29-scene-generator/config.yaml",
+   "overrides": {
+    "batch": {
+     "name": "scored-v1",
+     "purpose": "scored",
+     "pairs_per_scenario": 60,
+     "scene_walk": "per_scenario",
+     "min_pairs_to_render": 40,
+     "max_pair_indices": 1200
+    },
+    "clip_rules": {
+     "max_quiet_stretch_s": 1.0,
+     "c_hard_class": "speech",
+     "c_allow_repeated_clip": false
+    },
+    "audibility": {
+     "min_nonquiet_per_interval_s": 1.0,
+     "windows_s": {
+      "start": [
+       0.0,
+       1.0
+      ],
+      "end": [
+       9.0,
+       10.0
+      ]
+     }
+    }
+   }
+  },
+  "clip_check": {
+   "speech_class": "speech",
+   "min_nonspeech_classes": 3
+  },
+  "class_names": {
+   "speech": "the person speaking",
+   "vacuum_cleaner": "the vacuum cleaner",
+   "washing_machine": "the washing machine",
+   "clock_alarm": "the alarm clock",
+   "dog": "the dog"
+  },
+  "questions": {
+   "start_step": 0,
+   "end_step": 99,
+   "bins": {
+    "ahead_max_deg": 10.0,
+    "side_min_deg": 30.0,
+    "side_max_deg": 150.0
+   },
+   "interval_min_nonquiet_s": 1.0,
+   "side_window_min_nonquiet_s": 0.3,
+   "window_scenarios": [
+    "a_gap",
+    "b_cross"
+   ],
+   "voice_class": "speech",
+   "texts": {
+    "K": "How many different sound sources are in the recording?",
+    "A1": "Which side is the sound on at the end of the recording?",
+    "A2": "Is there a silence of more than two seconds in the middle of the recording?",
+    "B1": "At the start of the recording, which side is {X} on?",
+    "B2": "At the end of the recording, which side is {X} on?",
+    "B3": "Do {X} and {Y} swap sides during the recording?",
+    "C1": "Three sounds start one after another. Which side does the first one come from?",
+    "C2": "Three sounds start one after another. Which side does the last one come from?"
+   },
+   "options": {
+    "count": [
+     "One",
+     "Two",
+     "Three",
+     "Four"
+    ],
+    "side": [
+     "Left side",
+     "Right side",
+     "Directly ahead"
+    ],
+    "yes_no": [
+     "Yes",
+     "No"
+    ]
+   }
+  },
+  "model": {
+   "bringup_config": "../2026-11-29-midasheng-spatial-bringup/config.yaml",
+   "inputs": [
+    "two_ear",
+    "one_channel"
+   ],
+   "max_new_tokens": 1024
+  },
+  "peak_check": {
+   "bringup_max_two_ear_peak": 3.4894,
+   "max_db_above": 6.0,
+   "shared_gain_db": -1.0
+  },
+  "known_answer_check": {
+   "required": true,
+   "n_clips": 48,
+   "peak_tolerance": 5e-05
+  },
+  "scoring": {
+   "bootstrap_seed": 20261202,
+   "resamples": 10000,
+   "level": 0.95,
+   "k_bar": 0.25,
+   "reweight_side_share": 0.6,
+   "azimuth_bands_deg": [
+    [
+     0,
+     10
+    ],
+    [
+     30,
+     60
+    ],
+    [
+     60,
+     90
+    ],
+    [
+     90,
+     150
+    ]
+   ]
+  }
+ },
+ "bringup_pins": {
+  "model": {
+   "repo": "mispeech/midashenglm-spatial",
+   "revision": "bc0ee48469f2e46925abfc8d4e1abb0534fabda4",
+   "license": "apache-2.0",
+   "safetensors_sha256": {
+    "model-00001-of-00007.safetensors": "dd92842e2dcdd7d2ee44e10c43762eb2f07916f2f6e2044d4a6f52c177697f80",
+    "model-00002-of-00007.safetensors": "834000f841ae9ab04c342d99a6844974e14c19951a78c8e977cb98414e8e893f",
+    "model-00003-of-00007.safetensors": "d15e9943ab39e7aba9f2e3e583080f1cc400219c84891cb18d7f343e3c8a16ed",
+    "model-00004-of-00007.safetensors": "1b3e008aa0578aa35c2fd0ff7dc05964250cd3f80a68cc6532875091e81f69a2",
+    "model-00005-of-00007.safetensors": "1ff49287569096bde15787019c1cfb70f22c0757041785ba42305bbd5e88c11d",
+    "model-00006-of-00007.safetensors": "5d004e2c77811d3a1086eeb162d15a67d427b32c01ba9ae6efc4304df52a5bd4",
+    "model-00007-of-00007.safetensors": "3606c5001ec133c25c670072bfdf75ae370f86c5d077edd7130b763f439c21dc"
+   },
+   "code_and_config_sha256": {
+    "configuration_midashenglm_spatial.py": "b88979f19756f07c85d0a5e0cb203fdcc303c1fa359067eb50c5524b3c34e0ab",
+    "modeling_midashenglm_spatial.py": "ea7954a6d78e35d684c14635765f48806956a629fc299553ee06cf188508bb51",
+    "processing_midashenglm_spatial.py": "0484377201f24eb1b2d4b9b7a965cb6612b25c69c7b9d9715dd94c768635a2ed",
+    "spatial_audio_encoder.py": "d2f2d9f05cb0ef8bea540df3622942b3830abf6ca325fdc293012c94739c558b",
+    "config.json": "dfe7e1799f391ccb3d662721a4c355877d44a8c5cd715e9ce72bce759324ed3a",
+    "generation_config.json": "910f3d431469f0773698b585f6ad65b231b1914e400dcf89ac1731feb8967e5a",
+    "chat_template.jinja": "90d1def3ba51ee98d157f5e4c2799e393c9ea84fedbe9ea6526465c70b6a7c1a",
+    "preprocessor_config.json": "91b506ca666854e907ca1878bf10b30ca97610cde96193355cf9200bcfa54cdf",
+    "processor_config.json": "91ce86f5bf7982b5fa80e4c14ccd30d38c32cc4aefdb5f6d1e57fba0e9fa8405"
+   }
+  },
+  "authors_repo": {
+   "url": "https://github.com/xiaomi-research/midashenglm-spatial.git",
+   "commit": "f314b3455e7fd94c60ad078655a39d69bcd05232",
+   "license": "apache-2.0",
+   "demo_manifest": "example/demo/demo_manifest.jsonl",
+   "demo_manifest_sha256": "1d2ffcf71628ef441d0490de93320942fb6a090aba01107d3c08de6b598b1a10"
+  },
+  "star_bench": {
+   "repo": "internlm/STAR-Bench",
+   "revision": "fb8ed547f760b1d2fdc01d3a8f8b1dade07793d0",
+   "meta_file": "meta_info/holistic_reasoning_spatial.json",
+   "meta_sha256": "0cd701d5ddb5203a70eed8bcd5b15ff0c11ecd9be901094d785e4b1e5f94f211",
+   "meta_n_items": 502,
+   "audio_tarball": "starbench_audios.tar.gz",
+   "audio_tarball_bytes": 2738479103,
+   "audio_tarball_sha256": "c8bcdaf5605430782672673adf834e0e16c6cbe12d66e530cd202e417dec0c49",
+   "audio_prefix": "starbench_audios/holistic_reasoning/spatial/"
+  },
+  "rlr_audio_propagation": "4fd446b4abb5c71fb7a232a083bbddd65f25fc6f",
+  "rlr_library_sha256": "31e948eef4908d8cbb403b5f445d9d0eab59fc81b05a658538f8795984f9bfb4",
+  "interiorgs": {
+   "repo": "spatialverse/InteriorGS",
+   "revision": "334dfeea4e0241033b4e5de97c01bc7c9c080530"
+  }
+ },
+ "release_settings": {
+  "sample_rate_hz": 16000,
+  "channels": 2,
+  "mono_input": "repeated to both channels by the processor",
+  "audio_before_text": true,
+  "system_prompt": "default (omitted)",
+  "dtype": "float32",
+  "do_sample": false,
+  "generation_config": {
+   "repetition_penalty": 1.05,
+   "eos_token_id": [
+    151643,
+    151645
+   ]
+  },
+  "max_new_tokens": {
+   "demo": 256,
+   "benchmark": 1024
+  }
+ },
+ "versions": {
+  "torch": "2.8.0",
+  "transformers": "4.57.6",
+  "python": "3.13.5 | packaged by Anaconda, Inc. | (main, Jun 12 2025, 16:09:02) [GCC 11.2.0]",
+  "numpy": "2.5.5",
+  "cuda": "12.8",
+  "platform": "Linux-6.8.0-124-generic-x86_64-with-glibc2.35"
+ },
+ "gpu": "NVIDIA A100-SXM4-80GB",
+ "authors_repo_commit": "f314b3455e7fd94c60ad078655a39d69bcd05232",
+ "repo_commit": "608fdbdee857fb2f8f9b01df6a2d9afb30768790",
+ "n_scenes": 360,
+ "n_runs": 8616,
+ "resumed_after": 0,
+ "shared_gain_db": -1.0,
+ "started_utc": "2026-12-02T23:35:28Z"
+}

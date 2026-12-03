@@ -1,0 +1,44 @@
+{
+ "scored_shared_gain_db": -1.0,
+ "scored_max_two_ear_after_gain": 6.830692139169222,
+ "scenes_jsonl_sha256": "f4ab924a847ea82423e4ed46f10d0d09a6878ce9f60d7398abf0a91ddd292e49",
+ "ka_n_clips": 48,
+ "ka_max_two_ear_peak": 3.489361524581909,
+ "ka_gain_db": 5.8343748802344875,
+ "ka_gain_linear": 1.9575765053429557,
+ "clips_dir": "/workspace/scored/bringup-v2/known_answer",
+ "verdict": "PASS",
+ "pass": true,
+ "bring_up_verdict_detail": {
+  "verdict": "PASS",
+  "checks": {
+   "two_ear": true,
+   "swapped": true,
+   "one_channel": true
+  },
+  "shares": {
+   "two_ear": 0.9930555555555556,
+   "one_channel": 0.4652777777777778,
+   "swapped": 0.9444444444444444
+  },
+  "bar": {
+   "two_ear_min": 0.9,
+   "swapped_min": 0.9,
+   "one_channel_max": 0.6,
+   "reversed_max": 0.1,
+   "reversed_one_channel_lo": 0.4,
+   "reversed_one_channel_hi": 0.6
+  }
+ },
+ "shares": {
+  "two_ear": 0.9930555555555556,
+  "one_channel": 0.4652777777777778,
+  "swapped": 0.9444444444444444
+ },
+ "n_runs": 432,
+ "parser_check": {
+  "n_checked": 432,
+  "n_different": 0,
+  "n_leading_letter_differs_from_release_parse": 0
+ }
+}
