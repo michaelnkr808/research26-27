@@ -178,3 +178,9 @@ all ok
 - RUN.md clean step 1 (verified): from 2a9c058 to C = 92edabcb the ten unchanged eval keys diff empty; proxy_wam.py is the switch only (23+/7-); env bundle key 9182f8131559. ConfigMap stacking-encoders-afm-eval-src created from C's 11 keys.
 - Render: jobs/render.sh clean none 41 --model-sha 921a6402... --commit C: cap 16,800 s, pod 19,200 s, Job 151,200 s; 11 pinned hashes; no FILL_ left; no HF token for none.
 - GPUs held by our pods before submit: 0 (+4 = 4, under the 8 gate).
+
+## 2026-12-03T03:45Z [agent, vis-experiment] Clean evaluation submit: dinov3, evaluation seed 41
+
+- User's go in this window ("go for it", answering "go for dinov3 and c-radiov4 seed 41"). Covers this Job and the c-radiov4 seed 41 Job.
+- Submitting (test-set use, logged before any outcome): checkpoint /mnt/runs/runs/afm-dinov3-s0/model.pt, sha256 dc682eb3b36fdb0c6e73da05c6a3975d06af7006c7ed067596ac7af60c3f0474 (=== MODEL line, LOG 2026-12-02), evaluation seed 41, Job stacking-encoders-afm-clean-dinov3-s0-e41, 4 L4 shards at parallel 2 (none e41 holds 4, c-radiov4 e41 will hold 2: 8 at most), try 1. Render: cap 24,900 s, pod 27,000 s, Job 180,000 s; 11 pinned hashes; HF token Secret mounted.
+- c-radiov4 e41: its === MODEL line is still to be read from /mnt/proxy/logs (its pod was gone before logs were read); rendered and submitted once read.
