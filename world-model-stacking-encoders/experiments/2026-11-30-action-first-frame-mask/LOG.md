@@ -184,3 +184,9 @@ all ok
 - User's go in this window ("go for it", answering "go for dinov3 and c-radiov4 seed 41"). Covers this Job and the c-radiov4 seed 41 Job.
 - Submitting (test-set use, logged before any outcome): checkpoint /mnt/runs/runs/afm-dinov3-s0/model.pt, sha256 dc682eb3b36fdb0c6e73da05c6a3975d06af7006c7ed067596ac7af60c3f0474 (=== MODEL line, LOG 2026-12-02), evaluation seed 41, Job stacking-encoders-afm-clean-dinov3-s0-e41, 4 L4 shards at parallel 2 (none e41 holds 4, c-radiov4 e41 will hold 2: 8 at most), try 1. Render: cap 24,900 s, pod 27,000 s, Job 180,000 s; 11 pinned hashes; HF token Secret mounted.
 - c-radiov4 e41: its === MODEL line is still to be read from /mnt/proxy/logs (its pod was gone before logs were read); rendered and submitted once read.
+
+## 2026-12-03T06:53Z [agent, vis-experiment] Hand-off: seed 41 evaluations queued
+
+- At 2026-12-03T06:53Z all six pods are still Pending (no free L4, "Insufficient nvidia.com/gpu"): none e41 (4 shards, created 03:30:40Z) and dinov3 e41 (2 at a time, created 03:45:31Z).
+- **Next:** as soon as one shard is Running, `kubectl exec` into it, read `=== MODEL` from /mnt/proxy/logs/afm-c-radiov4-s0-*.log, then render c-radiov4 e41 with `--parallel 2` and that sha, log the submit here, then submit it. The user's go ("go for it", about 03:45Z) already covers this one Job. Then, per Job at its end: records coverage, logs to results/, ledger rows, delete. Report seed 41 to the lead. Seeds 42 and 43 each need a new go.
+- Our GPUs when all three run: 4 + 2 + 2 = 8 (the gate).
