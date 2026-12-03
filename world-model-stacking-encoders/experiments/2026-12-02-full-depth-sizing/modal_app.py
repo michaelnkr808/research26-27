@@ -8,8 +8,8 @@ Nothing here runs on import. Each step is a separate `modal run` the experiment 
             Wan files against the manifest, checks the slice's VAE file against its pin and opens it, loads DINOv3
             OFFLINE from the volume's Hugging Face cache (HF_HOME on the volume, HF_HUB_OFFLINE=1, pinned revision; no
             Hugging Face token goes to Modal), picks the instruction, reports the free local disk.
-  run       one H200, 8 CPU cores, 96 GiB memory (the ~72 GB saved state stays in page cache), 200 GiB ephemeral disk
-            requested, function timeout 2,520 s (42 minutes, the most one container can bill after it starts):
+  run       one H200, 8 CPU cores, 96 GiB memory (the ~72 GB saved state stays in page cache), Modal's default disk
+            (it checks >= 160 GiB free at its start), function timeout 2,520 s (42 minutes, the most one container can bill after it starts):
             re-checks the Wan files against the manifest and the VAE file against its pin, then FIRST the
             pretrained_sizing.py launcher (unchanged; route A, keep 0-29, configs none,dinov3, micro-batches
             1,2,4,8,16, seed 0) under the timeout minus 120 s margin, 420 s reserved for inference and its 60 s
@@ -78,7 +78,8 @@ MS = "1,2,4,8,16"                         # PLAN "Measurements": micro-batch swe
 GPU = "H200"
 GPU_CPU = 8                               # as the 8-layer check (cpu=8), so step times compare
 GPU_MEMORY_MIB = 98304                    # 96 GiB, so the ~72 GB saved state stays in page cache between processes
-EPHEMERAL_DISK_MIB = 204800               # 200 GiB local disk for the saved state (Modal 1.6.4 app.function ephemeral_disk)
+EPHEMERAL_DISK_MIB = None                 # Modal default disk: the server refused 204800 MiB on 2026-12-03 ("must be between
+                                          # 524288 and 3145728 MiB"); the 8-layer containers had 512 GiB free by default
 OUTER_TIMEOUT_S = 2520                    # Modal function timeout on the GPU function: one container is <= 42 minutes
 MARGIN_S = 120                            # kept back at the end: the inference timeout's kill-after and the final commit
 INFER_RESERVE_S = 420                     # reserved for the inference step, which runs after training
@@ -258,7 +259,7 @@ def preflight(configs: str = CONFIGS):
     report["instruction"] = FDI.pick_instruction(SLICE_DIR, f"{SLICE_DIR}/t5")
     Path(STATE_DIR).mkdir(parents=True, exist_ok=True)
     report["local_disk_free_gib"] = shutil.disk_usage(STATE_DIR).free / 2**30
-    report["local_disk_note"] = (f"this CPU container's disk; the GPU function requests {EPHEMERAL_DISK_MIB} MiB and "
+    report["local_disk_note"] = (f"this CPU container's disk; the GPU function uses Modal's default disk and "
                                  f"checks >= {STATE_DISK_MIN_GIB} GiB at its start")
     print(json.dumps(report, indent=1))
     return report
