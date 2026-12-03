@@ -8,6 +8,8 @@
 #
 #   render.sh train <config> [--micro-batch 8|4] [--commit C]
 #   render.sh clean <config> <evalseed> --model-sha SHA [--parallel P (1-4)] [--envs N] [--try T] [--commit C]
+#   render.sh lp    <config> --model-sha SHA [--parallel P (1-16)] [--envs N] [--try T] [--commit C]   (PLAN Amendments 2026-12-03:
+#     16 shards of the 30,090 LIBERO-Plus rollouts, evaluation seeds 41, 42, 43 inside one Job)
 #   common: [--out-dir DIR]
 set -euo pipefail
 
@@ -15,14 +17,15 @@ die() { echo "render.sh: $*" >&2; exit 2; }
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(git -C "$HERE" rev-parse --show-toplevel)
 
-[ $# -ge 2 ] || die "usage: render.sh train|clean <config> [evalseed] [options] (see the header)"
+[ $# -ge 2 ] || die "usage: render.sh train|clean|lp <config> [evalseed] [options] (see the header)"
 KIND=$1; CONFIG=$2; shift 2
 SEED=0; EVAL_SEED=""
 case $KIND in
   train) ;;
   clean) [ $# -ge 1 ] || die "clean needs an evaluation seed (41, 42 or 43)"; EVAL_SEED=$1; shift
          case $EVAL_SEED in 41|42|43) ;; *) die "evaluation seed '$EVAL_SEED' must be 41, 42 or 43 (PLAN Evaluation)" ;; esac ;;
-  *) die "kind must be train or clean, not '$KIND'" ;;
+  lp) ;;
+  *) die "kind must be train, clean or lp, not '$KIND'" ;;
 esac
 case $CONFIG in
   none|dinov3|c-radiov4) ;;
@@ -84,6 +87,24 @@ case $KIND in
     add __MODEL_SHA__ "$MODEL_SHA"; add __EVAL_SEED__ "$EVAL_SEED"
     TPL=job-clean-eval.template.yaml; NAME=job-clean-$CFGK-s$SEED-e$EVAL_SEED.yaml
     SUMMARY="clean $CONFIG seed $SEED evaluation seed $EVAL_SEED: 4 shards, parallel $PARALLEL, rate $CLEAN_RATE/h, cap $CAP s, pod $POD s, Job $JOBD s, envs $ENVS, try $TRY, checkpoint $RUN_DIR"
+    ;;
+  lp)
+    [ -n "$MODEL_SHA" ] || die "lp needs --model-sha (the training pod's === MODEL line)"
+    # stage 2's protocol and arithmetic (../../2026-11-15-pretrained-start-pairings/jobs/render.sh lp): 16 shards of the 30,090
+    # rollouts; the LIBERO-Plus rate per config is the one stage 2 rendered its LIBERO-Plus Jobs with (its jobs/rendered/job-lp-*-s0.yaml
+    # first lines: none 166, dinov3 140, c-radiov4 135 timing-only episodes per pod-hour); it sets the caps only
+    NSHARDS=16
+    case $CONFIG in none) LP_RATE=166 ;; dinov3) LP_RATE=140 ;; c-radiov4) LP_RATE=135 ;; esac
+    [ "$PARALLEL" -le "$NSHARDS" ] || die "--parallel $PARALLEL exceeds the $NSHARDS shards"
+    PER=$(( (30090 + NSHARDS - 1) / NSHARDS ))
+    CAP=$(ceil $(( (2 * PER * 3600 + LP_RATE - 1) / LP_RATE )) 100)
+    POD=$(ceil $(( 1800 + CAP + 120 )) 600)
+    WAVES=$(( (NSHARDS + PARALLEL - 1) / PARALLEL ))
+    JOBD=$(ceil $(( 72000 + (WAVES + 2) * POD )) 3600)
+    add __ROLLOUT_CAP_S__ "$CAP"; add __POD_DEADLINE_S__ "$POD"; add __JOB_DEADLINE_S__ "$JOBD"
+    add __NSHARDS__ "$NSHARDS"; add __PARALLEL__ "$PARALLEL"; add __MODEL_SHA__ "$MODEL_SHA"
+    TPL=job-lp-eval.template.yaml; NAME=job-lp-$CFGK-s$SEED.yaml
+    SUMMARY="lp $CONFIG seed $SEED: $NSHARDS shards of <= $PER rollouts (evaluation seeds 41, 42, 43), parallel $PARALLEL, rate $LP_RATE/h, cap $CAP s, pod $POD s, Job $JOBD s, envs $ENVS, try $TRY, checkpoint $RUN_DIR"
     ;;
 esac
 
