@@ -215,10 +215,11 @@ all ok
   - Pins: none 921a6402...24a, dinov3 dc682eb3...474, c-radiov4 04fb86cc...357. Each render: no FILL_ left, 11 pinned hashes, HF token Secret only for the encoder configs, no tolerations or priority class.
 - **GPU gate:** our GPUs held before submit 0; at most 2 + 6 x 1 = 8 at once (the 8 gate). Jobs open: 7 (under 20). With parallel 1, each seed 42/43 Job runs its shards one at a time; queue waits, not run time, set the end.
 
-## 2026-12-03T23:05Z [agent, vis-experiment] LIBERO-Plus Jobs prepared (not submitted), by PR
+## 2026-12-03T23:01Z [agent, vis-experiment] LIBERO-Plus Jobs prepared (not submitted), by PR
 
 - User's go in this window ("yeah go prepare that", answering "go prepare LIBERO-Plus" = build the Jobs and open the PR; submitting needs a separate go per Job). PLAN Amendments 2026-12-03 (the lead, PR #130).
 - **New:** `jobs/job-lp-eval.template.yaml`, derived from stage 2's LIBERO-Plus template by exact replacements: Job name and labels, records under `rollouts/afm/<cfg>-s0/`, ConfigMap `stacking-encoders-afm-eval-src`, the mask guard (exit 13) as the clean template, banner. Stage 2's episode-list ConfigMap `stacking-encoders-pairings-lp-subset` is mounted read-only (exists, created 2026-11-19; the pod checks its sha256).
 - `render.sh lp <cfg> --model-sha SHA --parallel P`: 16 shards, stage 2's arithmetic, LIBERO-Plus rates from stage 2's rendered Jobs (none 166, dinov3 140, c-radiov4 135; caps only). RUN.md "LIBERO-Plus" steps.
 - **Rendered (verified):** `jobs/rendered/job-lp-{none,dinov3,c-radiov4}-s0.yaml` at C = 92edabcb56b63180b1a9292a742f556dac254219, parallel 3, 3, 2, the === MODEL pins of the clean Jobs. No FILL_ left, 11 pinned hashes, no tolerations or priorityClass, `kubectl apply --dry-run=client` OK. Body diff against stage 2's `job-lp-dinov3-s0.yaml`: only name, labels, parallelism, Job deadline, TAG, records folder, banner, ConfigMap name, the proxy_wam.py hash (the switch, as in the clean Jobs), the mask guard, commit, model pin and RUN_DIR.
 - Nothing created on Nautilus. Submit after the nine clean passes, on the user's go per Job.
+- Review (vis-planning, PR #131): no must-fix; S1 and S2 (template header comments on when to render and where the model pins come from) fixed as change items G and H; files re-rendered; this entry's stamp corrected from 23:05Z to the commit time.

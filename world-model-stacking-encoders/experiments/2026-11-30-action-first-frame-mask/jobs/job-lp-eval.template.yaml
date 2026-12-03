@@ -18,6 +18,13 @@
 #   F. The checkpoint is always on the second volume (stacking-encoders-runs, /mnt/runs/runs/afm-<cfgk>-s0, read-only), as the
 #      clean Jobs; render.sh keeps the @RUNSVOL lines. The LIBERO-Plus rate per config is stage 2's rendered value
 #      (render.sh), which sets the caps only.
+#   G. When and how to render (replaces the stage 2 header's "only for a checkpoint whose clean evaluation is done and gated (G1)"
+#      and its render command below): PLAN Amendments 2026-12-03 runs all three checkpoints whatever the clean zones are, after
+#      the nine clean passes have finished; render with this folder's jobs/render.sh lp <config> --model-sha SHA --parallel P
+#      (no --lp-rate, --shards or seed argument: 16 shards and stage 2's rates are fixed in render.sh).
+#   H. Checkpoint pins: EXPECT_MODEL_SHA comes from this experiment's training runs (the === MODEL line of afm-<cfg>-s0, the same
+#      pin each clean Job used; LOG.md), not from stage 1 or stage 2; the stage 2 header's "none seed 0: stage 1's b25e63e6..."
+#      below does not apply here.
 # STAGE 2 LIBERO-PLUS EVALUATION TEMPLATE, one Indexed Job of NSHARDS shards per checkpoint, on L4 (PLAN Evaluation, "Then
 # LIBERO-Plus": all 10,030 episodes under each of eval seeds 41, 42, 43 = 30,090 rollouts per checkpoint, paper App. E.3;
 # Comparison statistic "Coverage": episodes that raise are rerun; Open item d answered D1 in D2's order).
