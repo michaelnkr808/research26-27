@@ -10,6 +10,10 @@
 # No sleep (a Job), no retries (backoffLimit 0; modal volume put refuses files that exist, so a rerun first clears
 # data/sizing-slice by hand). Stops (exit 10) if data/sizing-slice already exists on the volume.
 # Sizing: slice + VAE about 3.7 GB (attempt 1, LOG.md) and the same again for the read-back: about 8 GB of /work.
+# NRP request rules: CPU 2 / 2.4 and memory 4Gi / 4800Mi are above NRP's exempt size (1 CPU, 2 GB), so NRP's rule that
+# use stays within its range of the requests applies; limits are within 1.2x of requests (_standards/08). Copied from
+# job-modal-copy-up.yaml (pip, the Modal client, sha256 of a few GB) and not sized from a measurement; use was not read
+# for this 7-minute run (2026-12-03). A rerun at the exempt size (1 CPU, 2Gi) is the cheaper choice if NRP flags it.
 apiVersion: batch/v1
 kind: Job
 metadata:
