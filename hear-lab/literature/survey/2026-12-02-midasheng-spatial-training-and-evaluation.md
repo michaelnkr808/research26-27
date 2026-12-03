@@ -55,6 +55,24 @@ Localisation left-right on non-overlapping static sources only: Spatial-Dasheng 
 - App B.3 (quoted above): OV2 decline and counting.
 - No separate limitations section; no statement about same-class sources, identity over time, scenes shorter than 30 s, or other head or rendering engines (**not stated**).
 
+## 5. What the authors released (added 2026-12-03, asked by the lead on PI-meeting day)
+
+Checked 2026-12-03 by reading the paper text, the model card, the GitHub repo tree and README (via the GitHub API), the Hugging Face model and dataset lists of the `mispeech` account, and the repo's one issue. Nothing was downloaded.
+
+- **Stated release (abstract):** "The source code and model checkpoint are available at" github.com/xiaomi-research/midashenglm-spatial and huggingface.co/mispeech/midashenglm-spatial. Licence: Apache-2.0 (model card, "License"; repo LICENSE).
+- **(a) Data pipeline code (Pyroomacoustics + ARI HRTF synthesis, QA generation, Sec 3.1, 5.1, App A.3): not found.** The repo (last push 2026-10-15) holds `example/inference.py`, demo clips (`example/demo/`, six task folders), `eval/` and `scripts/` for MMAU-Pro and STAR-Bench only, `requirements.txt`, README. No synthesis or QA-generation code. The README only describes the pipeline in a bullet ("Scalable spatial-scene synthesis ... 1M spatial acoustic scenes (~13,000 hours) ... 6M fact-verified QA pairs"). I found no "planned" statement in the paper, README or issues.
+- **(b) The synthetic OV1/OV2 test sets (App B.3, Table 7): not found.** The repo's eval scripts take MMAU-Pro and STAR-Bench, which the README tells users to download from their own Hugging Face pages. The paper gives no link or release plan for OV1/OV2 (I searched the text for release, available, github, huggingface). The `mispeech` account lists four datasets (speechocean762, MECAT-Caption, MECAT-QA, xares_llm_data); none is this. A Hugging Face dataset search for "midashenglm" and "spatial-dasheng" found nothing from the authors.
+- **(c) Training data (1M scenes, 6M QA pairs): not found**, same places. Described only in the paper and README.
+- **Not checked:** the authors' demo page (jinbo-hu.github.io/midashenglm-spatial-demo), ModelScope, any later commit after 2026-12-03, and private or gated pages.
+- Repo issue #3 (a question about the PSELDNets baseline) is the only issue; the authors' answer there is that the baseline was trained from scratch on their binaural data, with no fine-tuning on EasyCom, MRSSound or STARSS23.
+
+### Answer options in the QA templates (App A.3, Table 4, verbatim)
+
+- Counting: "Q: How many sound sources are on the {dir} side / How many people speak from your {dir} throughout the scene? A: 0 / 1 / 2 /..." The paper does not list the count options. Table 7 gives the random-guess accuracy for Spatial Counting as 25.0, which suggests four options (my inference).
+- {dir}: "a quantized direction phrase (e.g., front-left)" (Table 4 caption). The full set of phrases is not listed. Example options in A.3 include "To your front-right", "Directly to your left", "To your back-right", "To your front-left".
+- Same side: "Are {sound} and {sound} on the same side (left or right) of the listener? A: Yes / No / Uncertain". The Multi-Source Spatial Relation random baseline in Table 7 is 33.3, consistent with three options (inference; that category also holds other templates).
+- General: "each item is multiple-choice with three or four options" (A.3), after which an LLM rephrases question, options and answer, so the released-style wording can differ from the templates.
+
 ## What I could not check
 
 - Numbers of overlapping sources inside STAR-Bench's multi-source items (not in the passages read).
