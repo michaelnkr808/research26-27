@@ -190,3 +190,17 @@ all ok
 - At 2026-12-03T06:53Z all six pods are still Pending (no free L4, "Insufficient nvidia.com/gpu"): none e41 (4 shards, created 03:30:40Z) and dinov3 e41 (2 at a time, created 03:45:31Z).
 - **Next:** as soon as one shard is Running, `kubectl exec` into it, read `=== MODEL` from /mnt/proxy/logs/afm-c-radiov4-s0-*.log, then render c-radiov4 e41 with `--parallel 2` and that sha, log the submit here, then submit it. The user's go ("go for it", about 03:45Z) already covers this one Job. Then, per Job at its end: records coverage, logs to results/, ledger rows, delete. Report seed 41 to the lead. Seeds 42 and 43 each need a new go.
 - Our GPUs when all three run: 4 + 2 + 2 = 8 (the gate).
+
+## 2026-12-03T19:05Z [agent, vis-experiment] Clean evaluation seed 41 done for none and dinov3; collected, ledger, Jobs deleted
+
+- **Jobs (verified, kubectl):** stacking-encoders-afm-clean-none-s0-e41 and stacking-encoders-afm-clean-dinov3-s0-e41 both Complete 4/4; all 8 pods exit 0, try 1, no retries. Pods 1.05 to 1.19 h each on L4 (nautilus-it-gpu05/06.fullerton.edu) after 1.44 to 10.50 h queues; 8 ledger rows added (times from kubectl get pod). GPU means per shard 74.4 to 85.9% ([gpu-summary] all).
+- **Pins (verified, pod logs):** none `=== MODEL 921a6402...24a`, dinov3 `=== MODEL dc682eb3...474`, each equal to the rendered pin.
+- **Coverage (verified):** 2,000 of 2,000 records per checkpoint, 2,000 unique (suite, episode, instruction) keys, all records config/eval_seed 41/clean50 as expected; no .errors.jsonl in any shard; the sha256 of each records body re-computed on the Mac equals the pod's `=== FILE` line (8 of 8). No reruns needed.
+- **B_41 (verified, four-suite average, 500 per suite):**
+  - none: 91.70 (1,834/2,000); libero_10 82.8, goal 92.0, object 99.6, spatial 92.4.
+  - dinov3: 92.80 (1,856/2,000); libero_10 85.0, goal 95.6, object 99.2, spatial 91.4.
+- **Arithmetic (PLAN "Statistic"):** D_41(dinov3) = 91.70 - 92.80 = -1.10. R(dinov3) = 92.80 - 85.7 = +7.10. none moved 92.55 -> 91.70 against its stage 2 joint-mask seed 41 pass (-0.85).
+- **Validity gate:** defined on S(none), the mean of three passes, so not read yet. On seed 41 alone B_41(none) = 91.70 is at or above 90.0 (provisional, one pass).
+- **Logs:** results/clean-e41/ in the main checkout (8 pod logs with the records; /usr/bin/grep for hf_ tokens and PRIVATE KEY: none). Jobs deleted 19:03Z; `get jobs,pods -l experiment=stacking-afm` returns nothing.
+- **c-radiov4 e41 not submitted:** no shard was caught Running to read its `=== MODEL` line from /mnt/proxy/logs/afm-c-radiov4-s0-*.log. Reading it now needs a new small pod that mounts the volume, a new cluster object: asked the user in this window. The 03:45Z go covers the evaluation Job itself.
+- **Next:** the c-radiov4 sha read (on the user's OK), then c-radiov4 e41. Seeds 42 and 43 need a new go each.
