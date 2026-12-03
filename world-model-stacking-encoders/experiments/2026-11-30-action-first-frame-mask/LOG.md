@@ -170,3 +170,11 @@ all ok
 - **c-radiov4 on Nautilus:** Job stacking-encoders-afm-train-c-radiov4-s0 Complete at 2026-12-03T01:11:01Z (Job completionTime, succeeded 1). Its pod was already gone when read at 01:33Z, so kubectl logs and the `=== MODEL` line could not be read; the training log is on the proxy volume (/mnt/proxy/logs/afm-c-radiov4-s0-*.log) and must be read from the next pod that mounts it (the eval Job) before evaluation. Ledger: run 39.72 h after an 11.07 h queue. Job deleted 01:34Z.
 - **Cleanup:** all three trainings are done, so ConfigMap stacking-encoders-afm-train-src deleted 01:34Z.
 - **Next:** read c-radiov4's MODEL sha from its volume log; evaluation ConfigMap and clean eval seed 41 for none, dinov3, c-radiov4 (each eval Job needs the user's go). The user paused new work on 2026-12-02 23:13Z.
+
+## 2026-12-03T03:30Z [agent, vis-experiment] Clean evaluation submit: none, evaluation seed 41
+
+- User's go in the vis-experiment window ("yeah test it now", after being told the next step is the clean LIBERO evaluation and each evaluation Job needs a go). Read as the go for this one Job, the first of the nine (seed 41 first; PLAN "Evaluation").
+- Submitting (test-set use, logged before any outcome): checkpoint /mnt/runs/runs/afm-none-s0/model.pt, sha256 921a640297d3661c5577492f91d7f4b0d7bcf9fd6e326819932a7686bcb3824a (=== MODEL line, verified again by the copy-back Job), evaluation seed 41, Job stacking-encoders-afm-clean-none-s0-e41, 4 L4 shards, parallel 4, try 1.
+- RUN.md clean step 1 (verified): from 2a9c058 to C = 92edabcb the ten unchanged eval keys diff empty; proxy_wam.py is the switch only (23+/7-); env bundle key 9182f8131559. ConfigMap stacking-encoders-afm-eval-src created from C's 11 keys.
+- Render: jobs/render.sh clean none 41 --model-sha 921a6402... --commit C: cap 16,800 s, pod 19,200 s, Job 151,200 s; 11 pinned hashes; no FILL_ left; no HF token for none.
+- GPUs held by our pods before submit: 0 (+4 = 4, under the 8 gate).
