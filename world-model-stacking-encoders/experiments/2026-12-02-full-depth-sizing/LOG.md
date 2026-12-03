@@ -28,3 +28,8 @@
 - **Step 2, DINOv3:** `modal volume put` from ~/stacking-data/dinov3-snapshot/ea8dc286... (1,184,152 KiB) in 82 s (about 14.7 MB/s, Mac to Modal); ls shows config.json, model.safetensors, preprocessor_config.json under hf/hub/models--facebook--dinov3-vitl16-pretrain-lvd1689m/snapshots/ea8dc286.... The weights pin is checked in step 4.
 - **Step 0 re-read 06:25Z:** H200 $4.54/h, CPU $0.0473/core/h, memory $0.008/GiB/h, volumes $0.09/GiB/month; billed this month $0.00. Same as 2026-12-02, so the ceiling stays about $4.6 under the $5 cap; the user's go of 2026-12-02 (unused) covers the run.
 - **Where the Modal steps run from:** the afm-run worktree, detached at origin/main (src/ and modal_app.py there equal main; the main checkout is on an old branch with this folder untracked). Results fetched into the worktree are copied to the main checkout's results/ right after the fetch.
+
+## 2026-12-03 06:26Z [agent, vis-experiment] Step 3 refused by Modal before any container: disk request out of bounds; fix
+
+- `modal run modal_app.py::stage` built the small image (3 s), then stopped locally: `InvalidError('Function disk request out of bounds: 204800 MiB. Must be between 524288 and 3145728 MiB.')` (app ap-QEDinHV8ucr4kylrubzobS stopped, 0 tasks; nothing ran). RUN.md step 4 had left the server's limits to be read on the day.
+- **Fix (PR #128):** `EPHEMERAL_DISK_MIB = None`, so run_sizing uses Modal's default disk (the 8-layer containers had 512 GiB free without asking, RUN.md step 4); the at-start check (stop under 160 GiB free) stays. Chosen over requesting 524,288 MiB so no disk request can add a charge. The Modal steps run from PR #128's pushed head (modal_app.py differs from main by this line only); the lead and the user see it in the PR.
