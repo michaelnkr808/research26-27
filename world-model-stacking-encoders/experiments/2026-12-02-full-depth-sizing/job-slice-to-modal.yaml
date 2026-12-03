@@ -1,0 +1,96 @@
+# Full-depth sizing check, RUN.md step 1 by Job (added 2026-12-03 after attempt 1's copy to the Mac failed; LOG.md).
+# Builds the same data slice as pod-slice.yaml (same make_sizing_slice.py, --n 16 --seed 0, ENCODERS dinov3, so the same
+# 16 episodes; plus models/Wan2.2_VAE.safetensors checked against its pin and given a MANIFEST.sha256 line), then pushes it
+# straight from Nautilus to the Modal Volume stacking-sizing at data/sizing-slice (RUN.md step 2's layout), so the Mac's link
+# to the Nautilus API server is no longer in the path. Byte check: every MANIFEST line is checked in the pod before the put,
+# then the volume's copy is read back with modal volume get and every line is checked again (exit 13 on any difference).
+# Credentials: Secret stacking-encoders-full-depth-modal-token (keys token-id, token-secret) from the Mac's afm-copy Modal
+# profile (a 3-day token, expires 2026-12-04 18:23Z), created just before this Job and deleted right after it ends. Nothing
+# prints the secret (modal token info prints the workspace and token id only).
+# No sleep (a Job), no retries (backoffLimit 0; modal volume put refuses files that exist, so a rerun first clears
+# data/sizing-slice by hand). Stops (exit 10) if data/sizing-slice already exists on the volume.
+# Sizing: slice + VAE about 3.7 GB (attempt 1, LOG.md) and the same again for the read-back: about 8 GB of /work.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: stacking-encoders-full-depth-slice-to-modal
+  namespace: aria-world
+  labels: {experiment: stacking-full-depth, kind: slice-to-modal}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 7200
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: {experiment: stacking-full-depth, kind: slice-to-modal}
+    spec:
+      restartPolicy: Never
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - {key: feature.node.kubernetes.io/pci-10de.present, operator: NotIn, values: ["true"]}   # keep off GPU nodes
+              - {key: topology.kubernetes.io/region, operator: In, values: [us-west]}
+      containers:
+      - name: main
+        image: pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime      # numpy for the slice script; pip for the Modal client
+        command: ["bash", "-c"]
+        args:
+        - |
+          set -euo pipefail
+          echo "=== SLICE TO MODAL start $(date -u)"
+          pip install --no-cache-dir -q modal==1.6.4
+          modal token info
+          if modal volume ls stacking-sizing data/sizing-slice > /dev/null 2>&1; then echo "ABORT: data/sizing-slice exists on the volume; clear it by hand first"; exit 10; fi
+          python /src/make_sizing_slice.py --feats /mnt/proxy/feats --out /work/sizing-slice \
+            --n 16 --seed 0 --encoders "$ENCODERS"
+          head -c 1500 /work/sizing-slice/slice.json; echo
+          mkdir -p /work/sizing-slice/models
+          cp /mnt/proxy/models/Wan2.2_VAE.safetensors /work/sizing-slice/models/Wan2.2_VAE.safetensors
+          cd /work/sizing-slice
+          echo "$VAE_SHA256  models/Wan2.2_VAE.safetensors" | sha256sum -c -
+          sha256sum models/Wan2.2_VAE.safetensors >> MANIFEST.sha256
+          tail -1 MANIFEST.sha256
+          N=$(wc -l < MANIFEST.sha256); echo "MANIFEST lines: $N"
+          sha256sum -c --quiet MANIFEST.sha256 && echo "local MANIFEST: all $N OK"
+          du -sk /work/sizing-slice
+          T0=$(date +%s)
+          modal volume put stacking-sizing /work/sizing-slice/ data/sizing-slice
+          DT=$(( $(date +%s) - T0 )); KB=$(du -sk /work/sizing-slice | cut -f1)
+          echo "put took $DT s for $KB KiB ($(( KB / 1024 / (DT > 0 ? DT : 1) )) MiB/s)"
+          LS=$(modal volume ls stacking-sizing data/sizing-slice); echo "$LS"
+          modal volume ls stacking-sizing data/sizing-slice/models
+          echo "$LS" | grep -q MANIFEST.sha256 || { echo "ABORT: MANIFEST.sha256 not at data/sizing-slice (nested?)"; exit 13; }
+          mkdir -p /work/back; T1=$(date +%s)
+          modal volume get stacking-sizing data/sizing-slice /work/back
+          echo "read-back took $(( $(date +%s) - T1 )) s"
+          M=$(find /work/back -name MANIFEST.sha256 -print -quit); [ -n "$M" ] || { echo "ABORT: no MANIFEST in the read-back"; exit 13; }
+          cd "$(dirname "$M")"; echo "read-back root: $PWD"
+          sha256sum -c --quiet MANIFEST.sha256 || { echo "ABORT: the volume's copy differs from MANIFEST"; exit 13; }
+          cmp -s MANIFEST.sha256 /work/sizing-slice/MANIFEST.sha256 || { echo "ABORT: MANIFEST on the volume differs from the pod's"; exit 13; }
+          [ "$(find . -type f | wc -l)" = "$(cd /work/sizing-slice && find . -type f | wc -l)" ] || { echo "ABORT: file count differs"; exit 13; }
+          echo "volume copy: all $N MANIFEST lines OK, $(find . -type f | wc -l) files"
+          echo "=== SLICE ON MODAL PASSED $(date -u)"
+        env:
+        - {name: ENCODERS, value: "dinov3"}
+        - {name: VAE_SHA256, value: "0e913a2ca571c75fcb63385a8edadcca73454af5842596cb1ad11e4142590996"}
+        - {name: PYTHONUNBUFFERED, value: "1"}
+        - name: MODAL_TOKEN_ID
+          valueFrom: {secretKeyRef: {name: stacking-encoders-full-depth-modal-token, key: token-id}}
+        - name: MODAL_TOKEN_SECRET
+          valueFrom: {secretKeyRef: {name: stacking-encoders-full-depth-modal-token, key: token-secret}}
+        resources:
+          requests: {cpu: "2", memory: 4Gi, ephemeral-storage: 16Gi}
+          limits:   {cpu: "2400m", memory: 4800Mi, ephemeral-storage: 19Gi}
+        volumeMounts:
+        - {name: work, mountPath: /work}
+        - {name: src, mountPath: /src, readOnly: true}
+        - {name: proxy, mountPath: /mnt/proxy, readOnly: true}
+      volumes:
+      - name: work
+        emptyDir: {sizeLimit: 19Gi}
+      - name: src
+        configMap: {name: stacking-encoders-full-depth-slice-src}
+      - name: proxy
+        persistentVolumeClaim: {claimName: stacking-encoders-proxy, readOnly: true}
