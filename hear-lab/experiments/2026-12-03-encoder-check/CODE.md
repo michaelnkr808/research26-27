@@ -38,7 +38,11 @@ One line per scene: uid, room, eye, fwd, heading_deg, positions (scene frame) pe
 (`<run>/r4/gen/clips/<scene_uid>_two_ear.wav`); the known-answer clips the bring-up's files.
 
 ## Features (`<run>/features/`)
-- File list for an extraction: JSONL lines `{"uid": ..., "wav": ...}`.
+- File list for an extraction: `make_file_lists.py` writes `file_list.jsonl` from `scenes.jsonl`, the known-answer
+  `clips.csv` and the R4 ground truth, one line per file: `{"uid", "wav", "inputs": {input: [offsets]}, "frames"}`
+  (training files two_ear only; set A three inputs; set B two_ear and one_channel; test_30, R4 and the known-answer
+  clips three inputs; the level readout two_ear at 0, -10, +10 dB). `run_features.py` takes each file's inputs and
+  offsets from it; `--inputs` and `--offsets` only narrow.
 - Pooled: `features/<encoder>/<tap>/<input>/<offset>/pooled.npz` with `uids` (N,) str and `X` (N, D) float32.
   encoder e1 (taps t1, t2, t3), e2 (patches, dirtoken), ref (ild_ipd, ild); input two_ear, swapped, one_channel;
   offset `0`, `m10`, `p10` (dB around the level rule).
@@ -48,5 +52,10 @@ One line per scene: uid, room, eye, fwd, heading_deg, positions (scene frame) pe
 - `features/<encoder>/timing.json`: seconds per file of the timing batch and of the whole pass.
 
 ## Read-out (`<run>/readout/`)
-`predictions.jsonl` (per file, source, probe, seed, input) and `summary.json` (per encoder, tap, level, set, length,
-input: measures with their intervals, the gate, the reading of PLAN section 6). Committed.
+`predictions.jsonl` (per file, source, probe, input and offset, the three seeds as a list) and `summary.json` (per encoder, tap, level, set, length,
+input: measures with their intervals, the gate, the reading of PLAN section 6). Committed. A rerun refuses to overwrite
+either file. Labels: the outcomes of PLAN section 6 (`R1_R2_pass`, `R1_passes_R2_fails`, `T1_or_T2_pass_T3_fails`,
+`T3_passes`, `B_passes_A_fails`, `stop_R1_or_gate_fails`, `reference_fails_R2`), plus `gate_not_run` and
+`R1_not_run` when the known-answer clips or R1 were never measured (never read as a failure).
+Optional config keys (absent = the PLAN's 20 epochs): `probes.optimizer.updates` (a fixed number of updates for the
+pooled probes), `probes.per_frame.train_frame_stride` and `probes.per_frame.optimizer.updates` (per-frame probes).

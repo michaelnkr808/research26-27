@@ -80,7 +80,8 @@ of each). `key.json` is opened only after the sheet is handed back.
 
 ## 2. Main rental (GPU; PLAN section 7, item 5)
 
-Written in full before its quote, from the listening result: render every scene from `place-v1` (and R4 as the
+Written in full before its quote, from the listening result (`make_file_lists.py` builds the extraction lists;
+`run_features.py` then runs with no `--inputs`): render every scene from `place-v1` (and R4 as the
 scored run's `RUN.md` steps 5 to 7 at its commit and seed), `run_features.py` for E1, E2 and the reference with a
 timed batch of 100 files first (stop if the quote would be exceeded by more than 1.5 times), `test_features.py` on
 the machine with the real packages before any extraction, then `run_readout.py`, copy-off and destroy.
