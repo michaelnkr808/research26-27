@@ -89,7 +89,8 @@ encoders:
   e2:                                       # Spatial-AST
     repo: https://github.com/zszheng147/Spatial-AST
     commit: a5638035e9a4dd3da3d4a23873af719062710586
-    checkpoint: {dataset: zhisheng01/SpatialAudio, revision: c531a88b8334182d463ab013db420c02eb907036, file: SpatialAST/finetuned.pth}
+    checkpoint: {dataset: zhisheng01/SpatialAudio, revision: c531a88b8334182d463ab013db420c02eb907036, file: SpatialAST/finetuned.pth,
+                 sha256: b19bd06bb8961e2e6b9a716f198a0ec13d24ef23d8350ebb148772f2ba59645b, bytes: 1037808949}   # Hugging Face paths-info lfs oid, read 2026-12-04; its pickle scan says "caution" (imports to check), so it is loaded with weights_only and an explicit list of allowed globals
     sample_rate_hz: 32000                   # scipy.signal.resample_poly, as its dataset
     chunk_s: 10.0                           # E-S15: 10.0 s windows, each stretched to 1024 frames as in training
     taps: [patches, dirtoken]               # patches: 8 frequency patches averaged per time step; dirtoken: clip level
