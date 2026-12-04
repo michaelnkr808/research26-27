@@ -427,6 +427,21 @@ def two_ear_peaks_before_gain(run_dir: Path) -> Optional[Dict[str, float]]:
     return {k: float(v) for k, v in raw.items() if k.endswith("_two_ear")}
 
 
+def identity_switch_line(s: dict) -> str:
+    """The console line on the (b) excess over the (a) floor. The words "identity switch" are allowed only when the
+    excess interval is above zero AND (b) has a verdict that is read (PLAN section 6 puts NOT_READABLE first; a TOO_FEW
+    scenario is reported without a verdict). The planning lead's reading of 2026-12-02 for run scored-v1-gain."""
+    ex = s["excess_b_over_a_floor"]
+    if ex["excess"] is None:
+        return f"excess over the (a) floor: {ex['note']}"
+    e = ex["excess"]
+    head = f"excess over the (a) floor: {e['estimate']:+.3f} [{e['lo']:+.3f}, {e['hi']:+.3f}]; "
+    vb = s["scenarios"].get("b_cross", {}).get("verdict")
+    if vb in ("NOT_READABLE", "TOO_FEW"):
+        return head + f"'identity switch' is not used for (b): (b) is {vb}"
+    return head + f"'identity switch' {'may' if ex['identity_switch_wording'] else 'may not'} be used for (b)"
+
+
 def main(argv=None) -> int:
     import yaml
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -446,13 +461,7 @@ def main(argv=None) -> int:
         print(f"{sc:14s} {r['verdict']:15s} pairs {r['n_pairs']:3d}  {r['headline']['family']} {iv}  failed gates {r['failed_gates']}")
         for note in r["notes"]:
             print(f"{'':14s} note: {note}")
-    ex = s["excess_b_over_a_floor"]
-    if ex["excess"] is None:
-        print(f"excess over the (a) floor: {ex['note']}")
-    else:
-        e = ex["excess"]
-        print(f"excess over the (a) floor: {e['estimate']:+.3f} [{e['lo']:+.3f}, {e['hi']:+.3f}]; "
-              f"'identity switch' {'may' if ex['identity_switch_wording'] else 'may not'} be used for (b)")
+    print(identity_switch_line(s))
     print(f"parser disagreements: {s['parser_check']['n_disagree']} of {s['parser_check']['n_runs']}")
     return 0
 
