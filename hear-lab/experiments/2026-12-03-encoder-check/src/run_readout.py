@@ -27,6 +27,7 @@ import numpy as np
 import _paths
 import common
 import readout as ro
+from features import offset_label
 
 CHOICES = [
     "R2 and R3 probes (per-class, two-slot) are trained on their own level's training scenes; the count probe on R1 to R3 together",
@@ -39,10 +40,6 @@ CHOICES = [
     "R4 splits b_cross into the 1.0 s around the meeting and the rest (descriptive)",
 ]
 LEVELS = common.LEVELS
-
-
-def off_name(db):
-    return "0" if db == 0 else f"{'m' if db < 0 else 'p'}{int(abs(db))}"
 
 
 # ------------------------------------------------------------------------------------------------ files
@@ -162,7 +159,10 @@ def run_tap(enc, tap, scenes, root, cfg, ka, r4, dev, pred_f, frame_stride, log)
             gate.update({"status": "run", "n": len(keep), "lr": s["lr"], "passed": bool(s["lr"]["mean"] >= gate["bar"]),
                          "preds": {u: p.tolist() for u, p in zip(keep, pr.T)}})
         else:
-            gate["status"] = f"known-answer features missing ({len(keep)} of {len(ka)})"
+            gate["status"] = f"known-answer features missing ({len(keep)} of {len(ka)})"       # passed stays None: "gate_not_run", not a fail
+            notes.append(f"known-answer gate not run: {len(keep)} of {len(ka)} clips found under the uids 'KA-<clip_id>'")
+    elif ka:
+        notes.append("known-answer gate not run: no R1 probe (no R1 training features)")
 
     # ---- test groups
     groups = defaultdict(list)
@@ -170,7 +170,7 @@ def run_tap(enc, tap, scenes, root, cfg, ka, r4, dev, pred_f, frame_stride, log)
         if s["set"] != "train":
             groups[(s["level"], int(round(s["length_s"])), s["set"])].append(s)
     ro_n = cfg["level_rule"]["readout_n"]
-    offsets = [off_name(d) for d in cfg["level_rule"]["readout_offsets_db"]]
+    offsets = [offset_label(d) for d in cfg["level_rule"]["readout_offsets_db"]]
     for (lvl, length, st), sl in sorted(groups.items()):
         sl = sorted(sl, key=lambda s: s["uid"])
         for inp in cfg["inputs"]:
@@ -242,6 +242,26 @@ def run_tap(enc, tap, scenes, root, cfg, ka, r4, dev, pred_f, frame_stride, log)
     return {"rows": rows, "gate": gate, "reading": reading, "notes": notes}
 
 
+def frame_training_set(load, scs, stride, only_class=None):
+    """Training rows of a per-frame probe: every stride-th frame of each scene's frame file, labelled with the source's
+    azimuth (the scenes are still, so one azimuth per source). only_class None: the first source (R1, one source);
+    else every source of that class. Returns (X, azimuths, number of scenes without a frame file)."""
+    Xs, azs, missing = [], [], 0
+    for s in scs:
+        F = load(s["uid"])
+        if F is None:
+            missing += 1
+            continue
+        for src in s["sources"]:
+            if only_class is None or src["class"] == only_class:
+                f = F[::stride]
+                Xs.append(f)
+                azs.append(np.full(len(f), src["azimuth_deg"]))
+                if only_class is None:
+                    break
+    return (np.concatenate(Xs), np.concatenate(azs), missing) if Xs else (None, None, missing)
+
+
 def run_r4(enc, tap, trs, root, cfg, r4, dev, pred_f, stride, notes, log):
     P, sc = cfg["probes"], cfg["scoring"]
     seeds = P["seeds"]
@@ -256,28 +276,23 @@ def run_r4(enc, tap, trs, root, cfg, r4, dev, pred_f, stride, notes, log):
         return np.load(p) if p.exists() else None
 
     def build(scs, only_class=None):
-        Xs, azs = [], []
-        for s in scs:
-            F = frames(s["uid"])
-            if F is None:
-                continue
-            for src in s["sources"]:
-                if only_class is None or src["class"] == only_class:
-                    f = F[::stride]
-                    Xs.append(f)
-                    azs.append(np.full(len(f), src["azimuth_deg"]))
-                    if only_class is None:
-                        break
-        return (np.concatenate(Xs), np.concatenate(azs)) if Xs else (None, None)
+        X, a, n_missing = frame_training_set(frames, scs, stride, only_class)
+        msg = f"per-frame training: {n_missing} training scenes without frame features, left out"
+        if n_missing and msg not in notes:
+            notes.append(msg)
+        return X, a
 
+    Pf = dict(P, optimizer={**P["optimizer"], **((P["per_frame"].get("optimizer")) or {})})   # per_frame.optimizer.updates overrides
     X1, a1 = build(trs["R1"])
-    fr1 = [ro.AzimuthProbe(P, s, dev).fit(X1, a1) for s in seeds] if X1 is not None else None
+    n_rows = {"one_source": 0 if X1 is None else len(X1), "per_class": {}}
+    fr1 = [ro.AzimuthProbe(Pf, s, dev).fit(X1, a1) for s in seeds] if X1 is not None else None
     frc = {}
     r23 = trs["R2"] + trs["R3"]
     for c in cfg["generator"]["classes"]:
         Xc, ac = build(r23, only_class=c)
         if Xc is not None:
-            frc[c] = [ro.AzimuthProbe(P, s, dev).fit(Xc, ac) for s in seeds]
+            n_rows["per_class"][c] = len(Xc)
+            frc[c] = [ro.AzimuthProbe(Pf, s, dev).fit(Xc, ac) for s in seeds]
     log(f"  {enc}/{tap}: per-frame probes trained")
     rows = []
     by_group = defaultdict(list)
@@ -321,23 +336,31 @@ def run_r4(enc, tap, trs, root, cfg, r4, dev, pred_f, stride, notes, log):
             probe = "frame_one_source" if group.startswith("a_gap") else "frame_per_class"
             rows.append({"encoder": enc, "tap": tap, "level": "R4", "set": group if name == "all" else f"{group}:{name}", "length_s": 10,
                          "input": "two_ear", "offset": "0", "probe": probe, "n_scenes": len(set(a["scenes"])), "n_skipped": skipped, **m,
+                         "n_train_rows": n_rows["one_source"] if probe == "frame_one_source" else n_rows["per_class"],
+                         "train_frame_stride": stride,
                          "train": tstats(fr1 if probe == "frame_one_source" else sum(frc.values(), []), 0)})
     return rows
 
 
 # ------------------------------------------------------------------------------------------------ the whole run
-def run(cfg, scenes_path, feat_root, out_dir, ka_csv=None, r4_dir=None, device=None, encoders=None, frame_stride=1, log=print):
+def run(cfg, scenes_path, feat_root, out_dir, ka_csv=None, r4_dir=None, device=None, encoders=None, frame_stride=None, log=print):
+    """frame_stride None: config probes.per_frame.train_frame_stride, absent = 1 (every frame)."""
+    if frame_stride is None:
+        frame_stride = int((cfg["probes"]["per_frame"].get("train_frame_stride")) or 1)
+    out = Path(out_dir)
+    for name in ("predictions.jsonl", "summary.json"):
+        if (out / name).exists():
+            raise FileExistsError(f"{out / name} exists: a rerun does not overwrite committed output; give another --out")
     dev = ro.get_device(device)
     scenes = load_scenes(scenes_path)
     ka = ro.build_known_answer(ka_csv) if ka_csv else []
     r4 = ro.build_r4(r4_dir, cfg["r4"]["scenes"]) if r4_dir else {}
-    out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     summary = {"meta": {"scenes": str(scenes_path), "seeds": cfg["probes"]["seeds"], "bootstrap": cfg["scoring"]["bootstrap"],
                         "bars": cfg["scoring"]["bars"], "n_scenes": len(scenes), "n_known_answer": len(ka), "n_r4_scenes": len(r4),
                         "device": str(dev), "choices": CHOICES},
                "rows": [], "gate": {}, "reading": {}, "notes": {}}
-    with open(out / "predictions.jsonl", "w", encoding="utf-8") as pf:
+    with open(out / "predictions.jsonl", "x", encoding="utf-8") as pf:
         for enc, ec in cfg["encoders"].items():
             if encoders and enc not in encoders:
                 continue
@@ -384,7 +407,7 @@ def main(argv=None):
     ap.add_argument("--r4-gt", help="ground_truth dir (default: config r4.source_run/gen/ground_truth)")
     ap.add_argument("--no-r4", action="store_true")
     ap.add_argument("--encoders", nargs="*")
-    ap.add_argument("--train-frame-stride", type=int, default=1, help="use every n-th training frame of the per-frame probes (default all)")
+    ap.add_argument("--train-frame-stride", type=int, default=None, help="use every n-th training frame of the per-frame probes (default: config probes.per_frame.train_frame_stride, else all)")
     a = ap.parse_args(argv)
     cfg = common.load_config(a.config)
     run_dir = Path(a.run) if a.run else None
