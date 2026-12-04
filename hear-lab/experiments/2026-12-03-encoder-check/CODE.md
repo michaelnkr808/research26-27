@@ -57,5 +57,7 @@ input: measures with their intervals, the gate, the reading of PLAN section 6). 
 either file. Labels: the outcomes of PLAN section 6 (`R1_R2_pass`, `R1_passes_R2_fails`, `T1_or_T2_pass_T3_fails`,
 `T3_passes`, `B_passes_A_fails`, `stop_R1_or_gate_fails`, `reference_fails_R2`), plus `gate_not_run` and
 `R1_not_run` when the known-answer clips or R1 were never measured (never read as a failure).
-Optional config keys (absent = the PLAN's 20 epochs): `probes.optimizer.updates` (a fixed number of updates for the
-pooled probes), `probes.per_frame.train_frame_stride` and `probes.per_frame.optimizer.updates` (per-frame probes).
+Epochs (PLAN amendment 2026-12-04): `probes.optimizer.epochs` 300 for the pooled probes; `probes.per_frame.optimizer`
+(merged over `probes.optimizer`) sets 20 for the per-frame probes. Optional keys, unset: `probes.optimizer.updates` (a
+fixed number of updates for the pooled probes), `probes.per_frame.train_frame_stride` and
+`probes.per_frame.optimizer.updates` (per-frame probes; the stride-5 / 10,000-update proposal was withdrawn).
