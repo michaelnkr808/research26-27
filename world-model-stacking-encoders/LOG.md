@@ -2544,3 +2544,21 @@ On the user's go ("yep start it", then "ok, dispatch"), four workers wrote the s
 **PR:** #128, #130, #131, #133, #134, #135 (each merged by the lead after a fresh read-only review; #134 on the user's OK). #121 still open (no must-fix). This entry: direct (chore).
 
 **Next:** the specialist reports clean passes 42 and 43; the lead recounts, applies the experiment PLAN's reading rule (validity gate: three-pass mean of `none` at least 90.0) and tells the user. Then, on the user's go per Job in the experiment window: the three LIBERO-Plus Jobs and the pair's training Job (8 GPUs in all). Owed by the lead: the PR correcting the sizing PLAN's "Nautilus large-card answer"; the folder rename at the next quiet point; PR #121. Open with the user: the PI's answer on the 30-layer money (range to state: two to four days and about $400 to $800 for two runs; "short jobs only" in `STANDARDS.md` needs a stated exception; which action mask and where to evaluate).
+
+## 2026-12-04 [agent, lead, planning] (later: session restart; the sizing PLAN's Nautilus large-card answer corrected, PR #136)
+
+**Goal:** after a restart of the lead's session, carry on with what the lead owed; first the correction named in the entry above.
+
+**Did:**
+- **Sizing PLAN corrected by a dated amendment (PR #136, merged `fa75d9c` after a fresh read-only review: no must-fix, two should-fixes on wording, both applied).** `experiments/2026-12-02-full-depth-sizing/PLAN.md`, Amendments, 2026-12-04: the sentences that say a free 30-layer run would need the PI to ask NRP for quota are withdrawn. NRP's docs, read again 2026-12-04 06:24 UTC (`https://nrp.ai/llms-full.txt`, "Access policy for A100 / H100 / H200 / GH200" and "Opportunistic Use"; verified, the quotes are in the amendment): A100 quota can be requested; H100, H200 and GH200 cannot ("There is no access form."); any user may set `priorityClassName: opportunistic`, which bypasses the quota and can be preempted at any time. The original text of the locked design is unchanged.
+- **Nothing else changed.** No Job was prepared, submitted or checked by the lead. Clean passes 42 and 43 of the first-frame mask experiment are not in `results/` yet (only `clean-e41/` is there, read 06:23 UTC); the cluster was not queried.
+
+**Found:** nothing new about the research. For the record of options: the brief and the entry above read as "no free route" to an H200. More exactly, there is no quota route; a preemptible opportunistic Job is allowed by NRP and by `_standards/08` line 80 (only with Jobs that checkpoint often). Nobody has looked at whether it would work for a two-to-four-day run (speculative: poorly, since all 10 H200 were in use on 2026-12-03 and each 30-layer checkpoint is tens of GB).
+
+**Test-set use:** none.
+
+**Cost:** none.
+
+**PR:** #136 (merged by the lead after review). #121 still open. This entry: direct (chore).
+
+**Next:** unchanged from the entry above. The specialist reports clean passes 42 and 43; the lead recounts, applies the reading rule and tells the user; then the user's go per Job in the experiment window for the three LIBERO-Plus Jobs and the pair's training Job. Owed by the lead: the folder rename at a quiet point (tell the user first); PR #121 when the specialist says ready. Open with the user: the PI's answer on the 30-layer money, and whether a feasibility read of the opportunistic H200 route is wanted if the answer is no.
