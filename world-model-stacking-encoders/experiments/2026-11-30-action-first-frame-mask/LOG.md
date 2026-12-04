@@ -232,3 +232,13 @@ all ok
 - **Arithmetic (PLAN "Statistic"):** D_41(c-radiov4) = 91.70 - 93.45 = -1.75. R(c-radiov4) = 93.45 - 76.65 = +16.80. No zone is read on seed 41 alone (S needs all three passes).
 - **Logs:** results/clean-e41/ (4 more pod logs; /usr/bin/grep for hf_ tokens and PRIVATE KEY: none). Job deleted 04:40Z.
 - **Other clean Jobs at 04:36Z:** c-radiov4 e42 2/4, none e42 1/4, dinov3 e42 1/4, none e43 2/4 (one shard Running in each of these four); c-radiov4 e43 and dinov3 e43 0/4, Pending.
+
+## 2026-12-04T07:20Z [agent, vis-experiment] Clean evaluation seed 43 done for none; collected, ledger; Job kept until the lead's recount
+
+- **Session:** new vis-experiment session (the old one closed). Cluster read at 06:45Z (kubectl, read-only): 13 of 24 seed 42/43 shards Succeeded, 6 Running, 5 not started, no failed pods, no retries; nothing of ours left to clean. The finished pods' logs and pod JSON were saved at once to results/clean-e42/ and results/clean-e43/ (protection against pod loss).
+- **Job (verified, kubectl):** stacking-encoders-afm-clean-none-s0-e43 Complete 4/4; all 4 pods exit 0, try 1, restartCount 0; pin `921a6402...24a` in every pod. Pods 0.96 to 1.06 h on L4 (nautilus-it-gpu05/06.fullerton.edu) after 0.01 to 5.17 h queues; 4 ledger rows. GPU means 81.7 to 86.5% ([gpu-summary] all).
+- **Coverage (verified):** 2,000 of 2,000 records, 2,000 unique (suite, episode, instruction) keys, all none/43/clean50; no .errors.jsonl; records-body sha256 equal to the pods' `=== FILE` lines (4 of 4). No reruns.
+- **B_43(none) (verified, four-suite average, 500 per suite):** 88.60 (1,772/2,000); libero_10 78.8, goal 86.6, object 94.4, spatial 94.6.
+- **Not read:** no zone and no validity-gate reading (S(none) needs seed 42 too).
+- **Logs:** results/clean-e43/ in the main checkout (pod logs with the records + pod JSON; /usr/bin/grep for hf_ tokens and PRIVATE KEY: none). **Job kept** until the lead confirms the recount from results/ (lead's order, 2026-12-04), then deleted.
+- **Also this session:** PR #121 review fixes pushed (e156f59), merged by the lead (a5d6831). The user asked to raise the direction's GPU gate to 16 ("yeah 16 is fine"); the lead is preparing the STANDARDS PR and a PLAN amendment so LIBERO-Plus need not wait for the nine clean passes. Nothing submitted.
