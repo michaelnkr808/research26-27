@@ -223,3 +223,12 @@ all ok
 - **Rendered (verified):** `jobs/rendered/job-lp-{none,dinov3,c-radiov4}-s0.yaml` at C = 92edabcb56b63180b1a9292a742f556dac254219, parallel 3, 3, 2, the === MODEL pins of the clean Jobs. No FILL_ left, 11 pinned hashes, no tolerations or priorityClass, `kubectl apply --dry-run=client` OK. Body diff against stage 2's `job-lp-dinov3-s0.yaml`: only name, labels, parallelism, Job deadline, TAG, records folder, banner, ConfigMap name, the proxy_wam.py hash (the switch, as in the clean Jobs), the mask guard, commit, model pin and RUN_DIR.
 - Nothing created on Nautilus. Submit after the nine clean passes, on the user's go per Job.
 - Review (vis-planning, PR #131): no must-fix; S1 and S2 (template header comments on when to render and where the model pins come from) fixed as change items G and H; files re-rendered; this entry's stamp corrected from 23:05Z to the commit time.
+
+## 2026-12-04T04:40Z [agent, vis-experiment] Clean evaluation seed 41 done for c-radiov4; collected, ledger, Job deleted
+
+- **Job (verified, kubectl):** stacking-encoders-afm-clean-c-radiov4-s0-e41 Complete 4/4 at 2026-12-04T04:01:33Z; all 4 pods exit 0, try 1, MODE fresh, no retries; pin `04fb86cc...357` equal in every pod. Pods 1.01 to 1.21 h on L4 (nautilus-it-gpu05/06.fullerton.edu) after 0.49 to 5.83 h queues; 4 ledger rows. GPU means 77.0 to 88.1%.
+- **Coverage (verified):** 2,000 of 2,000 records, 2,000 unique keys, all c-radiov4/41/clean50; no .errors.jsonl; records-body sha256 equal to the pods' `=== FILE` lines (4 of 4). No reruns.
+- **B_41(c-radiov4) (verified):** 93.45 (1,869/2,000); libero_10 88.6, goal 92.2, object 100.0, spatial 93.0.
+- **Arithmetic (PLAN "Statistic"):** D_41(c-radiov4) = 91.70 - 93.45 = -1.75. R(c-radiov4) = 93.45 - 76.65 = +16.80. No zone is read on seed 41 alone (S needs all three passes).
+- **Logs:** results/clean-e41/ (4 more pod logs; /usr/bin/grep for hf_ tokens and PRIVATE KEY: none). Job deleted 04:40Z.
+- **Other clean Jobs at 04:36Z:** c-radiov4 e42 2/4, none e42 1/4, dinov3 e42 1/4, none e43 2/4 (one shard Running in each of these four); c-radiov4 e43 and dinov3 e43 0/4, Pending.
