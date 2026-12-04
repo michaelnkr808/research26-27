@@ -2,6 +2,6 @@
 
 Part 1 of decision record `004`'s ladder (PR #137). Design, PROPOSED choices and reading rules in `PLAN.md` (fixed before anything runs). Progress in `LOG.md`.
 
-**Status:** planned. PROPOSED choices E-S1 to E-S18 confirmed by the owner 2026-12-03 (PLAN amendment); listening first through a small CPU-only rental. Next: the code on the Mac by pull request, then the free placement-only dry pass. Nothing built, rendered or run; no rental asked for.
+**Status:** code built (2026-12-04, pull request under review), tested on the Mac only (made-up features, small random copies of the encoders' code); nothing rendered or run on real data; no rental asked for. Open: SARL's 20 epochs undertrain on our 1,000 training scenes (`LOG.md` 2026-12-04), a question for the owner. Next: merge, the free Mac placement pass, the listening rental quote. How to run: `RUN.md`; file formats: `CODE.md`.
 
 **Results:** none yet.

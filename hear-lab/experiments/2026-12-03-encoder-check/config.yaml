@@ -1,6 +1,131 @@
-# Parameters of the encoder check (decision 004, part 1). Design: PLAN.md. The run code refuses to start unless
-# proposals_confirmed_by_lead holds the date of the owner's OK to the PROPOSED choices (PLAN amendment of that date).
-# The parameters themselves (scene levels, counts, split seeds, level rule, read-outs, bars) are added with the code,
-# by pull request, as PLAN.md fixes them.
+# Parameters of the encoder check (decision 004, part 1). Design: PLAN.md. Every script reads its values from here and
+# refuses to start unless proposals_confirmed_by_lead holds the date of the owner's OK to the PROPOSED choices (PLAN
+# amendment of that date). Values tagged "impl" are implementation details PLAN.md does not fix (ours, set with the
+# code by pull request, before anything ran); everything else is quoted from PLAN.md with its section.
+seed: 20261203
 proposals_confirmed_by_lead: "2026-12-03"   # the owner: "yes all these sound fine and if the 10-second scenes prove to be a problem we can increase the time" (relayed by the planning lead)
 listening_route: cpu_only_rental_first      # the owner: "2. yes sounds good" (PLAN section 7, item 4; amendment 2026-12-03)
+
+# ---------------------------------------------------------------------------------------------- scenes (PLAN section 1)
+generator:                                  # the scene generator's library and settings, unchanged (RLR, MIT KEMAR,
+  config: ../2026-11-29-scene-generator/config.yaml   # 44.1 kHz, ears at 1.3 m, sources at ear height, line of sight to
+                                            # every source, 0.3 m clearance, no source closer than 1.0 m, crossfade,
+                                            # -14 dBFS per clip, edge ramp, seeded loop offset): read from there
+  scene_order: ../2026-11-29-scene-generator/scene_order.txt   # the frozen order, 98 scenes (sha256 in the generator's config)
+  clip_list: ../2026-12-01-scored-run-10s/clips.yaml           # the scored run's 60 clips (PR #118)
+  max_quiet_stretch_s: 1.0                  # E-S2: the scored run's passing set (35 speech, 5 each of 4 classes)
+  expected_passing: {speech: 35, vacuum_cleaner: 5, washing_machine: 5, clock_alarm: 5, dog: 5}
+  classes: [speech, vacuum_cleaner, washing_machine, clock_alarm, dog]
+
+split:                                      # E-S18
+  rooms: {test_rooms: 21}                   # of the meshable rooms of the frozen order (PLAN: "about 70 / 21"), seeded draw
+  clips: {test_share: 0.4}                  # per class, seeded draw: speech 35 -> 14 test, others 5 -> 2 test (PLAN: "about 60 / 40")
+
+levels:                                     # E-S1, listener frame: azimuth +left, 0 ahead (scenelib / step2lib convention)
+  R1: {n_sources: 1, azimuth_deg: uniform_circle, distance_m: [1.5, 3.0]}
+  R2: {n_sources: 2, left_deg: [30.0, 150.0], right_deg: [-150.0, -30.0], distance_m: [1.5, 3.0]}
+  R3: {n_sources: 2, first_deg: uniform_circle, separation_deg: [30.0, 60.0], separation_sign: random, distance_m: [1.5, 3.0]}
+  sounding: whole_length                    # every source sounds for the whole scene
+  class_pairs: uniform_unordered_distinct   # E-S18: one of the 10 unordered pairs of the 5 classes, then each clip
+                                            # uniform within its class; which source position gets which class: seeded coin (impl)
+  R1_class: uniform                         # E-S18: R1 draws its class uniformly among the 5
+
+counts:                                     # E-S3, per scene level (R1, R2, R3)
+  "10": {train: 1000, test_a: 300, test_b: 300}
+  "30": {test_30: 300}                      # drawn like the set that carries the level's reading: R1 as set A, R2 and R3 as set B
+sets:                                       # E-S18: which rooms and clips each set uses
+  train:   {rooms: train, clips: train}
+  test_a:  {rooms: test,  clips: test}
+  test_b:  {rooms: test,  clips: train}
+  test_30: {R1: test_a, R2: test_b, R3: test_b}
+
+lengths_s: [10.0, 30.0]                     # E-S4
+step_s: 0.1                                 # the generator's step; still sources use one response for every step
+
+placement:
+  max_tries_per_room: 3000                  # listener poses tried in one room for one scene before the scene moves to the next room (as the generator)
+  room_walk: seeded_cycle                   # impl: the scenes of a set take the set's rooms in a seeded cyclic order; several poses per room
+
+listening:                                  # PLAN section 7, item 4
+  per_level_and_length: 4                   # R1 to R3 x 10 s and 30 s: 24 files
+  from_sets: {R1: test_a, R2: test_b, R3: test_b, "30": test_30}
+  shared_gain: as_listen_v1                 # one gain for all 24 listening copies, as the generator's listen-v1
+
+r4:                                         # E-S1, moving scenes: the scored run's scenes, rendered again on the machine
+  source_run: ../2026-12-01-scored-run-10s/results/scored-v1   # ground truth committed there (gen/ground_truth)
+  scenes: [a_gap-control, b_cross-control, b_cross-hard]       # 60 pairs each: 180 scenes
+
+known_answer:                               # PLAN section 2, gate
+  clips_csv: ../2026-11-29-midasheng-spatial-bringup/results/bringup-v2/known_answer/clips.csv   # 48 clips
+  min_two_ear_left_right: 0.90
+
+# ---------------------------------------------------------------------------------------------- encoder inputs (section 2)
+inputs: [two_ear, swapped, one_channel]     # E-S16; probes trained on two_ear only
+level_rule:                                 # E-S5
+  target_rms_dbfs: -20.0                    # one gain per file, both ears, RMS over both ears and the whole file
+  measured_on: rendered_file                # impl: measured on the 44.1 kHz file each input is made from (one_channel and
+                                            # swapped are made first, then scaled), before the encoder's own resampling
+  clip: false                               # files stay float
+  readout_offsets_db: [-10.0, 10.0]         # descriptive, no bar
+  readout_n: {R1: 100, R2: 100}             # test scenes (R1 from set A, R2 from set B), first by uid order (impl)
+  readout_inputs: [two_ear]                 # impl: the probes are trained on two_ear; the readout asks how level moves that reading
+
+# ---------------------------------------------------------------------------------------------- encoders (section 3)
+encoders:
+  e1:                                       # MiDashengLM-Spatial
+    repo: mispeech/midashenglm-spatial
+    revision: bc0ee48469f2e46925abfc8d4e1abb0534fabda4
+    code_sha256: {configuration_midashenglm_spatial.py: b88979f19756f07c85d0a5e0cb203fdcc303c1fa359067eb50c5524b3c34e0ab,
+                  modeling_midashenglm_spatial.py: ea7954a6d78e35d684c14635765f48806956a629fc299553ee06cf188508bb51,
+                  processing_midashenglm_spatial.py: 0484377201f24eb1b2d4b9b7a965cb6612b25c69c7b9d9715dd94c768635a2ed,
+                  spatial_audio_encoder.py: d2f2d9f05cb0ef8bea540df3622942b3830abf6ca325fdc293012c94739c558b,
+                  config.json: dfe7e1799f391ccb3d662721a4c355877d44a8c5cd715e9ce72bce759324ed3a,
+                  preprocessor_config.json: 91b506ca666854e907ca1878bf10b30ca97610cde96193355cf9200bcfa54cdf,
+                  processor_config.json: 91ce86f5bf7982b5fa80e4c14ccd30d38c32cc4aefdb5f6d1e57fba0e9fa8405}   # audio_channels 2, min_audio_duration 0.2 (the processor defaults features.py uses)
+    shard_sha256: ../2026-11-29-midasheng-spatial-bringup/config.yaml   # pins.model.safetensors_sha256
+    sample_rate_hz: 16000                   # through the release's own loader
+    dtype: float32                          # the release's default
+    taps: [t1, t2, t3]                      # E-S14, all read, none the single headline
+  e2:                                       # Spatial-AST
+    repo: https://github.com/zszheng147/Spatial-AST
+    commit: a5638035e9a4dd3da3d4a23873af719062710586
+    checkpoint: {dataset: zhisheng01/SpatialAudio, revision: c531a88b8334182d463ab013db420c02eb907036, file: SpatialAST/finetuned.pth,
+                 sha256: b19bd06bb8961e2e6b9a716f198a0ec13d24ef23d8350ebb148772f2ba59645b, bytes: 1037808949}   # Hugging Face paths-info lfs oid, read 2026-12-04; its pickle scan says "caution" (imports to check), so it is loaded with weights_only and an explicit list of allowed globals
+    sample_rate_hz: 32000                   # scipy.signal.resample_poly, as its dataset
+    chunk_s: 10.0                           # E-S15: 10.0 s windows, each stretched to 1024 frames as in training
+    taps: [patches, dirtoken]               # patches: 8 frequency patches averaged per time step; dirtoken: clip level
+  ref:                                      # E-S6, hand-crafted inter-ear reference (ours)
+    sample_rate_hz: 16000
+    n_fft: 512                              # impl
+    hop: 160                                # impl: E1's hop
+    n_mels: 64                              # impl: E1's mel bands
+    taps: [ild_ipd, ild]                    # with and without the phase
+
+features:                                   # E-S17
+  pooled: time_mean                         # one vector per file, tap and input, copied off
+  frames_kept: {inputs: [two_ear], offsets_db: [0.0]}   # per-frame features of R1 to R3 and R4 kept on the machine
+  frames_copied_per_level: 20               # test files per scene level whose per-frame features are copied off (and all of R4)
+  timing_batch: 100                         # PLAN section 7, item 5: files through each encoder before the main pass
+
+# ---------------------------------------------------------------------------------------------- read-out (section 5)
+probes:
+  azimuth_classes: 36                       # SARL: 10-degree bins, bin j covers [-180 + 10 j, -170 + 10 j)
+  soft_label: {kind: gaussian, sigma_deg: 10.0}   # SARL uses Gaussian soft labels; sigma not stated there (impl)
+  loss: cross_entropy
+  optimizer: {name: adam, lr: 1.0e-4, schedule: cosine, epochs: 20}   # SARL
+  batch_size: 64                            # impl: SARL does not state it
+  standardize: train_mean_std               # impl: features scaled by the training set's mean and standard deviation
+  seeds: [0, 1, 2]                          # SARL: three seeds
+  per_class: true                           # E-S7: one probe per queried class (R2, R3)
+  two_slot: {enabled: true, matching: permutation_invariant}   # E-S8
+  count: {enabled: true, classes: [1, 2]}   # E-S9
+  per_frame: {enabled: true, gt_step_s: 0.1, match: nearest_step}   # E-S10
+
+# ---------------------------------------------------------------------------------------------- measures (section 6)
+scoring:                                    # E-S12
+  left_right_exclude_deg: 10.0              # sources within 10 degrees of straight ahead or behind are not scored for left/right
+  bootstrap: {over: test_rooms, resamples: 10000, level: 0.95, seed: 20261204}
+  bars:
+    R1: {two_ear_lr_lower_min: 0.90, swapped_flip_min: 0.90, one_channel_lr_max: 0.60}
+    R2_R3: {two_ear_lr_lower_min: 0.85, over_one_channel_min: 0.20}
+  sets_read: {R1: test_a, R2: test_b, R3: test_b}   # the other set reported beside it
