@@ -35,12 +35,14 @@ LATENT = 32          # [0:2] one-source direction, [2:12] one (cos, sin) block p
 
 # ------------------------------------------------------------------------------------------------ made-up world
 def test_cfg(fast=True, resamples=200):
-    """The real config; fast=True raises the probe learning rate (the real 1e-4 does not train the small made-up sets in 20 epochs, see --convergence)."""
+    """The real config; fast=True raises the probe learning rate and trains the pooled probes 20 epochs instead of the
+    config's 300 (the made-up sets train at lr 1e-2 in 20 epochs; the tests check logic, not convergence, see --convergence)."""
     cfg = common.load_config()
     cfg = copy.deepcopy(cfg)
     cfg["scoring"]["bootstrap"]["resamples"] = resamples
     if fast:
         cfg["probes"]["optimizer"]["lr"] = 1e-2
+        cfg["probes"]["optimizer"]["epochs"] = 20
     return cfg
 
 
@@ -591,6 +593,17 @@ def test_frame_training_set_uses_every_frame_of_every_scene():
     assert X.shape == (15, 3) and (a == -10.0).sum() == 5 and np.array_equal(X[:5, 0], np.arange(20)[::4] * 3)       # scene u0's frames 0, 4, 8, ...
     X, a, _ = rr.frame_training_set(frames.get, scs, 1, None)                              # one source (R1): the first source of each scene
     assert X.shape == (60, 3) and sorted(set(a)) == [0.0, 10.0, 20.0]
+
+
+def test_config_epochs_pooled_300_per_frame_20():
+    """PLAN amendment 2026-12-04: pooled probes 300 epochs (SARL's number of updates on 1,000 scenes), per-frame 20."""
+    P = common.load_config()["probes"]
+    assert P["optimizer"]["epochs"] == 300 and P["optimizer"]["lr"] == 1e-4 and P["batch_size"] == 64
+    assert "updates" not in P["optimizer"]
+    Pf = rr.per_frame_probe_cfg(P)
+    assert Pf["optimizer"]["epochs"] == 20 and Pf["optimizer"]["lr"] == 1e-4 and "updates" not in Pf["optimizer"]
+    assert P["optimizer"]["epochs"] == 300                      # the merge does not change the pooled settings
+    assert not P["per_frame"].get("train_frame_stride")
 
 
 def test_updates_key_fixes_the_number_of_steps_and_absent_keeps_the_epochs():

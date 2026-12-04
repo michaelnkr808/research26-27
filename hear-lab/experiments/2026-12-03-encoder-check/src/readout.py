@@ -5,6 +5,8 @@ order of work are in run_readout.py. Values come from config.yaml (passed in as 
 Which parts follow a paper and which are ours (PLAN section 5 and the PROPOSED choices):
   * SARL (arXiv 2606.05544): linear probe on time-mean features, 36 azimuth classes of 10 degrees, Gaussian soft labels,
     cross-entropy, Adam lr 1e-4, cosine decay, 20 epochs, three seeds. Sigma and the batch size are ours (config, "impl").
+    The epochs are ours (PLAN amendment 2026-12-04): 300 for the pooled probes (SARL's number of updates on our 1,000
+    training scenes), 20 over every frame for the per-frame probes (config probes.per_frame.optimizer).
   * AURA (arXiv 2611.13687, preprint): two sources scored on the queried source, chosen by its sound class. The probe per
     queried class is ours (E-S7).
   * Ours: the two-slot probe with matching (E-S8), the count probe (E-S9), the per-frame probes (E-S10), the measures

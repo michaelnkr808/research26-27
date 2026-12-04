@@ -112,14 +112,16 @@ probes:
   azimuth_classes: 36                       # SARL: 10-degree bins, bin j covers [-180 + 10 j, -170 + 10 j)
   soft_label: {kind: gaussian, sigma_deg: 10.0}   # SARL uses Gaussian soft labels; sigma not stated there (impl)
   loss: cross_entropy
-  optimizer: {name: adam, lr: 1.0e-4, schedule: cosine, epochs: 20}   # SARL
+  optimizer: {name: adam, lr: 1.0e-4, schedule: cosine, epochs: 300}  # SARL's optimiser, lr and schedule; 300 epochs ours (PLAN amendment
+                                            # 2026-12-04): SARL's number of updates (its 20 epochs over 15,000 scenes) on our 1,000
   batch_size: 64                            # impl: SARL does not state it
   standardize: train_mean_std               # impl: features scaled by the training set's mean and standard deviation
   seeds: [0, 1, 2]                          # SARL: three seeds
   per_class: true                           # E-S7: one probe per queried class (R2, R3)
   two_slot: {enabled: true, matching: permutation_invariant}   # E-S8
   count: {enabled: true, classes: [1, 2]}   # E-S9
-  per_frame: {enabled: true, gt_step_s: 0.1, match: nearest_step}   # E-S10
+  per_frame: {enabled: true, gt_step_s: 0.1, match: nearest_step,   # E-S10
+              optimizer: {epochs: 20}}      # PLAN's per-frame recipe: 20 epochs over every training frame (amendment 2026-12-04)
 
 # ---------------------------------------------------------------------------------------------- measures (section 6)
 scoring:                                    # E-S12

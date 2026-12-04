@@ -262,6 +262,12 @@ def frame_training_set(load, scs, stride, only_class=None):
     return (np.concatenate(Xs), np.concatenate(azs), missing) if Xs else (None, None, missing)
 
 
+def per_frame_probe_cfg(P):
+    """The per-frame probes' settings: probes.per_frame.optimizer merged over probes.optimizer (epochs 20 against the pooled
+    probes' 300, PLAN amendment 2026-12-04; an updates key there fixes the number of steps)."""
+    return dict(P, optimizer={**P["optimizer"], **((P["per_frame"].get("optimizer")) or {})})
+
+
 def run_r4(enc, tap, trs, root, cfg, r4, dev, pred_f, stride, notes, log):
     P, sc = cfg["probes"], cfg["scoring"]
     seeds = P["seeds"]
@@ -282,7 +288,7 @@ def run_r4(enc, tap, trs, root, cfg, r4, dev, pred_f, stride, notes, log):
             notes.append(msg)
         return X, a
 
-    Pf = dict(P, optimizer={**P["optimizer"], **((P["per_frame"].get("optimizer")) or {})})   # per_frame.optimizer.updates overrides
+    Pf = per_frame_probe_cfg(P)
     X1, a1 = build(trs["R1"])
     n_rows = {"one_source": 0 if X1 is None else len(X1), "per_class": {}}
     fr1 = [ro.AzimuthProbe(Pf, s, dev).fit(X1, a1) for s in seeds] if X1 is not None else None
