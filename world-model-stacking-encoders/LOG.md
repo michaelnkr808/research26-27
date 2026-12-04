@@ -2562,3 +2562,26 @@ On the user's go ("yep start it", then "ok, dispatch"), four workers wrote the s
 **PR:** #136 (merged by the lead after review). #121 still open. This entry: direct (chore).
 
 **Next:** unchanged from the entry above. The specialist reports clean passes 42 and 43; the lead recounts, applies the reading rule and tells the user; then the user's go per Job in the experiment window for the three LIBERO-Plus Jobs and the pair's training Job. Owed by the lead: the folder rename at a quiet point (tell the user first); PR #121 when the specialist says ready. Open with the user: the PI's answer on the 30-layer money, and whether a feasibility read of the opportunistic H200 route is wanted if the answer is no.
+
+## 2026-12-04 [agent, lead, planning] (third entry: new experiment specialist; PR #121 merged; the GPU gate raised to 16, PRs #142 and #143; first seed 43 clean pass recounted)
+
+**Goal:** the user's requests of the session: a fresh experiment specialist, and (typed in the experiment window, relayed) a higher GPU gate so the LIBERO-Plus evaluations need not wait behind the clean passes.
+
+**Did:**
+- **New experiment specialist.** The old `vis-experiment` session (reopened by hand by an earlier planning session) was closed by the user; a new one was requested through Arbor and started about 06:40 UTC (`vis-lab-research-experiment`, messaged as `vis-experiment`). Hand-over by the lead: read-only state of clean passes 42 and 43, collect each finished pass, keep its Job until the lead's recount.
+- **PR #121 merged (`a5d6831`).** The specialist fixed the earlier review's three should-fixes and three nits (the UK rendered copy Job is now in the record); a fresh read-only review found no must-fix; the lead re-ran the yaml parse and a secrets and `sleep` scan of the diff.
+- **GPU gate 8 to 16 (PR #142, merged `b800374`).** `STANDARDS.md` "Compute budget" and the first Overrides row, and the direction `CLAUDE.md` "Cost" line. The user's words in the experiment window, relayed: "increase that cap i don't want to be throttled by our own rules", "yeah 16 is fine"; the user's OK in the planning window: "merge 142 and 143". Fresh review: no must-fix; its two risk points are in the PR description (up to 16 pods can be under-used at once after a bad launch; the namespace is shared with the lab). 20 Jobs, the go per Job and NRP's utilization rules are unchanged.
+- **LIBERO-Plus may start before the clean passes finish (PR #143, merged `b8d2b14`).** Dated amendments to the mask PLAN and the pair PLAN. The 2026-12-03 amendment made LIBERO-Plus wait and gave the gate as its only reason (confirmed by the reviewer against the whole PLAN). Added on the reviewer's point: no LIBERO-Plus outcome of a first-frame-mask checkpoint is read before the nine clean passes are read. The pair's start condition (nine clean passes read, clean case known) is unchanged.
+- **Clean pass `none`, evaluation seed 43, recounted by the lead** from the four raw pod logs in `experiments/2026-11-30-action-first-frame-mask/results/clean-e43/` (verified): 1,772 of 2,000 = 88.60; 2,000 unique records; record bodies' sha256 equal to the logs' FILE lines (4 of 4); one model pin, equal to the seed 41 pass's; every pod exit 0. By suite: libero_10 394, goal 433, object 472, spatial 473 of 500. The specialist's count agrees (experiment `LOG.md`, 2026-12-04).
+
+**Found:** no reading (five of the six seed 42 and 43 passes are still out; experiment PLAN line 88). Arithmetic only: with `none` at 91.70 (seed 41) and 88.60 (seed 43), the validity gate (three-pass mean of `none` at least 90.0) needs seed 42 at 89.70 or more. The 3.10-point move of one checkpoint between two passes is larger than the differences the seed 41 pass showed between the three configurations (at most 1.75).
+
+**Process note:** the specialist's commit `66b91b7` (experiment LOG and ledger rows) is a plain commit on `main`; the lead told it to use a short-lived branch and a merge commit from the next one (`_standards/05`, Git). Not rewritten.
+
+**Test-set use:** the `none` seed 43 clean pass was read (logged at submit in the experiment `LOG.md`, 2026-12-03). PR #143 was written before that pass was reported and merged after; it says so and does not depend on it.
+
+**Cost:** none. Nautilus: free.
+
+**PR:** #121, #142, #143 (each merged after a fresh read-only review; #142 and #143 on the user's OK). This entry: direct (chore).
+
+**Next:** the specialist asks the user in its window for the go per LIBERO-Plus Job and reports each clean pass; the lead recounts, and when all nine are in applies the reading rule and tells the user; then the pair's training Job on the user's go. Owed by the lead: the folder rename at a quiet point. Open with the user: the PI's answer on the 30-layer money.
