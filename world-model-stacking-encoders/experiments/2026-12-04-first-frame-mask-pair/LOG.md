@@ -10,3 +10,22 @@
 - **Analysis code** `analysis/pair_reading.py`, checked on stage 2's joint-mask LIBERO-Plus records (results/lp/ in the main checkout): pair 42.413 (47.827 / 42.672 / 36.740), dinov3 41.741, c-radiov4 44.606, each 10,030 per pass with 0 missing; d(pair - dinov3) = +0.671 (unrounded; the PLAN's +0.672 is from rounded means), "opposite direction, passes disagree"; d(pair - c-radiov4) = -2.193, "same direction as the paper, passes disagree", as the PLAN's "Seen when this is written" says. On the clean seed 41 records it reproduces 91.70, 92.80 and 93.45 and marks every checkpoint "not available" while passes 42 and 43 are missing.
 - **No change for the three single configs (verified):** re-rendered clean none e42, LIBERO-Plus c-radiov4 and train dinov3 with the edited render.sh into the scratchpad; byte-equal to the committed renders (train: below the summary line).
 - Nothing created on Nautilus.
+
+## 2026-12-04T06:05Z [agent, vis-experiment] PR #135 review: reading script now applies the whole reading rule
+
+- Review (vis-planning, PR #135): training Job, render.sh and test fine. Must-fix and should-fix on `analysis/pair_reading.py`, done:
+  - Reads clean LIBERO and LIBERO-Plus in one run (`--clean NAME=DIR`, `--lp NAME=DIR` for pair, dinov3, c-radiov4, none). A checkpoint "not available" on either benchmark removes the labels of the comparisons that need it and stops any case.
+  - Gates before a case: validity gate (S(none) >= 90.0, else the mark "baseline changed by the mask", no case); every checkpoint available; G1 (B_41(pair) >= 36; below it no case unless `--g1-no-fault` records that the fail-branch diagnosis found no fault). Then exactly one of cases 1, 2, 3, stated with the DINOv3-against-no-encoder line (reported, never a gate).
+  - Labels on LIBERO-Plus only; clean differences printed as context with no label, plus S(P) - S(none). Every number line carries "[one training seed; training-seed noise not measured on this model]".
+  - Each folder: one checkpoint whose config matches the name, training seed 0, path ending in /afm-<cfgk>-s0; every episode key inside the expected set (LIBERO-Plus: the committed 10,030-episode list, sha256 `9f4baa42...7b2` checked; clean: new `analysis/clean-keys.json`, sha256 `897f2430...0b4`, the 2,000 keys that 8 passes evaluated, checked equal: stage 2's clean passes of dinov3+c-radiov4, dinov3, c-radiov4, siglip2, dinov3+siglip2 and the mask experiment's seed 41 passes of none, dinov3, c-radiov4). Stage 2's pair LIBERO-Plus keys equal the 10,030 of the list. The model pin is checked in the pod logs, not the records.
+- **Tests (verified, Mac):** `analysis/test_pair_reading.py` on synthetic records: cases 1, 2, 3 (passes disagree, and mixed directions), the DINOv3-against-none line both ways, validity gate, G1 with and without `--g1-no-fault`, coverage at 20/21 missing (clean) and 101 (LIBERO-Plus), tag on every number line: "all ok".
+- **Self-check on stage 2's joint-mask LIBERO-Plus records (verified):** `--self-check --run-prefix pairings- --lp pair=... --lp dinov3=... --lp c-radiov4=...`:
+
+```
+lp pair: pass 41 47.827 (4797/10030, missing 0), pass 42 42.672 (4280/10030, missing 0), pass 43 36.740 (3685/10030, missing 0); mean 42.413 [one training seed; training-seed noise not measured on this model]
+lp dinov3: pass 41 49.970 (5012/10030, missing 0), pass 42 34.536 (3464/10030, missing 0), pass 43 40.718 (4084/10030, missing 0); mean 41.741 [one training seed; training-seed noise not measured on this model]
+lp c-radiov4: pass 41 43.559 (4369/10030, missing 0), pass 42 44.277 (4441/10030, missing 0), pass 43 45.982 (4612/10030, missing 0); mean 44.606 [one training seed; training-seed noise not measured on this model]
+LIBERO-Plus d(pair - dinov3) = 0.671; per pass 41 -2.144, 42 8.136, 43 -3.978: opposite direction, passes disagree [one training seed; training-seed noise not measured on this model]
+LIBERO-Plus d(pair - c-radiov4) = -2.193; per pass 41 4.267, 42 -1.605, 43 -9.242: same direction as the paper, passes disagree [one training seed; training-seed noise not measured on this model]
+NO CASE: self-check on stage 2's joint-mask records: clean LIBERO not read, so the validity gate and G1 are unread
+```
