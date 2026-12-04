@@ -224,8 +224,9 @@ process at the lowest CPU priority so it cannot slow or block the encoders (ref 
     OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 nice -n 19 python cue_table.py --run $R 2>&1 | tee $R/cues-console.log
     # "[cues] 1900 rows -> .../cues/r1_cues.csv"; 8 files took about 1 s on the Mac (listen-v1's R1 renders)
 
-It reads `audio/` and `ground_truth/` only and writes `cues/r1_cues.csv` once at the end. If it fails, the encoders go on;
-run it again after them. It is small and comes off with the 2j rsync (no audio is copied off).
+It reads `audio/` and `ground_truth/` only and writes `cues/r1_cues.csv` once at the end (scipy comes from the 2d `pip install` in
+`midasheng`; `scenegen` has it too). If it fails, the encoders go on; run it again after them. Before 2j: `ls $R/cues/r1_cues.csv`
+(no table, no copy-off yet). It is small and comes off with the 2j rsync (no audio is copied off).
 
 **2i. Read-out** (`midasheng`, GPU)
 

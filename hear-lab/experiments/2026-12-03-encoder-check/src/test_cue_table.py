@@ -57,7 +57,9 @@ class Cues(unittest.TestCase):
     def test_lag_limit(self):
         """A delay past +-1.2 ms is not found: the peak stays inside the window."""
         c = C.cues(two_ear(80, 0.0), SR)
-        self.assertLessEqual(abs(c["itd_ms_low"]), 1.2 + 1e-9)
+        for k in ("itd_ms_low", "itd_ms_low_phat", "itd_ms_high_phat"):
+            self.assertLessEqual(abs(c[k]), round(C.MAX_LAG_S * SR) / SR * 1e3 + 1e-9, msg=k)
+            self.assertNotAlmostEqual(c[k], 80 / SR * 1e3, delta=0.05, msg=k)
 
     def test_refuses_one_channel(self):
         with self.assertRaises(ValueError):

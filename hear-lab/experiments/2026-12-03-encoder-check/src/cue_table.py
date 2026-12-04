@@ -93,7 +93,7 @@ def row_for(run: Path, uid: str) -> dict:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--run", type=Path, required=True)
-    ap.add_argument("--limit", type=int, default=None, help="first N uids only (a check)")
+    ap.add_argument("--limit", type=int, default=None, help="the first N R1 uids in sorted order only (a check)")
     a = ap.parse_args(argv)
     out_dir = a.run / "cues"
     out = out_dir / "r1_cues.csv"
