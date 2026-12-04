@@ -1403,3 +1403,30 @@ Local date; the experiment specialist's entry for the same run is dated 2026-11-
 **Later the same evening:** the experiment specialist drafted the encoder check's plan (pull request #140, `experiments/2026-12-03-encoder-check/`, nothing run, 18 PROPOSED choices, cost bound about 3.6 USD by its report) and the score console fix (pull request #138); the literature specialist's note on the read-out precedent is merged (PR #139). The lead answered two of planning's four asks: listening first through a small CPU-only rental, "2. yes sounds good" (the rental itself still needs the lead's yes in the experiment window with a quote); item 5 stays parked, "4. yes". Not answered yet: the plan's PROPOSED choices and the merge of this pull request.
 
 **Open questions:** decision `004`, Consequences, "For the PI, still open"; the encoder check's PROPOSED choices, Spatial-AST as the comparison encoder among them (the lead).
+
+## 2026-12-03 [agent, lead, planning] (second entry: decision 004 merged; the encoder check's plan written, reviewed and confirmed by the lead; nothing run)
+**Goal:** close the day: land decision `004`, get part 1's plan to the point where building can start.
+
+**Did:**
+- Pull request #137 (decision `004`, `PLAN.md`, `README.md`, the entry above) merged at 3478dae on the lead's "merge 137". The planning session's own merge command, tried after the review's fixes and before the lead's word, was refused by the session's permission check; nothing was worked around.
+- Handed part 1 to the two specialists as direction. The literature specialist's note on the read-out precedent is merged (PR #139, `literature/survey/2026-12-04-frozen-encoder-spatial-readouts-precedent.md`, fresh review, its report). The experiment specialist read the two encoders' released code (nothing run, its report), wrote the plan (pull request #140, `experiments/2026-12-03-encoder-check/`) and fixed the score script's console line (pull request #138).
+- Read #140's plan and sent it back on three points: the fresh reviews were not on either pull request (now posted on both); the word "rung"; and a design point, that five clips per non-speech class could make a two-source failure a clip-carry-over failure and not an encoder failure (answered with choice E-S18, two test sets).
+- Listed the 18 PROPOSED choices to the lead in plain words and passed the answers on word for word.
+- Drafted, on the lead's request, a short message from the lead to the PI (the direction, the three parts, the open questions of decision `004`); the text is in the planning window only and was not sent by an agent.
+
+**Found** (as reported by the specialists; not re-read by planning unless marked):
+- The experiment specialist's code reading (`verified` by it at the pinned revisions): MiDashengLM-Spatial's features before the language model can be taken at three points; its spatial branch is given per-ear log-mel level only (no inter-ear phase), with the left-ear semantic branch mixed in; audio over 10.08 s is encoded in separate 10.08 s chunks; the features depend on the input level. Spatial-AST is ungated, takes inter-ear phase as well, and has a fixed window of about 10 s.
+- The literature specialist's note (`verified` by it and its reviewer): for one source a linear read-out on mean-pooled frozen features is published (SARL); for two sources the only precedent found is a preprint (AURA, class-conditioned); no count or three-source read-out on a frozen general encoder was found; neither encoder's paper reports the encoder alone with two or three sources; in BAT the inter-ear phase input helps only a little.
+- `vastai show instances`, read by planning at close (`verified`): 0 instances.
+
+**The lead's answers** (planning window, 2026-12-03): to "Listening first via the tiny CPU rental (under ten cents)" and "Keep the four extra audio-language models parked": "2. yes sounds good 4. yes". Then "1. give me the choices 2. merge 137". To the 18 choices, listed with a recommendation of yes to all: "yes all these sound fine and if the 10-second scenes prove to be a problem we can increase the time". In the experiment window (the experiment specialist's reports): "merge 138 and 140", then "merge 141".
+
+**PR:** #137 (planning). The experiment specialist's: #138 (194363d), #140 (ef82fa0), #141 (879537e, the lead's confirmation as a PLAN amendment and the config). The literature specialist's: #139. This entry and the `PLAN.md` status line: direct.
+
+**Not approved:** any rental (the small CPU-only listening rental and the main rental each need the lead's yes in the experiment window with a quote), any training, any access request.
+
+**Not verified:** the encoder code reading and the papers (the specialists' reports); the deck; that 10 s training of the read-outs is enough (the lead's condition: a longer length is a new run on their word).
+
+**Next:** the experiment specialist, in a fresh session with its handover: the code by pull request, the free placement-only pass on the Mac, then the listening rental quote. The lead: send the PI message; the PI's answers on the open questions of decision `004`. Planning: when part 1 reports, read it against the outcomes written in its plan before anything is said about it.
+
+**Open questions:** decision `004`, Consequences, "For the PI, still open"; whether the lead can get Shi et al., AAAI 2025, for the literature specialist.
