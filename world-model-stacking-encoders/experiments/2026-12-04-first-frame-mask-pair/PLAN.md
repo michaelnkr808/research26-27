@@ -14,8 +14,9 @@ On the stage 2 model and recipe with the action first-frame mask as the 2026-11-
 
 1. **Primary:** is the LIBERO-Plus success of `dinov3+c-radiov4` below that of `dinov3` alone, and below that of `c-radiov4` alone, under the mask? The reference direction is the paper's own: its DINOv3 + C-RADIOv4 model is below both members, 78.59 against 84.0 and 83.5 (stage 2 PLAN lines 34, 36, 38 and 40, verified there against the paper's tables). Only the sign of the paper's differences is used here; its sizes are not compared with ours (see "Where the method comes from").
 2. **Context, not part of any case:** the same comparisons on clean LIBERO (the paper reports no clean number for any pair; stage 2 PLAN line 40, verified).
+3. **Stated with every answer, not a gate:** whether DINOv3 alone is above the no-encoder model on LIBERO-Plus under the mask (see "Reading rule").
 
-Why this question: it is the project's research question as the user put it, "Why do some encoder pairings work while others make it worse" (stage 2 PLAN line 21, quoting decision 006 line 11, verified there), asked of the one harmful pairing stage 2 trained (stage 2 PLAN line 17), on the model variant the 2026-11-30 experiment built. The 2026-12-03 amendment says that retraining the pairing question under the first-frame mask is "its own PLAN" (mask PLAN line 167, case L1, verified); this is that PLAN. Its start condition is set by the lead on the clean result (see "Start condition"), not on case L1 (see "Sign-off").
+Why this question: it is the project's research question as the user put it, "Why do some encoder pairings work while others make it worse" (stage 2 PLAN line 21, quoting decision 006 line 11, verified there), asked of the one harmful pairing stage 2 trained (stage 2 PLAN line 17), on the model variant the 2026-11-30 experiment built. The 2026-12-03 amendment says that retraining the pairing question under the first-frame mask is "its own PLAN" (mask PLAN line 167, case L1, verified); this is that PLAN. Its start condition follows the clean result, not case L1: the user's proposal of 2026-12-04, recommended by the lead (see "Start condition").
 
 ## Where the method comes from
 
@@ -26,7 +27,7 @@ Why this question: it is the project's research question as the user put it, "Wh
 
 ## Seen when this is written
 
-- **The 2026-11-30 experiment, clean LIBERO, evaluation seed 41 pass only (verified, mask LOG lines 200, 201 and 231):** `none` 91.70 (1,834 of 2,000), `dinov3` 92.80 (1,856 of 2,000), `c-radiov4` 93.45 (1,869 of 2,000). The mask LOG computes D_41 = -1.10 (`dinov3`) and -1.75 (`c-radiov4`) and reads no zone from one pass (lines 202, 203 and 232).
+- **The 2026-11-30 experiment, clean LIBERO, evaluation seed 41 pass only (verified, mask LOG lines 200, 201 and 231):** `none` 91.70 (1,834 of 2,000), `dinov3` 92.80 (1,856 of 2,000), `c-radiov4` 93.45 (1,869 of 2,000). The mask LOG computes D_41 = -1.10 (`dinov3`) and -1.75 (`c-radiov4`) and reads no zone from one pass (lines 202, 203 and 232). **The decision to plan the pair (the user's proposal of 2026-12-04 and the lead's recommendation; "Start condition") was made with this seed 41 pass of all three checkpoints seen,** and with nothing of seeds 42 and 43.
 - **Stage 2 results (joint mask, seed 0; verified, stage 2 LOG):** clean LIBERO, evaluation seed 41: `none` 92.55, `dinov3` 85.7, `dinov3+c-radiov4` 83.5 (1,670 of 2,000), `c-radiov4` 76.65 (line 992; the pair also line 961). LIBERO-Plus Y with per-pass rates for 41 / 42 / 43: `none` 50.831, `c-radiov4` 44.606 (43.559 / 44.277 / 45.982), `dinov3` 41.741 (49.970 / 34.536 / 40.718) (line 993); `dinov3+c-radiov4` 42.413 (47.827 / 42.672 / 36.740, SD 5.548) (line 1044). The stage 2 imagined-future test and the other stage 2 results are known as well (mask PLAN lines 31 to 33).
 - **Not seen:** the clean seed 42 and 43 passes of any first-frame-mask checkpoint (submitted 2026-12-03, mask LOG line 211; some shards running at 04:36Z, line 234; not read), and any LIBERO-Plus rollout under the mask (the Jobs are prepared, not submitted; mask LOG line 224).
 - **What the joint-mask numbers say about the comparisons this PLAN reads (arithmetic from the lines above; context, no label is read from them):** pair minus `dinov3` = 42.413 - 41.741 = +0.672, per pass -2.143, +8.136, -3.978; pair minus `c-radiov4` = 42.413 - 44.606 = -2.193, per pass +4.268, -1.605, -9.242. Under the joint mask both comparisons would carry "passes disagree" by the rule below. This design was written with that known.
@@ -62,7 +63,7 @@ For checkpoint c (all under the mask) and evaluation seed k, in percentage point
 - **Y_k(c)** = the LIBERO-Plus rate of that pass; **Y(c)** = the mean of Y_41, Y_42, Y_43 (stage 2 PLAN line 118; mask PLAN line 164).
 - **B_k(c)** = the clean four-suite average of that pass; **S(c)** = the mean of B_41, B_42, B_43 (mask PLAN lines 59 and 60).
 - Write **P** for `dinov3+c-radiov4`. For each member m (`dinov3`, `c-radiov4`): **d(P - m) = Y(P) - Y(m)** and the per-pass **d_k(P - m) = Y_k(P) - Y_k(m)**, from unrounded rates. This is stage 2's paired difference with one training seed (d_0, stage 2 PLAN lines 121 and 450), paired by evaluation seed as stage 2's evaluation is (line 123).
-- **Calibration difference** (stage 2's first label, line 452): **d(`dinov3` - `none`) = Y(`dinov3`) - Y(`none`)**, from the 2026-11-30 experiment's own LIBERO-Plus passes.
+- **DINOv3 against no encoder** (stage 2's calibration label, line 452, kept here as context only, not as a gate; see "Reading rule"): **d(`dinov3` - `none`) = Y(`dinov3`) - Y(`none`)** and its per-pass d_k, from the 2026-11-30 experiment's own LIBERO-Plus passes.
 - **Clean context:** **S(P) - S(m)** and the per-pass B_k(P) - B_k(m) for each member, and S(P) - S(`none`).
 - Point estimates only; no interval, no test, no threshold on size.
 
@@ -70,13 +71,12 @@ For checkpoint c (all under the mask) and evaluation seed k, in percentage point
 
 - **Direction label** (stage 2 PLAN line 451, verified): for d(P - `dinov3`) and d(P - `c-radiov4`), the paper's sign is negative (stage 2 PLAN line 450: -5.41 and -4.91, arithmetic there), so a negative d is **"same direction as the paper"**, a positive d **"opposite direction"**, exactly 0 **"no difference"**. For d(`dinov3` - `none`) the paper's sign is positive (+9.3, same line). The size is reported in words and numbers, with no bar and no paper number beside it.
 - **"passes disagree"** (the 2026-12-03 amendment's label, mask PLAN line 165, carried over with the direction labels as the bands): added to a comparison's label when the three per-pass differences d_k, each labelled by the same rule, do not all carry that comparison's label. With sign labels this means one or two of the three passes point the other way (or are exactly 0).
-- **Calibration first** (stage 2 PLAN line 452, the one-seed form of the locked option C-a): if d(`dinov3` - `none`) under the mask is not "same direction as the paper", the overall line is "not read: DINOv3 alone is not above the no-encoder model under the mask at one training seed". The two pair labels are still reported.
+- **No calibration gate (removed by the planning lead, 2026-12-04).** Stage 2's one-seed report reads its overall line only when DINOv3 alone is above the no-encoder model (stage 2 PLAN line 452), because its calibration condition exists so that a pair result is not read as a reproduction or a non-reproduction when our model does not use DINOv3 as the paper's does (stage 2 PLAN line 19). This PLAN never reads anything as a reproduction or a non-reproduction (the mask is a departure from the paper's model), and on the seed 41 clean pass the single encoders came out level with the no-encoder model ("Seen when this is written"), so a sign-only gate on d(`dinov3` - `none`) could void the reading on a difference of a fraction of a point. d(`dinov3` - `none`) gets its direction label and "passes disagree" by the rules above and is reported under "Also reported"; every overall line below is stated together with it: "with DINOv3 alone above the no-encoder model on LIBERO-Plus under the mask" when its label is "same direction as the paper", otherwise "with DINOv3 alone not above the no-encoder model on LIBERO-Plus under the mask", "passes disagree" added when it applies.
 - **Validity gate** (mask PLAN line 77): if the 2026-11-30 experiment's S(`none`) is below 90.0, everything here is reported with the mark "baseline changed by the mask" and no case is claimed.
 - **Not available** (mask PLAN line 78; stage 2 PLAN line 456): if any of the four checkpoints is "not available" on clean LIBERO or LIBERO-Plus, or the pair has no checkpoint (a training run that fails its one rerun with the same seed and code, stage 2 PLAN line 109), the comparisons that need it get no label, no case is claimed, and the lead takes it to the user.
 
-## What each outcome leads to (written before any run; exactly one case applies, checked in this order, and only if the validity gate passes and every checkpoint is available)
+## What each outcome leads to (written before any run; exactly one of the three cases applies, checked in this order, and only if the validity gate passes and every checkpoint is available; each overall line is stated together with the DINOv3-against-no-encoder label, as "Reading rule" says)
 
-0. **"Not read":** calibration fails (DINOv3 alone not above `none` on LIBERO-Plus under the mask). Both pair comparisons are reported with their labels; no overall line is read; the user decides what follows.
 1. **"The paper's direction appears under the mask at one training seed":** both d(P - `dinov3`) and d(P - `c-radiov4`) are "same direction as the paper", neither with "passes disagree". A lead: on this model, with the action part limited to the current frame, the pair is below each of its members. The user decides what follows (for example more training seeds, open item b, or the contrast pair, open item a).
 2. **"The paper's direction does not appear under the mask at one training seed":** both comparisons are "opposite direction" or "no difference", neither with "passes disagree". Reported as it is; the user decides what follows.
 3. **Anything else:** one comparison in each direction, or any "passes disagree". Reported per comparison with its label and its per-pass differences; the user decides.
@@ -89,6 +89,7 @@ The lead and this worker have no confident prediction (speculative). Under the j
 
 ## Also reported, descriptive only (no bar, no decision made from them)
 
+- d(`dinov3` - `none`) on LIBERO-Plus under the mask, with its direction label (paper sign positive) and "passes disagree" when it applies, and its per-pass d_k; it accompanies every overall line (see "Reading rule") and gates nothing.
 - Y_k and B_k of the pair for every pass, with per-suite rates, coverage and the SD over the three passes (not training-seed noise).
 - The seven LIBERO-Plus perturbation categories for the pair beside those of its members and `none` under the mask, and beside the stage 2 pair's.
 - Y(P) under the mask minus Y(P) under the joint mask (42.413), and the same for S(P) against the joint-mask B_41(P) of 83.5 (like for like on seed 41 too), so the reader sees how far the pair itself moved.
@@ -96,6 +97,8 @@ The lead and this worker have no confident prediction (speculative). Under the j
 - The pair's final training loss parts (action, VAE, DINOv3, C-RADIOv4) beside the stage 2 pair's.
 
 ## Start condition
+
+**Why now and not after case L1.** Running the pair alongside the 2026-11-30 experiment's LIBERO-Plus evaluation, rather than after its case L1, is the user's proposal of 2026-12-04, relayed through the experiment session ("should we start the Pairs"), and recommended by the planning lead on the condition that the nine clean passes are read first. This departs on purpose from the order of the 2026-12-03 amendment, whose case L1 (a LIBERO-Plus outcome) is where it puts the decision to retrain the pair (mask PLAN line 167); the departure is named here. The rest of this section is unchanged by it.
 
 The training Job is submitted only after the 2026-11-30 experiment's nine clean passes have been read and its clean case is known (mask PLAN lines 80 to 84):
 - **Clean case 1 (both encoders "close"):** the run starts on the user's go in the experiment window.
@@ -116,7 +119,7 @@ The pair's LIBERO-Plus reading also needs the members' and `none`'s LIBERO-Plus 
 - **Sign labels have no size bar.** A difference of a fraction of a point gets the same label as one of several points; the size is reported beside it.
 - **The design was chosen with test outcomes known:** stage 2's clean and LIBERO-Plus results, the imagined-future test, and the seed 41 clean pass of all three mask checkpoints.
 - **The start is conditional on a test outcome** (the clean case of the 2026-11-30 experiment). That is a scope choice made from test outcomes; see "Test-set use".
-- **Calibration may block the overall line.** Under the joint mask DINOv3 alone was below `none` on LIBERO-Plus (41.741 against 50.831, stage 2 LOG line 993); if that holds under the mask, case 0 applies whatever the pair does.
+- **No calibration gate.** The pair is read whether or not DINOv3 alone is above the no-encoder model under the mask (the lead removed stage 2's gate; "Reading rule"). Under the joint mask DINOv3 alone was below `none` on LIBERO-Plus (41.741 against 50.831, stage 2 LOG line 993). If it is not above under the mask either, the pair's labels describe a model that does not gain from DINOv3 alone on LIBERO-Plus, and the overall line says so beside them.
 - **No contrast pair.** `dinov3+siglip2` and `siglip2` alone are not trained under the mask (open item a), so selectivity (one pairing hurts, another does not) is not addressed.
 - **Not the paper's model** (see "Where the method comes from").
 
@@ -161,7 +164,7 @@ The planning lead: ____ (date). Covers: question, the one run, the members reuse
 
 The user: ____ (date). Covers: the design, the standards override under "Seeds", open items (a) and (b).
 
-Points for the lead to confirm before sign-off (this worker's choices): the paper's sizes are left out and only its sign is used; stage 2's calibration line (case 0) is carried over; "passes disagree" uses the sign labels as its bands; the clean gate G1 is applied to the pair's seed 41 pass; the start condition follows the clean case, while the 2026-12-03 amendment names case L1 (a LIBERO-Plus case) as the point where this PLAN would be considered.
+Points for the lead to confirm before sign-off (this worker's choices): the paper's sizes are left out and only its sign is used; stage 2's calibration line is not a gate (the lead removed it on 2026-12-04: this PLAN reads nothing as a reproduction, and with the single encoders level with the no-encoder model on the seed 41 clean pass a sign-only gate could void the reading on a fraction of a point; d(`dinov3` - `none`) is reported with every overall line instead); "passes disagree" uses the sign labels as its bands; the clean gate G1 is applied to the pair's seed 41 pass; the start condition follows the clean case, not case L1 of the 2026-12-03 amendment (the user's proposal of 2026-12-04, recommended by the lead; "Start condition"). The lead confirmed the sign-only labels, "passes disagree" on sign labels, G1 on the pair's seed 41 pass and leaving the 8-GPU arrangement to the experiment session and the user (2026-12-04).
 
 ## Amendments
 
