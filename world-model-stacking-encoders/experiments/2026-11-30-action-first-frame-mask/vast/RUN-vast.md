@@ -44,6 +44,14 @@ First connection from the Mac records the host key (used by the copy Jobs, with 
     ssh -i ~/.ssh/vis-afm-vast -p PORT -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=~/.ssh/vis-afm-vast.known_hosts root@HOST true
 Credit read just before and after the create, in the LOG. Race rule: if stacking-encoders-afm-train-none-s0 starts on
 Nautilus before the first optimizer step here, destroy the instance and stop.
+## 4b. Link test (added 2026-12-01 after host 269862 in Japan delivered 1.7 MB/s; before any copy Job exists)
+Within minutes of the instance running (S is the ssh function defined in step 5; define it first):
+    S 'curl -sL -o /dev/null -w "%{speed_download} B/s\n" --max-time 30 https://download.pytorch.org/whl/cu128/torch-2.7.1%2Bcu128-cp311-cp311-manylinux_2_28_x86_64.whl'
+Under about 20 MB/s (20000000 B/s): destroy the instance at once (step 10's destroy lines) and tell the lead; no copy Job.
+The copy-up Job's first minutes are the Nautilus-side check: read the instance's received bytes twice, 60 s apart, once
+the streams start (S 'du -sb /mnt/proxy/feats /mnt/proxy/models', 60 s apart; the change in bytes / 60 is the rate);
+under about 20 MB/s combined, stop the Job, destroy the instance, tell the lead.
+
 ## 5. Prepare the instance (from the Mac, in bash or zsh; S is a function so it works in both)
     S() { ssh -i ~/.ssh/vis-afm-vast -p PORT -o UserKnownHostsFile=~/.ssh/vis-afm-vast.known_hosts -o StrictHostKeyChecking=yes root@HOST "$@"; }
     S 'mkdir -p /mnt/proxy/logs /mnt/runs/runs /src /work /root/afm; nvidia-smi; nproc; free -g; df -h / /dev/shm; head -2 /etc/os-release'
@@ -62,6 +70,12 @@ the trainer reads with threads, not processes; record the instance's size.
 ## 6. Copy-up (cluster), on the go
     kubectl create secret generic stacking-encoders-afm-vast-ssh -n aria-world --from-file=id_ed25519=$HOME/.ssh/vis-afm-vast --from-file=known_hosts=$HOME/.ssh/vis-afm-vast.known_hosts
     fill VAST_HOST / VAST_PORT in a rendered copy of jobs/job-vast-copy-up.yaml (jobs/rendered/), --dry-run=server, apply
+Which copy Job: jobs/job-vast-copy-up.yaml on an empty instance (it refuses a non-empty one). jobs/job-vast-copy-up2.yaml
+(8 streams; sends only files missing or of a different size) when the instance already holds part of the data, or for
+any fresh copy where one stream is too slow. Before copy-up2 lists sizes: delete the earlier copy Job, and check that no
+tar still writes on the instance (S 'pgrep -a tar' prints nothing). If copy-up2's instance check fails, it prints the
+failing names: delete those files on the instance (S 'cd /mnt/proxy && rm -f <names>'), then rerun. Commit the rendered
+copy that is applied (2026-12-01: job-vast-copy-up2.yaml for Japan, job-vast-copy-up-uk.yaml for the UK run).
 Ledger row. One blocking watcher on the Job. Pass: the log line "=== BYTE CHECK PASSED: <N> files, every sha256 equal".
 Save the log to results/vast/copy-up.log in the main checkout, scan with /usr/bin/grep for "PRIVATE KEY" (must be none).
 Then at once, whatever the outcome: kubectl delete secret stacking-encoders-afm-vast-ssh -n aria-world; then, after the
