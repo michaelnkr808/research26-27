@@ -1,0 +1,52 @@
+# Encoder check: code layout and file formats
+
+How the parts of the code fit together. Design and rules: `PLAN.md`; every value: `config.yaml`. Run from `src/` with
+`/opt/homebrew/bin/python3.11` on the Mac (tests, placement) or the run environment on the rented machine.
+
+## Parts
+| Part | Files (`src/`) | Runs where |
+|---|---|---|
+| Scenes: room and clip split, still-scene designs (R1 to R3), placement, render from the placement file, listening subset | `still_scenes.py`, `test_still_scenes.py` | split and placement on the Mac (needs the 98 scenes' `structure.json` and `labels.json`, local only); render on Linux x86-64 (RLR) |
+| Features: level rule, the three inputs, E1 taps T1 to T3, E2 patches and direction token, the hand-crafted reference | `features.py`, `run_features.py`, `test_features.py` | tests on the Mac (randomly initialised small copies); real runs on the GPU machine |
+| Read-out and scoring: probes, measures, bootstrap, reading rules, R4 and known-answer labels | `readout.py`, `run_readout.py`, `test_readout.py` | tests on the Mac (made-up features); real runs on the GPU machine |
+| Shared | `_paths.py`, `common.py` (config load and refusal, uid helpers) | |
+
+## Scene uid
+`<level>-<length>-<set>-<index>`, for example `R2-10-train-0007`, `R1-30-test_30-0123`. Level R1, R2, R3; length 10 or 30;
+set train, test_a, test_b, test_30; index 4 digits. R4 keeps the scored run's scene uid (`b_cross-07-hard`); the
+known-answer clips keep the bring-up's clip id with the prefix `KA-`.
+
+## scenes.jsonl (committed; listener frame only, nothing in scene coordinates)
+One line per still scene:
+```
+{"uid": "R2-10-train-0007", "level": "R2", "length_s": 10.0, "set": "train", "index": 7,
+ "room": "0016_840873", "room_split": "train", "clip_split": "train",
+ "sources": [{"source_id": "s0", "class": "dog", "clip_id": "esc_dog_155312",
+              "azimuth_deg": 74.2, "distance_m": 2.31, "elevation_deg": 0.0, "start_offset_samples": 12345},
+             {...}],
+ "place": {"tries": 41, "rooms_skipped": [], "place_s": 0.12}}
+```
+`azimuth_deg` is `scenelib.relative` of the placed position (+left, 0 ahead, in (-180, 180]), so it is the value the
+render uses, not only the drawn one. Ground-truth files written by the render repeat these fields.
+
+## placements.jsonl (local only, InteriorGS-derived)
+One line per scene: uid, room, eye, fwd, heading_deg, positions (scene frame) per source, and the sha256 of
+`scenes.jsonl` it belongs to. The render refuses a placement file whose hash does not match.
+
+## Audio
+`<run>/audio/<uid>.wav`: two-ear float32 at 44.1 kHz, channel 0 = left. R4 reads the scored run's re-render
+(`<run>/r4/gen/clips/<scene_uid>_two_ear.wav`); the known-answer clips the bring-up's files.
+
+## Features (`<run>/features/`)
+- File list for an extraction: JSONL lines `{"uid": ..., "wav": ...}`.
+- Pooled: `features/<encoder>/<tap>/<input>/<offset>/pooled.npz` with `uids` (N,) str and `X` (N, D) float32.
+  encoder e1 (taps t1, t2, t3), e2 (patches, dirtoken), ref (ild_ipd, ild); input two_ear, swapped, one_channel;
+  offset `0`, `m10`, `p10` (dB around the level rule).
+- Per frame (two_ear, offset 0 only): `features/<encoder>/<tap>/two_ear/0/frames/<uid>.npy`, (T, D) float32, and
+  `frames_meta.json` with the frame rate (E1 T1, T2 25 per second; T3 5 per second; E2 64 per 10.0 s window; ref as its hop).
+- `features/<encoder>/gains.jsonl`: per file and input the gain (dB), the RMS before and after, and the peak after.
+- `features/<encoder>/timing.json`: seconds per file of the timing batch and of the whole pass.
+
+## Read-out (`<run>/readout/`)
+`predictions.jsonl` (per file, source, probe, seed, input) and `summary.json` (per encoder, tap, level, set, length,
+input: measures with their intervals, the gate, the reading of PLAN section 6). Committed.
