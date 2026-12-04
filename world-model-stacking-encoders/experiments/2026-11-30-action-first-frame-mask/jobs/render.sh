@@ -2,7 +2,7 @@
 # Render this experiment's Job templates (experiments/2026-11-30-action-first-frame-mask; RUN.md). Runs on the Mac (bash 3.2)
 # or Linux; reads only the templates and, with --commit, git objects; writes one file into jobs/rendered/. Never contacts the
 # cluster. Derived from ../../2026-11-15-pretrained-start-pairings/jobs/render.sh (train and clean kinds only), with:
-# configs none, dinov3, c-radiov4 only; training seed 0 only; runs on stacking-encoders-runs (/mnt/runs/runs) in afm-<cfgk>-s0;
+# configs none, dinov3, c-radiov4, and the pair dinov3+c-radiov4 (experiments/2026-12-04-first-frame-mask-pair) only; training seed 0 only; runs on stacking-encoders-runs (/mnt/runs/runs) in afm-<cfgk>-s0;
 # the evaluation seed (41, 42, 43) a required argument of clean; stage 2's per-config values (caps, memory, checkpoint
 # interval, clean rates from stage 1's and stage 2's smokes).
 #
@@ -28,10 +28,10 @@ case $KIND in
   *) die "kind must be train, clean or lp, not '$KIND'" ;;
 esac
 case $CONFIG in
-  none|dinov3|c-radiov4) ;;
-  *) die "config '$CONFIG' is not one of none dinov3 c-radiov4 (PLAN Configurations)" ;;
+  none|dinov3|c-radiov4|dinov3+c-radiov4) ;;   # the pair: experiments/2026-12-04-first-frame-mask-pair (its PLAN "Design")
+  *) die "config '$CONFIG' is not one of none dinov3 c-radiov4 dinov3+c-radiov4 (PLAN Configurations)" ;;
 esac
-CFGK=$CONFIG
+CFGK=$(echo "$CONFIG" | tr '+' '-')   # Kubernetes names allow no +
 
 MB=8; RUNS_PVC=stacking-encoders-runs; COMMIT=""; MODEL_SHA=""; ENVS=4; TRY=1; PARALLEL=4; OUTDIR="$HERE/rendered"
 while [ $# -gt 0 ]; do
@@ -67,6 +67,7 @@ case $KIND in
     case $CONFIG in
       none)             CAP_H=62; MEMR=32Gi; MEML=38Gi; CK_S=700; CK_L=500 ;;
       dinov3|c-radiov4) CAP_H=63; MEMR=40Gi; MEML=48Gi; CK_S=700; CK_L=500 ;;
+      dinov3+c-radiov4) CAP_H=65; MEMR=64Gi; MEML=76Gi; CK_S=600; CK_L=500 ;;   # the stage 2 pair's (its rendered job-train-dinov3-c-radiov4-s0.yaml; PR #74 memory)
     esac
     CAP=$(( CAP_H * 3600 )); POD=$(ceil $(( CAP + 4680 )) 3600); JOBD=$(( (CAP_H + 34) * 3600 ))
     add __MICRO_BATCH__ "$MB"; add __CKPT_L40S__ "$CK_S"; add __CKPT_L40__ "$CK_L"; add __TRAIN_TIMEOUT_S__ "$CAP"
@@ -78,7 +79,7 @@ case $KIND in
   clean)
     [ -n "$MODEL_SHA" ] || die "clean needs --model-sha (the training pod's === MODEL line)"
     # timing-only clean episodes per pod-hour from the smokes: none stage 1 (215), dinov3 145, c-radiov4 143 (stage 2 renders)
-    case $CONFIG in none) CLEAN_RATE=215 ;; dinov3) CLEAN_RATE=145 ;; c-radiov4) CLEAN_RATE=143 ;; esac
+    case $CONFIG in none) CLEAN_RATE=215 ;; dinov3) CLEAN_RATE=145 ;; c-radiov4) CLEAN_RATE=143 ;; dinov3+c-radiov4) CLEAN_RATE=160 ;; esac   # pair: stage 2's render
     CAP=$(ceil $(( (3600000 + CLEAN_RATE - 1) / CLEAN_RATE )) 100)
     [ "$PARALLEL" -le 4 ] || die "--parallel $PARALLEL exceeds the 4 clean shards"
     WAVES=$(( (4 + PARALLEL - 1) / PARALLEL )); [ "$WAVES" -ge 2 ] || WAVES=2
@@ -94,7 +95,7 @@ case $KIND in
     # rollouts; the LIBERO-Plus rate per config is the one stage 2 rendered its LIBERO-Plus Jobs with (its jobs/rendered/job-lp-*-s0.yaml
     # first lines: none 166, dinov3 140, c-radiov4 135 timing-only episodes per pod-hour); it sets the caps only
     NSHARDS=16
-    case $CONFIG in none) LP_RATE=166 ;; dinov3) LP_RATE=140 ;; c-radiov4) LP_RATE=135 ;; esac
+    case $CONFIG in none) LP_RATE=166 ;; dinov3) LP_RATE=140 ;; c-radiov4) LP_RATE=135 ;; dinov3+c-radiov4) LP_RATE=124 ;; esac   # pair: stage 2's render
     [ "$PARALLEL" -le "$NSHARDS" ] || die "--parallel $PARALLEL exceeds the $NSHARDS shards"
     PER=$(( (30090 + NSHARDS - 1) / NSHARDS ))
     CAP=$(ceil $(( (2 * PER * 3600 + LP_RATE - 1) / LP_RATE )) 100)

@@ -17,6 +17,9 @@ it was at BASE, the commit before the switch. Equalities are exact (torch.equal)
    first_frame: exit 0, finite losses, model.pt config model_kw["action_mask"] == "first_frame", and a model rebuilt
    from that config the way rollout.Policy.load does (build_model(cfg["in_dim"], device, **cfg["model_kw"])) carries
    the mask and loads the weights strictly. A default run's model_kw has no action_mask key (config as before).
+5. Two encoder sources (experiments/2026-12-04-first-frame-mask-pair, Hand-off (ii)): check 3 again on a model whose input
+   carries two sources (48 VAE + 8 + 12 channels), and the training smoke of check 4 with --config dinov3+c-radiov4 on a
+   fake two-source cache (fake channel widths, not the real 1,024 and 1,152).
 """
 
 import importlib.util
@@ -162,7 +165,7 @@ def check3():
     print("3 ok: switch on, the action output does not depend on the future video tokens (exact, fp32 CPU)")
 
 
-def check4():
+def check4(sources=(), config=None):
     import pretrained_train as T
     import pretrained_sizing as S
     from test_pretrained_train import SUITES, LENGTHS, argv, run, model_pt
@@ -170,11 +173,12 @@ def check4():
     from test_proxy_wam import fake_cache
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
-        fake_cache(d, SUITES.split(","), [], np.random.default_rng(0), n_eps=3, lengths=LENGTHS)
+        fake_cache(d, SUITES.split(","), list(sources), np.random.default_rng(0), n_eps=3, lengths=LENGTHS)
         fake_wan(d / "wan", n_blocks=4)
-        rc, log = run(argv(d, "M", "--max-steps", "2", "--action-mask", "first_frame"))
+        cf = ["--config", config] if config else []
+        rc, log = run(argv(d, "M", "--max-steps", "2", "--action-mask", "first_frame", *cf))
         assert rc == 0, log[-3000:]
-        rc0, log0 = run(argv(d, "D", "--max-steps", "2"))
+        rc0, log0 = run(argv(d, "D", "--max-steps", "2", *cf))
         assert rc0 == 0, log0[-3000:]
         losses = [json.loads(l[l.index("{"):])["loss"] for l in log.splitlines()
                   if l.startswith("[train") and '{"step"' in l and '"loss"' in l]
@@ -189,12 +193,28 @@ def check4():
         model = P.build_model(cfg["in_dim"], "cpu", **cfg["model_kw"])
         model.load_state_dict(M["model"], strict=True)
         assert model.action_mask == "first_frame"
+        if config:
+            assert cfg["config"] == config and cfg["in_dim"] == 48 + sum(8 + 4 * i for i in range(len(sources))), cfg
         assert torch.equal(P._mask(model, 1, "cpu"), FastWAM._build_mot_attention_mask(
             model, video_seq_len=SV, action_seq_len=P.HORIZON, video_tokens_per_frame=TPF, device="cpu"))
         diff = max(float((M["model"][k].float() - D["model"][k].float()).abs().max()) for k in M["model"])
-        print(f"4 ok: training smoke, 2 optimizer steps with --action-mask first_frame, exit 0, losses {losses}; "
+        print(f"4 ok ({config or 'none'}, in_dim {cfg['in_dim']}): training smoke, 2 optimizer steps with --action-mask first_frame, exit 0, losses {losses}; "
               f"model.pt config carries the mask and rebuilds strictly; default run's model_kw unchanged "
               f"{sorted(D['config']['model_kw'])}; largest weight difference between the two runs {diff:.3g}")
+
+
+def check5():
+    global IN_DIM, SLICES
+    keep = IN_DIM, SLICES
+    IN_DIM, SLICES = 68, {"vae": slice(0, 48), "dinov3": slice(48, 56), "c-radiov4": slice(56, 68)}
+    try:
+        print("5: check 3 with two encoder sources (in_dim 68):")
+        check3()
+    finally:
+        IN_DIM, SLICES = keep
+    print("5: check 4 with --config dinov3+c-radiov4:")
+    check4(sources=("dinov3", "c-radiov4"), config="dinov3+c-radiov4")
+    print("5 ok: two encoder sources")
 
 
 if __name__ == "__main__":
@@ -202,4 +222,5 @@ if __name__ == "__main__":
     check2()
     check3()
     check4()
+    check5()
     print("all ok")
