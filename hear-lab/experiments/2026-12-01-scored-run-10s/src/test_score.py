@@ -207,6 +207,20 @@ class Scoring(unittest.TestCase):
         self.assertIn("single-moving-source gate was not available", out)
         self.assertIn("excess over the (a) floor: not computed", out)
 
+    def test_identity_switch_line_follows_the_b_verdict(self):
+        """'identity switch' is printed as allowed only when the excess interval is above zero and (b) has a read
+        verdict; under NOT_READABLE or TOO_FEW it is not used (planning's reading of 2026-12-02)."""
+        def s(verdict, lo, allowed):
+            return {"scenarios": {"b_cross": {"verdict": verdict}},
+                    "excess_b_over_a_floor": {"excess": {"estimate": lo + 0.1, "lo": lo, "hi": lo + 0.2},
+                                              "identity_switch_wording": allowed}}
+        self.assertIn("is not used for (b): (b) is NOT_READABLE", score.identity_switch_line(s("NOT_READABLE", 0.3, True)))
+        self.assertIn("is not used for (b): (b) is TOO_FEW", score.identity_switch_line(s("TOO_FEW", 0.3, True)))
+        self.assertIn("'identity switch' may be used for (b)", score.identity_switch_line(s("GAP", 0.3, True)))
+        self.assertIn("'identity switch' may not be used for (b)", score.identity_switch_line(s("NO_GAP_SEEN", -0.1, False)))
+        none = {"scenarios": {}, "excess_b_over_a_floor": {"excess": None, "note": "not computed: x"}}
+        self.assertEqual(score.identity_switch_line(none), "excess over the (a) floor: not computed: x")
+
     def test_dry_pass(self):
         self.assertEqual(dry_pass.main(), 0)
 
