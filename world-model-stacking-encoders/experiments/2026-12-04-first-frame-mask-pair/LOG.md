@@ -29,3 +29,12 @@ LIBERO-Plus d(pair - dinov3) = 0.671; per pass 41 -2.144, 42 8.136, 43 -3.978: o
 LIBERO-Plus d(pair - c-radiov4) = -2.193; per pass 41 4.267, 42 -1.605, 43 -9.242: same direction as the paper, passes disagree [one training seed; training-seed noise not measured on this model]
 NO CASE: self-check on stage 2's joint-mask records: clean LIBERO not read, so the validity gate and G1 are unread
 ```
+
+
+## 2026-12-04T10:33Z [agent, vis-experiment] Training Job submit (the user's go)
+
+- **Go:** the user typed "go on the pair training under the mask" in the vis-experiment window, 2026-12-04 about 10:32 UTC. Covers this one training Job. Start condition met (clean case 1, mask LOG 2026-12-04T10:14Z, PR #146).
+- **Job:** stacking-encoders-afm-train-dinov3-c-radiov4-s0 from the committed render `../2026-11-30-action-first-frame-mask/jobs/rendered/job-train-dinov3-c-radiov4-s0.yaml` (PR #135, unchanged), commit C = 92edabcb56b63180b1a9292a742f556dac254219, run folder /mnt/runs/runs/afm-dinov3-c-radiov4-s0, 1 GPU (L40/L40S), micro-batch 8.
+- **Checks before submit (verified):** the 7 source files at C hash to the rendered pins (all ok) and are unchanged on origin/main 2706c29; no FILL_ outside comments; 11 pinned hashes. ConfigMap stacking-encoders-afm-train-src created from C's 7 files (server dry run first), each key read back against C: all ok. Free space on stacking-encoders-runs 820 GB (df from an LIBERO-Plus pod, 10:32Z), over the 40 GB rule.
+- **GPU gate:** our pods holding GPUs before submit 8 (the three LIBERO-Plus Jobs, 3 + 3 + 2); +1 = 9, under the direction's 16 (STANDARDS, PR #142; RUN.md step 2 still says 8, written before that PR). Jobs open: 3 + 1 = 4 (under 20).
+- Server dry run, then create, follow this entry. First-minutes check (RUN.md step 4) once the pod runs.
