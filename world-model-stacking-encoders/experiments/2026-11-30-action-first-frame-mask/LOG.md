@@ -276,3 +276,11 @@ all ok
 - **B_42(dinov3) (verified, four-suite average, 500 per suite):** 88.00 (1,760/2,000); libero_10 79.4, goal 88.0, object 93.8, spatial 90.8. No zone read (dinov3 e43 and c-radiov4 e43 not in).
 - **Logs:** results/clean-e42/ in the main checkout (/usr/bin/grep for hf_ tokens and PRIVATE KEY: none). Job kept until the lead confirms the recount.
 - **LIBERO-Plus 15-minute GPU checks (verified, pod [gpu] lines, mean of the last 20 samples, about 10 min):** none-s0 shard 1 59.8%, shard 2 79.7%, c-radiov4-s0 shard 1 75.8% (read 07:51Z); dinov3-s0 shard 0 94.9% with `=== MODEL dc682eb3...474` (read 08:11Z). All L4 on nautilus-it-gpu05/06. No LIBERO-Plus outcome read.
+
+## 2026-12-04T09:55Z [agent, vis-experiment] Clean evaluation seed 43 done for c-radiov4; collected, ledger; Job kept until the lead's recount
+
+- **Job (verified, kubectl):** stacking-encoders-afm-clean-c-radiov4-s0-e43 Complete 4/4; all 4 pods exit 0, try 1, restartCount 0; pin `04fb86cc...357` in every pod. Pods 1.10 to 1.26 h on L4 (nautilus-it-gpu05/06.fullerton.edu) after 0.00 to 9.68 h queues; 4 ledger rows. GPU means 83.9 to 87.3% ([gpu-summary] all).
+- **Coverage (verified):** 2,000 of 2,000 records, 2,000 unique keys, all c-radiov4/43/clean50; no .errors.jsonl; records-body sha256 equal to the pods' `=== FILE` lines (4 of 4). No reruns.
+- **B_43(c-radiov4) (verified, four-suite average, 500 per suite):** 91.45 (1,829/2,000); libero_10 87.2, goal 88.2, object 96.4, spatial 94.0. No zone read (dinov3 e43 not in: 3/4, last shard running).
+- **Logs:** results/clean-e43/ in the main checkout (/usr/bin/grep for hf_ tokens and PRIVATE KEY: none). Job kept until the lead confirms the recount.
+- Job stacking-encoders-afm-clean-dinov3-s0-e42 deleted 08:31Z after the lead's recount (1,760/2,000 confirmed).
