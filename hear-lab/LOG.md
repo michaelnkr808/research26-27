@@ -1430,3 +1430,34 @@ Local date; the experiment specialist's entry for the same run is dated 2026-11-
 **Next:** the experiment specialist, in a fresh session with its handover: the code by pull request, the free placement-only pass on the Mac, then the listening rental quote. The lead: send the PI message; the PI's answers on the open questions of decision `004`. Planning: when part 1 reports, read it against the outcomes written in its plan before anything is said about it.
 
 **Open questions:** decision `004`, Consequences, "For the PI, still open"; whether the lead can get Shi et al., AAAI 2025, for the literature specialist.
+
+## 2026-12-04 [agent, lead, planning] (encoder check: code merged, placement pass and listening rental done; the lead's yes on the pooled probes' training length; listening tabled to the next day; no encoder run)
+Local night of 2026-12-03 to 2026-12-04; a restart of the planning session after its close.
+
+**Goal:** land what the close left owed; hand part 1 of decision `004` to the experiment specialist; carry its questions to the lead.
+
+**Did:**
+- Merged the owed branch `hear-lab-planning-log-2026-12-03b` (the second entry of 2026-12-03 above and the `PLAN.md` status line) directly, a759d6d, pushed.
+- On the lead's word ("i sent the message and yeah pass it over to the experiment session") handed the encoder check to the experiment specialist: the code by pull request, the free placement pass on the Mac, then the listening quote; no rental approved by planning's message.
+- Read the review and the fix comment on pull request #144 and told the experiment specialist the merge was its own under `_standards/05`.
+- Put the experiment specialist's two questions on probe training to the lead with options and a recommendation; asked the experiment specialist for a free check of its per-frame shortcut before recommending it.
+
+**Found** (the experiment specialist's reports unless marked; numbers in `experiments/2026-12-03-encoder-check/LOG.md`, 2026-12-04):
+- Code merged: pull request #144 (631903a), fresh review posted, fixes in (`verified` by planning: the two PR comments read; the tests were not rerun by planning).
+- Mac placement pass `place-v1`: all 5,700 scenes placed; one test room never fits a listener with the sources, so the test sets use 20 rooms, not 21 (pull request #145, 009335c).
+- SARL's literal probe recipe (20 epochs, lr 1e-4) gives about 15 times fewer updates on our 1,000 training scenes than on SARL's 15,000 and undertrains on made-up features with a planted direction; 300 epochs trains it nearly fully. The reviewer of #144 reproduced this (its PR comment, read by planning).
+- The per-frame shortcut (frame stride 5, a fixed 10,000 updates) failed planning's condition on made-up data (worse read-out than the full recipe, loss still falling) and was withdrawn by the experiment specialist. `PLAN.md`'s per-frame recipe stays; the main rental's cost bound is now about 4.8 h, about 4.8 USD.
+- Listening rental `listen-v1` (the lead's yes typed in the experiment window): 24 scenes rendered, blind copies L01 to L24 and an answer sheet in `experiments/2026-12-03-encoder-check/results/listen-v1/listening/copies/` (local only), 0.044 USD in all, instance destroyed (pull request #147, 730142f).
+- `vastai show instances`, read by planning at 2026-12-04 03:13 local (`verified`): 0 instances.
+
+**The lead's answers** (planning window): "i sent the message and yeah pass it over to the experiment session" (the message to the PI is sent; no answer yet). To "Yes or no here on training the read-out for the paper's amount of practice. I recommend yes." (300 epochs on our 1,000 scenes, not SARL's literal 20): "2. yes". On the listening: "1. can we move past this i'm about to sleep and want work to be done overnight? Can i table it till tomorrow or is this blocking fully"; planning's answer: tabled to the next day, `PLAN.md` section 7 item 4 of the experiment (the lead listens before the main rental) stands, so no main rental overnight.
+
+**PR:** none of planning's (this entry, the `PLAN.md` status and the `README.md` status phrase: direct). The experiment specialist's: #144, #145, #147.
+
+**Not approved:** the main rental (its own quote and the lead's yes in the experiment window, after the listening result); any training; any access request.
+
+**Not verified:** the specialists' numbers (not rerun by planning); the probe finding is on made-up features, not on encoder features; the deck.
+
+**Next:** the experiment specialist, overnight and free: the PLAN amendment for the pooled probes by pull request (SARL's number of updates, marked ours, before any real feature is seen), `RUN.md` section 2 as far as it does not wait on the listening, the main rental's quote. The lead: listen blind to L01 to L24 and fill the sheet; then the yes to the main rental in the experiment window. Planning: when part 1 reports, read it against the outcomes written in its plan before anything is said about it.
+
+**Open questions:** the PI's answers to the questions of decision `004`; whether the lead can get Shi et al., AAAI 2025, for the literature specialist; the deck does not yet show decision `004`.
