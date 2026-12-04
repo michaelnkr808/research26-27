@@ -251,3 +251,14 @@ all ok
 - **RUN step 2 (verified):** ConfigMap stacking-encoders-afm-eval-src (created 2026-12-03T03:30:29Z): all 11 keys sha256-equal to src/ at C. stacking-encoders-pairings-lp-subset exists (created 2026-11-19T18:52:21Z).
 - **GPU gate:** our pods not finished before submit 5 (clean seed 42/43 shards, 1 GPU each); +8 = 13, under 16. Jobs open: 5 clean + 3 = 8 (under 20).
 - **Next:** 15-minute GPU check on the first LIBERO-Plus pods; collect shards to results/lp/<cfg>-s0/ as they finish.
+
+## 2026-12-04T07:35Z [agent, vis-experiment] Clean evaluation seed 42 done for none and c-radiov4; collected, ledger; Jobs kept until the lead's recount
+
+- **Jobs (verified, kubectl):** stacking-encoders-afm-clean-none-s0-e42 and stacking-encoders-afm-clean-c-radiov4-s0-e42 Complete 4/4 (kubectl wait, 07:32Z); all 8 pods exit 0, try 1, restartCount 0; pins none `921a6402...24a`, c-radiov4 `04fb86cc...357` in every pod. Pods 1.01 to 1.36 h on L4 (nautilus-it-gpu05/06.fullerton.edu) after 0.09 to 6.94 h queues; 8 ledger rows. GPU means 76.3 to 87.6% ([gpu-summary] all).
+- **Coverage (verified):** 2,000 of 2,000 records per checkpoint, 2,000 unique keys, all <cfg>/42/clean50; no .errors.jsonl; records-body sha256 equal to the pods' `=== FILE` lines (8 of 8). No reruns.
+- **B_42 (verified, four-suite average, 500 per suite):**
+  - none: 90.85 (1,817/2,000); libero_10 79.4, goal 93.0, object 98.8, spatial 92.2.
+  - c-radiov4: 89.40 (1,788/2,000); libero_10 79.6, goal 86.4, object 98.6, spatial 93.0.
+- **Arithmetic only (no zone, no gate reading before the lead's recount):** none now has all three passes: 91.70, 90.85, 88.60; S(none) = 5,423 / 6,000 = 90.38.
+- **Logs:** results/clean-e42/ in the main checkout (pod logs with the records + pod JSON; /usr/bin/grep for hf_ tokens and PRIVATE KEY: none). Both Jobs kept until the lead confirms the recount. Job stacking-encoders-afm-clean-none-s0-e43 deleted 07:21Z after the lead's recount (1,772/2,000 confirmed).
+- **Still running:** dinov3 e42 (3/4), dinov3 e43 (1/4), c-radiov4 e43 (2/4).
