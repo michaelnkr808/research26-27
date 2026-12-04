@@ -86,8 +86,15 @@ section changes before any quote. Everything below is written from the merged co
 otherwise. The settings are `config.yaml` at `<COMMIT>` (pooled probes 300 epochs, per-frame 20: PLAN amendment 2026-12-04).
 
 Placeholders as above; `<SCORED>` = `65a9f181dc8a682c04b23d5d3839aa231f2e3404`, the commit scored-v1 ran at (its `LOG.md`
-2026-12-02), for R4's render. `BU=hear-lab/experiments/2026-11-29-midasheng-spatial-bringup`. On the machine
-`R=/workspace/ec/out/<RUN>`. Any hash, `file`, version or count below that differs: stop, copy off as in 2j, destroy,
+2026-12-02), for R4's render. Code blocks are indented 4 spaces as Markdown; drop that indent when copying them (the heredoc in 2j needs it). **Set these in every shell, on the Mac and on the machine** (relative paths are below the
+repo root: `<REPO>` on the Mac, `/workspace/ec/repo` on the machine; `R` is the run folder on the machine, used by the
+Mac's ssh and rsync lines too):
+
+    X=hear-lab/experiments/2026-12-03-encoder-check; G=hear-lab/experiments/2026-11-29-scene-generator
+    S=hear-lab/experiments/2026-12-01-scored-run-10s; BU=hear-lab/experiments/2026-11-29-midasheng-spatial-bringup
+    R=/workspace/ec/out/<RUN>
+
+ Any hash, `file`, version or count below that differs: stop, copy off as in 2j, destroy,
 tell the lead; no machine is held while waiting (a new rental needs a fresh quote and the owner's yes).
 
 **2a. On the Mac, before renting**
@@ -126,18 +133,23 @@ minutes for the pooled ones; copy-off small. **About 4.8 h**; the quote gives th
     rsync -av -e "ssh -p <port>" $BU/results/bringup-v2/known_answer/clips/*_two_ear.wav root@<host>:/workspace/ec/inputs/ka_clips/
 
 No Hugging Face token goes up: the scene files come from the Mac, and the model and the Spatial-AST checkpoint are not
-gated. Upload about 180 MB (clips, scenes, placements, 48 two-ear clips): about 6 min at the Mac's 0.5 MB/s.
+gated. Upload about 220 MB (clips and scenes about 50 MB, place-v1 6 MB, the 48 two-ear clips about 160 MB): about 7 min at
+the Mac's 0.5 MB/s.
 
 **2d. Setup.** If the host drops SSH connections (listen-v1's did), run each block as a script in the background on the
 machine (`nohup bash block.sh > block.log 2>&1 &`) and read the log back.
 
 - System, Miniconda (py313_25.11.1-1, sha256 `e0b10e050e8928e2eb9aad2c522ee3b5d31d30048b8a9997663a8a460d538cef`), `conda tos
-  accept`, `nvidia-smi`, `free`, `df`, `nproc` into `$R/env/`: the scored run's `RUN.md` step 3a with `/workspace/ec`.
+  accept`, `nvidia-smi`, `free`, `df`, `nproc` into `$R/env/`: the scored run's `RUN.md` step 3a with `/workspace/ec`,
+  **without its four `export` lines** (`EXP`, `GEN`, `BU`, `R`): this section's block above holds; `EXP` and `GEN` are
+  set only in 2f.
 - The `midasheng` environment, the authors' repo at `f314b3455e7fd94c60ad078655a39d69bcd05232` and the model at
   `bc0ee48469f2e46925abfc8d4e1abb0534fabda4` (`fetch.py model --dest /workspace/ec/model`, `check_pins.py` must end in
   "pins OK"): the bring-up's `RUN.md` steps 3b and 3c with `/workspace/ec`, run from `/workspace/ec/repo/$BU/src`.
 - In `midasheng`, for E2, the reference and the tests (ours; the Mac's versions):
-  `pip install timm==0.6.7 scipy==1.16.3 pytest==7.1.2 && pip freeze > $R/env/midasheng-pip-freeze.txt`.
+  `pip install timm==0.6.7 scipy==1.16.3 pytest==7.1.2 librosa==0.10.2.post1 && pip freeze > $R/env/midasheng-pip-freeze.txt`.
+  librosa: Spatial-AST's `utils/stft.py` imports it (window and mel filters at model build) and its `environment.yml`
+  does not list it; the version is ours (`recalled` as a current release: if pip cannot find it, stop and tell the lead).
   Spatial-AST's `environment.yml` pins Python 3.10, torch 2.0.1 and timm 0.3.2 (with its `timm_patch`); we run its
   code in the `midasheng` environment (torch 2.8.0) because the checkpoint's `weights_only` scan
   (`torch.serialization.get_unsafe_globals_in_checkpoint`) needs a newer torch, and its code imports from timm only
@@ -160,7 +172,11 @@ machine (`nohup bash block.sh > block.log 2>&1 &`) and read the log back.
 
       conda activate scenegen && cd /workspace/ec/repo/$X/src && python -m unittest test_still_scenes 2>&1 | tail -3 | tee $R/env/unit-tests-scenes.txt   # OK
       conda activate midasheng && ENCODER_CHECK_E1_CODE=/workspace/ec/model ENCODER_CHECK_E2_CODE=/workspace/ec/spatial-ast \
-        python -m pytest -q test_features.py test_make_file_lists.py test_readout.py 2>&1 | tail -3 | tee $R/env/unit-tests-features.txt   # "passed", 0 skipped
+        python -m pytest -q -s test_features.py test_make_file_lists.py test_readout.py > $R/env/unit-tests-features.txt 2>&1; echo "exit $?"
+      tail -1 $R/env/unit-tests-features.txt                                          # "N passed", no "skipped"
+      /usr/bin/grep "test-only stand-ins in use" $R/env/unit-tests-features.txt       # "test-only stand-ins in use: none; ..."
+
+  A skip, or any stand-in named (einops, torchaudio, librosa), means a package is missing: stop.
 
 **2e. Render R1 to R3** (`scenegen`; from the placement file; nothing is placed again)
 
@@ -186,7 +202,7 @@ If they differ, stop (R4 would be read against labels that do not match its audi
 **2g. File lists and the timed batch** (`midasheng`)
 
     cd /workspace/ec/repo/$X/src
-    python make_file_lists.py --run $R --ka-clips-dir /workspace/ec/inputs/ka_clips | tee $R/file-lists-console.log     # counts per file kind
+    python make_file_lists.py --run $R --ka-clips-dir /workspace/ec/inputs/ka_clips --check-files | tee $R/file-lists-console.log   # counts per file kind; refuses on a missing wav
     A="--run $R --file-list $R/file_list.jsonl --device cuda"
     python run_features.py $A --encoder e1 --e1-model-dir /workspace/ec/model --timing-batch
     python run_features.py $A --encoder e2 --e2-repo-dir /workspace/ec/spatial-ast --e2-checkpoint /workspace/ec/e2ckpt/SpatialAST/finetuned.pth --timing-batch
@@ -212,27 +228,34 @@ PLAN section 6.
 **2j. Manifest, copy-off, check, destroy**
 
 On the machine (`scenegen`): the frames to copy off (ours: `features.frames_copied_per_level` 20, the first 20 uids in uid
-order of each scene level's read-out test set at 10 s, R1 from test_a and R2, R3 from test_b, and every R4 file), then the
-manifest:
+order of each scene level's read-out test set at 10 s, R1 from test_a and R2, R3 from test_b, and every R4 file), packed
+into one tar so no remote glob is needed; then the manifest:
 
-    python -c "
-    import json; rows=[json.loads(l) for l in open('$R/scenes.jsonl')]
-    pick=[]
-    for lv, st in (('R1','test_a'),('R2','test_b'),('R3','test_b')):
-        pick += sorted(r['uid'] for r in rows if r['level']==lv and r['set']==st and float(r['length_s'])==10.0)[:20]
-    open('$R/frames_copy.txt','w').write('\n'.join(pick)+'\n')"
+    cat > /workspace/ec/frames_pick.py <<'EOF'
+    import json, sys
+    rows = [json.loads(l) for l in open(sys.argv[1] + "/scenes.jsonl")]
+    pick = []
+    for lv, st in (("R1", "test_a"), ("R2", "test_b"), ("R3", "test_b")):
+        pick += sorted(r["uid"] for r in rows if r["level"] == lv and r["set"] == st and float(r["length_s"]) == 10.0)[:20]
+    print("\n".join(pick))
+    EOF
+    python /workspace/ec/frames_pick.py $R > $R/frames_copy.txt; wc -l < $R/frames_copy.txt          # 60
+    cd $R && ls -d features/*/*/two_ear/0/frames > /tmp/fdirs.txt
+    ( for d in $(cat /tmp/fdirs.txt); do for u in $(cat frames_copy.txt); do echo $d/$u.npy; done; ls $d | grep -E '^(a_gap|b_cross)-' | sed "s|^|$d/|"; done ) > frames_files.txt
+    tar -cf frames_copy.tar -T frames_files.txt && tar -tf frames_copy.tar | wc -l                    # = wc -l < frames_files.txt
     cp /workspace/ec/repo/$X/config.yaml $R/env/config.yaml.txt
     python /workspace/ec/repo/hear-lab/experiments/2026-11-26-step2-audio-check/src/make_manifest.py $R
 
-On the Mac (into the main checkout): everything except audio and per-frame arrays, then the chosen frames:
+(R4's frame files keep the scored run's scene uids, `a_gap-...` and `b_cross-...`; check the names against `ls` of one
+frames folder before the tar.) On the Mac (into the main checkout): everything except audio and per-frame arrays, then the
+tar, unpacked:
 
     rsync -av --exclude audio/ --exclude 'frames/' --exclude r4/gen/clips/ -e "ssh -p <port>" root@<host>:$R/ $D/<RUN>/
-    for u in $(cat $D/<RUN>/frames_copy.txt); do rsync -a --relative -e "ssh -p <port>" "root@<host>:$R/./features/*/*/two_ear/0/frames/$u.npy" $D/<RUN>/; done
-    rsync -a --relative -e "ssh -p <port>" "root@<host>:$R/./features/*/*/two_ear/0/frames/{a_gap,b_cross}-*.npy" $D/<RUN>/   # R4 keeps the scored run's uids
-    rsync -a --relative -e "ssh -p <port>" "root@<host>:$R/./features/*/*/two_ear/0/frames_meta.json" $D/<RUN>/
-    cd <REPO>/$X && /opt/homebrew/bin/python3.11 ../2026-11-26-step2-audio-check/src/make_manifest.py results/<RUN> --check
+    cd $D/<RUN> && tar -xf frames_copy.tar && rm frames_copy.tar
+    cd <REPO>/$X && /opt/homebrew/bin/python3.11 ../2026-11-26-step2-audio-check/src/make_manifest.py results/<RUN> --check | /usr/bin/grep -v '^missing ' ; echo "exit ${PIPESTATUS[0]}"
 
-The manifest lists every file on the machine, so `--check` reports the files left there (audio, other frames) as
-missing; every file that was copied must match. (Frame files are `features/<encoder>/<tap>/two_ear/0/frames/<uid>.npy`, `CODE.md`; check
-the names against the machine's `ls` before the copy.) Then: credit, destroy, credit again; `LOG.md` and the ledger row with
+The manifest lists every file on the machine, so `--check` exits 1 with a "missing" line for each file left there
+(audio, R4 clips, the other frames, the tar itself). Pass rule: after the filter, no "differs" or "not listed" line, and
+the number of "missing" lines equals the files left behind (`wc -l` of the machine's `find $R -type f` minus the local
+count, plus one for the tar). Then: credit, destroy, credit again; `LOG.md` and the ledger row with
 `vastai`'s own numbers. Commit only the allow-listed files after the scan of section 0's `RUN.md` step 7 pattern.
