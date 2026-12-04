@@ -117,7 +117,7 @@ thirty-second files of float32 at 44.1 kHz, plus R4's 360), two conda environmen
 **Time (PLAN section 8 as amended; `speculative` until 2g):** setup about 0.6 h; render about 0.3 h for R1 to R3 (listen-v1:
 24 scenes in 7.9 s on 8 workers) plus about 0.25 h for R4 (scored-v1: placement 677 s and render 91 s for 360 scenes);
 encoders about 2.2 h (an upper bound from E1's whole generate call); probes about 1.5 h (per-frame, a Mac CPU timing) and
-minutes for the pooled ones; copy-off small. **About 4.8 h**; the quote gives the stop time.
+minutes for the pooled ones; the cue table minutes of spare CPU beside the encoders (no added hours); copy-off small. **About 4.8 h**; the quote gives the stop time.
 
 **2c. Upload** (from the Mac; attach the SSH key first: the team account has none on file)
 
@@ -172,7 +172,7 @@ machine (`nohup bash block.sh > block.log 2>&1 &`) and read the log back.
 
       conda activate scenegen && cd /workspace/ec/repo/$X/src && python -m unittest test_still_scenes 2>&1 | tail -3 | tee $R/env/unit-tests-scenes.txt   # OK
       conda activate midasheng && ENCODER_CHECK_E1_CODE=/workspace/ec/model ENCODER_CHECK_E2_CODE=/workspace/ec/spatial-ast \
-        python -m pytest -q -s test_features.py test_make_file_lists.py test_readout.py > $R/env/unit-tests-features.txt 2>&1; echo "exit $?"
+        python -m pytest -q -s test_features.py test_make_file_lists.py test_readout.py test_cue_table.py > $R/env/unit-tests-features.txt 2>&1; echo "exit $?"
       tail -1 $R/env/unit-tests-features.txt                                          # "N passed", no "skipped"
       /usr/bin/grep "test-only stand-ins in use" $R/env/unit-tests-features.txt       # "test-only stand-ins in use: none; ..."
 
@@ -216,6 +216,17 @@ section 7, item 5): copy off as in 2j, destroy, and tell the lead with the proje
 **2h. Main extraction** (the same commands without `--timing-batch`; finished files are skipped, the timing batch's
 frames are added). `ref` runs on the CPU and may run beside E1 or E2 in a second shell. A crash: run the same command
 again (it resumes from `progress.jsonl`).
+
+**Cue table** (PLAN amendment 2026-12-04; descriptive, no bar): once 2e has rendered R1, in another shell during 2h, one
+process at the lowest CPU priority so it cannot slow or block the encoders (ref runs on the CPU too):
+
+    conda activate midasheng && cd /workspace/ec/repo/$X/src
+    OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 nice -n 19 python cue_table.py --run $R 2>&1 | tee $R/cues-console.log
+    # "[cues] 1900 rows -> .../cues/r1_cues.csv"; 8 files took about 1 s on the Mac (listen-v1's R1 renders)
+
+It reads `audio/` and `ground_truth/` only and writes `cues/r1_cues.csv` once at the end (scipy comes from the 2d `pip install` in
+`midasheng`; `scenegen` has it too). If it fails, the encoders go on; run it again after them. Before 2j: `ls $R/cues/r1_cues.csv`
+(no table, no copy-off yet). It is small and comes off with the 2j rsync (no audio is copied off).
 
 **2i. Read-out** (`midasheng`, GPU)
 
