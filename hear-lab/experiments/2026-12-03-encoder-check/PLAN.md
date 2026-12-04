@@ -145,7 +145,13 @@ Made with the scene generator of `../2026-11-29-scene-generator/` at its setting
 | E-S18 | two test sets (A: unseen rooms and clips; B: unseen rooms, training clips); R1 read on A, R2 and R3 on B with A beside it; class pairs drawn uniformly among the 10 pairs of 5 classes | ours (SARL keeps rooms and clips disjoint) |
 
 ## Status
-planned (draft). Nothing built, rendered or run; no rental asked for.
+planned; PROPOSED choices E-S1 to E-S18 confirmed by the owner 2026-12-03 (amendment below). Nothing built, rendered or run; no rental asked for.
 
 ## Amendments
 <!-- ### YYYY-MM-DD: what changed, why, and whether any results had been seen yet -->
+
+### 2026-12-03: PROPOSED choices E-S1 to E-S18 confirmed by the owner, and listening first through a small CPU-only rental; before anything was built or run, no result seen yet
+- **Listening route (section 7, item 4).** The planning lead asked the owner in the planning window: "2. Listening first via the tiny CPU rental (under ten cents). I recommend yes." The owner's answer, word for word: "2. yes sounds good". So the listening pass is done on a small CPU-only rental that renders the listening files and is destroyed (not on the main rental). The rental itself still needs the owner's yes typed in the experiment window after the experiment specialist's quote.
+- **Choices.** The planning lead listed E-S1 to E-S18 to the owner in plain words, grouped as scenes (E-S1, E-S2, E-S3, E-S4, E-S18), what the encoders hear (E-S5, E-S16, E-S13, E-S15, E-S14, E-S17), how direction is read out (E-S7, E-S11, E-S8, E-S9, E-S10, E-S6) and how it is judged (E-S12), recommended yes to all, and named the 0.85 two-source bar and training the read-outs at 10 s only as the two most arguable calls. The owner's answer, word for word, passed on by the planning lead: "yes all these sound fine and if the 10-second scenes prove to be a problem we can increase the time". This confirms E-S1 to E-S18 as written, Spatial-AST (E-S13) included.
+- **Reading of the second half** (the planning lead's, not the owner's words): it changes nothing in E-S4 now; if the 10 s training length turns out to be a problem, a longer one is a new run with a dated amendment, on the owner's word then.
+- `config.yaml` `proposals_confirmed_by_lead` is set to 2026-12-03 by this commit. Nothing else in the design changed. Decision `004` is on main (PR #137, 3478dae).
