@@ -284,3 +284,13 @@ all ok
 - **B_43(c-radiov4) (verified, four-suite average, 500 per suite):** 91.45 (1,829/2,000); libero_10 87.2, goal 88.2, object 96.4, spatial 94.0. No zone read (dinov3 e43 not in: 3/4, last shard running).
 - **Logs:** results/clean-e43/ in the main checkout (/usr/bin/grep for hf_ tokens and PRIVATE KEY: none). Job kept until the lead confirms the recount.
 - Job stacking-encoders-afm-clean-dinov3-s0-e42 deleted 08:31Z after the lead's recount (1,760/2,000 confirmed).
+
+## 2026-12-04T10:15Z [agent, vis-experiment] Clean evaluation seed 43 done for dinov3 (the ninth clean pass); collected, ledger; Job kept until the lead's recount
+
+- **Job (verified, kubectl):** stacking-encoders-afm-clean-dinov3-s0-e43 Complete 4/4; all 4 pods exit 0, try 1, restartCount 0; pin `dc682eb3...474` in every pod. Pods 1.07 to 1.13 h on L4 (nautilus-it-gpu05/06.fullerton.edu) after 0.00 to 10.34 h queues; 4 ledger rows. GPU means 86.5 to 89.1% ([gpu-summary] all).
+- **Coverage (verified):** 2,000 of 2,000 records, 2,000 unique keys, all dinov3/43/clean50; no .errors.jsonl; records-body sha256 equal to the pods' `=== FILE` lines (4 of 4). No reruns.
+- **B_43(dinov3) (verified, four-suite average, 500 per suite):** 90.75 (1,815/2,000); libero_10 80.8, goal 89.0, object 98.6, spatial 94.6.
+- **All nine clean passes are now collected.** No zone read here; the nine-pass reading is the lead's.
+- **Logs:** results/clean-e43/ in the main checkout (/usr/bin/grep for hf_ tokens and PRIVATE KEY: none). Job kept until the lead confirms the recount.
+- Job stacking-encoders-afm-clean-c-radiov4-s0-e43 deleted 09:52Z after the lead's recount (1,829/2,000 confirmed).
+- **LIBERO-Plus:** the three Jobs run (active 3/3/2), no failed pods. No outcome read (no-read rule in force).
