@@ -1,8 +1,11 @@
 # VAST COPY-UP JOB, RESUME WITH 8 STREAMS (2026-12-01: the first copy-up's single tar-over-SSH stream ran at about 2.4 MB/s
 # Nautilus -> Japan; LOG). Differences from job-vast-copy-up.yaml: no "instance must be empty" guard; it lists the files
 # already on the instance with their sizes and sends only the files that are missing or of a different size, split
-# round-robin (largest first) over 8 parallel tar | ssh streams; every stream's exit status is checked. The byte check is
+# greedily (largest file first, each to the least-loaded stream) over 8 parallel tar | ssh streams; every stream's exit status is checked. The byte check is
 # unchanged: every one of the files is checked on the instance against the full manifest, and counts are compared.
+# 2026-12-04 (PR #121 review): when the instance check fails, the failing file names are printed (the resume only
+# compares sizes, so a right-size file with bad content is never resent: delete those files on the instance before a
+# rerun, RUN-vast step 6). The two rendered copies in jobs/rendered/ predate this change and are kept as applied.
 # Original header follows.
 # VAST COPY-UP JOB (experiments/2026-11-30-action-first-frame-mask, PLAN Amendment 2026-12-01, Vast.ai; vast/RUN-vast.md step 6).
 # CPU only, no GPU. Reads stacking-encoders-proxy READ-ONLY and streams to the rented Vast.ai instance what afm-none-s0
@@ -101,7 +104,7 @@ spec:
           T2=$(date +%s)
           $SSH 'cd /mnt/proxy && sha256sum -c --quiet logs/manifest-src.sha256 && echo "INSTANCE CHECK: every file OK" && echo "INSTANCE FILES: $(find feats models -type f | wc -l)"' | tee /work/remote-check.txt || true
           echo "instance check took $(( $(date +%s) - T2 )) s"
-          grep -q "INSTANCE CHECK: every file OK" /work/remote-check.txt || { echo "ABORT: instance sha256 check failed"; exit 13; }
+          grep -q "INSTANCE CHECK: every file OK" /work/remote-check.txt || { echo "ABORT: instance sha256 check failed; failing files (delete them on the instance before a rerun, RUN-vast step 6):"; grep -v -e ': OK$' -e '^INSTANCE' /work/remote-check.txt; exit 13; }
           [ "$(sed -n 's/^INSTANCE FILES: //p' /work/remote-check.txt)" = "$N" ] || { echo "ABORT: the instance holds a different number of files than the manifest ($N)"; exit 13; }
           echo "=== BYTE CHECK PASSED: $N files, every sha256 equal $(date -u)"
         env:

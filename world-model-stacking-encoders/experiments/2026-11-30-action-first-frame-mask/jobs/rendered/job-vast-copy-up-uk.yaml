@@ -1,0 +1,125 @@
+# RENDERED 2026-12-01 from jobs/job-vast-copy-up2.yaml (branch afm-vast-linktest) for UK instance 63587728
+# VAST COPY-UP JOB, RESUME WITH 8 STREAMS (2026-12-01: the first copy-up's single tar-over-SSH stream ran at about 2.4 MB/s
+# Nautilus -> Japan; LOG). Differences from job-vast-copy-up.yaml: no "instance must be empty" guard; it lists the files
+# already on the instance with their sizes and sends only the files that are missing or of a different size, split
+# round-robin (largest first) over 8 parallel tar | ssh streams; every stream's exit status is checked. The byte check is
+# unchanged: every one of the files is checked on the instance against the full manifest, and counts are compared.
+# Original header follows.
+# VAST COPY-UP JOB (experiments/2026-11-30-action-first-frame-mask, PLAN Amendment 2026-12-01, Vast.ai; vast/RUN-vast.md step 6).
+# CPU only, no GPU. Reads stacking-encoders-proxy READ-ONLY and streams to the rented Vast.ai instance what afm-none-s0
+# needs, into the same paths the train Job reads (/mnt/proxy/feats/{meta,vae,vae_b,t5}, /mnt/proxy/models/Wan-AI/
+# Wan2.2-TI2V-5B/{4 files}), about 43.0 GB (LOG 2026-12-01). It first hashes every file (sha256, 8 in parallel) and checks
+# the 4 Wan files against the train Job's pins; then one tar stream over SSH; then the instance checks every file against
+# that manifest (sha256sum -c) and the file counts are compared. That is the byte check.
+# Host key: the Secret also holds known_hosts (the instance's host key, recorded from the Mac's first connection), and
+# ssh runs with StrictHostKeyChecking=yes, so the pod talks only to that instance.
+# Credentials: Secret stacking-encoders-afm-vast-ssh (key id_ed25519), the private half of a one-purpose SSH keypair made
+# for this run only (its public half is attached to this one instance); created just before this Job and deleted right
+# after it ends (RUN-vast.md); no account API key is put on the cluster. VAST_HOST / VAST_PORT are filled at submit from
+# vastai ssh-url (direct connection).
+# No retries (backoffLimit 0): a second attempt goes by hand (RUN-vast.md). CPU 2 / 2.4, memory 2Gi / 2400Mi (streams).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: stacking-encoders-afm-vast-copy-up-uk
+  namespace: aria-world
+  labels: {experiment: stacking-afm-copy, kind: copy-up}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 14400
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: {experiment: stacking-afm-copy, kind: copy-up}
+    spec:
+      restartPolicy: Never
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - {key: feature.node.kubernetes.io/pci-10de.present, operator: NotIn, values: ["true"]}   # keep off GPU nodes
+              - {key: topology.kubernetes.io/region, operator: In, values: [us-west]}
+      containers:
+      - name: main
+        image: pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
+        command: ["bash", "-c"]
+        args:
+        - |
+          set -euo pipefail
+          echo "=== VAST COPY-UP for afm-none-s0 $(date -u)"
+          [[ "$VAST_HOST" =~ ^[0-9A-Za-z.-]+$ && "$VAST_PORT" =~ ^[0-9]+$ ]] || { echo "ABORT: VAST_HOST / VAST_PORT not filled"; exit 10; }
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get -qq update && apt-get -qq install -y openssh-client > /dev/null
+          SSH="ssh -i /ssh/id_ed25519 -p $VAST_PORT -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/ssh/known_hosts -o ServerAliveInterval=30 -o ServerAliveCountMax=10 -o BatchMode=yes root@$VAST_HOST"
+          $SSH 'nvidia-smi --query-gpu=name,driver_version --format=csv,noheader; hostname; df -h / | tail -1'
+          cd /mnt/proxy
+          W=models/Wan-AI/Wan2.2-TI2V-5B
+          { find feats/meta feats/vae feats/vae_b feats/t5 -type f; for f in diffusion_pytorch_model-00001-of-00003.safetensors diffusion_pytorch_model-00003-of-00003.safetensors diffusion_pytorch_model.safetensors.index.json config.json; do echo $W/$f; done; } | sort > /work/files.txt
+          N=$(wc -l < /work/files.txt)
+          echo "files: $N, bytes: $(tr '\n' '\0' < /work/files.txt | du -cb --files0-from=- | tail -1 | cut -f1)"
+          T0=$(date +%s)
+          tr '\n' '\0' < /work/files.txt | xargs -0 -P 8 -n 16 sha256sum | sort -k2 > /work/manifest-src.sha256
+          echo "hashed $(wc -l < /work/manifest-src.sha256) files in $(( $(date +%s) - T0 )) s"
+          [ "$(wc -l < /work/manifest-src.sha256)" = "$N" ] || { echo "ABORT: hash count differs from file count"; exit 1; }
+          ( cd $W && sha256sum -c - <<'EOF'
+          720b06c4ade5e87c1246bba8ac95b664c638749cd9b102cf84d823bb44c026a1  diffusion_pytorch_model-00001-of-00003.safetensors
+          6306f7894c345de9093ad588771c2abfaeb668a81f7a6d9a918bd26ba3568e49  diffusion_pytorch_model-00003-of-00003.safetensors
+          bfa2337f1163e195d24151a72298daf34a620543898109be47e414c8daa5b3fe  diffusion_pytorch_model.safetensors.index.json
+          d1fea36899d00c2501b836c13ad65af56e2f9529ba622e50886d3f5c3e6c02bc  config.json
+          EOF
+          ) || { echo "ABORT: Wan files on the PVC differ from the train Job's pins"; exit 1; }
+          $SSH 'cd /mnt/proxy && mkdir -p logs && { find feats models -type f -printf "%s %p\n" 2>/dev/null || true; }' > /work/remote-sizes.txt
+          echo "already on the instance: $(wc -l < /work/remote-sizes.txt) files"
+          tr '\n' '\0' < /work/files.txt | xargs -0 stat -c '%s %n' > /work/local-sizes.txt
+          python - <<'PY'
+          remote = {}
+          for ln in open("/work/remote-sizes.txt"):
+              s, p = ln.rstrip("\n").split(" ", 1); remote[p] = int(s)
+          todo = []
+          for ln in open("/work/local-sizes.txt"):
+              s, p = ln.rstrip("\n").split(" ", 1)
+              if remote.get(p) != int(s): todo.append((int(s), p))
+          todo.sort(reverse=True)
+          shards = [[] for _ in range(8)]; load = [0] * 8
+          for s, p in todo:
+              i = load.index(min(load)); shards[i].append(p); load[i] += s
+          for i, sh in enumerate(shards):
+              open(f"/work/shard-{i}.txt", "w").write("".join(p + "\n" for p in sh))
+          print(f"to send: {len(todo)} files, {sum(s for s, _ in todo)} bytes; per stream bytes {load}")
+          PY
+          T1=$(date +%s); pids=""
+          for i in 0 1 2 3 4 5 6 7; do
+            if [ -s /work/shard-$i.txt ]; then
+              ( tar -cf - -T /work/shard-$i.txt | $SSH 'tar -C /mnt/proxy -xf -' ) > /work/stream-$i.log 2>&1 &
+              pids="$pids $!"
+            fi
+          done
+          bad=0; for p in $pids; do wait $p || bad=1; done
+          echo "8-stream send took $(( $(date +%s) - T1 )) s"
+          [ $bad = 0 ] || { echo "ABORT: a stream failed"; tail -5 /work/stream-*.log; exit 13; }
+          $SSH 'cat > /mnt/proxy/logs/manifest-src.sha256' < /work/manifest-src.sha256
+          T2=$(date +%s)
+          $SSH 'cd /mnt/proxy && sha256sum -c --quiet logs/manifest-src.sha256 && echo "INSTANCE CHECK: every file OK" && echo "INSTANCE FILES: $(find feats models -type f | wc -l)"' | tee /work/remote-check.txt || true
+          echo "instance check took $(( $(date +%s) - T2 )) s"
+          grep -q "INSTANCE CHECK: every file OK" /work/remote-check.txt || { echo "ABORT: instance sha256 check failed"; exit 13; }
+          [ "$(sed -n 's/^INSTANCE FILES: //p' /work/remote-check.txt)" = "$N" ] || { echo "ABORT: the instance holds a different number of files than the manifest ($N)"; exit 13; }
+          echo "=== BYTE CHECK PASSED: $N files, every sha256 equal $(date -u)"
+        env:
+        - {name: PYTHONUNBUFFERED, value: "1"}
+        - {name: VAST_HOST, value: "194.69.165.2"}
+        - {name: VAST_PORT, value: "50267"}
+        resources:
+          requests: {cpu: "2", memory: 2Gi, ephemeral-storage: 2Gi}
+          limits:   {cpu: "2400m", memory: 2400Mi, ephemeral-storage: 2400Mi}
+        volumeMounts:
+        - {name: work, mountPath: /work}
+        - {name: ssh, mountPath: /ssh, readOnly: true}
+        - {name: proxy, mountPath: /mnt/proxy, readOnly: true}
+      volumes:
+      - name: work
+        emptyDir: {sizeLimit: 1Gi}
+      - name: ssh
+        secret: {secretName: stacking-encoders-afm-vast-ssh, defaultMode: 0400}
+      - name: proxy
+        persistentVolumeClaim: {claimName: stacking-encoders-proxy, readOnly: true}
