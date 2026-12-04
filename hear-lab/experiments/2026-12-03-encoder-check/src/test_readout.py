@@ -359,7 +359,7 @@ def test_every_label_from_the_rules_alone():
     assert ro.read_tap(_tap_meas(), True, bars)["labels"] == ["R1_R2_pass"]
     assert ro.read_tap(_tap_meas(r2b=False, r2a=False), True, bars)["labels"] == ["R1_passes_R2_fails"]
     assert ro.read_tap(_tap_meas(), False, bars)["labels"] == ["stop_R1_or_gate_fails"]
-    assert ro.read_tap(_tap_meas(), None, bars)["labels"] == ["stop_R1_or_gate_fails"]
+    assert ro.read_tap(_tap_meas(), None, bars)["labels"] == ["gate_not_run"]
     assert ro.read_tap(_tap_meas(r1=False), True, bars)["labels"] == ["stop_R1_or_gate_fails"]
     assert ro.read_tap(_tap_meas(r3a=False), True, bars)["labels"] == ["R1_R2_pass", "B_passes_A_fails"]
     assert ro.read_tap(_tap_meas(r2b=False, r2a=False), True, bars, is_reference=True)["labels"] == ["reference_fails_R2"]
@@ -511,6 +511,175 @@ def test_refuses_without_confirmation(tmp_path):
     p.write_text(yaml.safe_dump(cfg))
     with pytest.raises(SystemExit):
         common.load_config(p)
+
+
+# ------------------------------------------------------------------------------------------------ review fixes: labels, floors, R4, stride
+def _bars():
+    return common.load_config()["scoring"]["bars"]
+
+
+def _meas_r1_pass():
+    two = {"lr": {"lo": 0.95, "mean": 0.97, "hi": 0.99}}
+    return {("R1", "test_a", "two_ear"): two, ("R1", "test_a", "swapped"): {"flip_share": {"mean": 0.96}},
+            ("R1", "test_a", "one_channel"): {"lr": {"mean": 0.5}}}
+
+
+def test_gate_that_never_ran_is_not_a_failed_gate():
+    bars = _bars()
+    meas = _meas_r1_pass()
+    not_run = ro.read_tap(meas, None, bars)
+    assert not_run["labels"] == ["gate_not_run"] and not_run["R2R3_read"] is False
+    failed = ro.read_tap(meas, False, bars)
+    assert failed["labels"] == ["stop_R1_or_gate_fails"] and failed["R2R3_read"] is False
+    assert ro.read_tap(meas, True, bars)["R2R3_read"] is True
+    # R1 not measured, gate fine: not a failed R1 either
+    assert ro.read_tap({}, True, bars)["labels"] == ["R1_not_run"]
+    # gate failed and R1 missing is still a stop
+    assert ro.read_tap({}, False, bars)["labels"] == ["stop_R1_or_gate_fails"]
+
+
+@pytest.fixture(scope="module")
+def small_world(tmp_path_factory):
+    root = tmp_path_factory.mktemp("small")
+    cfg = test_cfg()
+    World(root, {("e1", "t1"): dict(STRONG)}, n_train=150, n_test=120, n_test30=10, n_r4=2).write()
+    return root, cfg
+
+
+def test_known_answer_uids_not_matching_gives_gate_not_run(small_world, tmp_path):
+    root, cfg = small_world
+    wrong = tmp_path / "ka_wrong.csv"          # the clip ids are renamed, so no 'KA-<clip_id>' uid is found in the features
+    wrong.write_text((root / "ka.csv").read_text().replace("\nr", "\nzz"), encoding="utf-8")
+    s = rr.run(cfg, root / "scenes.jsonl", root / "features", tmp_path / "o1", wrong, root / "gt", "cpu", log=lambda *_: None)
+    g = s["gate"]["e1/t1"]
+    assert g["passed"] is None and g["status"].startswith("known-answer features missing")
+    assert s["reading"]["e1"]["taps"]["t1"]["labels"] == ["gate_not_run"] and s["labels_reached"] == ["gate_not_run"]
+    assert any("gate not run" in n for n in s["notes"]["e1/t1"])
+    s2 = rr.run(cfg, root / "scenes.jsonl", root / "features", tmp_path / "o2", None, root / "gt", "cpu", log=lambda *_: None)   # no clips at all
+    assert s2["reading"]["e1"]["taps"]["t1"]["labels"] == ["gate_not_run"]
+
+
+def test_one_channel_floor_is_taken_on_the_set_that_is_read():
+    bars = _bars()
+    meas = _meas_r1_pass()
+    for lvl in ("R2", "R3"):
+        meas[(lvl, "test_b", "two_ear")] = {"lr": {"lo": 0.90, "mean": 0.95, "hi": 0.99}}
+        meas[(lvl, "test_b", "one_channel")] = {"lr": {"mean": 0.50}}                     # B: 0.45 above its floor
+        meas[(lvl, "test_a", "two_ear")] = {"lr": {"lo": 0.90, "mean": 0.95, "hi": 0.99}}
+        meas[(lvl, "test_a", "one_channel")] = {"lr": {"mean": 0.90}}                     # A: only 0.05 above its own floor
+    r = ro.read_tap(meas, True, bars)
+    for lvl in ("R2", "R3"):
+        assert r[lvl]["B"]["passed"] is True and r[lvl]["B"]["parts"]["one_channel_lr"] == 0.50      # not set A's 0.90
+        assert r[lvl]["A"]["passed"] is False and r[lvl]["A"]["parts"]["one_channel_lr"] == 0.90
+    assert "B_passes_A_fails" in r["labels"]
+
+
+def test_floors_in_the_reading_are_the_rows_of_their_own_set(case_summaries):
+    s = case_summaries["allpass"][1]
+    rows = {(r["level"], r["set"], r["input"]): r for r in s["rows"] if r["tap"] == "t1" and r["probe"] == "per_class" and r["offset"] == "0" and r["length_s"] == 10}
+    parts = s["reading"]["e1"]["taps"]["t1"]["R2"]
+    assert parts["B"]["parts"]["one_channel_lr"] == rows[("R2", "test_b", "one_channel")]["lr"]["mean"]
+    assert parts["A"]["parts"]["one_channel_lr"] == rows[("R2", "test_a", "one_channel")]["lr"]["mean"]
+
+
+def test_frame_training_set_uses_every_frame_of_every_scene():
+    scs = [{"uid": f"u{i}", "sources": [{"class": "dog", "azimuth_deg": 10.0 * i}, {"class": "cat", "azimuth_deg": -10.0 * i}]} for i in range(4)]
+    frames = {f"u{i}": np.arange(20 * 3, dtype=np.float32).reshape(20, 3) + i for i in range(3)}          # u3 has no file
+    X, a, miss = rr.frame_training_set(frames.get, scs, 1, "dog")
+    assert X.shape == (60, 3) and miss == 1 and sorted(set(a)) == [0.0, 10.0, 20.0] and (a == 10.0).sum() == 20   # all 20 frames, not one per scene
+    X, a, _ = rr.frame_training_set(frames.get, scs, 4, "cat")
+    assert X.shape == (15, 3) and (a == -10.0).sum() == 5 and np.array_equal(X[:5, 0], np.arange(20)[::4] * 3)       # scene u0's frames 0, 4, 8, ...
+    X, a, _ = rr.frame_training_set(frames.get, scs, 1, None)                              # one source (R1): the first source of each scene
+    assert X.shape == (60, 3) and sorted(set(a)) == [0.0, 10.0, 20.0]
+
+
+def test_updates_key_fixes_the_number_of_steps_and_absent_keeps_the_epochs():
+    import torch
+    Xt = torch.randn(100, 5)
+    calls = []
+
+    def loss(lg, idx):
+        calls.append(len(idx))
+        return lg.pow(2).mean()
+
+    ro._train_linear(Xt, 3, loss, {"lr": 1e-3, "epochs": 2}, 32, 0, "cpu")
+    assert len(calls) == 2 * 4                                                              # 100 rows, batch 32: 4 steps an epoch
+    calls.clear()
+    ro._train_linear(Xt, 3, loss, {"lr": 1e-3, "epochs": 2, "updates": 11}, 32, 0, "cpu")
+    assert len(calls) == 11
+
+
+def _r4_lines(root, enc="e1", tap="t1", probe="frame_per_class"):
+    out = []
+    for l in (root / "readout" / "predictions.jsonl").read_text().splitlines():
+        x = json.loads(l)
+        if x["encoder"] == enc and x["tap"] == tap and x["probe"] == probe:
+            out.append(x)
+    return out
+
+
+def test_r4_numbers_end_to_end_on_made_up_frames(case_summaries):
+    """Frame features carry each source's moving azimuth in its own class's block. The per-class probe of the source's
+    class must track it; the other class's probe would read the other source (on the other side, bar the crossing)."""
+    root, s = case_summaries["main"]
+    rows = {r["set"]: r for r in s["rows"] if r["level"] == "R4" and r["encoder"] == "e1" and r["tap"] == "t1"}
+    for g in ("b_cross-control", "b_cross-hard"):
+        assert rows[g]["probe"] == "frame_per_class" and rows[g]["n_scenes"] == 6 and rows[g]["n_skipped"] == 0
+        assert rows[g]["lr"]["mean"] > 0.9 and rows[g]["median_err_deg"]["mean"] < 20 and rows[g]["flip_share"]["mean"] < 0.1
+    # truth in the predictions: each frame at its centre time, nearest 0.1 s step of the ground-truth track (frame rate 2 per s)
+    lines = _r4_lines(root)
+    gt = json.loads((root / "gt" / "b_cross-00-control.json").read_text()) if (root / "gt" / "b_cross-00-control.json").exists() else None
+    assert gt is not None
+    seen = 0
+    for x in lines:
+        g = json.loads((root / "gt" / f"{x['uid']}.json").read_text())
+        src = next(q for q in g["sources"] if q["source_id"] == x["source_id"])
+        t = (np.arange(len(x["t_s"])) + 0.5) / 2.0
+        want = [src["steps"][int(k)]["azimuth_deg"] for k in ro.nearest_step(t, 100)]
+        assert np.allclose(x["true_azimuth_deg"], want) and np.allclose(x["t_s"], t)
+        err = np.median(ro.ang_err(np.array(x["pred_azimuth_deg"]), np.array(x["true_azimuth_deg"])[None, :]), axis=1)
+        assert (err < 25).all(), (x["uid"], x["source_id"], x["class"], err)             # the right class's probe, on the right source
+        seen += 1
+    assert seen == 2 * 6 * 2                                                               # two groups, six scenes, two sources
+    one = rows["a_gap-control"]
+    assert one["probe"] == "frame_one_source" and one["lr"]["mean"] > 0.9 and one["median_err_deg"]["mean"] < 20
+
+
+def test_per_frame_probes_train_on_every_frame_of_every_scene(case_summaries):
+    root, s = case_summaries["main"]
+    r = next(r for r in s["rows"] if r["level"] == "R4" and r["encoder"] == "e1" and r["tap"] == "t1" and r["set"] == "a_gap-control")
+    assert r["n_train_rows"] == 150 * 20 and r["train_frame_stride"] == 1                     # 150 R1 scenes x 20 frames, not 150 rows
+    pc = next(r for r in s["rows"] if r["level"] == "R4" and r["encoder"] == "e1" and r["tap"] == "t1" and r["probe"] == "frame_per_class")
+    assert sum(pc["n_train_rows"].values()) == 2 * (150 + 150) * 20                            # R2 and R3, two sources each, 20 frames
+
+
+def test_train_frame_stride_from_config_and_cli_value(small_world, tmp_path):
+    root, cfg = small_world
+    kw = dict(device="cpu", log=lambda *_: None)
+    a = rr.run(cfg, root / "scenes.jsonl", root / "features", tmp_path / "a", root / "ka.csv", root / "gt", **kw)
+    c2 = copy.deepcopy(cfg)
+    c2["probes"]["per_frame"]["train_frame_stride"] = 4
+    c2["probes"]["per_frame"]["optimizer"] = {"updates": 25}
+    b = rr.run(c2, root / "scenes.jsonl", root / "features", tmp_path / "b", root / "ka.csv", root / "gt", **kw)
+    c = rr.run(cfg, root / "scenes.jsonl", root / "features", tmp_path / "c", root / "ka.csv", root / "gt", frame_stride=5, **kw)
+    row = lambda s: next(r for r in s["rows"] if r["level"] == "R4" and r["set"] == "a_gap-control")
+    assert row(a)["n_train_rows"] == 150 * 20 and row(b)["n_train_rows"] == 150 * 5 and row(c)["n_train_rows"] == 150 * 4
+    assert row(b)["train_frame_stride"] == 4 and row(c)["train_frame_stride"] == 5
+
+
+def test_rerun_does_not_overwrite_predictions(small_world, tmp_path):
+    root, cfg = small_world
+    out = tmp_path / "out"
+    rr.run(cfg, root / "scenes.jsonl", root / "features", out, root / "ka.csv", root / "gt", "cpu", log=lambda *_: None)
+    before = (out / "predictions.jsonl").read_bytes()
+    with pytest.raises(FileExistsError):
+        rr.run(cfg, root / "scenes.jsonl", root / "features", out, root / "ka.csv", root / "gt", "cpu", log=lambda *_: None)
+    assert (out / "predictions.jsonl").read_bytes() == before
+
+
+def test_run_readout_uses_the_features_offset_label():
+    import features
+    assert rr.offset_label is features.offset_label and not hasattr(rr, "off_name")
 
 
 # ------------------------------------------------------------------------------------------------ scripts

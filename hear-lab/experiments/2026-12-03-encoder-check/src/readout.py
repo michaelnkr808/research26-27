@@ -209,23 +209,30 @@ def get_device(name: str | None = None):
 
 def _train_linear(Xt, out_dim, batch_loss, opt_cfg, batch_size, seed, device):
     """Adam, cosine decay over all steps, the epochs of the config; returns the trained nn.Linear.
-    choice: the cosine schedule steps once per batch (SARL says only 'cosine decay')."""
+    choice: the cosine schedule steps once per batch (SARL says only 'cosine decay').
+    opt_cfg may carry "updates" (a fixed number of optimiser steps, ours, for the large per-frame sets): the run then does
+    exactly that many steps, cycling through reshuffled epochs, with the cosine decay over that count. Absent: the epochs."""
     torch.manual_seed(seed)
     gen = torch.Generator().manual_seed(seed)
     lin = nn.Linear(Xt.shape[1], out_dim).to(device)
     opt = torch.optim.Adam(lin.parameters(), lr=opt_cfg["lr"])
     n = Xt.shape[0]
-    steps = opt_cfg["epochs"] * math.ceil(n / batch_size)
+    updates = opt_cfg.get("updates")
+    steps = int(updates) if updates else opt_cfg["epochs"] * math.ceil(n / batch_size)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps)
-    for _ in range(opt_cfg["epochs"]):
+    done = 0
+    while done < steps:
         perm = torch.randperm(n, generator=gen)
         for s in range(0, n, batch_size):
+            if done >= steps:
+                break
             idx = perm[s:s + batch_size].to(device)
             loss = batch_loss(lin(Xt[idx]), idx)
             opt.zero_grad(set_to_none=True)
             loss.backward()
             opt.step()
             sched.step()
+            done += 1
     return lin
 
 
@@ -432,7 +439,10 @@ def read_tap(meas, gate_passed, bars, is_reference=False):
 
     meas: {(level, set, input): score dict} for the probes of the read (R1: one_source; R2, R3: per_class), 10 s.
     Returns {"R1":..., "R2": {"B":..,"A":..}, "R3": {...}, "labels": [...]}. Labels:
-      stop_R1_or_gate_fails    R1 or the known-answer gate fails: R2 to R4 reported, not read
+      stop_R1_or_gate_fails    R1 or the known-answer gate was measured and fails: R2 to R4 reported, not read
+      gate_not_run             the known-answer gate was not measured (features or uids missing): nothing is read, and this
+                               is not a failed gate
+      R1_not_run               R1 was not measured (a measure missing) and the gate did not fail: nothing is read
       R1_passes_R2_fails       one scene-level direction, not one per source
       R1_R2_pass               carries one direction per source (the cross-tap labels below are built from it)
       B_passes_A_fails         per-class read-out does not carry over to new clips (R2 or R3)
@@ -440,8 +450,14 @@ def read_tap(meas, gate_passed, bars, is_reference=False):
     r1 = r1_reading(meas.get(("R1", "test_a", "two_ear")), meas.get(("R1", "test_a", "swapped")),
                     meas.get(("R1", "test_a", "one_channel")), bars["R1"])
     out = {"gate_passed": gate_passed, "R1": r1, "labels": []}
-    if gate_passed is not True or r1["passed"] is not True:
+    # (the one-channel floor of R2 and R3 is taken on the set that is read: B for B, A for A, as PLAN section 6 says)
+    if gate_passed is False or r1["passed"] is False:
         out["labels"].append("stop_R1_or_gate_fails")
+    elif gate_passed is None:
+        out["labels"].append("gate_not_run")
+    elif r1["passed"] is None:
+        out["labels"].append("R1_not_run")
+    if out["labels"]:
         out["R2R3_read"] = False
         return out
     out["R2R3_read"] = True
