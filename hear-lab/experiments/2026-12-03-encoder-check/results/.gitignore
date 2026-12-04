@@ -1,3 +1,29 @@
-# Nothing from a run is committed until the run's allow list is written (as in the other hear-lab experiments).
+# Run outputs of the encoder check: rendered audio, features and everything in scene coordinates stay out of git
+# (hear-lab/STANDARDS.md "Results storage"; hear-lab/data/README.md). Everything is ignored except the files listed
+# below. Folders are un-ignored so git can reach the listed files. Do not force-add anything.
 *
+!*/
 !.gitignore
+# sha256 manifest of every file of a run, committed or not; environment lists and hashes
+!*/manifest.sha256
+!*/env/*.txt
+!*/env/*.sha256
+# the split (room and clip ids only), the scene records in the listener frame, the placement summary (counts, tries,
+# rejection reasons per room), the listening subset (uids only)
+!*/split.json
+!*/scenes.jsonl
+!*/place_summary.json
+!*/listening.json
+# the render: per-scene records (peak, RMS, problems, time) and ground truth (listener frame only)
+!*/render.jsonl
+!*/ground_truth/*.json
+# features: per-file gains and timing (the feature arrays themselves are .npz/.npy, never committed)
+!*/features/*/gains.jsonl
+!*/features/*/timing.json
+!*/features/*/run_meta.jsonl
+# read-out: predictions and the summary with the reading of PLAN section 6
+!*/readout/predictions.jsonl
+!*/readout/summary.json
+# NOT listed (local only): placements.jsonl and split_report.json (scene coordinates, InteriorGS-derived), audio/,
+# listening copies/ and key.json (committed by hand only after the owner has listened, as a separate decision),
+# features/ arrays, logs, inputs/ (third-party clips and scene files).

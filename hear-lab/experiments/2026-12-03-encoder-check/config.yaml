@@ -68,6 +68,7 @@ level_rule:                                 # E-S5
   clip: false                               # files stay float
   readout_offsets_db: [-10.0, 10.0]         # descriptive, no bar
   readout_n: {R1: 100, R2: 100}             # test scenes (R1 from set A, R2 from set B), first by uid order (impl)
+  readout_inputs: [two_ear]                 # impl: the probes are trained on two_ear; the readout asks how level moves that reading
 
 # ---------------------------------------------------------------------------------------------- encoders (section 3)
 encoders:
@@ -79,7 +80,8 @@ encoders:
                   processing_midashenglm_spatial.py: 0484377201f24eb1b2d4b9b7a965cb6612b25c69c7b9d9715dd94c768635a2ed,
                   spatial_audio_encoder.py: d2f2d9f05cb0ef8bea540df3622942b3830abf6ca325fdc293012c94739c558b,
                   config.json: dfe7e1799f391ccb3d662721a4c355877d44a8c5cd715e9ce72bce759324ed3a,
-                  preprocessor_config.json: 91b506ca666854e907ca1878bf10b30ca97610cde96193355cf9200bcfa54cdf}
+                  preprocessor_config.json: 91b506ca666854e907ca1878bf10b30ca97610cde96193355cf9200bcfa54cdf,
+                  processor_config.json: 91ce86f5bf7982b5fa80e4c14ccd30d38c32cc4aefdb5f6d1e57fba0e9fa8405}   # audio_channels 2, min_audio_duration 0.2 (the processor defaults features.py uses)
     shard_sha256: ../2026-11-29-midasheng-spatial-bringup/config.yaml   # pins.model.safetensors_sha256
     sample_rate_hz: 16000                   # through the release's own loader
     dtype: float32                          # the release's default
