@@ -379,12 +379,40 @@ def build_e2(sast, **overrides):
     return sast.SpatialAST(**kw)
 
 
-def load_e2_checkpoint(model, ckpt_path) -> dict:
+# Globals the checkpoint's pickle may import beyond what torch.load(weights_only=True) allows by itself (ours, PLAN review
+# item 6). Short and explicit: main_finetune.py saves its argparse namespace next to the weights. Anything else the file
+# reports (torch.serialization.get_unsafe_globals_in_checkpoint) is refused by name, and the list is a decision to widen.
+E2_ALLOWED_GLOBALS = ("argparse.Namespace",)
+
+
+def _resolve_global(name: str):
+    mod, _, attr = name.rpartition(".")
+    if not mod:
+        raise ValueError(f"cannot resolve the global {name!r}")
+    return getattr(importlib.import_module(mod), attr)
+
+
+def load_e2_checkpoint(model, ckpt_path, sha256: str, nbytes: int, allowed_globals: Sequence[str] = E2_ALLOWED_GLOBALS) -> dict:
     """main_finetune.py loads checkpoint['model'] with strict=False and prints what did not match; ours refuses when a
     key of the model is missing (or has another shape) and records keys the checkpoint has beyond the model.
-    weights_only=False as torch 2.0 (the release's) loaded it; the file is pinned by revision and its sha256 recorded."""
+    Before anything is unpickled: the file's size and sha256 must equal the pins (config encoders.e2.checkpoint.bytes and
+    .sha256). Then torch.load(weights_only=True) with only the globals the file reports as unsafe AND that are in
+    allowed_globals (E2_ALLOWED_GLOBALS); a file that reports another global is refused, naming it."""
     import torch
-    ck = torch.load(str(ckpt_path), map_location="cpu", weights_only=False)
+    ckpt_path = Path(ckpt_path)
+    size = ckpt_path.stat().st_size
+    if size != int(nbytes):
+        raise RuntimeError(f"{ckpt_path}: {size} bytes, config pins {int(nbytes)}; not loaded")
+    got = sha256_file(ckpt_path)
+    if got != str(sha256).lower():
+        raise RuntimeError(f"{ckpt_path}: sha256 {got}, config pins {sha256}; not loaded")
+    unsafe = list(torch.serialization.get_unsafe_globals_in_checkpoint(str(ckpt_path)))
+    refused = sorted(n for n in unsafe if n not in set(allowed_globals))
+    if refused:
+        raise RuntimeError(f"{ckpt_path}: the checkpoint imports globals that are not on the allow list {list(allowed_globals)}: "
+                           f"{refused}; not loaded")
+    with torch.serialization.safe_globals([_resolve_global(n) for n in unsafe]):
+        ck = torch.load(str(ckpt_path), map_location="cpu", weights_only=True)
     sd = ck["model"] if isinstance(ck, dict) and "model" in ck else ck
     own = model.state_dict()
     missing = [k for k in own if k not in sd]
@@ -610,10 +638,21 @@ class FeatureStore:
         tmp.replace(p)
         return p
 
+    def frames_path(self, tap: str, uid: str) -> Path:
+        return self.tap_dir(tap, "two_ear", 0.0) / "frames" / f"{uid}.npy"
+
+    def has_frames(self, uid: str) -> bool:
+        """True when the per-frame features of every per-frame tap of this encoder exist for uid. This, not progress.jsonl,
+        says whether frames are done: a file done earlier without frames (the timing batch) still needs them."""
+        return all(self.frames_path(t, uid).exists() for t in FRAME_TAPS[self.encoder])
+
     def write_frames(self, tap: str, uid: str, frames: np.ndarray, rate_hz: float) -> None:
         d = self.tap_dir(tap, "two_ear", 0.0)
         (d / "frames").mkdir(parents=True, exist_ok=True)
-        np.save(d / "frames" / f"{uid}.npy", np.asarray(frames, dtype=np.float32))
+        tmp = d / "frames" / f"{uid}.tmp"                         # whole file or none: has_frames trusts the name
+        with open(tmp, "wb") as fh:
+            np.save(fh, np.asarray(frames, dtype=np.float32))
+        tmp.replace(d / "frames" / f"{uid}.npy")
         meta = d / "frames_meta.json"
         if not meta.exists():
             meta.write_text(json.dumps({"encoder": self.encoder, "tap": tap, "frame_rate_hz": rate_hz, "dtype": "float32",

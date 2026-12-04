@@ -386,6 +386,135 @@ class TestStoreAndRunner(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 run_features.main(args + ["--offsets", "5"])
 
+    def _ref_run(self, d, uids, spec=None, config=None):
+        import run_features
+        lst = []
+        for i, uid in enumerate(uids):
+            F.write_wav(d / "audio" / f"{uid}.wav", noise(40 + i, (2, 44100 * 2), 0.3), 44100)
+            r = {"uid": uid, "wav": f"audio/{uid}.wav"}
+            if spec:
+                r.update(spec(uid))
+            lst.append(r)
+        (d / "list.jsonl").write_text("".join(json.dumps(r) + "\n" for r in lst), encoding="utf-8")
+        args = ["--run", str(d), "--file-list", str(d / "list.jsonl"), "--encoder", "ref", "--batch-size", "2", "--device", "cpu"]
+        if config:
+            args += ["--config", str(config)]
+        return run_features, args
+
+    def test_frames_after_timing_batch(self):
+        """The review's case: a timing batch on some files, then the main pass with --frames: every file gets frames."""
+        import yaml
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            cfg = common.load_config()
+            cfg["features"]["timing_batch"] = 2
+            (d / "cfg.yaml").write_text(yaml.safe_dump(cfg), encoding="utf-8")
+            uids = [f"R1-10-train-{i:04d}" for i in range(5)]
+            rf, args = self._ref_run(d, uids, config=d / "cfg.yaml")
+            self.assertEqual(rf.main(args + ["--timing-batch"]), 0)            # two files, no frames asked
+            root = d / "features" / "ref"
+            self.assertFalse((root / "ild" / "two_ear" / "0" / "frames").exists())
+            n_prog = len((root / "progress.jsonl").read_text().splitlines())
+            self.assertEqual(rf.main(args + ["--frames"]), 0)
+            for tap in ("ild_ipd", "ild"):
+                for u in uids:
+                    self.assertTrue((root / tap / "two_ear" / "0" / "frames" / f"{u}.npy").exists(), (tap, u))
+                self.assertEqual(F.read_pooled(root / tap / "two_ear" / "0" / "pooled.npz")[0], uids)
+            # the two files of the timing batch were not pooled twice: 5 uids x 3 inputs in all
+            self.assertEqual(len((root / "progress.jsonl").read_text().splitlines()), 15)
+            self.assertGreater(15, n_prog)
+            self.assertEqual(len((root / "gains.jsonl").read_text().splitlines()), 15)
+            self.assertTrue(F.FeatureStore(d, "ref").has_frames(uids[0]))
+            self.assertEqual(rf.main(args + ["--frames"]), 0)                  # nothing left
+            self.assertEqual(len((root / "progress.jsonl").read_text().splitlines()), 15)
+
+    def test_frames_flag_in_list_and_missing_frame_file_reruns(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            uids = ["R1-10-train-0000", "R1-10-train-0001"]
+            rf, args = self._ref_run(d, uids, spec=lambda u: {"inputs": {"two_ear": [0.0]}, "frames": u.endswith("0")})
+            self.assertEqual(rf.main(args), 0)                                # no --frames: the flagged file only
+            root = d / "features" / "ref"
+            self.assertTrue((root / "ild" / "two_ear" / "0" / "frames" / f"{uids[0]}.npy").exists())
+            self.assertFalse((root / "ild" / "two_ear" / "0" / "frames" / f"{uids[1]}.npy").exists())
+            (root / "ild" / "two_ear" / "0" / "frames" / f"{uids[0]}.npy").unlink()    # one tap's frames lost
+            self.assertEqual(rf.main(args), 0)
+            self.assertTrue(F.FeatureStore(d, "ref").has_frames(uids[0]))
+
+    def test_inputs_per_file_from_the_list(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            specs = {"R1-10-train-0000": {"two_ear": [0.0]},
+                     "R1-10-test_a-0000": {"two_ear": [0.0, -10.0, 10.0], "swapped": [0.0], "one_channel": [0.0]}}
+            rf, args = self._ref_run(d, list(specs), spec=lambda u: {"inputs": specs[u]})
+            self.assertEqual(rf.main(args), 0)
+            root = d / "features" / "ref"
+            def got(inp, lab):
+                p = root / "ild" / inp / lab / "pooled.npz"
+                return F.read_pooled(p)[0] if p.exists() else []
+            self.assertEqual(got("two_ear", "0"), list(specs))
+            self.assertEqual(got("swapped", "0"), ["R1-10-test_a-0000"])
+            self.assertEqual(got("one_channel", "0"), ["R1-10-test_a-0000"])
+            self.assertEqual(got("two_ear", "m10"), ["R1-10-test_a-0000"])
+            self.assertEqual(got("two_ear", "p10"), ["R1-10-test_a-0000"])
+            self.assertEqual(len((root / "gains.jsonl").read_text().splitlines()), 6)
+            # --inputs narrows the list's needs
+            rf.main(args + ["--inputs", "one_channel"])
+            self.assertEqual(len((root / "gains.jsonl").read_text().splitlines()), 6)
+            with self.assertRaises(SystemExit):                                # an unknown offset in a list line
+                rf, args2 = self._ref_run(d / "x", ["R1-10-train-0000"], spec=lambda u: {"inputs": {"two_ear": [3.0]}})
+                rf.main(args2)
+
+
+class TestE2CheckpointLoading(unittest.TestCase):
+    """Pin check and weights_only loading, on a small fake checkpoint (a torch module; no Spatial-AST code needed)."""
+
+    def setUp(self):
+        import torch
+        self.torch = torch
+        self.tmp = tempfile.TemporaryDirectory()
+        self.p = Path(self.tmp.name) / "finetuned.pth"
+        torch.manual_seed(0)
+        self.src = torch.nn.Linear(3, 2)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def save(self, **extra):
+        self.torch.save({"model": self.src.state_dict(), **extra}, self.p)
+        return F.sha256_file(self.p), self.p.stat().st_size
+
+    def test_loads_with_namespace_and_pins(self):
+        import argparse
+        sha, n = self.save(args=argparse.Namespace(lr=1e-3, name="x"))      # main_finetune.py saves its args
+        dst = self.torch.nn.Linear(3, 2)
+        info = F.load_e2_checkpoint(dst, self.p, sha, n)
+        self.assertEqual(info["unexpected_keys"], [])
+        self.assertTrue(self.torch.equal(dst.weight, self.src.weight))
+
+    def test_sha_and_size_mismatch_refused_before_unpickling(self):
+        sha, n = self.save()
+        calls = []
+        real = self.torch.load
+        self.torch.load = lambda *a, **k: calls.append(1) or real(*a, **k)
+        try:
+            with self.assertRaisesRegex(RuntimeError, "sha256"):
+                F.load_e2_checkpoint(self.torch.nn.Linear(3, 2), self.p, "0" * 64, n)
+            with self.assertRaisesRegex(RuntimeError, "bytes"):
+                F.load_e2_checkpoint(self.torch.nn.Linear(3, 2), self.p, sha, n + 1)
+        finally:
+            self.torch.load = real
+        self.assertEqual(calls, [])
+
+    def test_global_not_on_the_allow_list_refused_by_name(self):
+        import fractions
+        sha, n = self.save(note=fractions.Fraction(1, 3))
+        with self.assertRaisesRegex(RuntimeError, "fractions.Fraction"):
+            F.load_e2_checkpoint(self.torch.nn.Linear(3, 2), self.p, sha, n)
+        # the same file loads when that global is allowed explicitly (the allow list is the only gate)
+        F.load_e2_checkpoint(self.torch.nn.Linear(3, 2), self.p, sha, n, allowed_globals=("fractions.Fraction",))
+        self.assertEqual(F.E2_ALLOWED_GLOBALS, ("argparse.Namespace",))
+
 
 # ============================================================================================ E1: MiDashengLM-Spatial
 @unittest.skipUnless(E1_CODE, "ENCODER_CHECK_E1_CODE not set: the E1 tests need the release's code files")
@@ -636,13 +765,13 @@ class TestE2(unittest.TestCase):
             torch.save({"model": dict(sd, extra_key=torch.zeros(1))}, p)
             torch.manual_seed(5)
             other = F.build_e2(self.sast, depth=1, mlp_ratio=1.0, num_classes=10)
-            info = F.load_e2_checkpoint(other, p)
+            info = F.load_e2_checkpoint(other, p, F.sha256_file(p), p.stat().st_size)
             self.assertEqual(info["unexpected_keys"], ["extra_key"])
             for k, v in other.state_dict().items():
                 self.assertTrue(torch.equal(v, sd[k]), k)
             torch.save({"model": {k: v for k, v in sd.items() if k != "doa_norm.weight"}}, p)
             with self.assertRaises(KeyError):
-                F.load_e2_checkpoint(F.build_e2(self.sast, depth=1, mlp_ratio=1.0, num_classes=10), p)
+                F.load_e2_checkpoint(F.build_e2(self.sast, depth=1, mlp_ratio=1.0, num_classes=10), p, F.sha256_file(p), p.stat().st_size)
 
 
 if __name__ == "__main__":
