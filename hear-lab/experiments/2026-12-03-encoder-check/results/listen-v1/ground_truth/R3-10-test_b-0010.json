@@ -1,0 +1,42 @@
+{
+ "schema": "encoder-check-still-1",
+ "uid": "R3-10-test_b-0010",
+ "level": "R3",
+ "length_s": 10.0,
+ "set": "test_b",
+ "index": 10,
+ "room": "0695_841526",
+ "room_split": "test",
+ "clip_split": "train",
+ "sample_rate_hz": 44100,
+ "step_s": 0.1,
+ "listener": {
+  "stays_in_place": true,
+  "frame": "azimuth +left of the listener's heading, 0 ahead; elevation +up; distance from the ears (step2lib.source_direction)"
+ },
+ "sounding": "whole_length",
+ "sources": [
+  {
+   "source_id": "s0",
+   "class": "dog",
+   "clip_id": "esc_dog_208030",
+   "azimuth_deg": 33.8959,
+   "distance_m": 2.6699,
+   "elevation_deg": 0.0,
+   "start_offset_samples": 207328,
+   "los_engine": true,
+   "ir_samples": 46126
+  },
+  {
+   "source_id": "s1",
+   "class": "vacuum_cleaner",
+   "clip_id": "esc_vacuum_141681",
+   "azimuth_deg": 70.8144,
+   "distance_m": 2.815,
+   "elevation_deg": 0.0,
+   "start_offset_samples": 212730,
+   "los_engine": true,
+   "ir_samples": 43060
+  }
+ ]
+}

@@ -1,0 +1,42 @@
+{
+ "schema": "encoder-check-still-1",
+ "uid": "R3-30-test_30-0100",
+ "level": "R3",
+ "length_s": 30.0,
+ "set": "test_30",
+ "index": 100,
+ "room": "0133_840035",
+ "room_split": "test",
+ "clip_split": "train",
+ "sample_rate_hz": 44100,
+ "step_s": 0.1,
+ "listener": {
+  "stays_in_place": true,
+  "frame": "azimuth +left of the listener's heading, 0 ahead; elevation +up; distance from the ears (step2lib.source_direction)"
+ },
+ "sounding": "whole_length",
+ "sources": [
+  {
+   "source_id": "s0",
+   "class": "speech",
+   "clip_id": "ls_2428_83699_0000",
+   "azimuth_deg": 130.5082,
+   "distance_m": 2.2322,
+   "elevation_deg": 0.0,
+   "start_offset_samples": 272802,
+   "los_engine": true,
+   "ir_samples": 53868
+  },
+  {
+   "source_id": "s1",
+   "class": "vacuum_cleaner",
+   "clip_id": "esc_vacuum_181999",
+   "azimuth_deg": 88.6738,
+   "distance_m": 2.8307,
+   "elevation_deg": 0.0,
+   "start_offset_samples": 105842,
+   "los_engine": true,
+   "ir_samples": 51376
+  }
+ ]
+}

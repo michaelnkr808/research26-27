@@ -1,0 +1,6 @@
+80
+               total        used        free      shared  buff/cache   available
+Mem:             125          56          27           0          42          68
+Swap:              7           0           7
+Filesystem      Size  Used Avail Use% Mounted on
+overlay          30G  392M   30G   2% /

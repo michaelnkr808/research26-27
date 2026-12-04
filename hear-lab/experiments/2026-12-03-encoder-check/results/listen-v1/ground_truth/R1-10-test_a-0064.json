@@ -1,0 +1,31 @@
+{
+ "schema": "encoder-check-still-1",
+ "uid": "R1-10-test_a-0064",
+ "level": "R1",
+ "length_s": 10.0,
+ "set": "test_a",
+ "index": 64,
+ "room": "0695_841526",
+ "room_split": "test",
+ "clip_split": "test",
+ "sample_rate_hz": 44100,
+ "step_s": 0.1,
+ "listener": {
+  "stays_in_place": true,
+  "frame": "azimuth +left of the listener's heading, 0 ahead; elevation +up; distance from the ears (step2lib.source_direction)"
+ },
+ "sounding": "whole_length",
+ "sources": [
+  {
+   "source_id": "s0",
+   "class": "vacuum_cleaner",
+   "clip_id": "esc_vacuum_159348",
+   "azimuth_deg": -30.2247,
+   "distance_m": 2.2007,
+   "elevation_deg": 0.0,
+   "start_offset_samples": 176517,
+   "los_engine": true,
+   "ir_samples": 29357
+  }
+ ]
+}
