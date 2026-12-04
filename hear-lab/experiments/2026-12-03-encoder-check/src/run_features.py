@@ -168,18 +168,25 @@ class E2Runner:
         import torch
         x32 = [F.e2_resample(x, sr) for x in xs]
         if self.impulse_check is None:                           # once per run: post-RIR path == release forward with a unit impulse
+            # In float64 on the CPU (a copy of the model), tolerance 1e-6 relative. Changed 2026-12-04 on the main rental
+            # (LOG): in float32 the release path's identity convolution adds roundoff that, in nearly empty frequency bands
+            # (speech clips have little above 8 kHz), changes the inter-ear phase channels by up to a few percent; the
+            # 1e-3 float32 check failed on a speech file. In float64 the two paths agree to about 1e-11 on the same files.
+            import copy
             n_time, _ = F.e2_check_layout(self.model)
             w, _ = F.e2_windows(x32[0], self.window_s, n_time)
-            W = torch.from_numpy(w[:1]).to(self.device)
-            a_tok, a_dir = F.e2_forward_post_rir(self.model, W)
-            b_tok, b_dir = F.e2_forward_unit_impulse(self.model, W)
-            self.impulse_check = {"max_abs_diff_patches": float((a_tok - b_tok).abs().max()),
+            m64 = copy.deepcopy(self.model).to("cpu").double().eval()
+            W = torch.from_numpy(w[:1]).double()
+            a_tok, a_dir = F.e2_forward_post_rir(m64, W)
+            b_tok, b_dir = F.e2_forward_unit_impulse(m64, W)
+            del m64
+            self.impulse_check = {"dtype": "float64, cpu", "max_abs_diff_patches": float((a_tok - b_tok).abs().max()),
                                   "max_abs_diff_dirtoken": float((a_dir - b_dir).abs().max()),
                                   "max_abs_patches": float(a_tok.abs().max()), "max_abs_dirtoken": float(a_dir.abs().max())}
             print(f"[e2] unit-impulse check: {self.impulse_check}", flush=True)
             c = self.impulse_check
-            if not (c["max_abs_diff_patches"] <= 1e-3 * c["max_abs_patches"]      # the tolerances of test_features.py
-                    and c["max_abs_diff_dirtoken"] <= 1e-3 * c["max_abs_dirtoken"]):
+            if not (c["max_abs_diff_patches"] <= 1e-6 * c["max_abs_patches"]
+                    and c["max_abs_diff_dirtoken"] <= 1e-6 * c["max_abs_dirtoken"]):
                 raise SystemExit(f"E2: the post-RIR path and the release forward with a unit impulse disagree: {c}")
         res = F.e2_files(self.model, x32, self.window_s, self.device)
         return [{"patches": r["patches"], "dirtoken": r["dirtoken"][None, :]} for r in res]
