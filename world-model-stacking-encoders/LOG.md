@@ -2611,6 +2611,6 @@ On the user's go ("yep start it", then "ok, dispatch"), four workers wrote the s
 
 **Cost:** none. Nautilus: free.
 
-**PR:** none by the lead. This entry and the README status line: direct (chore). Asked of the specialist: the reading in the experiment's own `LOG.md` and README, with its independent computation, by reviewed PR.
+**PR:** #146 (the specialist's record of the reading in the experiment's own `LOG.md` and README, with its independent count and `analysis/clean_reading.py`; the lead reran the script on the raw logs, same numbers; fresh read-only review, no must-fix, its three should-fixes applied in `c202f8b`; merged by the lead, `464039b`). This entry and the README status line: direct (chore).
 
 **Next:** (1) the pair's start condition is met (clean case 1): the training Job waits only for the user's go typed in the experiment window, one per Job. (2) LIBERO-Plus: the no-read rule is satisfied; each checkpoint is read when its three passes are complete, after a lead recount. (3) The user's decision under case 1 (whether the study moves to the first-frame mask); the lead's recommendation is to decide after LIBERO-Plus and the pair report. Owed by the lead: the folder rename at a quiet point. Open with the user: the PI's answer on the 30-layer money.
