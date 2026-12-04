@@ -1392,7 +1392,7 @@ Local date; the experiment specialist's entry for the same run is dated 2026-11-
 
 **Decided** (decision `004`): back to the navigation world action model, with the source-tracking question asked there, as a ladder on one task: an encoder check, audio into WNM-3D (the navigation plan's Step 3), the three cases as navigation tests, and a fix only if they fail (not promised). The question answering evaluation closes after its first scored run as a preliminary diagnostic; its item 5 is parked (planning's reading of the lead's answer, undone on the lead's word).
 
-**PR:** #PRNUM (decision `004`, `PLAN.md`, `README.md` and this entry). The literature specialist's: #129, #132.
+**PR:** #137 (decision `004`, `PLAN.md`, `README.md` and this entry). The literature specialist's: #129, #132.
 
 **Not approved:** any rental, any training, any access request, the encoder check's design (its `PLAN.md` is not written), Spatial-AST as the comparison encoder.
 
