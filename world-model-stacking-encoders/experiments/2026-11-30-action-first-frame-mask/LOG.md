@@ -262,3 +262,9 @@ all ok
 - **Arithmetic only (no zone, no gate reading before the lead's recount):** none now has all three passes: 91.70, 90.85, 88.60; S(none) = 5,423 / 6,000 = 90.38.
 - **Logs:** results/clean-e42/ in the main checkout (pod logs with the records + pod JSON; /usr/bin/grep for hf_ tokens and PRIVATE KEY: none). Both Jobs kept until the lead confirms the recount. Job stacking-encoders-afm-clean-none-s0-e43 deleted 07:21Z after the lead's recount (1,772/2,000 confirmed).
 - **Still running:** dinov3 e42 (3/4), dinov3 e43 (1/4), c-radiov4 e43 (2/4).
+
+## 2026-12-04T07:36Z [agent, vis-experiment] Seed 42 recount confirmed; validity gate passed (lead); two Jobs deleted
+
+- The lead confirmed none e42 (1,817/2,000 = 90.85) and c-radiov4 e42 (1,788/2,000 = 89.40) from the eight raw logs in results/clean-e42/.
+- **Validity gate (read by the lead 2026-12-04 07:33 UTC):** S(none) = 5,423 / 6,000 = 90.38, at least 90.0 (PLAN line 77): passed. No zone is read until dinov3 e42, dinov3 e43 and c-radiov4 e43 are in; the LIBERO-Plus no-read rule stays until then.
+- Jobs stacking-encoders-afm-clean-none-s0-e42 and stacking-encoders-afm-clean-c-radiov4-s0-e42 deleted (07:33Z).
