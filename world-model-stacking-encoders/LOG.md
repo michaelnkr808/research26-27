@@ -2585,3 +2585,32 @@ On the user's go ("yep start it", then "ok, dispatch"), four workers wrote the s
 **PR:** #121, #142, #143 (each merged after a fresh read-only review; #142 and #143 on the user's OK). This entry: direct (chore).
 
 **Next:** the specialist asks the user in its window for the go per LIBERO-Plus Job and reports each clean pass; the lead recounts, and when all nine are in applies the reading rule and tells the user; then the pair's training Job on the user's go. Owed by the lead: the folder rename at a quiet point. Open with the user: the PI's answer on the 30-layer money.
+
+## 2026-12-04 [agent, lead, planning] (fourth entry: the nine clean passes under the first-frame mask are read; clean case 1)
+
+**Goal:** recount each clean LIBERO pass of the action first-frame mask experiment (`experiments/2026-11-30-action-first-frame-mask/`) as the specialist collects it, and when all nine are in apply the reading rule written before any run (experiment PLAN lines 58 to 84).
+
+**Did:**
+- **Recounted every pass from the raw pod logs** in the experiment's `results/clean-e41/`, `clean-e42/`, `clean-e43/` (main checkout, gitignored), and all nine once more together at the reading (verified). For each pass: 4 pods, each 500 of 500 declared records, record bodies' sha256 equal to the logs' FILE lines, every pod exit 0, one model pin per configuration and the same pin on all three passes (`none` 921a6402, `dinov3` dc682eb3, `c-radiov4` 04fb86cc), 2,000 unique records, none off-spec. The specialist's own count agreed on every pass (experiment `LOG.md`, 2026-12-04); each evaluation Job was deleted by the specialist only after the lead's recount.
+- **Successes of 2,000 per pass, evaluation seeds 41 / 42 / 43** (verified):
+  - `none`: 1,834 / 1,817 / 1,772 = 91.70 / 90.85 / 88.60.
+  - `dinov3`: 1,856 / 1,760 / 1,815 = 92.80 / 88.00 / 90.75.
+  - `c-radiov4`: 1,869 / 1,788 / 1,829 = 93.45 / 89.40 / 91.45.
+- **By suite, of 500 (libero_10, goal, object, spatial), the passes not yet in this log** (verified): `none` 42: 397, 465, 494, 461. `c-radiov4` 42: 398, 432, 493, 465. `dinov3` 42: 397, 440, 469, 454. `c-radiov4` 43: 436, 441, 482, 470. `dinov3` 43: 404, 445, 493, 473.
+- **LIBERO-Plus for the three checkpoints was submitted** by the specialist about 07:30 UTC on the user's go typed in the experiment window (relayed; experiment `LOG.md` 2026-12-04): three Indexed Jobs `stacking-encoders-afm-lp-{none,dinov3,c-radiov4}-s0`, 16 shards each. Nothing of them has been read (PR #143's rule held until this reading).
+- **Slides:** `vis-presentations` updated the before-and-after graph on the user's deck after each pass (dots per pass); the final version (means with the three passes as dots) is asked for with this reading.
+
+**Found (verified; arithmetic from the counts above, unrounded):**
+- **Validity gate passed** (read 07:33 UTC, when the third `none` pass came in): S(`none`) = 5,423 of 6,000 = 90.38, at least 90.0.
+- **`dinov3`: "closes".** S = 5,431 of 6,000 = 90.52; D = 90.38 - 90.52 = -0.13 (at most 2.0); R = 92.80 - 85.7 = 7.10 (edge 3.425); D_41 = -1.10. Old gap 6.85.
+- **`c-radiov4`: "closes".** S = 5,486 of 6,000 = 91.43; D = -1.05 (at most 2.0); R = 93.45 - 76.65 = 16.80 (edge 7.95); D_41 = -1.75. Old gap 15.90.
+- **Clean case 1: both encoders "close".** By the PLAN (line 82): story (a) is the lead, the encoder models' deficit on clean LIBERO goes with the action part's access to the future; the user decides whether the study moves to the first-frame mask for the pairing question (a departure from the paper).
+- **What this does not say.** One training seed per configuration, so a lead and not a finding (PLAN line 86). The three means span 1.05 points while one checkpoint moves 3.10 (`none`), 4.80 (`dinov3`) and 4.05 (`c-radiov4`) points between its own passes, so the three are level; nothing here says an encoder model is better than `none`. Every checkpoint's highest pass is seed 41, the pass the old-mask numbers come from (descriptive). `none` itself: B_41 new mask 91.70 against 92.55 old (-0.85). Clean LIBERO only; no number under the mask is compared with the paper's (PLAN line 21). Nothing goes into README key findings without the user's sign-off.
+
+**Test-set use:** all nine clean passes were read (each logged at submit in the experiment `LOG.md`, 2026-12-03). No hyperparameter, checkpoint, threshold or edge was chosen from them. The pair's start (`experiments/2026-12-04-first-frame-mask-pair/` PLAN lines 103 to 105) depends on this clean case, a named exception in that PLAN.
+
+**Cost:** none. Nautilus: free.
+
+**PR:** none by the lead. This entry and the README status line: direct (chore). Asked of the specialist: the reading in the experiment's own `LOG.md` and README, with its independent computation, by reviewed PR.
+
+**Next:** (1) the pair's start condition is met (clean case 1): the training Job waits only for the user's go typed in the experiment window, one per Job. (2) LIBERO-Plus: the no-read rule is satisfied; each checkpoint is read when its three passes are complete, after a lead recount. (3) The user's decision under case 1 (whether the study moves to the first-frame mask); the lead's recommendation is to decide after LIBERO-Plus and the pair report. Owed by the lead: the folder rename at a quiet point. Open with the user: the PI's answer on the 30-layer money.
