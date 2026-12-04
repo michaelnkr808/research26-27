@@ -39,3 +39,9 @@ NO CASE: self-check on stage 2's joint-mask records: clean LIBERO not read, so t
 - **GPU gate:** our pods holding GPUs before submit 8 (the three LIBERO-Plus Jobs, 3 + 3 + 2); +1 = 9, under the direction's 16 (STANDARDS, PR #142; RUN.md step 2 still says 8, written before that PR). Jobs open: 3 + 1 = 4 (under 20).
 - Server dry run, then create, follow this entry. First-minutes check (RUN.md step 4) once the pod runs.
 - **Created** 10:33:17Z (server dry run OK). Pod stacking-encoders-afm-train-dinov3-c-radiov4-s0-2sbk7 Pending at 10:33:38Z: "0/537 nodes are available ... 6 Insufficient nvidia.com/gpu" (no free L40/L40S in us-west at submit). First-minutes check when it starts; Pending past 2 h goes to the lead (mask RUN.md step 6).
+
+## 2026-12-04T18:36Z [agent, vis-experiment] Pair training Pending 8 h; read-only capacity and price look (lead's request)
+
+- Job stacking-encoders-afm-train-dinov3-c-radiov4-s0 still Pending (PodScheduled: "6 Insufficient nvidia.com/gpu"); reported to the lead 18:34Z, past the 2 h line. No change to the Job (lead).
+- Prometheus (public, allocatable minus requests of Running/Pending/Unknown pods, step 300 s, 10:36 to 18:36Z): rci-tide-gpu-01..06 (23 L40, the open part of our selection) 23/23 allocated now; free in 1 of 97 samples (gpu-05, 14:35Z). rci-tide-gpu-07..17 (44 L40) tainted nautilus.io/reservation=csu-tide:NoSchedule. bak-hpc2.csub.edu (4 L40S, us-west) cordoned all 8 h. hcc-nrp-pki-c1703.unl.edu (4 L40S, us-central, outside the region rule) full all 8 h.
+- Vast.ai offers (VIS Lab account, 18:36Z, 1x L40S, 200 GB): 54298439 Taiwan $0.837/h (252 GB RAM, 24 cores); 50740347 Romania $0.948/h (63 GB RAM); 63341574 Finland $0.959/h (118 GB). Projection (speculative): ~6.2 s/step on L40S (stage 2 pair 7.895 s/step on L40 scaled by none's 3.975/5.036), ~40 h with setup, ~$33 to ~$38. VIS Lab CLI 2FA session expired (needs `vastai tfa login`). Nothing rented.
