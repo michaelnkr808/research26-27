@@ -9,6 +9,7 @@ How the parts of the code fit together. Design and rules: `PLAN.md`; every value
 | Scenes: room and clip split, still-scene designs (R1 to R3), placement, render from the placement file, listening subset | `still_scenes.py`, `test_still_scenes.py` | split and placement on the Mac (needs the 98 scenes' `structure.json` and `labels.json`, local only); render on Linux x86-64 (RLR) |
 | Features: level rule, the three inputs, E1 taps T1 to T3, E2 patches and direction token, the hand-crafted reference | `features.py`, `run_features.py`, `test_features.py` | tests on the Mac (randomly initialised small copies); real runs on the GPU machine |
 | Read-out and scoring: probes, measures, bootstrap, reading rules, R4 and known-answer labels | `readout.py`, `run_readout.py`, `test_readout.py` | tests on the Mac (made-up features); real runs on the GPU machine |
+| Cue table (descriptive, PLAN amendment 2026-12-04): per R1 render, the ground-truth azimuth beside the level difference, time difference and correlation between the ears | `cue_table.py`, `test_cue_table.py` | tests on the Mac (made-up two-ear signals); the real table on the GPU machine's CPU beside the encoders (RUN.md 2h) |
 | Shared | `_paths.py`, `common.py` (config load and refusal, uid helpers) | |
 
 ## Scene uid
@@ -61,3 +62,16 @@ Epochs (PLAN amendment 2026-12-04): `probes.optimizer.epochs` 300 for the pooled
 (merged over `probes.optimizer`) sets 20 for the per-frame probes. Optional keys, unset: `probes.optimizer.updates` (a
 fixed number of updates for the pooled probes), `probes.per_frame.train_frame_stride` and
 `probes.per_frame.optimizer.updates` (per-frame probes; the stride-5 / 10,000-update proposal was withdrawn).
+
+## Cue table (`<run>/cues/r1_cues.csv`)
+Written once by `cue_table.py --run <run>` (refuses to overwrite; stops if an R1 render is missing). One row per R1 scene
+(10 s and 30 s, every set), measured on `audio/<uid>.wav` over the whole clip; sign rule for every cue: positive = the
+left ear louder or earlier, as the azimuth (+ left).
+```
+uid, length_s, set, room, class, azimuth_deg, distance_m        from ground_truth/<uid>.json
+ild_db_all, ild_db_lt1k, ild_db_1k_4k, ild_db_gt4k             10 log10(left power / right power): 20 Hz up, 20 Hz to 1 kHz, 1 to 4 kHz, 4 kHz up
+itd_ms_low, itd_ms_low_phat                                     cross-correlation peak, 200 to 1,500 Hz, within +-1.2 ms; plain and phase transform
+itd_ms_high_phat                                                1,500 to 6,000 Hz, phase transform
+r0_200_800, r0_800_2k, r0_2k_6k, r0_6k_16k                      zero-lag correlation between the ears in the band
+```
+Descriptive only: no bar, no reading rule reads it (PLAN amendment 2026-12-04).
