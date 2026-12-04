@@ -294,3 +294,30 @@ all ok
 - **Logs:** results/clean-e43/ in the main checkout (/usr/bin/grep for hf_ tokens and PRIVATE KEY: none). Job kept until the lead confirms the recount.
 - Job stacking-encoders-afm-clean-c-radiov4-s0-e43 deleted 09:52Z after the lead's recount (1,829/2,000 confirmed).
 - **LIBERO-Plus:** the three Jobs run (active 3/3/2), no failed pods. No outcome read (no-read rule in force).
+
+## 2026-12-04T10:20Z [agent, vis-experiment] Clean reading: nine passes, second independent count; both encoders "closes"; clean case 1 (lead's reading)
+
+- **Lead's reading (vis-planning, 2026-12-04 about 10:15 UTC, all nine passes recounted from results/clean-e41, -e42, -e43):** validity gate passed; dinov3 "closes"; c-radiov4 "closes"; clean case 1 (both encoders "close"). One training seed each, so a lead and not a finding; nothing goes into README key findings without the user's sign-off.
+- **Second, independent count (this session, `analysis/clean_reading.py` on the same raw pod logs; each pass asserted 2,000 records, 2,000 unique (suite, episode, instruction) keys, 500 per suite, all <cfg>/<seed>/clean50):**
+
+  | checkpoint | pass | successes | B_k | libero_10 | goal | object | spatial |
+  |---|---|---|---|---|---|---|---|
+  | none | 41 | 1,834 | 91.70 | 414 | 460 | 498 | 462 |
+  | none | 42 | 1,817 | 90.85 | 397 | 465 | 494 | 461 |
+  | none | 43 | 1,772 | 88.60 | 394 | 433 | 472 | 473 |
+  | dinov3 | 41 | 1,856 | 92.80 | 425 | 478 | 496 | 457 |
+  | dinov3 | 42 | 1,760 | 88.00 | 397 | 440 | 469 | 454 |
+  | dinov3 | 43 | 1,815 | 90.75 | 404 | 445 | 493 | 473 |
+  | c-radiov4 | 41 | 1,869 | 93.45 | 443 | 461 | 500 | 465 |
+  | c-radiov4 | 42 | 1,788 | 89.40 | 398 | 432 | 493 | 465 |
+  | c-radiov4 | 43 | 1,829 | 91.45 | 436 | 441 | 482 | 470 |
+
+- **Statistic (PLAN "Statistic", unrounded rates):** S(none) = 90.3833 (5,423/6,000); S(dinov3) = 90.5167 (5,431/6,000); S(c-radiov4) = 91.4333 (5,486/6,000).
+  - Validity gate: S(none) >= 90.0: passed.
+  - dinov3: D = 90.3833 - 90.5167 = -0.1333; R = 92.80 - 85.7 = 7.10 (edge 3.425); D_41 = -1.10 (old seed 41 gap 6.85). D <= 2.0 and R >= edge: **"closes"**.
+  - c-radiov4: D = 90.3833 - 91.4333 = -1.05; R = 93.45 - 76.65 = 16.80 (edge 7.95); D_41 = -1.75 (old seed 41 gap 15.90). D <= 2.0 and R >= edge: **"closes"**.
+  - Both "closes" (neither "closes by the baseline falling"): case 1 by the PLAN's order. Equal to the lead's count in every number.
+- **Descriptive (PLAN "Also reported"):** spread across the three passes (sample SD of B_k): none 1.60, dinov3 2.41, c-radiov4 2.03 (evaluation-seed spread, not training-seed noise). B_41(new mask) - B_41(old mask): none 91.70 - 92.55 = -0.85, dinov3 +7.10, c-radiov4 +16.80, so the encoder models rose and none moved little. Final training loss parts and done check (iii) are not restated here (training entries 2026-12-02/03 above; LOG 2026-11-30).
+- **Limits (PLAN "Limits"):** one training seed per configuration; the 2.0-point and half-gap edges are our own and uncalibrated; the old gaps come from one pass, the new D from three.
+- Job stacking-encoders-afm-clean-dinov3-s0-e43 deleted 10:13Z after the lead's recount (1,815/2,000 confirmed). No clean Job of this experiment remains.
+- **Now:** the LIBERO-Plus no-read rule is lifted (lead); a checkpoint's LIBERO-Plus outcome is read only when its three passes are complete, and goes to the lead for a recount before any case is named. The pair training Job (2026-12-04-first-frame-mask-pair) has its start condition met (clean case 1) and waits for the user's go in this window.
