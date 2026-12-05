@@ -56,11 +56,13 @@ release's block structure; machine: the same tests with real torch, then `stopa_
   `BaseExperiment.create_model` (install the change, write `stopa_trainable.json`), `BaseExperiment.create_trainer`
   (save only trainable weights, route A check 2's step logger, the audio-use counter, the overfit time cap) and the
   mixture dataset (audio keys per sample, the sampling switch, the overfit episode restriction). Unlike check 2's hook,
-  a failure here stops the run.
+  a failure here stops the run; in a training process (`LOCAL_RANK` set) with `STOPA_CONFIG` empty, or with a
+  target module imported before the hook, it ends the process at start-up (`os._exit(3)`, since Python's site module
+  would swallow an exception raised from sitecustomize).
 - `src/stopa_audio.py`: `order` (episode ids of a converted dataset), `render` (Step 2's renderer on stop A's order),
   `features` (windows, the provisional gain, E1 T1, 10 tokens per kept frame).
 - `src/stopa_measure.py`: `zeroinit` (item 1), `losses` (items 5 and 6; with `--overfit-outcome`, the plan's
-  pre-written overfit outcome, `overfit_outcome`: the sign of the mean intact minus ears-exchanged action loss, no margin of ours), `fits` (items 2 and 3), `adapter` (item 4).
+  pre-written overfit outcome, `overfit_outcome`: the sign of the mean intact minus ears-exchanged action loss, no margin of ours), `fits` (items 2 and 3; refuses a run without stop A's `stopa_trainable.json` or with another trainable count), `adapter` (item 4), `budget` (the time guard before each optional step).
 - `src/stopa_common.py`: config loading (refuses without `plan_confirmed` or with a value left "pending"), paths of the
   reused code, batch key names.
 - `src/stopa_episode_order.txt`: route A check 2's 46 converted episodes as Step 2 ids, in the converter's
@@ -98,7 +100,16 @@ each block instance (`types.MethodType`); the class is untouched.
   match them, and added after LoRA. **Known size (bears on O4):** 1,333,776,384 trainable parameters by the config (`expected_trainable`): LoRA
   188,743,680; projector 11,833,344; audio cross-attention 1,133,199,360 (30 x 4 x 3072 x 3072 plus biases and norms),
   so about 1.1 B in the audio cross-attention and **about 5.3 GB per save in float32** (2.7 GB in bfloat16). The
-  machine's `stopa_trainable.json` counts the real model and must match.
+  machine's `stopa_trainable.json` counts the real model and must match. **This bears on the 48 GB question** (PLAN
+  section 8 assumed the trainable part and its Adam state were "small next to" the model): with float32 master weights,
+  gradients and two Adam moments, about 16 bytes per trainable parameter, the optimizer side alone is about 21 GB on top
+  of the 11.2 GB bf16 backbone and the activations (`speculative` arithmetic; ZeRO-2 on one GPU shards nothing), so
+  item 2's peak memory decides it and a 48 GB card is less likely than section 8 assumed. The full-width cross-attention
+  is MultiTalk's pattern; a narrower inner width would be ours and is the lead's to offer the owner.
+- Not the release's deferred LoRA branch (the stop B amendment named `defer_lora_injection=true`): the hook refuses that
+  flag and injects its own LoRA after the stage 3 load, with the same ordering (load, then LoRA), its own 240-name target
+  list, and no automatic re-unfreeze of the extras (that is `train_released_lora_extras`). To be written into the PLAN
+  by the lead.
 - The audio path: the batch keys `stopa_audio_tokens` (B, 10, 768), `stopa_audio_present` (B,) and, in measurement
   only, `stopa_audio_tokens_swapped`. A wrapper around the action head's `forward` and `lazy_joint_video_action` pops
   them, projects the tokens and puts them on a context shared by the 30 audio cross-attentions; it is not cleared after
@@ -118,12 +129,30 @@ each block instance (`types.MethodType`); the class is untouched.
   frames), the oldest 2 dropped, mean over 10 bins of 25, newest last; ears exchanged before the encoder for the
   swapped tokens. Gain: provisional, S3-6's rule (99th percentile of the windows' two-ear RMS to -20 dBFS) on stop A's
   own windows, since stop D has not run.
-- Measurements: the zero-init comparison is exact (bit-identical loss parts and action block; timing entries left
-  out), plus two live checks; the loss conditions reuse one sample and one noise seed (`torch.manual_seed(seed +
+- Measurements: the zero-init check runs the released forward (and action block) twice first and records
+  `released_repeat_equal`; if the repeat is bit-identical the installed model must be bit-identical too (timing entries
+  left out), else every compared value may differ by at most `measure.zeroinit_noise_factor` (2, ours, fixed before
+  the run) times the repeat's own largest difference (`within_noise`), and the two live checks must move the loss by
+  more than that (`exceeds_noise`); the loss conditions reuse one sample and one noise seed (`torch.manual_seed(seed +
   index)` before each forward); the model is cast to bfloat16 for measurement, as DeepSpeed's bf16 does in training
   (`recalled`).
-- On the machine: thread caps raised to 8; the released `zero2`; an end step that stops the instance with the
-  per-instance key (RUN-stopa.md section 2).
+- On the machine: thread caps raised to 8 for training and 1 per render worker; the released `zero2`; an end step that
+  stops the instance with the per-instance key, retried until it succeeds, at the hard stop or 45 minutes after
+  `WORK_DONE`, `SETUP_FAILED` or `RUN_FAILED` (RUN-stopa.md section 2); every block under a trap that writes the
+  manifest and the failure marker; the decisive measurements first and the optional ones behind `stopa_measure.py
+  budget` (`schedule` in the config; RUN-stopa.md "Time" and section 7); the timed run at the training batch capped at
+  35 minutes so it cannot eat the overfit check.
+- One audio window per training sample (ours, not in the PLAN): a sample's target is 33 frames and 32 actions, 4 action
+  blocks of 8 (`interiorgs_wan22.yaml`), but all 30 audio cross-attentions see the one window ending at the sample's
+  first target frame. In closed loop (S3-4, S3-7) the audio is refreshed once per returned block, so in training blocks
+  2 to 4 see audio up to about 7 s older than they would at inference. Per-block windows were not built: the
+  causal-chunk DiT lays out clean and noisy frame halves, image blocks, action and state tokens with block-causal masks
+  (`wan_video_dit_action_casual_chunk.py`, block layout helpers around lines 192 to 270 and 382 to 520), so each audio
+  query token would need its action-block index for both training halves and the inference path, plus 4 windows per
+  sample from the data hook and a rule for blocks past the episode end. That is a new attention mask and new tests,
+  not a contained change; the choice is for the lead and planning (M1 reads only the first block).
+- Note for stop E: `window_end: frame_step_end` includes the 0.1 s heard at the kept pose itself, so the closed-loop
+  render must simulate that step at the new pose before the query, or training and inference windows differ by one step.
 
 **Files written** (under the run folder `O`):
 
@@ -133,7 +162,11 @@ each block instance (`types.MethodType`); the class is untouched.
   `run_config.json` and `timing.json`.
 - `runs/<id>/stopa_trainable.json` (counts by group, expected counts), `stopa_sampling.json`, `stopa_audio_use.json`
   (forwards with and without audio, samples, samples dropped), `check2_steps.jsonl` (route A check 2's format),
-  `stopa_time_cap.json` (overfit only); `runs/<id>.log` and `runs/<id>.nvidia-smi.csv`.
+  `stopa_time_cap.json` (when a time cap stopped the run: the overfit, or the timed run at the training batch);
+  `runs/<id>.log` and `runs/<id>.nvidia-smi.csv`; `fits.txt` (one RESULT line per trial); `training_batch.txt`.
+- `steps.log` (every step's start, the guard's RUN or SKIP lines, failures), the markers `SETUP_DONE`,
+  `DECISIVE_DONE`, `WORK_DONE`, `SETUP_FAILED`, `RUN_FAILED`, `blocks/*.log`, `endstep.log`,
+  `env/config-stopa.sha256`, `env/*-pins.txt`.
 - `zeroinit/zeroinit.json`; `<name>/losses.jsonl` (one line per sample and condition: episode, index, step, condition,
   loss, action_loss, dynamics_loss) and `losses_summary.json` (per-episode means, the intact minus exchanged contrast);
   `fits.json`; `adapter.json`.

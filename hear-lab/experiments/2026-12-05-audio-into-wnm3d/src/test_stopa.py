@@ -575,8 +575,9 @@ class Timing(unittest.TestCase):
     def test_fit_rows(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
-            self._write_run(d, "t1", [50.0] + [2.0] * 3 + [3.0, 3.0, 4.0], warm=4)
-            row = M.fit_row(d / "t1", 2, 4)
+            run = self._write_run(d, "t1", [50.0] + [2.0] * 3 + [3.0, 3.0, 4.0], warm=4)
+            (run / "stopa_trainable.json").write_text(json.dumps({"trainable_total": 7}))
+            row = M.fit_row(d / "t1", 2, 4, expected_total=7)
             self.assertEqual(row["result"], "FITS")
             self.assertEqual(row["timed_steps"], 3)
             self.assertAlmostEqual(row["timed_median_s"], 3.0)
@@ -587,10 +588,52 @@ class Timing(unittest.TestCase):
             self.assertAlmostEqual(row["gpu_util_timed"]["share_below_50"], 0.5, delta=0.2)
             (d / "oom").mkdir()
             (d / "oom.log").write_text("torch.OutOfMemoryError: CUDA out of memory\n")
-            self.assertEqual(M.fit_row(d / "oom", 12, 0)["result"], "OOM")
+            self.assertEqual(M.fit_row(d / "oom", 12, 0)["result"], "NOT_OURS")      # no stopa_trainable.json
+            (d / "oom" / "stopa_trainable.json").write_text(json.dumps({"trainable_total": 7}))
+            self.assertEqual(M.fit_row(d / "oom", 12, 0, expected_total=7)["result"], "OOM")
+            self.assertEqual(M.fit_row(d / "oom", 12, 0, expected_total=8)["result"], "NOT_OURS")
             (d / "bad").mkdir()
             (d / "bad.log").write_text("Traceback\n")
             self.assertEqual(M.fit_row(d / "bad", 12, 0)["result"], "FAILED")
+
+    def test_fit_row_not_ours_when_trained_without_hook(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            self._write_run(d, "t2", [5.0, 2.0, 2.0], warm=1)
+            row = M.fit_row(d / "t2", 1, 1, expected_total=7)
+            self.assertEqual(row["result"], "NOT_OURS")
+            self.assertIn("did not install", row["why"])
+
+    def test_budget_guard(self):
+        self.assertEqual(M.enough_time(0, 60 * 60, 20, 30), (True, 60.0))
+        ok, left = M.enough_time(0, 49 * 60, 20, 30)
+        self.assertFalse(ok)
+        self.assertAlmostEqual(left, 49.0)
+        cfg = C.load_config()
+        for k in ("released_losses", "timed1", "extra_fit"):
+            self.assertIn(k, cfg["schedule"]["budgets_min"])
+        import time as _t
+        self.assertEqual(M.main(["budget", "--step", "timed1", "--stop-at", str(_t.time() + 3 * 3600)]), 0)
+        self.assertEqual(M.main(["budget", "--step", "timed1", "--stop-at", str(_t.time() + 10 * 60)]), 1)
+        with self.assertRaises(SystemExit):
+            M.main(["budget", "--step", "nonsense", "--stop-at", "0"])
+
+    def test_zeroinit_noise_rule(self):
+        a = {"loss": np.array(1.0), "action": np.array([1.0, 2.0])}
+        same = {"loss": np.array(1.0), "action": np.array([1.0, 2.0])}
+        noisy = {"loss": np.array(1.0 + 1e-3), "action": np.array([1.0, 2.0])}
+        exact_noise = M.compare_outputs(a, same)
+        self.assertTrue(M.within_noise(a, same, exact_noise, 2.0)["pass"])
+        self.assertEqual(M.within_noise(a, same, exact_noise, 2.0)["mode"], "exact")
+        self.assertFalse(M.within_noise(a, noisy, exact_noise, 2.0)["pass"])     # exact mode: any difference fails
+        self.assertTrue(M.exceeds_noise(a, noisy, exact_noise, 2.0))
+        rel_noise = M.compare_outputs(a, noisy)                                   # the release itself moved by 1e-3
+        self.assertTrue(M.within_noise(a, {"loss": np.array(1.0 + 1.5e-3), "action": a["action"]}, rel_noise, 2.0)["pass"])
+        self.assertFalse(M.within_noise(a, {"loss": np.array(1.0 + 3e-3), "action": a["action"]}, rel_noise, 2.0)["pass"])
+        self.assertFalse(M.within_noise(a, {"loss": a["loss"], "action": np.array([1.0, 2.0 + 1e-9])}, rel_noise, 2.0)["pass"])
+        self.assertFalse(M.within_noise(a, {"loss": a["loss"]}, rel_noise, 2.0)["pass"])   # a key missing
+        self.assertFalse(M.exceeds_noise(a, {"loss": np.array(1.0 + 1.5e-3), "action": a["action"]}, rel_noise, 2.0))
+        self.assertTrue(M.exceeds_noise(a, {"loss": np.array(1.0 + 3e-3), "action": a["action"]}, rel_noise, 2.0))
 
     def test_smi_time_and_window(self):
         t = M.parse_smi_time("2026/12/05 10:00:01.500")
@@ -678,6 +721,14 @@ class Helpers(unittest.TestCase):
                              env=env, capture_output=True, text=True, check=True)
         self.assertEqual(out.stdout.strip(), "True")
         self.assertIn("[stopa] hook armed", out.stderr)
+
+    def test_hook_fatal_without_config_in_training_process(self):
+        env = {k: v for k, v in os.environ.items() if k not in ("LOCAL_RANK", "STOPA_CONFIG")}
+        env.update(PYTHONPATH=str(HERE / "stopa_hook"), LOCAL_RANK="0", STOPA_CONFIG="")
+        out = subprocess.run([sys.executable, "-c", "print('should not run')"], env=env, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 3)
+        self.assertNotIn("should not run", out.stdout)
+        self.assertIn("[stopa] FATAL", out.stderr)
 
     def test_hook_calls_runtime_on_import(self):
         """A made-up 'gammanav.vln.experiment.base' module imported under the armed hook reaches on_base."""

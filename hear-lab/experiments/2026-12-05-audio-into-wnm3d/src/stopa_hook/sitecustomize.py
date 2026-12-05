@@ -1,9 +1,12 @@
 """Stop A's start-up hook (ours; route A check 2's sitecustomize pattern). PYTHONPATH points at this folder, so
 Python imports this file at start-up in every process of the run. It imports neither torch nor WNM-3D here and does
-nothing unless LOCAL_RANK is set (torch.distributed.run sets it in the training process) and STOPA_CONFIG is set.
+nothing unless LOCAL_RANK is set (torch.distributed.run sets it in the training process); with LOCAL_RANK set and
+STOPA_CONFIG empty it ends the process (exit 3), since this folder on PYTHONPATH means a stop A run was meant.
 Then it puts an import finder first on sys.meta_path: when WNM-3D's experiment base module or its LeRobot dataset
 module has been imported, it hands the module to ../stopa_runtime.py (on_base, on_lerobot). Any failure there is
 raised, so the run stops instead of training the released model unnoticed (RUN-stopa.md checks the "[stopa]" lines).
+A problem found here, at start-up, ends the process with os._exit: Python's site module would print and swallow an
+exception raised from sitecustomize, and the release would then train unchanged.
 """
 import os
 import sys
@@ -52,12 +55,20 @@ class _Finder:
         return None
 
 
+def _fatal(msg):
+    sys.stderr.write("[stopa] FATAL: %s\n" % msg)
+    sys.stderr.flush()
+    os._exit(3)
+
+
 def _install():
-    if os.environ.get("LOCAL_RANK") is None or not os.environ.get("STOPA_CONFIG"):
+    if os.environ.get("LOCAL_RANK") is None:
         return None
+    if not os.environ.get("STOPA_CONFIG"):
+        _fatal("stopa_hook is on PYTHONPATH in a training process but STOPA_CONFIG is empty (pid %d)" % os.getpid())
     already = [m for m in _TARGETS if m in sys.modules]
     if already:
-        raise ImportError("[stopa] imported before the hook: %s" % already)
+        _fatal("imported before the hook: %s" % already)
     f = _Finder()
     sys.meta_path.insert(0, f)
     sys.stderr.write("[stopa] hook armed (pid %d)\n" % os.getpid())

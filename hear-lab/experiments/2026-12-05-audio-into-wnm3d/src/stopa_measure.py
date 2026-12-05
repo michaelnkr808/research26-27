@@ -3,14 +3,17 @@
 (items 2 and 3). Ours; the model, its loading, the dataset, the collator and the loss are the release's (WNM-3D
 7fe2d5f), built from the same Hydra overrides the released launcher prints with DRY_RUN=true.
 
-  zeroinit   (1) one batch through the released model, then through the same model with stop A's change installed:
-             loss parts and the first returned action block must be bit-identical; then two live checks (a small
-             random audio output projection, then a small random LoRA B) must change the loss.
+  zeroinit   (1) one batch through the released model twice (the repeat tells kernel noise from a wiring fault), then
+             through the same model with stop A's change installed: loss parts and the first returned action block
+             must be bit-identical if the repeat was, else within measure.zeroinit_noise_factor times the repeat's
+             own difference (rule fixed before the run); then two live checks (a small random audio output
+             projection, then a small random LoRA B) must change the loss by more than that.
   losses     (5, 6) per-sample losses on chosen episodes, the same batch and noise seed for every condition:
              intact / swapped (ears exchanged before the encoder) / off (audio branch zeroed) with stop A's change
              and, optionally, trained weights; or --released for the released model alone (item 6).
   fits       (2, 3) one table from the trainer runs' check2_steps.jsonl and nvidia-smi logs.
   adapter    (4) size and contents of a run's saved weights (save_lora_only: trainable parameters only).
+  budget     the guard before an optional step (RUN-stopa.md section 7): exit 0 run it, exit 1 skip it.
 
 Every command runs in the wnm_3d environment on the GPU machine, from this folder, with WNM-3D's root given.
 """
@@ -51,6 +54,53 @@ def compare_outputs(a: dict, b: dict) -> dict:
         out[k] = {"equal": eq, "max_abs_diff": d, "shape": list(x.shape)}
         ok = ok and eq
     return {"all_equal": ok, "keys": out}
+
+
+def within_noise(ref: dict, other: dict, noise: dict, factor: float) -> dict:
+    """One zero-init comparison judged against the released model's own repeat (noise = compare_outputs of two
+    released forwards on the same batch and seed). Repeat bit-identical: the comparison must be exact. Repeat not
+    bit-identical: the rule fixed before the run (config measure.zeroinit_noise_factor, ours) is that every compared
+    key differs from the released output by at most factor times the repeat's own largest difference on that key; a
+    key missing on either side, or of another shape, fails."""
+    c = compare_outputs(ref, other)
+    if noise["all_equal"]:
+        return {"mode": "exact", "pass": bool(c["all_equal"]), "compare": c}
+    ok = True
+    for k, v in c["keys"].items():
+        n = noise["keys"].get(k, {}).get("max_abs_diff")
+        d = v.get("max_abs_diff")
+        v["allowed"] = None if n is None else float(factor) * n
+        v["within"] = bool(v["equal"] or (d is not None and n is not None and d <= float(factor) * n))
+        ok = ok and v["within"]
+    return {"mode": "within %g x the released repeat's difference" % float(factor), "pass": bool(ok), "compare": c}
+
+
+def exceeds_noise(ref: dict, other: dict, noise: dict, factor: float) -> bool:
+    """A live check: some compared key of other differs from ref by more than factor times the released repeat's
+    difference on that key (any difference when the repeat was bit-identical). Missing keys or other shapes do not
+    count as a change (the check then fails and the run stops)."""
+    c = compare_outputs(ref, other)
+    for k, v in c["keys"].items():
+        d = v.get("max_abs_diff")
+        if d is None:
+            continue
+        n = noise["keys"].get(k, {}).get("max_abs_diff") or 0.0
+        if d > float(factor) * n:
+            return True
+    return False
+
+
+def enough_time(now: float, stop_at: float, budget_min: float, reserve_min: float) -> tuple:
+    """The guard before an optional step: (run it?, minutes left). It runs only if its budget plus the reserve kept
+    for the manifest and copy-off still fit before the hard stop."""
+    left = (float(stop_at) - float(now)) / 60.0
+    return left >= float(budget_min) + float(reserve_min), left
+
+
+def trainable_of_run(run_dir: Path):
+    """The trainable report stop A's hook wrote into a trainer run (stopa_runtime.on_base), or None."""
+    p = Path(run_dir) / "stopa_trainable.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
 
 
 def _np(v):
@@ -169,17 +219,28 @@ def read_smi_csv(path) -> list:
     return rows
 
 
-def fit_row(run_dir: Path, batch: int, warmup: int) -> dict:
-    """One run's line of the fit table, from its log and (when it trained) check2_steps.jsonl."""
+def fit_row(run_dir: Path, batch: int, warmup: int, expected_total=None) -> dict:
+    """One run's line of the fit table, from its log and (when it trained) check2_steps.jsonl. A run that trained or
+    ran out of memory without stop A's stopa_trainable.json (or with another trainable count than expected_total) is
+    NOT_OURS: the hook did not load and the release was measured instead."""
     C.add_path(C.CHECK2_SRC)
     import check2_steplog as SL
     log = Path(str(run_dir) + ".log")
     text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
     steps = run_dir / SL.STEPS_FILENAME
     row = {"run": run_dir.name, "batch": batch}
-    if "CUDA out of memory" in text or "OutOfMemoryError" in text:
+    oom = "CUDA out of memory" in text or "OutOfMemoryError" in text
+    trained = steps.exists() and steps.stat().st_size > 0
+    rep = trainable_of_run(run_dir)
+    row["trainable_total"] = None if rep is None else rep.get("trainable_total")
+    if (oom or trained) and (rep is None or (expected_total is not None and rep.get("trainable_total") != expected_total)):
+        row["result"] = "NOT_OURS"
+        row["why"] = ("no stopa_trainable.json: stop A's hook did not install" if rep is None else
+                      f"trainable {rep.get('trainable_total')} != expected {expected_total}")
+        return row
+    if oom:
         row["result"] = "OOM"
-    elif steps.exists() and steps.stat().st_size:
+    elif trained:
         recs = SL.read_jsonl(str(steps))
         s = SL.summarize(recs, warmup, batch)
         row.update(result="FITS", n_steps=s["n_steps"], final_peak=s["final_peak"], setup_peak=s["setup_peak"])
@@ -317,22 +378,30 @@ def cmd_zeroinit(a) -> int:
     scfg = H.scfg
     n = int(scfg["measure"]["zeroinit_batch"])
     seed = int(scfg["measure"]["seed"])
+    factor = float(scfg["measure"]["zeroinit_noise_factor"])
     idx = list(range(n))
     items = [H.dataset[i] for i in idx]
-    rep = {"indices": idx, "samples": [H.key_of(i) for i in idx], "build_s": H.t_build, "overrides": H.overrides}
+    rep = {"indices": idx, "samples": [H.key_of(i) for i in idx], "build_s": H.t_build, "overrides": H.overrides,
+           "noise_factor": factor}
     released = [condition_item(it, "released") for it in items]
+    # the released model twice on the same batch and seed first: the baseline that tells kernel noise from wiring
     rel_out = H.forward(released, seed)
+    noise = compare_outputs(rel_out, H.forward(released, seed))
+    rep["released_repeat_equal"] = noise["all_equal"]
+    rep["released_repeat"] = noise
     try:
         rel_act = H.action_block(released, seed)
+        act_noise = compare_outputs(rel_act, H.action_block(released, seed))
         rep["action_block_error"] = None
+        rep["released_action_repeat_equal"] = act_noise["all_equal"]
     except Exception as exc:  # noqa: BLE001 - recorded; the loss comparison still stands, the lead decides
-        rel_act, rep["action_block_error"] = None, repr(exc)
+        rel_act, act_noise, rep["action_block_error"] = None, None, repr(exc)
     rep["trainable"] = H.install()
     intact = [condition_item(it, "intact") for it in items]
-    new_out = H.forward(intact, seed)
-    rep["loss_compare"] = compare_outputs(rel_out, new_out)
+    loss_j = within_noise(rel_out, H.forward(intact, seed), noise, factor)
+    rep["loss_compare"] = loss_j
     if rel_act is not None:
-        rep["action_block_compare"] = compare_outputs(rel_act, H.action_block(intact, seed))
+        rep["action_block_compare"] = within_noise(rel_act, H.action_block(intact, seed), act_noise, factor)
     # live checks: the audio path and the LoRA path each change the loss once given non-zero weights
     head = H.model.action_head
     core = __import__("stopa_patch").core_model(head)
@@ -341,7 +410,7 @@ def cmd_zeroinit(a) -> int:
     saved = att.to_out.weight.detach().clone()
     with torch.no_grad():
         att.to_out.weight.copy_((torch.randn(saved.shape, generator=g) * 1e-2).to(saved))
-    rep["live_audio"] = not compare_outputs(rel_out, H.forward(intact, seed))["all_equal"]
+    rep["live_audio"] = exceeds_noise(rel_out, H.forward(intact, seed), noise, factor)
     with torch.no_grad():
         att.to_out.weight.copy_(saved)
     lb = next(m for n_, m in head.model.named_modules() if n_.endswith("blocks.0.self_attn.q") and hasattr(m, "lora_B"))
@@ -349,21 +418,22 @@ def cmd_zeroinit(a) -> int:
     savedB = wB.detach().clone()
     with torch.no_grad():
         wB.copy_((torch.randn(savedB.shape, generator=g) * 1e-2).to(savedB))
-    rep["live_lora"] = not compare_outputs(rel_out, H.forward(intact, seed))["all_equal"]
+    rep["live_lora"] = exceeds_noise(rel_out, H.forward(intact, seed), noise, factor)
     with torch.no_grad():
         wB.copy_(savedB)
-    rep["restored_equal"] = compare_outputs(rel_out, H.forward(intact, seed))["all_equal"]
-    ok = (rep["loss_compare"]["all_equal"] and rep["live_audio"] and rep["live_lora"] and rep["restored_equal"]
-          and (rel_act is None or rep["action_block_compare"]["all_equal"]))
+    rep["restored_equal"] = within_noise(rel_out, H.forward(intact, seed), noise, factor)["pass"]
+    ok = (loss_j["pass"] and rep["live_audio"] and rep["live_lora"] and rep["restored_equal"]
+          and (rel_act is None or rep["action_block_compare"]["pass"]))
     rep["pass_loss_and_live"] = bool(ok)
     rep["action_block_compared"] = rel_act is not None
     C.write_json(Path(a.out) / "zeroinit.json", rep)
-    print(f"zeroinit: loss equal {rep['loss_compare']['all_equal']}, action block "
-          f"{'equal ' + str(rep['action_block_compare']['all_equal']) if rel_act is not None else 'NOT COMPARED: ' + str(rep['action_block_error'])}, "
+    print(f"zeroinit: released repeat bit-identical {noise['all_equal']} (mode: {loss_j['mode']}); "
+          f"loss {loss_j['pass']}, action block "
+          f"{str(rep['action_block_compare']['pass']) if rel_act is not None else 'NOT COMPARED: ' + str(rep['action_block_error'])}, "
           f"live audio {rep['live_audio']}, live LoRA {rep['live_lora']}, restored {rep['restored_equal']}")
-    if rel_act is None:
-        return 4
-    return 0 if ok else 2
+    if not ok:
+        return 2
+    return 4 if rel_act is None else 0
 
 
 def cmd_losses(a) -> int:
@@ -408,18 +478,38 @@ def cmd_losses(a) -> int:
 
 
 def cmd_fits(a) -> int:
+    import stopa_patch as P
+    scfg = C.load_config(a.config)
+    expected = None if scfg["train_released_lora_extras"] else P.expected_trainable(scfg)["total"]
     rows = []
     for spec in a.runs:
         name, batch, warm = spec.split(":")
-        rows.append(fit_row(Path(a.runs_dir) / name, int(batch), int(warm)))
-    C.write_json(Path(a.out), {"runs": rows})
+        if not (Path(a.runs_dir) / name).exists() and a.skip_missing:
+            continue
+        rows.append(fit_row(Path(a.runs_dir) / name, int(batch), int(warm), expected))
+    C.write_json(Path(a.out), {"runs": rows, "expected_trainable_total": expected})
     for r in rows:
         fp = r.get("final_peak", {})
         print(r["run"], r["result"], "batch", r["batch"],
               "peak alloc GiB %.1f reserved GiB %.1f" % (fp.get("max_memory_allocated", 0) / 2**30,
                                                          fp.get("max_memory_reserved", 0) / 2**30) if fp else "",
-              "median s %.2f" % r["timed_median_s"] if "timed_median_s" in r else "")
+              "median s %.2f" % r["timed_median_s"] if "timed_median_s" in r else "", r.get("why", ""))
+    if any(r["result"] == "NOT_OURS" for r in rows):
+        print("NOT_OURS: at least one run trained without stop A's change; its numbers are the release's (stop)")
+        return 2
     return 0
+
+
+def cmd_budget(a) -> int:
+    """Exit 0: run the optional step; exit 1: skip it (too close to the hard stop)."""
+    scfg = C.load_config(a.config)
+    sch = scfg["schedule"]
+    if a.step not in sch["budgets_min"]:
+        raise SystemExit(f"unknown step {a.step!r}; known: {sorted(sch['budgets_min'])}")
+    ok, left = enough_time(time.time(), a.stop_at, sch["budgets_min"][a.step], sch["reserve_min"])
+    print(f"{'RUN' if ok else 'SKIP'} {a.step}: {left:.0f} min to the stop, needs {sch['budgets_min'][a.step]} "
+          f"+ reserve {sch['reserve_min']}")
+    return 0 if ok else 1
 
 
 def cmd_adapter(a) -> int:
@@ -466,16 +556,23 @@ def main(argv=None) -> int:
     l.add_argument("--conditions", default="intact,swapped,off")
     l.add_argument("--overfit-outcome", action="store_true", help="item 5: also write the plan's overfit outcome")
     f = sub.add_parser("fits")
+    f.add_argument("--config", default=None)
     f.add_argument("--runs-dir", required=True)
     f.add_argument("--out", required=True)
+    f.add_argument("--skip-missing", action="store_true", help="leave out listed runs that were skipped")
     f.add_argument("runs", nargs="+", help="name:batch:warmup")
+    g = sub.add_parser("budget")
+    g.add_argument("--config", default=None)
+    g.add_argument("--step", required=True)
+    g.add_argument("--stop-at", type=float, required=True, help="the hard stop, epoch seconds")
     d = sub.add_parser("adapter")
     d.add_argument("--run-dir", required=True)
     d.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     if getattr(a, "out", None) and a.cmd in ("zeroinit", "losses"):
         Path(a.out).mkdir(parents=True, exist_ok=False)
-    return {"zeroinit": cmd_zeroinit, "losses": cmd_losses, "fits": cmd_fits, "adapter": cmd_adapter}[a.cmd](a)
+    return {"zeroinit": cmd_zeroinit, "losses": cmd_losses, "fits": cmd_fits, "adapter": cmd_adapter,
+            "budget": cmd_budget}[a.cmd](a)
 
 
 if __name__ == "__main__":

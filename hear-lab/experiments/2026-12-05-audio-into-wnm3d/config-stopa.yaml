@@ -63,6 +63,18 @@ measure:
   param_dtype: bfloat16               # as DeepSpeed's bf16 casts the model in training (recalled)
   seed: 1234
   zeroinit_batch: 2
+  zeroinit_noise_factor: 2.0          # ours, fixed before the run: used only if the released model's own repeat is not
+                                      # bit-identical; then every compared value may differ from the release by at most
+                                      # 2 x the repeat's own largest difference, and the live checks must exceed that
+
+schedule:                             # ours (PR #167 review): RUN-stopa.md section 7 runs the decisive steps first
+  reserve_min: 30                     # kept free before the hard stop for the manifest, copy-off and slack
+  timed_cap_min: 35                   # the timed run at the training batch stops after this long (TimeCap): 60 steps at
+                                      # check 2's 34.57 s per step would take 34.6 min, so it cannot eat the overfit check
+  budgets_min:                        # optional steps, in this order; each skipped by stopa_measure.py budget if its
+    released_losses: 12               # budget + reserve_min no longer fit before the stop (RUN-stopa.md "Time")
+    timed1: 20
+    extra_fit: 10                     # per batch size
 
 machine:
   stop_hours: 5                       # PLAN section 8 quote: stop at 5 h by the on-machine end step
