@@ -112,7 +112,7 @@ spec:
       onExitCodes:
         containerName: main
         operator: In
-        values: [2, 10, 13, 14, 15, 18, 19, 20]
+        values: [2, 10, 13, 14, 15, 18, 19, 20, 21]
     - action: Ignore
       onPodConditions:
       - type: DisruptionTarget
@@ -175,6 +175,18 @@ spec:
             *) echo "ABORT: card '$CARD' is not an L40 or L40S, no checkpoint interval is set for it"; fail 15 ;;
           esac
           echo "CARD $CARD -> --ckpt-every $CKPT_EVERY (stage 1 rule: nearest 100 steps to 45 min of step time; per-config values in RUN-stage2-train.md)"
+          # CLAIM (pair PLAN amendment 2026-12-05): one Job per OUT folder. Taken before MODE and before OUT is touched; no Job removes it.
+          CLAIM=$OUT.claim
+          [ -n "${JOB_NAME:-}" ] || { echo "ABORT: CLAIM: JOB_NAME is empty (downward API); failing closed, nothing written"; fail 21; }
+          if mkdir $CLAIM 2>/dev/null; then
+            { echo "$JOB_NAME" > $CLAIM/job.tmp && mv $CLAIM/job.tmp $CLAIM/job; } || { echo "ABORT: CLAIM: made $CLAIM but could not write its job file; failing closed"; fail 21; }
+            echo "CLAIM: took $CLAIM for Job $JOB_NAME"
+          else
+            HOLDER=$(cat $CLAIM/job 2>/dev/null || true)
+            if [ -z "$HOLDER" ]; then echo "ABORT: CLAIM: $CLAIM exists but names no Job ($CLAIM/job missing or empty); failing closed, nothing written"; fail 21
+            elif [ "$HOLDER" = "$JOB_NAME" ]; then echo "CLAIM: $CLAIM is held by this Job ($JOB_NAME): a retry or a recreate under the same name; going on"
+            else echo "ABORT: CLAIM: $CLAIM is held by Job $HOLDER, not this Job ($JOB_NAME); nothing written"; fail 21; fi
+          fi
           MODE=fresh
           if [ -f $OUT/model.pt ] && [ -f $OUT/train.json ]; then
             MODE=complete
@@ -198,7 +210,7 @@ spec:
           phase() { echo "=== PHASE $1 $(date -u +%H:%M:%S)"; echo "#phase $1" >> $GPUCSV; }
           finish() {
             rc=$?; set +e
-            case $rc in 2|10|13|14|15|18|19|20) [ "$DECLARED" = 1 ] || { echo "[exit] code $rc came from a tool, not a decision of this script; reporting 1"; rc=1; } ;; esac
+            case $rc in 2|10|13|14|15|18|19|20|21) [ "$DECLARED" = 1 ] || { echo "[exit] code $rc came from a tool, not a decision of this script; reporting 1"; rc=1; } ;; esac
             [ -n "$SMI" ] && { kill $SMI 2>/dev/null; wait $SMI 2>/dev/null; }
             echo "#phase end" >> $GPUCSV
             awk -F', ' 'BEGIN{p="start"} /^#phase/{p=$0; sub(/^#phase /,"",p); next} {v=$2; sub(/ %/,"",v); s[p]+=v; n[p]++; S+=v; N++} END{for(k in n) printf "[gpu-summary] %s: %d samples, mean %.1f%%\n", k, n[k], s[k]/n[k]; if(N) printf "[gpu-summary] all: %d samples, mean %.1f%%\n", N, S/N}' $GPUCSV
@@ -300,6 +312,8 @@ spec:
         - {name: CKPT_L40, value: "__CKPT_L40__"}
         - {name: TRAIN_TIMEOUT_S, value: "__TRAIN_TIMEOUT_S__"}   # header, TIME ARITHMETIC
         - {name: RUN_ROOT, value: "__RUN_ROOT__"}             # /mnt/proxy/runs, or /mnt/runs/runs on the second volume
+        - name: JOB_NAME                      # CLAIM: this pod's Job (downward API)
+          valueFrom: {fieldRef: {fieldPath: "metadata.labels['batch.kubernetes.io/job-name']"}}
         - {name: HF_HOME, value: /work/hf}
         - {name: PYTHONUNBUFFERED, value: "1"}
         - {name: PYTHONPATH, value: /src}
