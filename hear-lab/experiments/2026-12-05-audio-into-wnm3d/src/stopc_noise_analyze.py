@@ -6,6 +6,8 @@ a step can carry earlier steps) and for the R1 still scenes (one context per sou
   stopc_noise_analyze.py arm-a  --run RUN [--draw2-out RUN/draw2.env]   # arm A: each condition against a-w21
   stopc_noise_analyze.py report --run RUN [--summary-name summary.json]  # arms A and B, the measures, the reading
   stopc_noise_analyze.py pair   --paths A B | --r1 A B                   # one comparison (also the dry run)
+  stopc_noise_analyze.py crosshost --run RUN --stopc STOPC_RUN [--step2 STEP2_RENDER] --out FILE   # on the Mac, after
+                                                                          # copy-off: this host's 1x against stop C's
 
 Run layout (RUN-noise.md): RUN/paths/<condition>/ (stopc_paths render output) and RUN/r1/<condition>/ (stopc_noise r1
 output, cues/r1_cues.csv from cue_table.py). Conditions: arm A a-w1, a-w12, a-w21, a-w30, a-w21rev (1x rays); arm B
@@ -21,6 +23,13 @@ or below LOW_AGREE (0.60; across hosts it was 568 of 1,169, 0.486, on the same 1
 rays" at or above HIGH_AGREE (0.90); in between, "between". For R1, the median |ILD| difference between the two draws
 at 1x is "about as large as across hosts" at or above R1_LARGE_DB (0.5 dB; across hosts 0.73 dB) and "small" at or
 below R1_SMALL_DB (0.1 dB); in between, "between".
+
+The guard (the planning lead's, 2026-12-05, written before the run): the readings apply only when arm B's two draws
+differ in their audio. The audio files of the two draws are compared by sha256 first (paths clips/*.wav, R1
+audio/*.wav). If the two draws are bit-identical at every ray count, or agree on every step (paths: the side on every
+step) or every file (R1: ILD equal to 4 decimals) at every ray count, or are bit-identical at 1x, or no audio was
+compared at 1x, every reading of that part is "no_second_draw" (no second draw was obtained), never "already high at 500
+rays", and S3-9 is not released.
 """
 from __future__ import annotations
 
@@ -45,6 +54,7 @@ LOW_AGREE = 0.60           # paths, occluded side agreement at 1x: at or below, 
 HIGH_AGREE = 0.90          # at or above, "already high at 500 rays"
 R1_LARGE_DB = 0.5          # R1, median |ILD| difference at 1x: at or above, "about as large as across hosts"
 R1_SMALL_DB = 0.1          # at or below, "small"
+ACROSS_HOSTS_OCCLUDED_AGREE = (568, 1169)   # Step 2's host against stop C's, the same 12 episodes (LOG stopc-v1)
 MIN_LATERAL_DEG = 20.0      # Step 2's lateral rule (the stop rule's unit)
 LATERAL_EXCLUDE_DEG = 10.0  # the encoder check's left/right rule for R1 files
 
@@ -63,6 +73,24 @@ def read_steps(render_dir: Path) -> dict:
 def read_cues(run: Path) -> dict:
     with open(Path(run) / "cues" / "r1_cues.csv", newline="", encoding="utf-8") as fh:
         return {r["uid"]: r for r in csv.DictReader(fh)}
+
+
+def sha256_file(p: Path) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    with open(p, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def audio_hashes_equal(dir_a: Path, dir_b: Path) -> dict:
+    """sha256 of every *.wav present under both folders (by file name): how many compared, how many bit-identical."""
+    a = {p.name: p for p in Path(dir_a).glob("*.wav")} if Path(dir_a).is_dir() else {}
+    b = {p.name: p for p in Path(dir_b).glob("*.wav")} if Path(dir_b).is_dir() else {}
+    common = sorted(set(a) & set(b))
+    same = sum(sha256_file(a[n]) == sha256_file(b[n]) for n in common)
+    return {"n_compared": len(common), "n_identical": same, "all_identical": bool(common) and same == len(common)}
 
 
 def wav_max_abs_diff(a: Path, b: Path):
@@ -166,6 +194,23 @@ def level_r1(c: dict | None) -> str:
     return "as_large_as_across_hosts" if m >= R1_LARGE_DB else ("small" if m <= R1_SMALL_DB else "between")
 
 
+def second_draw_obtained(per_k: dict, part: str) -> bool:
+    """The guard (module docstring), on one part's per-ray-count comparisons, each carrying "audio_hash"."""
+    if not per_k:
+        return False
+    if all(c["audio_hash"]["all_identical"] for c in per_k.values()):
+        return False
+    if part == "paths":
+        every = all(c["occluded"]["side_agree"] == c["occluded"]["n"] and c["los"]["side_agree"] == c["los"]["n"]
+                    for c in per_k.values())
+    else:
+        every = all(c["n_ild_equal_4dp"] == c["n_files"] for c in per_k.values())
+    if every:
+        return False
+    one = per_k.get(1)
+    return bool(one) and one["audio_hash"]["n_compared"] > 0 and not one["audio_hash"]["all_identical"]
+
+
 # ----------------------------------------------------------------------------- arm A, arm B
 def arm_a(run: Path) -> dict:
     out = {"paths": {}, "r1": {}}
@@ -207,16 +252,56 @@ def arm_b(run: Path) -> dict:
         d1 = REF if k == 1 else f"b-x{k}-d1"
         d2 = f"b-x{k}-d2"
         if (run / "paths" / d1).exists() and (run / "paths" / d2).exists():
-            out["paths"][k] = compare_steps(read_steps(run / "paths" / d1), read_steps(run / "paths" / d2))
+            out["paths"][k] = {**compare_steps(read_steps(run / "paths" / d1), read_steps(run / "paths" / d2)),
+                               "audio_hash": audio_hashes_equal(run / "paths" / d1 / "clips", run / "paths" / d2 / "clips")}
         if (run / "r1" / d1).exists() and (run / "r1" / d2).exists():
-            out["r1"][k] = compare_cues(read_cues(run / "r1" / d1), read_cues(run / "r1" / d2))
-    out["paths_reading"] = gap_closes({k: v["occluded"]["side_disagree_share"] for k, v in out["paths"].items()})
-    out["r1_reading"] = gap_closes({k: v["ild_abs_diff_db_median"] for k, v in out["r1"].items()})
-    out["paths_level_1x"] = level_paths(out["paths"].get(1))
-    out["r1_level_1x"] = level_r1(out["r1"].get(1))
+            out["r1"][k] = {**compare_cues(read_cues(run / "r1" / d1), read_cues(run / "r1" / d2)),
+                            "audio_hash": audio_hashes_equal(run / "r1" / d1 / "audio", run / "r1" / d2 / "audio")}
+    out["second_draw_obtained"] = {p: second_draw_obtained(out[p], p) for p in ("paths", "r1")}
+    nd = lambda p, v: v if out["second_draw_obtained"][p] else "no_second_draw"
+    out["paths_reading"] = nd("paths", gap_closes({k: v["occluded"]["side_disagree_share"] for k, v in out["paths"].items()}))
+    out["r1_reading"] = nd("r1", gap_closes({k: v["ild_abs_diff_db_median"] for k, v in out["r1"].items()}))
+    out["paths_level_1x"] = nd("paths", level_paths(out["paths"].get(1)))
+    out["r1_level_1x"] = nd("r1", level_r1(out["r1"].get(1)))
+    out["s3_9_released"] = out["paths_level_1x"] == "high_at_500_rays"
     out["thresholds"] = {"low_agree": LOW_AGREE, "high_agree": HIGH_AGREE, "r1_large_db": R1_LARGE_DB,
                          "r1_small_db": R1_SMALL_DB}
     return out
+
+
+def crosshost(run: Path, stopc: Path, step2: Path | None = None) -> dict:
+    """The stated cross-host measure (PLAN note): this host's 1x render (a-w21) against stop C's indirect_on on the same
+    12 episodes and 10 R1 files, beside Step 2's host against stop C's (ACROSS_HOSTS_OCCLUDED_AGREE)."""
+    mine_p, mine_r = Path(run) / "paths" / REF, Path(run) / "r1" / REF
+    sc_p, sc_r = Path(stopc) / "paths" / "indirect_on", Path(stopc) / "r1" / "indirect_on"
+    p = compare_steps(read_steps(sc_p), read_steps(mine_p))
+    out = {"what": "this host's 1x render (a-w21) against stop C's indirect_on; counts only",
+           "paths_vs_stopc": {**p, "occluded_side_agree_share": p["occluded"]["side_agree"] / p["occluded"]["n"]
+                              if p["occluded"]["n"] else None,
+                              "audio_hash": audio_hashes_equal(sc_p / "clips", mine_p / "clips")},
+           "across_hosts_step2_vs_stopc": {"side_agree": ACROSS_HOSTS_OCCLUDED_AGREE[0],
+                                           "n": ACROSS_HOSTS_OCCLUDED_AGREE[1],
+                                           "share": ACROSS_HOSTS_OCCLUDED_AGREE[0] / ACROSS_HOSTS_OCCLUDED_AGREE[1]}}
+    A = read_cues(mine_r)
+    out["r1_vs_stopc"] = {**compare_cues(A, read_cues(sc_r)), "audio": compare_audio(mine_r, sc_r, sorted(A))}
+    if step2:
+        q = compare_steps(read_steps(step2), read_steps(mine_p))
+        out["paths_vs_step2"] = {**q, "occluded_side_agree_share": q["occluded"]["side_agree"] / q["occluded"]["n"]
+                                 if q["occluded"]["n"] else None}
+    return out
+
+
+def crosshost_lines(res: dict) -> list:
+    x = res["across_hosts_step2_vs_stopc"]
+    lines = [f"[crosshost paths] " + fmt_paths("this host vs stop C, 1x", res["paths_vs_stopc"]),
+             f"[crosshost paths] occluded side agreement, this host vs stop C: "
+             f"{res['paths_vs_stopc']['occluded_side_agree_share']}; Step 2's host vs stop C: {x['side_agree']} of "
+             f"{x['n']} ({x['share']:.3f}); clips bit-identical {res['paths_vs_stopc']['audio_hash']['n_identical']} of "
+             f"{res['paths_vs_stopc']['audio_hash']['n_compared']}",
+             "[crosshost r1] " + fmt_r1("this host vs stop C, 1x", res["r1_vs_stopc"])]
+    if "paths_vs_step2" in res:
+        lines.append("[crosshost paths] " + fmt_paths("this host vs Step 2's host, 1x", res["paths_vs_step2"]))
+    return lines
 
 
 # ----------------------------------------------------------------------------- printing
@@ -246,10 +331,24 @@ def main(argv=None) -> int:
     p = sub.add_parser("report")
     p.add_argument("--run", type=Path, required=True)
     p.add_argument("--summary-name", default="summary.json")
+    p = sub.add_parser("crosshost")
+    p.add_argument("--run", type=Path, required=True)
+    p.add_argument("--stopc", type=Path, required=True)
+    p.add_argument("--step2", type=Path, default=None, help="Step 2's batch1-v1/render folder")
+    p.add_argument("--out", type=Path, required=True)
     p = sub.add_parser("pair")
     p.add_argument("--paths", nargs=2, type=Path, default=None)
     p.add_argument("--r1", nargs=2, type=Path, default=None)
     a = ap.parse_args(argv)
+    if a.cmd == "crosshost":
+        if a.out.exists():
+            raise SystemExit(f"{a.out} exists; never overwritten")
+        res = crosshost(a.run, a.stopc, a.step2)
+        for line in crosshost_lines(res):
+            print(line)
+        a.out.parent.mkdir(parents=True, exist_ok=True)
+        a.out.write_text(json.dumps(res, indent=1, default=float) + "\n", encoding="utf-8")
+        return 0
     if a.cmd == "pair":
         if a.paths:
             print("[paths] " + fmt_paths("pair", compare_steps(read_steps(a.paths[0]), read_steps(a.paths[1]))))
@@ -280,6 +379,8 @@ def main(argv=None) -> int:
             print(f"[arm B {part}] " + f(f"{k}x, draw 1 vs draw 2", v))
     print(f"[arm B paths] more rays close the gap between two draws: {B['paths_reading']}")
     print(f"[arm B r1] more rays close the gap between two draws: {B['r1_reading']}")
+    print(f"[arm B] second draw obtained (the two draws differ in their audio): {B['second_draw_obtained']}; "
+          f"S3-9 released by this test: {B['s3_9_released']}")
     print(f"[arm B paths] agreement at 1x: {B['paths_level_1x']} (at or below {LOW_AGREE}: as low as across hosts; "
           f"at or above {HIGH_AGREE}: high at 500 rays)")
     print(f"[arm B r1] |ILD| difference at 1x: {B['r1_level_1x']} (at or above {R1_LARGE_DB} dB: as large as across "

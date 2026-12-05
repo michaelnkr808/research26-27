@@ -3,8 +3,8 @@
 path_episodes:
   # Step 2's 12 batch episodes (batch1-v1), which are the first 12 ids of Step 2's order (results/stopc-inputs/ids_cap.txt,
   # checked by "stopc_noise.py inputs"). The cross-host figure (568 of 1,169 occluded steps kept their side, LOG
-  # 2026-12-05 stopc-v1) was counted on exactly these, so the two-draw agreement is read like for like. Pending the
-  # planning lead's OK; if it says 2 episodes, only this list changes (first_n_of_ids_cap 2 and the first 2 ids).
+  # 2026-12-05 stopc-v1) was counted on exactly these, so the two-draw agreement is read like for like.
+  # The planning lead agreed to these 12 (2026-12-05).
   first_n_of_ids_cap: 12
   ids:
     - "0754_840890_138"

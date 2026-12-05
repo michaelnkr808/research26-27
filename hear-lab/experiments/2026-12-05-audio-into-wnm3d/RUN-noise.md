@@ -8,11 +8,11 @@ follow-up, render noise test" (PROPOSED; this runs only on the owner's yes). Cod
 `src/stopc_noise_analyze.py` (the reading), tests `src/test_stopc_noise.py` (their docstrings say what each part does).
 
 **The rental.** The experiment lead's: the owner's yes on the quote, `vastai show user` (HEAR Lab), the offer, destroy.
-Nothing here rents anything. Stop: 2.5 h after create (section 7: about 0.9 to 1.2 h of work as expected, up to
+Nothing here rents anything. Stop: 3.0 h after create (section 7: about 0.9 to 1.2 h of work as expected, up to
 about 2.2 h if arm A picks the one-worker condition as the second draw).
 
 Placeholders as `RUN-stopc.md`: `<REPO>` the MAIN checkout on the Mac (never a worktree), `<COMMIT>` the merged
-commit, `<ID>` `<host>` `<port>`, `<STOP_AT>` = the instance's creation time + 2.5 h as Unix seconds. On the Mac:
+commit, `<ID>` `<host>` `<port>`, `<STOP_AT>` = the instance's creation time + 3.0 h as Unix seconds. On the Mac:
 `E=hear-lab/experiments/2026-12-05-audio-into-wnm3d`, `S2=hear-lab/experiments/2026-11-26-step2-audio-check`,
 `X=hear-lab/experiments/2026-12-03-encoder-check`, `G=hear-lab/experiments/2026-11-29-scene-generator`,
 `S=hear-lab/experiments/2026-12-01-scored-run-10s`, `RA=hear-lab/experiments/2026-11-20-route-a-checks`. Code blocks are
@@ -105,7 +105,7 @@ lead destroys the instance at once from the Mac (`echo y | vastai destroy instan
 agent; nothing is uploaded to a machine without a working stop.
 
 With `ubuntu:22.04` the apt line also installs `python3` (pulled in by `python3-venv`). Pass a grace of 1200 (20 minutes)
-and `<STOP_AT>` = create + 2.5 h. If any line of 2a fails, the lead destroys the instance at once; nothing is uploaded to
+and `<STOP_AT>` = create + 3.0 h. If any line of 2a fails, the lead destroys the instance at once; nothing is uploaded to
 a machine without a working stop.
 
 **2b. Upload (from the Mac), only after 2a printed "timer running"**
@@ -239,11 +239,14 @@ it unattended: `ssh ... 'pgrep -f timer.sh && tail -2 /workspace/noise/out/noise
     ssh -p <port> root@<host> 'ls ~/.cache/huggingface/token /dev/shm/hft 2>&1'      # both absent
     ssh -p <port> root@<host> 'rm -f /workspace/noise/out/COPYING'     # the timer may stop the machine now; the lead destroys
 
-Then the cross-host comparisons on the Mac (free): this host's 1x files against stop C's,
-`stopc_noise_analyze.py pair --paths results/noise-v1/paths/a-w21 results/stopc-v1/paths/indirect_on --r1 results/noise-v1/r1/a-w21 results/stopc-v1/r1/indirect_on`
-(the 12 episodes and 10 files in common), and against Step 2's host,
-`stopc_noise_analyze.py pair --paths results/noise-v1/paths/a-w21 ../2026-11-26-step2-audio-check/results/batch1-v1/render`
-(the same 12 episodes).
+Then the stated cross-host measure on the Mac (free; PLAN note): this host's 1x render (`a-w21`) against stop C's on
+the same 12 episodes and 10 R1 files, beside Step 2's host against stop C's (568 of 1,169, 0.486), and against Step
+2's host on the same 12 episodes:
+
+    cd <REPO>/$E && /opt/homebrew/bin/python3.11 <SCRATCH>/noise-code/$E/src/stopc_noise_analyze.py crosshost --run results/noise-v1 \
+      --stopc results/stopc-v1 --step2 ../2026-11-26-step2-audio-check/results/batch1-v1/render --out results/noise-v1-logs/crosshost.json
+
+It writes counts only, outside the run folder (the run's manifest stays as copied); its lines go into the LOG entry.
 
 ## 6. What gets committed
 
@@ -267,6 +270,6 @@ one-worker condition about 4 minutes); arm B about 32 minutes (16x: 2 draws of a
 minutes; 1x: one more draw). At Step 2's speed about 6 and 18 minutes. With boot, timer and upload (about 6 minutes),
 setup (18), the reading (1) and copy-off and check (5): **about 0.9 to 1.2 h from create.** If arm A finds the
 one-worker condition differs, the second draw runs serially at every ray count (`draw2.env`), and the 16x draw alone
-takes 16 x 195.6 s, about 52 minutes: **about 1.4 to 2.2 h** then. **Stop at 2.5 h after create**, which covers that
-case with about 0.3 h to spare at the slower speed; the timer stops the machine 20 minutes after the work ends, so the
+takes 16 x 195.6 s, about 52 minutes: **about 1.4 to 2.2 h** then. **Stop at 3.0 h after create**, which covers that
+case with about 0.8 h to spare at stop C's speed (a review found 2.5 h too thin if the cores are slower than stop C's); the timer stops the machine 20 minutes after the work ends, so the
 stop is a ceiling, not the expected bill.

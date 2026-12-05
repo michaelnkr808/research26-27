@@ -178,9 +178,15 @@ class Report(unittest.TestCase):
                      4: [st(0, False, 30, -1, 1), st(1, False, 30, 0, 1), st(2, True, 30, 1, 1)],
                      16: base}
 
-            def put(cond, steps, ild):
+            def put(cond, steps, ild, audio=0.0):
+                import numpy as np
+                from scipy.io import wavfile
                 e = run / "paths" / cond / "episodes" / "e1"
                 e.mkdir(parents=True)
+                (run / "paths" / cond / "clips").mkdir()
+                wavfile.write(str(run / "paths" / cond / "clips" / "e1_two_ear.wav"), 44100, np.full((8, 2), audio, np.float32))
+                (run / "r1" / cond / "audio").mkdir(parents=True)
+                wavfile.write(str(run / "r1" / cond / "audio" / "u1.wav"), 44100, np.full((8, 2), audio, np.float32))
                 (e / "steps.jsonl").write_text("".join(json.dumps(s) + "\n" for s in steps))
                 c = run / "r1" / cond / "cues"
                 c.mkdir(parents=True)
@@ -190,11 +196,11 @@ class Report(unittest.TestCase):
                     w.writerow({"uid": "u1", "azimuth_deg": 90, "ild_db_all": ild})
             for c in ("a-w21",) + na.ARM_A:
                 put(c, base, 2.0)
-            put("b-x1-d2", noisy[1], 4.0)
+            put("b-x1-d2", noisy[1], 4.0, 0.5)
             put("b-x4-d1", base, 2.0)
-            put("b-x4-d2", noisy[4], 3.0)
+            put("b-x4-d2", noisy[4], 3.0, 0.5)
             put("b-x16-d1", base, 2.0)
-            put("b-x16-d2", noisy[16], 2.2)
+            put("b-x16-d2", noisy[16], 2.2, 0.5)
             na.main(["report", "--run", str(run)])
             s = json.loads((run / "summary.json").read_text())
             self.assertEqual(s["arm_b"]["paths_reading"], "closes")
@@ -202,8 +208,80 @@ class Report(unittest.TestCase):
             self.assertEqual(s["draw2"]["paths"]["from"], "lift")
             self.assertEqual(s["arm_b"]["paths_level_1x"], "as_low_as_across_hosts")   # 0 of 2 occluded agree
             self.assertEqual(s["arm_b"]["r1_level_1x"], "as_large_as_across_hosts")    # 2 dB apart
+            self.assertEqual(s["arm_b"]["second_draw_obtained"], {"paths": True, "r1": True})
+            self.assertFalse(s["arm_b"]["s3_9_released"])
             with self.assertRaises(SystemExit):
                 na.main(["report", "--run", str(run)])          # never overwritten
+
+
+class Guard(unittest.TestCase):
+    def test_hashes(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            for sub, files in (("a", {"x.wav": b"1", "y.wav": b"2", "z.wav": b"3"}), ("b", {"x.wav": b"1", "y.wav": b"9"})):
+                (d / sub).mkdir()
+                for n, b in files.items():
+                    (d / sub / n).write_bytes(b)
+            self.assertEqual(na.audio_hashes_equal(d / "a", d / "b"),
+                             {"n_compared": 2, "n_identical": 1, "all_identical": False})
+            self.assertEqual(na.audio_hashes_equal(d / "a", d / "missing")["n_compared"], 0)
+
+    @staticmethod
+    def k(side_agree, n, ident, n_cmp=3):
+        return {"occluded": {"side_agree": side_agree, "n": n}, "los": {"side_agree": 5, "n": 5},
+                "audio_hash": {"n_compared": n_cmp, "n_identical": n_cmp if ident else 0, "all_identical": ident}}
+
+    def test_identical_draws_are_no_second_draw(self):
+        k = self.k
+        self.assertFalse(na.second_draw_obtained({1: k(95, 100, True), 4: k(95, 100, True), 16: k(95, 100, True)}, "paths"))
+        self.assertFalse(na.second_draw_obtained({1: k(100, 100, False), 4: k(100, 100, False)}, "paths"))  # every step agrees
+        self.assertFalse(na.second_draw_obtained({1: k(95, 100, True), 4: k(90, 100, False)}, "paths"))     # 1x identical
+        self.assertFalse(na.second_draw_obtained({1: k(95, 100, False, n_cmp=0), 4: k(90, 100, False)}, "paths"))
+        self.assertTrue(na.second_draw_obtained({1: k(95, 100, False), 4: k(97, 100, True)}, "paths"))
+        self.assertFalse(na.second_draw_obtained({}, "paths"))
+        r = lambda eq, ident: {"n_ild_equal_4dp": 10 if eq else 3, "n_files": 10,
+                               "audio_hash": {"n_compared": 10, "n_identical": 0, "all_identical": ident}}
+        self.assertFalse(na.second_draw_obtained({1: r(True, False), 4: r(True, False)}, "r1"))
+        self.assertTrue(na.second_draw_obtained({1: r(False, False), 4: r(True, False)}, "r1"))
+
+    def test_report_with_bit_identical_draws_releases_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            run = Path(d)
+            steps = [st(0, False, 30, 1, 1), st(1, False, 30, 1, 1), st(2, True, 30, 1, 1)]
+            for c in ("a-w21",) + na.ARM_A + ("b-x1-d2", "b-x4-d1", "b-x4-d2", "b-x16-d1", "b-x16-d2"):
+                e = run / "paths" / c / "episodes" / "e1"
+                e.mkdir(parents=True)
+                (e / "steps.jsonl").write_text("".join(json.dumps(s) + "\n" for s in steps))
+                (run / "paths" / c / "clips").mkdir()
+                (run / "paths" / c / "clips" / "e1_two_ear.wav").write_bytes(b"same")
+            na.main(["report", "--run", str(run)])
+            b = json.loads((run / "summary.json").read_text())["arm_b"]
+            self.assertEqual(b["paths_level_1x"], "no_second_draw")                 # not "high_at_500_rays"
+            self.assertEqual(b["paths_reading"], "no_second_draw")
+            self.assertFalse(b["s3_9_released"])
+
+    def test_crosshost(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            mine = [st(0, False, 30, 1, 1), st(1, False, 30, -1, 1), st(2, True, 30, 1, 1)]
+            theirs = [st(0, False, 30, 1, 1), st(1, False, 30, 1, 1), st(2, True, 30, 1, 1)]
+            for root, steps in ((d / "run" / "paths" / "a-w21", mine), (d / "stopc" / "paths" / "indirect_on", theirs)):
+                (root / "episodes" / "e1").mkdir(parents=True)
+                (root / "episodes" / "e1" / "steps.jsonl").write_text("".join(json.dumps(s) + "\n" for s in steps))
+            for root, ild in ((d / "run" / "r1" / "a-w21", 2.0), (d / "stopc" / "r1" / "indirect_on", 2.5)):
+                (root / "cues").mkdir(parents=True)
+                with open(root / "cues" / "r1_cues.csv", "w", newline="") as fh:
+                    w = csv.DictWriter(fh, ["uid", "azimuth_deg", "ild_db_all"])
+                    w.writeheader()
+                    w.writerow({"uid": "u1", "azimuth_deg": 90, "ild_db_all": ild})
+            out = d / "logs" / "crosshost.json"
+            na.main(["crosshost", "--run", str(d / "run"), "--stopc", str(d / "stopc"), "--out", str(out)])
+            res = json.loads(out.read_text())
+            self.assertAlmostEqual(res["paths_vs_stopc"]["occluded_side_agree_share"], 0.5)
+            self.assertAlmostEqual(res["across_hosts_step2_vs_stopc"]["share"], 568 / 1169)
+            self.assertAlmostEqual(res["r1_vs_stopc"]["ild_abs_diff_db_median"], 0.5)
+            with self.assertRaises(SystemExit):
+                na.main(["crosshost", "--run", str(d / "run"), "--stopc", str(d / "stopc"), "--out", str(out)])
 
 
 if __name__ == "__main__":
