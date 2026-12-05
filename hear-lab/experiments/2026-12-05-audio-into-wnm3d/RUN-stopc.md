@@ -61,7 +61,8 @@ whatever branch the main checkout has):
 What the dry pass showed on 2026-12-05 (`verified`, run in this worker's scratchpad on Step 2's local batch1-v1 records
 read as the indirect_on render): `stopc_paths.py select --cap 12` keeps 11 of the 12 batch episodes; `stopc_analyze.py`
 on them gives 360 correct of 1,007 occluded steps (Step 2's reference, amendment "Unit"), 164 of 620 with the source
-enclosed, 223 of 229 counted line-of-sight steps, and the batch re-render check 12 of 12 equal (the same files). The R1
+enclosed, 223 of 229 counted line-of-sight steps, and the batch re-render check 12 of 12 equal (the same files on both sides, so equal by construction: a plumbing test, not a
+reproducibility check; on the machine it compares a new render with Step 2's committed tallies). The R1
 reading code on main-v1's local `r1_cues.csv` reproduces the encoder check README item 7 (1,690 lateral files, 1,510 with
 the azimuth's sign, median |ILD| 2.30 dB, 1,074 high-band time differences at 0); on the 100 picked files: 87 lateral,
 median |ILD| 1.81 dB.
@@ -78,9 +79,58 @@ host reliability at least 0.98 (Step 2's machine: 0.2033 USD/h with disk). Disk 
 environments, 83 full InteriorGS scenes (about 3.4 GB at route A check 3's 38 GB for 939 scenes), small files of 246 more
 scenes, outputs about 2 GB before the videos and impulse responses are deleted.
 
-## 2. Upload, timer first (from the Mac)
+## 2. The stop timer first, then the upload
 
     ssh -p <port> root@<host> 'mkdir -p /workspace/stopc/repo /workspace/stopc/inputs/clips /workspace/stopc/inputs/scenes /workspace/stopc/inputs/place-v1 /workspace/stopc/out'
+
+**2a. The stop timer, the first thing on the machine** (before any upload and before the token) (Vast.ai docs, docker-environment guide, read 2026-12-05: "You can also stop
+or destroy the instance from within: `vastai stop instance $CONTAINER_ID`", with the per-instance key in
+`CONTAINER_API_KEY` and `--api-key` "if the API key isn't automatically configured"; the CLI is not always installed; a
+stopped instance still bills its disk, manage-instances guide). No key of ours goes onto the machine. On the machine:
+
+    cd /workspace/stopc
+    [ -n "${CONTAINER_ID:-}" ] || export $(tr '\0' '\n' < /proc/1/environ | grep -E '^CONTAINER_(ID|API_KEY)=' | xargs)   # to verify: SSH shells may not carry them
+    [ -n "${CONTAINER_ID:-}" ] && [ -n "${CONTAINER_API_KEY:-}" ] && echo "instance id and key present" || echo "MISSING: stop and tell the lead"
+    apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y python3-venv curl
+    python3 -m venv /workspace/stopc/vastcli && /workspace/stopc/vastcli/bin/pip install -q vastai==1.11.0
+    /workspace/stopc/vastcli/bin/vastai --version                                              # 1.11.0 (the Mac's version)
+    /workspace/stopc/vastcli/bin/vastai show instance $CONTAINER_ID --api-key $CONTAINER_API_KEY    # read-only: the key and id work (a stop itself can only be tested by stopping)
+    cat > /workspace/stopc/timer.sh <<'EOF'
+    #!/bin/bash
+    # Stops this instance at STOP_AT, or GRACE seconds after the work ends (WORK_DONE, RUN_FAILED or SETUP_FAILED),
+    # unless the Mac holds COPYING (never past STOP_AT). It runs apart from setup.sh and run.sh, so their failures cannot
+    # end it. Log: /workspace/stopc/timer.log.
+    STOP_AT=$1; GRACE=$2; O=/workspace/stopc/out
+    while :; do
+      now=$(date +%s); reason=""
+      [ "$now" -ge "$STOP_AT" ] && reason=stop_time
+      for m in WORK_DONE RUN_FAILED SETUP_FAILED; do
+        if [ -z "$reason" ] && [ -f $O/$m ] && [ ! -f $O/COPYING ] && [ "$now" -ge $(( $(stat -c %Y $O/$m) + GRACE )) ]; then reason=$m; fi
+      done
+      [ -n "$reason" ] && break
+      sleep 30
+    done
+    echo "$(date -u +%FT%TZ) stopping: $reason" >> /workspace/stopc/timer.log
+    until /workspace/stopc/vastcli/bin/vastai stop instance $CONTAINER_ID --api-key $CONTAINER_API_KEY >> /workspace/stopc/timer.log 2>&1; do
+      echo "$(date -u +%FT%TZ) stop call failed, retrying in 60 s" >> /workspace/stopc/timer.log; sleep 60
+    done
+    EOF
+    chmod +x /workspace/stopc/timer.sh
+    nohup /workspace/stopc/timer.sh <STOP_AT> 1200 > /workspace/stopc/timer.out 2>&1 &
+    sleep 2; pgrep -f timer.sh && date -u -d @<STOP_AT> && echo "timer running"
+
+If any line of 2a fails (the id or key missing, apt-get, pip, the `show instance` check, the timer not running), the
+lead destroys the instance at once from the Mac (`echo y | vastai destroy instance <ID>`) and tells the experiment
+agent; nothing is uploaded to a machine without a working stop.
+
+The grace of 1,200 s is `config-stopc.yaml` `rental.end_grace_min` (20 minutes; PLAN amendment "2026-12-05: stop C
+build choices", (c)): after the work ends, or setup or the run fails, the machine waits 20 minutes before it stops itself,
+so the Mac can copy off first (restarting a stopped instance needs its GPU free, Vast docs "Stopped instances have no
+GPU reservation"). The hard stop is unchanged: STOP_AT is 1.5 h after create (`rental.stop_after_create_h`), grace or
+not, COPYING or not.
+
+**2b. Upload (from the Mac), only after 2a printed "timer running"**
+
     cd <REPO> && git archive --format=tar <COMMIT> hear-lab/src $E $S2 $X $G $S/clips.yaml $RA/src \
       | ssh -p <port> root@<host> 'tar -x -C /workspace/stopc/repo'
     I=$E/results/stopc-inputs
@@ -95,52 +145,16 @@ scenes, outputs about 2 GB before the videos and impulse responses are deleted.
 Upload about 60 MB (clips 27 MB, scenes 24 MB, place-v1 6 MB, the rest small): about 2 minutes at the Mac's 0.5 MB/s
 (the encoder check's RUN.md 2c).
 
-**2a. The stop timer, before anything else** (Vast.ai docs, docker-environment guide, read 2026-12-05: "You can also stop
-or destroy the instance from within: `vastai stop instance $CONTAINER_ID`", with the per-instance key in
-`CONTAINER_API_KEY` and `--api-key` "if the API key isn't automatically configured"; the CLI is not always installed; a
-stopped instance still bills its disk, manage-instances guide). No key of ours goes onto the machine. On the machine:
-
-    cd /workspace/stopc
-    [ -n "${CONTAINER_ID:-}" ] || export $(tr '\0' '\n' < /proc/1/environ | grep -E '^CONTAINER_(ID|API_KEY)=' | xargs)   # to verify: SSH shells may not carry them
-    [ -n "${CONTAINER_ID:-}" ] && [ -n "${CONTAINER_API_KEY:-}" ] && echo "instance id and key present" || echo "MISSING: stop and tell the lead"
-    apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y python3-venv curl
-    python3 -m venv /workspace/stopc/vastcli && /workspace/stopc/vastcli/bin/pip install -q vastai==1.11.0
-    /workspace/stopc/vastcli/bin/vastai --version                                              # 1.11.0 (the Mac's version)
-    /workspace/stopc/vastcli/bin/vastai start instance $CONTAINER_ID --api-key $CONTAINER_API_KEY   # a no-op on a running instance (docs): proves the key works
-    cat > /workspace/stopc/timer.sh <<'EOF'
-    #!/bin/bash
-    # Stops this instance at STOP_AT, or GRACE seconds after the run ends (WORK_DONE or RUN_FAILED), unless the Mac
-    # holds COPYING (never past STOP_AT). Log: /workspace/stopc/timer.log.
-    STOP_AT=$1; GRACE=$2; O=/workspace/stopc/out
-    while :; do
-      now=$(date +%s); reason=""
-      [ "$now" -ge "$STOP_AT" ] && reason=stop_time
-      for m in WORK_DONE RUN_FAILED; do
-        if [ -z "$reason" ] && [ -f $O/$m ] && [ ! -f $O/COPYING ] && [ "$now" -ge $(( $(stat -c %Y $O/$m) + GRACE )) ]; then reason=$m; fi
-      done
-      [ -n "$reason" ] && break
-      sleep 30
-    done
-    echo "$(date -u +%FT%TZ) stopping: $reason" >> /workspace/stopc/timer.log
-    /workspace/stopc/vastcli/bin/vastai stop instance $CONTAINER_ID --api-key $CONTAINER_API_KEY >> /workspace/stopc/timer.log 2>&1
-    EOF
-    chmod +x /workspace/stopc/timer.sh
-    nohup /workspace/stopc/timer.sh <STOP_AT> 1200 > /workspace/stopc/timer.out 2>&1 &
-    sleep 2; pgrep -f timer.sh && date -u -d @<STOP_AT> && echo "timer running"
-
-The grace of 1,200 s is `config-stopc.yaml` `rental.end_grace_min` (20 minutes, ours, an open question: the PLAN says
-the last step stops the machine; restarting a stopped instance to copy off needs its GPU free, Vast docs "Stopped
-instances have no GPU reservation", so the grace leaves the Mac time to copy off first). For a literal stop at the end,
-pass 0.
-
 ## 3. Setup (on the machine, in the background, with a done-marker)
 
     cat > /workspace/stopc/setup.sh <<'EOF'
     #!/bin/bash
     set -euo pipefail
-    trap 'echo "SETUP FAILED at line $LINENO"; rm -f /dev/shm/hft; touch /workspace/stopc/SETUP_FAILED' ERR
     W=/workspace/stopc; R=$W/out/stopc-v1; E=$W/repo/hear-lab/experiments/2026-12-05-audio-into-wnm3d
     S2=$W/repo/hear-lab/experiments/2026-11-26-step2-audio-check
+    # on any failure: drop the token, write the manifest of what exists (so step 5's copy-off and --check work), then
+    # the marker the timer watches (it stops the machine end_grace_min later; the hard stop stays STOP_AT)
+    trap 'echo "SETUP FAILED at line $LINENO"; rm -f /dev/shm/hft; python3 $S2/src/make_manifest.py $R || true; touch $W/out/SETUP_FAILED' ERR
     mkdir -p $R/env && cd $W
     # system, pinned Miniconda (the scored run's 3a)
     DEBIAN_FRONTEND=noninteractive apt-get install -y git git-lfs wget file binutils libgl1 libglib2.0-0
@@ -148,9 +162,10 @@ pass 0.
     echo "e0b10e050e8928e2eb9aad2c522ee3b5d31d30048b8a9997663a8a460d538cef  Miniconda3-py313_25.11.1-1-Linux-x86_64.sh" | sha256sum -c
     bash Miniconda3-py313_25.11.1-1-Linux-x86_64.sh -b -p $W/miniconda3
     source $W/miniconda3/etc/profile.d/conda.sh
-    conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main   # syntax recalled: bring-up v2 ran "conda tos accept"
-    conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r      # for the two default channels; its exact line was not kept
+    conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main   # syntax checked 2026-12-05 against Anaconda's
+    conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r      # docs (getting-started/tos-plugin), the two default channels
     nvidia-smi > $R/env/nvidia-smi.txt; free -g > $R/env/free.txt; df -h /workspace > $R/env/df.txt; nproc > $R/env/nproc.txt
+    cat /sys/fs/cgroup/pids.max > $R/env/pids-max.txt 2>/dev/null || cat /sys/fs/cgroup/pids/pids.max > $R/env/pids-max.txt 2>/dev/null || echo unknown > $R/env/pids-max.txt   # main-v1's pid limit lesson
     # GN0 and bae (Step 2 RUN.md 3b), the torch stack pinned to Step 2's committed bae-pip-freeze.txt
     git clone -q https://github.com/TeleHuman/GN0.git && cd GN0 && git checkout -q c92778118542bf1dd7d437855d06e0d822e8361d
     git submodule update --init GN-Bench-Tools
@@ -195,6 +210,8 @@ pass 0.
     done
     sha256sum data/datasets/GN_Matrix/InteriorGS/*.parquet > $R/env/parquet.sha256
     grep -q dadaedec2255e8734fb87f8198f2eea7325c9a8353d0c06b676abfceed10259c $R/env/parquet.sha256    # train_seen, as Step 2
+    # test_unseen: no sha256 of ours exists (never downloaded before); its sha256 is recorded in parquet.sha256 here, and
+    # the download is pinned by the dataset revision above
     INC=(); for s in $(cat $W/inputs/scenes_cap.txt); do for f in 3dgs_compressed.ply labels.json structure.json occupancy.json occupancy.png; do INC+=("$s/$f"); done; done
     HF_TOKEN="$(cat /dev/shm/hft)" hf download spatialverse/InteriorGS --repo-type dataset --revision 334dfeea4e0241033b4e5de97c01bc7c9c080530 \
       --local-dir data/scene_datasets/InteriorGS --include "${INC[@]}"
@@ -216,15 +233,18 @@ pass 0.
     ( cd $W/repo/hear-lab/experiments/2026-12-03-encoder-check/src && python -m unittest test_still_scenes test_cue_table ) > $R/env/unit-tests-encoder-check.txt 2>&1
     ( cd $E/src && python -m unittest test_stopc_lib test_stopc_paths test_stopc_start test_stopc_analyze ) > $R/env/unit-tests-stopc.txt 2>&1
     ls ~/.cache/huggingface/token /dev/shm/hft 2>/dev/null && { echo "TOKEN FILE PRESENT"; exit 1; } || true
-    touch $W/SETUP_DONE
+    touch $W/out/SETUP_DONE
     echo "setup done $(date -u +%FT%TZ)"
     EOF
     cd /workspace/stopc && nohup bash setup.sh > setup.log 2>&1 &
 
 `test_cue_table` imports nothing beyond numpy and scipy (it ran on the Mac); if it needs a package the render environment
 lacks, it stops the setup: tell the lead (do not install around it). Watch: `tail -3 /workspace/stopc/setup.log` and
-`ls /workspace/stopc/SETUP_*` from the Mac every few minutes. A `429` from Hugging Face stops the loop: wait 5 minutes and
-rerun only the download lines (they resume), then the rest. Any other failure: stop and tell the lead.
+`ls /workspace/stopc/out/SETUP_*` from the Mac every few minutes. A `429` from Hugging Face also ends setup with
+`out/SETUP_FAILED`, which starts the timer's 20-minute grace: `rm /workspace/stopc/out/SETUP_FAILED` at once, wait 5
+minutes and rerun only the download lines (they resume), then the rest (the hard stop still holds). Any other failure:
+copy off as in step 5 (the trap has already written the manifest of what exists) and tell the lead; the timer stops the
+machine 20 minutes after the failure unless the Mac holds COPYING, and at STOP_AT in any case.
 
 ## 4. The run (on the machine, in the background, with markers)
 
@@ -236,12 +256,14 @@ rerun only the download lines (they resume), then the rest. Any other failure: s
     X=$W/repo/hear-lab/experiments/2026-12-03-encoder-check
     G0=$W/GN0; SC=$G0/data/scene_datasets/InteriorGS; RLR=$W/rlr-audio-propagation; HRTF=$W/hrtf/mit_kemar_normal_pinna.sofa
     export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 REPO_COMMIT=$COMMIT
-    trap 'echo "RUN FAILED at line $LINENO"; touch $W/out/RUN_FAILED' ERR
+    # on any failure: the manifest of what exists first (so step 5's copy-off and --check work), then the marker the
+    # timer watches (it stops the machine end_grace_min later; the hard stop stays STOP_AT)
+    trap 'echo "RUN FAILED at line $LINENO"; rm -rf $R/export/videos; python3 $S2/src/make_manifest.py $R || true; touch $W/out/RUN_FAILED' ERR
     step() { echo "$(date -u +%FT%TZ) $*" | tee -a $R/steps.log; }
     source $W/miniconda3/etc/profile.d/conda.sh
     step "1 pose export, first 200 ids (GPU)"
     conda activate bae && cd $G0
-    python $S2/src/export_poses.py --step2-config $S2/config.yaml --order $S2/episode_order.txt --n 200 --out $R/export
+    python $S2/src/export_poses.py --step2-config $S2/config.yaml --order $S2/episode_order.txt --n 200 --out $R/export    # no --alignment-n: PLAN amendment "stop C build choices" (d)
     conda deactivate && conda activate step2audio && cd $E/src
     python stopc_paths.py ids --first 200 --out $R/ids_cap.txt
     cmp $R/ids_cap.txt $W/inputs/ids_cap.txt
@@ -268,7 +290,8 @@ rerun only the download lines (they resume), then the rest. Any other failure: s
         --test-parquet $G0/data/datasets/GN_Matrix/InteriorGS/InteriorGS_test_unseen.parquet \
         --sim-src $G0/GN-Bench-Tools/GN_Bench/sims/GN_Bench_simulator/GN_Bench_simulator.py \
         --scenes-root $SC --rlr-root $RLR --hrtf $HRTF --out $R/start --workers $WK \
-        --poses-dir $R/export --render-dir $R/paths/indirect_on
+        --poses-dir $R/export --render-dir $R/paths/indirect_on \
+        || step "7 FAILED, exit $? (optional; listed in start/start_counts.json if it got that far; the run goes on)"
     else
       step "7 SKIPPED: less than 25 minutes before the stop (config start_check.skip_if_minutes_to_stop_below)"
     fi
@@ -286,7 +309,9 @@ Before leaving it unattended (PLAN, "A check before any long unattended wait"): 
 'pgrep -f timer.sh && tail -2 /workspace/stopc/out/stopc-v1/steps.log'` answers, and a few minutes into step 2
 `ssh ... uptime` shows a load near <W> (the CPUs are busy; in step 1 `nvidia-smi` shows the GPU busy). Exit codes as
 Step 2: a render that exits 2 refused (a hash, a thread cap, the indirect flag), 3 its preflight failed, 1 an episode
-failed (listed in its `timing.json`). After any failure (`RUN_FAILED`): copy off as in step 5 and tell the lead; a
+failed (listed in its `timing.json`). After any failure (`RUN_FAILED`; the trap has
+written the manifest of what exists first): copy off as in step 5 and tell the lead. A failure of step 7 (the optional
+start check) does not end the run: it is logged in `steps.log` and step 8 still writes the manifest. A
 selection that stopped on a failed episode is rerun with `--skip-failed` only after the lead says so.
 
 ## 5. Copy off, check, destroy (from the Mac)

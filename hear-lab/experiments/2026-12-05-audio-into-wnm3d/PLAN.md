@@ -251,3 +251,39 @@ Meaning for **S3-12 / O7**: 300 eligible ids exist, so the set is full size; the
 **S3-9, for the owner (after stop C, as written):** "When the sound's source point sits inside another object's box (half of the 12 paths we have, and most of the wrong-side cues), should the containing boxes be left out of the sound engine's walls, the episodes be dropped, or the source be moved to the top of its box?" **Recommendation:** leave the containing boxes out (the plan's S3-9), decided on stop C's render with that rule; drop the episodes only if that render does not bring the cue back, because dropping could cost a large share of the 510-episode pool (`speculative` share until stop C counts it).
 
 Nothing else in the plan is changed by this amendment.
+
+### 2026-12-05: stop C build choices (before any render)
+
+Written before any stop C render was run; nothing of stop C has been rendered or read on real paths yet (the only
+numbers seen are Step 2's committed batch tallies, reused by the Mac dry pass). Decided by the experiment agent; these
+are implementation choices the earlier amendment (change 2) leaves open, written down here so they cannot move after the
+numbers are seen. Code and config: `config-stopc.yaml`, `src/stopc_*.py`, `RUN-stopc.md` (PR #163).
+
+(a) **Which steps are scored.** The occluded steps are fixed once, from the plain mesh's line-of-sight test (Step 2's ray
+test, on the render with Step 2's settings), and the same steps are scored in all three renders (indirect on, indirect
+off, S3-9's mesh rule). Reason: whether the listener can see the source does not change when our mesh rule leaves the
+containing boxes out of the acoustic mesh; only the sound does. Scoring the same steps keeps the three renders
+comparable, and it is what section 6 asks ("if S3-9's rule turns enclosed episodes' occluded 'no cue' steps into right
+ones"). Each render's own line-of-sight test is reported beside it, descriptive only (`stop_rule.step_set: plain_mesh`;
+the other set is `own_los` in `summary.json`).
+
+(b) **One render passes, the other is not settled.** The passing render's setting is used, as the earlier amendment says
+("If only one passes, that render's setting is used"); "only one passes" includes the other being not settled. The code
+does this (`stopc_lib.combined_reading`); it does not ask. Both passing, or neither passing with at least one not
+settled, still goes to the owner as before.
+
+(c) **The machine's own stop.** The machine stops itself 20 minutes after the work ends (or setup or the run fails),
+not at once, so the Mac can copy the results off first (a stopped Vast instance keeps no GPU, so restarting it to copy
+off can fail). The hard stop does not move: the timer, the first thing started on the machine, stops it 1.5 h after
+create whatever else happens (`rental.end_grace_min: 20`, `rental.stop_after_create_h: 1.5`).
+
+(d) **Parts left out to save disk and time.** Step 2's alignment check (re-rendering its 2 alignment episodes to video
+and comparing pixels with route A check 2's videos) is skipped: stop C runs the same export code at the same GN0 and
+GN-Bench-Tools pins, where Step 2 found the re-rendered videos byte-identical (Step 2 README, "Alignment"); it would need
+route A's reference videos and 2 more scenes on the machine. The export's own gates still run on every episode (one
+camera call per frame, the pose check, the heading gate, ear height, frame counts), and stop C's first 12 episodes are
+compared with Step 2's committed batch tallies (`summary.json` `batch_check`). The impulse responses and the export
+videos are deleted after use (stop C reads neither; both regenerate from the commit). Listening clips are kept for the 12
+batch episodes only (`renders.keep_clips_first_n: 12`).
+
+Nothing else in the plan is changed by this amendment.

@@ -161,8 +161,9 @@ def rule_outcome(point: Optional[float], upper: Optional[float], bar: float) -> 
 
 def combined_reading(outcomes: Mapping[str, Optional[str]], plain: str = "indirect_on",
                      mesh_rule: str = "mesh_rule") -> dict:
-    """What the amendment says follows from the two candidate renders' outcomes. Wording from the amendment;
-    'both_pass' and anything with a 'not settled' go to the lead and the owner as they are."""
+    """What the amendments say follows from the two candidate renders' outcomes. Wording from the amendment of
+    2026-12-05 (change 2); "only one passes" includes the other being not settled (PLAN amendment "stop C build
+    choices", item b). 'both_pass' and 'neither passes, at least one not settled' go to the owner as they are."""
     a, b = outcomes.get(plain), outcomes.get(mesh_rule)
     if a == FAIL and b == FAIL:
         return {"label": "both_fail", "text": "in these renders the out-of-sight steps mostly carry no correct side "
@@ -172,14 +173,14 @@ def combined_reading(outcomes: Mapping[str, Optional[str]], plain: str = "indire
     if a == PASS and b == PASS:
         return {"label": "both_pass", "text": "both renders pass; no stop. Which setting Step 3 uses (S3-9) is read "
                 "from the descriptive part and goes to the owner."}
-    if a == PASS and b != PASS and b != NOT_SETTLED:
+    if a == PASS and b != PASS:
         return {"label": "only_plain_passes", "text": "only the render without S3-9's mesh rule passes: that setting "
                 "is used, without the mesh rule."}
-    if b == PASS and a != PASS and a != NOT_SETTLED:
+    if b == PASS and a != PASS:
         return {"label": "only_mesh_rule_passes", "text": "only the render with S3-9's mesh rule passes: that setting "
                 "is used, with the mesh rule."}
-    return {"label": "not_settled", "text": "at least one candidate render is not settled (point share below the bar, "
-            "upper bound at or above it): reported, and the owner is asked before training."}
+    return {"label": "not_settled", "text": "neither candidate render passes and at least one is not settled (point "
+            "share below the bar, upper bound at or above it): reported, and the owner is asked before training."}
 
 
 # ----------------------------------------------------------------------------- R1 cue reading

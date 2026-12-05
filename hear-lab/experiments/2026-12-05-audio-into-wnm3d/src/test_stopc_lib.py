@@ -119,8 +119,11 @@ class Rule(unittest.TestCase):
         self.assertEqual(lib.combined_reading({"indirect_on": p, "mesh_rule": p})["label"], "both_pass")
         self.assertEqual(lib.combined_reading({"indirect_on": p, "mesh_rule": f})["label"], "only_plain_passes")
         self.assertEqual(lib.combined_reading({"indirect_on": f, "mesh_rule": p})["label"], "only_mesh_rule_passes")
-        self.assertEqual(lib.combined_reading({"indirect_on": n, "mesh_rule": p})["label"], "not_settled")
+        # one passes, the other not settled: the passing render's setting is used (PLAN amendment, build choices (b))
+        self.assertEqual(lib.combined_reading({"indirect_on": n, "mesh_rule": p})["label"], "only_mesh_rule_passes")
+        self.assertEqual(lib.combined_reading({"indirect_on": p, "mesh_rule": n})["label"], "only_plain_passes")
         self.assertEqual(lib.combined_reading({"indirect_on": f, "mesh_rule": n})["label"], "not_settled")
+        self.assertEqual(lib.combined_reading({"indirect_on": n, "mesh_rule": n})["label"], "not_settled")
 
 
 class R1(unittest.TestCase):

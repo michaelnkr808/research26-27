@@ -37,9 +37,9 @@ stop_rule:                               # amendment change 2, "Unit", "Uncertai
   boot_seed: 20261205                    # ours
   statistic: pooled_share                # sum of correct steps / sum of steps over the (resampled) episodes
   interval: percentile                   # ours
-  step_set: plain_mesh                   # ours, PROPOSED (an open question for the lead): the occluded steps are fixed by the
-                                         # line-of-sight test of the indirect_on render (the plain mesh) and read in all three
-                                         # renders; each render's own line-of-sight test is reported beside it (own_los)
+  step_set: plain_mesh                   # ours, decided (PLAN amendment "stop C build choices", (a)): the occluded steps are
+                                         # fixed by the plain mesh's line-of-sight test (the indirect_on render) and scored in all
+                                         # three renders; each render's own test is reported beside it, descriptive (own_los)
   reference_step2: {correct: 360, steps: 1007}   # Step 2's batch at these settings (Step 2 LOG 2026-11-29 addendum)
 
 r1:                                      # PLAN section 6 "Stop C", descriptive part, no bar
@@ -77,8 +77,9 @@ start_check:                             # the planning lead's addition (2026-12
 
 rental:                                  # the owner's yes, relayed by the experiment lead: RTX 3090 class host, about 0.8 h, stop at 1.5 h
   stop_after_create_h: 1.5
-  end_grace_min: 20                      # ours, PROPOSED (an open question): minutes the machine waits after the work-done marker
-                                         # before it stops itself, so the Mac can copy off first; 0 = stop at once (PLAN wording)
+  end_grace_min: 20                      # ours, decided (PLAN amendment "stop C build choices", (c)): minutes the machine waits
+                                         # after the run ends (or fails) before it stops itself, so the Mac can copy off first;
+                                         # the hard stop stays stop_after_create_h after create
   vastai_cli: "1.11.0"                   # the Mac's vastai version (vastai --version, 2026-12-05), installed on the machine for
                                          # the self-stop (Vast docs, docker-environment guide: vastai stop instance $CONTAINER_ID)
   run_name: stopc-v1

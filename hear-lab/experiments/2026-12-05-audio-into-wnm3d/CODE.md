@@ -32,7 +32,9 @@ Reused, not copied: `../2026-11-26-step2-audio-check/src/` (`render_audio.py`, `
 - `r1/<variant>/`: `scenes.jsonl` and `placements.jsonl` (copied in), `audio/`, `ground_truth/`, `cues/r1_cues.csv` (local);
   `render.jsonl`, `render_runs.jsonl`, `preflight.json`, `run_config.json` (committed).
 - `summary.json` (committed): per render and step set the episodes, steps, correct steps, share, 95 % interval, outcome
-  (candidates only), cue kinds and the enclosed split; the combined reading; the batch check; the R1 reading.
+  (candidates only), cue kinds and the enclosed split; the combined reading; the batch check; the R1 reading; the
+  config's sha256, the command line, `REPO_COMMIT` and whether it was a dry pass (`--renders`, `--no-r1` and
+  `--no-batch-check` refuse to write `summary.json` itself). `start/start_counts.json` carries the config's sha256 too.
   `summary_episode_table.csv` (local): per episode counts.
 - `start/`: `start_counts.json` (committed: counts and the check against the export), `start_records.jsonl` (local).
 - `env/`, `manifest.sha256` (committed), `steps.log` (local).

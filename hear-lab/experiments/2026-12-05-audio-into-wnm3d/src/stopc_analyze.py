@@ -157,12 +157,20 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     cfg = sp.load_cfg(a.config)
     s2cfg, _order = sp.load_step2(cfg)
+    dry = a.renders != ",".join(RENDERS) or a.no_r1 or a.no_batch_check
+    if dry and a.summary_name == "summary.json":
+        raise SystemExit("REFUSED: --renders, --no-r1 and --no-batch-check are for dry passes; give another --summary-name")
+    import os
+    import step2lib as s2
+    cfg_path = Path(a.config) if a.config else sp.EXP / "config-stopc.yaml"
     out_p = a.run / a.summary_name
     if out_p.exists():
         raise SystemExit(f"{out_p} exists; results are never overwritten (use --summary-name for the Mac's reading)")
     renders = tuple(x for x in a.renders.split(",") if x)
     paths, table = analyse_paths(a.run, cfg, s2cfg, renders)
-    summary = {"what": "stop C, Step 3 (config-stopc.yaml); counts and shares only", "paths": paths,
+    summary = {"what": "stop C, Step 3 (config-stopc.yaml); counts and shares only",
+               "config_sha256": s2.sha256_file(cfg_path), "argv": sys.argv, "dry_pass": bool(dry),
+               "repo_commit": os.environ.get("REPO_COMMIT", "not set"), "paths": paths,
                "reference_step2": cfg["stop_rule"]["reference_step2"],
                "batch_check": None if a.no_batch_check else batch_check(a.run, cfg),
                "r1": None if a.no_r1 else analyse_r1(a.run, cfg, a.main_v1_cues),

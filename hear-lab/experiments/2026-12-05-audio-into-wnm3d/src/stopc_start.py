@@ -293,6 +293,7 @@ def cmd_compute(a, cfg) -> int:
     (out / "start_records.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs), encoding="utf-8")
     summary = {"counts": start_counts(recs), "n_failed": len(failed), "failed": failed, "wall_s": wall,
                "workers": a.workers, "repo_commit": os.environ.get("REPO_COMMIT", "not set"),
+               "config_sha256": __import__("hashlib").sha256(Path(a.config or sp.EXP / "config-stopc.yaml").read_bytes()).hexdigest(),
                "check_against_stop_c_export": compare_with_export(recs, a.poses_dir, a.render_dir) if a.poses_dir else None,
                "note": "counts only; enclosed = target box centre inside another labels.json box (Step 2's test); "
                        "los = Step 2's ray test at the start pose, target box left out; los_mesh_rule = the same with "
