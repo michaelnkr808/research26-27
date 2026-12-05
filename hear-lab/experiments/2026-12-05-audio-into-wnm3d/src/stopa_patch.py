@@ -40,7 +40,8 @@ PEFT_PREFIX = "base_model.model."
 
 # ============================================================================================ audio modules (ours)
 class AudioContext:
-    """Plain holder (not a module) shared by every block's audio cross-attention. Set before each forward; left in
+    """Plain holder (not a module) shared by the audio cross-attentions of the listed blocks
+    (audio.cross_attn.blocks, 11 of 30). Set before each forward; left in
     place afterwards so that gradient checkpointing's recomputation during backward sees the same tensors."""
 
     def __init__(self):

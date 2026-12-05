@@ -117,7 +117,7 @@ each block instance (`types.MethodType`); the class is untouched.
   (amendment "owner decisions on S3-3 and S3-2"). `lora_alpha` 128 is TalkVerse's (Sec. 4.1.4, rank 128, alpha 128).
 - The audio path: the batch keys `stopa_audio_tokens` (B, 10, 768), `stopa_audio_present` (B,) and, in measurement
   only, `stopa_audio_tokens_swapped`. A wrapper around the action head's `forward` and `lazy_joint_video_action` pops
-  them, projects the tokens and puts them on a context shared by the 30 audio cross-attentions; it is not cleared after
+  them, projects the tokens and puts them on a context shared by the 11 audio cross-attentions (the listed blocks); it is not cleared after
   the forward, because gradient checkpointing (non-reentrant) recomputes the blocks during backward. Without the keys
   the computation is the released one; in training a batch without them is an error (`require_audio`).
 - O8 (a): `drop_audio(epoch, index, seed, 0.10)` zeroes the audio branch of a sample (present = 0), a pure function of
