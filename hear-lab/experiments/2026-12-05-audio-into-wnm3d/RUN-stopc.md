@@ -187,6 +187,7 @@ Upload about 60 MB (clips 27 MB, scenes 24 MB, place-v1 6 MB, the rest small): a
     # audio environment, RLR, HRTF (Step 2 RUN.md 3c)
     conda create -n step2audio python=3.11 -y && conda activate step2audio
     pip install -r $S2/src/requirements-step2.txt && pip check && pip freeze > $R/env/step2audio-pip-freeze.txt
+    ( cd $E/src && python stopc_paths.py init-run $R )   # the run's .gitignore here too, so the manifest lists it (stopc-v1 fix)
     git clone -q https://github.com/facebookresearch/rlr-audio-propagation.git
     git -C rlr-audio-propagation checkout -q 4fd446b4abb5c71fb7a232a083bbddd65f25fc6f
     git -C rlr-audio-propagation rev-parse HEAD > $R/env/rlr-commit.txt
@@ -299,8 +300,8 @@ machine 20 minutes after the failure unless the Mac holds COPYING, and at STOP_A
     rm -rf $R/export/videos                          # GN0's renders of the paths: not read by stop C; regenerable
     cp $E/config-stopc.yaml $R/env/config-stopc.yaml.txt
     git -C $W/rlr-audio-propagation rev-parse HEAD > $R/env/rlr-commit.txt
+    step "done (the manifest is written next, after this last steps.log line)"
     python $S2/src/make_manifest.py $R
-    step "done"
     touch $W/out/WORK_DONE
     EOF
     cd /workspace/stopc && nohup bash run.sh <W> <STOP_AT> <COMMIT> > run.log 2>&1 &
@@ -327,7 +328,8 @@ selection that stopped on a failed episode is rerun with `--skip-failed` only af
     vastai show instances                                                            # the instance is gone
     vastai show user                                                                 # credit after
 
-The logs folder `stopc-v1-logs/` is outside the run's allow list and the experiment's `results/.gitignore` ignores it
+Never add `--delete` to the copy-off rsync: the Mac's `.gitignore` from `init-run` must stay (stopc-v1 lost it that
+way and `init-run` restored it). The logs folder `stopc-v1-logs/` is outside the run's allow list and the experiment's `results/.gitignore` ignores it
 (local only). If the machine already stopped itself (`timer.log` or `vastai show instances` says stopped), start it
 again with `vastai start instance <ID>` for the copy-off, then destroy; if it cannot start (its GPU taken), tell the lead.
 Then the ledger row in `../../compute/vastai-rentals.csv` from `vastai`'s own numbers and the `LOG.md` entry (GPU, price,
