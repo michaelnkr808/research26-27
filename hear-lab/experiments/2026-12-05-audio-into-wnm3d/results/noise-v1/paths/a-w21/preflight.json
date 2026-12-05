@@ -1,0 +1,132 @@
+{
+  "overrides": {
+    "transmission": true,
+    "indirectRayCount": 500,
+    "temporalCoherence": true,
+    "threadCount": 1,
+    "sampleRate": 44100,
+    "indirect": false
+  },
+  "cases": [
+    {
+      "heading_deg": 0,
+      "source": "left",
+      "true_side": 1,
+      "azimuth_deg": 89.0,
+      "itd_ms": 0.7256235827664399,
+      "ild_db": 12.015289093931793,
+      "cue_side": 1,
+      "pass": true
+    },
+    {
+      "heading_deg": 0,
+      "source": "right",
+      "true_side": -1,
+      "azimuth_deg": -89.0,
+      "itd_ms": -0.7256235827664399,
+      "ild_db": -12.015289373951115,
+      "cue_side": -1,
+      "pass": true
+    },
+    {
+      "heading_deg": 90,
+      "source": "left",
+      "true_side": 1,
+      "azimuth_deg": 89.0,
+      "itd_ms": 0.7256235827664399,
+      "ild_db": 12.015289093931793,
+      "cue_side": 1,
+      "pass": true
+    },
+    {
+      "heading_deg": 90,
+      "source": "right",
+      "true_side": -1,
+      "azimuth_deg": -89.0,
+      "itd_ms": -0.7256235827664399,
+      "ild_db": -12.015292797554402,
+      "cue_side": -1,
+      "pass": true
+    },
+    {
+      "heading_deg": 180,
+      "source": "left",
+      "true_side": 1,
+      "azimuth_deg": 89.0,
+      "itd_ms": 0.7256235827664399,
+      "ild_db": 12.015289093931793,
+      "cue_side": 1,
+      "pass": true
+    },
+    {
+      "heading_deg": 180,
+      "source": "right",
+      "true_side": -1,
+      "azimuth_deg": -89.0,
+      "itd_ms": -0.7256235827664399,
+      "ild_db": -12.015289373951115,
+      "cue_side": -1,
+      "pass": true
+    },
+    {
+      "heading_deg": 270,
+      "source": "left",
+      "true_side": 1,
+      "azimuth_deg": 89.0,
+      "itd_ms": 0.7256235827664399,
+      "ild_db": 12.015289688419388,
+      "cue_side": 1,
+      "pass": true
+    },
+    {
+      "heading_deg": 270,
+      "source": "right",
+      "true_side": -1,
+      "azimuth_deg": -89.0,
+      "itd_ms": -0.7256235827664399,
+      "ild_db": -12.015289373951115,
+      "cue_side": -1,
+      "pass": true
+    }
+  ],
+  "config_used": {
+    "thisSize": 146,
+    "frequencyBands": 4,
+    "directSHOrder": 3,
+    "indirectSHOrder": 1,
+    "directRayCount": 500,
+    "indirectRayCount": 500,
+    "indirectRayDepth": 200,
+    "sourceRayCount": 200,
+    "sourceRayDepth": 10,
+    "maxDiffractionOrder": 10,
+    "threadCount": 1,
+    "sampleRate": 44100.0,
+    "maxIRLength": 4.0,
+    "unitScale": 1.0,
+    "globalVolume": 1.0,
+    "hrtfRight": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "hrtfUp": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "hrtfBack": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "direct": true,
+    "indirect": false,
+    "diffraction": true,
+    "transmission": true,
+    "meshSimplification": false,
+    "temporalCoherence": true
+  },
+  "pass": true,
+  "wall_s": 1.271333381999284
+}
