@@ -1,0 +1,88 @@
+# Stop D of Step 3: the per-step check of T1 (PLAN.md section 6 "Stop D", S3-15; the amendment "2026-12-05: stop D
+# design" for the occluded-step reading, the two-draw subset, the host check and the settings). Every value the stop D
+# scripts use is read from here; how to run: RUN-stopd.md; code: CODE.md, "Stop D". "ours" = an implementation choice
+# the plan does not fix. Paths are relative to this experiment folder. Fixed before anything is rendered.
+
+step2:                                   # Step 2's pipeline, reused unchanged (render_audio.render_episode via stopc_paths)
+  config: ../2026-11-26-step2-audio-check/config.yaml
+  config_sha256: 83aff221ae4652a06428ef5235f0167e34b3e404c9d7b32c1f91683519c5bc71   # as stop C
+  order_file: ../2026-11-26-step2-audio-check/episode_order.txt
+  order_sha256: 953eb06c4e0585f1ba10e3ce6d0c2d221c4855c2dda566e80fa85f3fe9727bbf
+
+episodes:                                # section 6: the first 100 ids of Step 2's order (train_seen reference paths)
+  first_n: 100
+  # The amendment, written before rendering: an episode whose render fails with Step 2's ear-clipping error (scene
+  # geometry, before any sound) is left out and listed; any other failure stops the run. Stop C found two such
+  # episodes among these 100 (0226_840298_114, 0810_841216_194; LOG 2026-12-05 stopc-v1).
+  allowed_failure_text: "ear clipping failed"
+  poses_from: results/stopc-v1/export/poses   # stop C's pose export of the first 200 ids (local, Mac); the noise test
+                                              # rendered from the same files and reproduced Step 2's 12 clips bit for bit
+
+renders:                                 # read by stopc_paths.cmd_render (amendment item 4: indirect on, plain mesh)
+  indirect_on: {indirect: null, mesh_rule: false}   # Step 2's settings exactly (null: the library default, on; checked)
+  keep_brirs: true                       # stop D needs the responses for the pre-roll; deleted after the clips are made
+  keep_clips_first_n: 12                 # Step 2's clips kept for the 12 batch episodes (the host check and the clip check)
+
+host_check:                              # amendment item 3, the first render step of every render run
+  episode: "0710_841546_440"             # Step 2's batch, order position 6
+  two_ear_sha256: 22670415f9cde669c82e16250f1ace664776319ad50bd25ae9b65b98729daa49   # Step 2's host (batch1-v1) and the
+                                         # noise-v1 host (a-w21) both produced it (verified on the Mac 2026-12-05);
+                                         # stop C's Intel host did not (76722527...)
+
+two_draw:                                # amendment item 2: descriptive, no bar
+  ids_first_n: 12                        # Step 2's 12 batch episodes = the first 12 ids of the order (as config-noise.yaml)
+  lift_mm: 1.0                           # the noise test's second draw: the listener 1 mm higher at every step, 500 rays
+  inputs: [two_ear]
+  reference_wavefront_agree: [648, 1169] # noise-v1 at 500 rays, occluded steps (any direction), all 10 fps steps
+  noise_v1_draw1: results/noise-v1/paths/a-w21        # for the Mac's sha256 comparison after copy-off (local)
+  noise_v1_draw2: results/noise-v1/paths/b-x1-d2
+
+audio:                                   # S3-4 to S3-7, as stop A's config (PR #167)
+  video_fps: 10.0                        # Step 2's collector
+  source_frame_stride: 3                 # the converter keeps range(0, n, 3)
+  window_s: 10.08                        # S3-4: one E1 chunk
+  window_end: frame_step_end             # ours (stop A's): the window ends after the kept frame's own 0.1 s step
+  n_bins: 10                             # S3-5: 10 bins of 1 s, newest last
+  bin_s: 1.0
+  t1_frames: 252                         # 10.08 s x 25 per second
+  gain: {target_dbfs: -20.0, percentile: 99.0}   # S3-6: fixed here from stop D's own windows (main draw), then frozen
+  clip_check_rel_tol: 1.0e-6             # ours: the pre-rolled clip after the pre-roll against Step 2's saved clip
+
+features:
+  encoder_check_config: ../2026-12-03-encoder-check/config.yaml   # E1 pins, the reference's settings, the probes' recipe
+  encoder_check_config_sha256: e24819b001f4398281554592ff564579eea4f7a7daab0a0ff948d526e4f1f79a
+  inputs: [two_ear, swapped, one_channel]   # the encoder check's make_input: one_channel = the mean of the ears in both
+  e1_batch: 16
+  ref_rate_hz: 100.0                     # 16 kHz / hop 160: 100 reference frames per second
+
+split:                                   # section 6: room-disjoint halves (scenes), seeded
+  test_share: 0.5
+  seed: 20261206                         # ours
+  forced_test: two_draw                  # amendment item 2: the two-draw episodes' scenes go to the test half
+
+probe:                                   # section 6: SARL's probe via the encoder check (readout.AzimuthProbe)
+  updates: 4800                          # ours: the encoder check's amended pooled length counted in optimiser updates
+                                         # (300 epochs x ceil(1000 / 64) = 4,800), so (a) and (b) get the same number
+  seeds: [0, 1, 2]                       # the encoder check's three seeds
+  b_train_steps: occluded_any            # probe (b): every occluded window of the training scenes (any direction)
+
+scoring:
+  min_lateral_deg: 20.0                  # Step 2's lateral rule (section 6: "at least 20 degrees lateral")
+  left_right_exclude_deg: 10.0           # the encoder check's rule; a no-op after the 20-degree rule
+  bootstrap: {over: test_scenes, resamples: 10000, level: 0.95, seed: 20261206}   # seed ours
+  bars:                                  # section 6 (the encoder check's R1 bars), line-of-sight steps
+    two_ear_lr_lower_min: 0.90
+    swapped_flip_min: 0.90               # point estimate, as the encoder check's R1 rule
+    one_channel_lr_max: 0.60             # point estimate, as the encoder check's R1 rule
+  occluded_rule:                         # the amendment, item 1 (ours, set after stop C's 0.479 and the noise test)
+    carries_lower_min: 0.70
+    not_upper_max: 0.60
+    one_channel_max: 0.60
+    one_channel_test: point              # "point" (the encoder check's choice) or "upper": planning chooses before merge
+    headline_form: newest                # both forms are read and reported; this one is named first
+
+rental:
+  stop_after_create_h: 3.25              # 1.5 x the expected 2.2 h upper estimate (RUN-stopd.md "Time")
+  end_grace_min: 20
+  vastai_cli: "1.11.0"
+  run_name: stopd-v1

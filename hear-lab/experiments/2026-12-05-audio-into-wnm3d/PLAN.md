@@ -304,3 +304,116 @@ Why: stop C's renders repeat exactly on one host but not across hosts (LOG 2026-
 - **Time and machine (from measured numbers; the sums are `speculative`):** stop C's per-episode times for these 12 episodes run from 6.3 to 40.5 s on its host (195.6 s in all; `results/stopc-v1/paths/indirect_on/timing.json`), about half on Step 2's host (10.1 s against 20.2 s per episode); R1 about 1.1 s per file; a cue table about 21 s; simulation time taken to scale with the ray count (an upper-side assumption). The 12 episodes render in parallel, one process each on 16 cores, so a paths render takes about its slowest episode (0682_841506_233); with 1 worker it takes the sum. At stop C's speed: arm A about 10 minutes, arm B about 32 (the 16x pair about 22); at Step 2's about 6 and 18. With boot, timer and upload (about 6 minutes), setup (stop C's took 18 minutes, and this one is lighter: no GN0, no torch), the reading and copy-off: **about 0.9 to 1.2 h from create.** If arm A finds the one-worker condition differs, the second draw is serial at every ray count and the 16x draw alone takes about 52 minutes: **about 1.4 to 2.2 h**. **Stop at 3.0 h after create** (RUN-noise.md section 7; 2.5 h left too little slack if the cores are slower than stop C's); the timer stops the machine 20 minutes after the work ends, so the stop is a ceiling, not the expected bill. At 0.1 to 0.2 USD/h, about 0.1 to 0.6 USD at most. Host: Linux x86-64, CPU only, at least 16 effective cores, 16 GB RAM, 20 GB disk, image `ubuntu:22.04` or stop C's. AVX-512 is not needed for arm A (a same-host test); a CPU of another family than stop C's (Intel Xeon E5-2699 v4, AVX2) adds a cross-host comparison with stop C's files at no extra cost.
 
 Nothing else in the plan is changed by this note.
+
+### 2026-12-05: stop D design (the owner's yes to the design, relayed by the experiment lead; written before anything of stop D is rendered)
+
+**What had been seen when this was written:** stop C's results (LOG 2026-12-05 stopc-v1: the stop rule not settled at
+0.479 and 0.497 of occluded steps with a correct side cue; R1 level cue off/on 2.99) and the render noise test's
+(LOG 2026-12-05 noise-v1: a 1 mm listener lift keeps the occluded side in 648 of 1,169 steps; the EPYC host reproduces
+Step 2's renders bit for bit, stop C's Intel host does not). **No T1 or reference feature of any path window has been
+computed.** The Mac dry run of the code used stop C's and the noise test's saved per-step records with made-up
+features (no result; RUN-stopd.md section 0). Code, values and run steps: `src/stopd_*.py`, `config-stopd.yaml`,
+`RUN-stopd.md`, `CODE.md` "Stop D". The rental needs its own quote and the owner's yes in the experiment window.
+
+**Unchanged from section 6:** the first 100 ids of Step 2's order (train_seen reference paths, Step 2's pipeline); a
+window per kept frame by S3-4, the gain of S3-6 fixed from these windows first and then frozen, T1 binned by S3-5;
+beside it `ref/ild_ipd` and `ref/ild`, binned the same way and read by the same probes; SARL's probe as part 1, trained
+on the windows of half the scenes and tested on the other half (room-disjoint, seeded), on two-ear, ears-exchanged and
+one-channel input; scored on the newest bin and the 10-bin mean against the true side at the window's end, on Step 2's
+counted line-of-sight steps; the bars (newest-bin left/right lower bound at least 0.90, ears exchanged flip at least
+0.90, one-channel at most 0.60) and section 6's "Read".
+
+**1. The occluded steps, read explicitly (all ours).** Steps: occluded test steps at kept frames (no line of sight by
+the plain mesh's ray test, as stop C), with the source at least 20 degrees lateral (Step 2's rule). Measure: left/right
+accuracy against the true side, the mean over the three probe seeds per step, with a 95 % interval from a bootstrap
+over test scenes (10,000 resamples), for (a) the stop D probe as section 6 trains it (every training window) and
+(b) a probe trained only on the occluded windows of the training scenes (any direction); each for T1, `ref/ild_ipd`
+and `ref/ild`, on two-ear, ears-exchanged and one-channel input, on the newest bin and the 10-bin mean; beside them
+Step 2's first-wavefront estimate on the same steps (share right, no side counted as not right, the same bootstrap);
+every figure also split by enclosed source (the source point inside another object's box) or not.
+**Reading** (for the better of (a) and (b), the one with the higher point estimate, ties to (a); on T1 two-ear):
+lower 95 % bound at least **0.70**: "T1 carries the side behind obstacles"; upper bound at most **0.60**: "it does
+not; behind obstacles the model has loudness and presence"; otherwise "partly", and the owner decides. **Void** unless
+the one-channel left/right of the same probe on the same steps is at most 0.60 (`scoring.occluded_rule.one_channel_test`:
+`point`, the point estimate, as part 1's R1 rule reads its one-channel bar; or `upper`, the upper bound; set to
+`point` in this commit, **planning chooses before the pull request merges**, see the size note below). Ears exchanged
+are reported (the flip share), no bar. Both forms are read and reported; the newest bin is named first
+(`headline_form`, ours), the 10-bin mean beside it. **These thresholds are ours, set after stop C's 0.479 and the
+noise test were known, before any T1 feature on a path was seen.** Picking the better of two probes on the same test
+steps favours the reading slightly (ours; stated).
+**Size, estimated from stop C's records before the rule was coded** (98 of the 100 ids render; the other two fail with
+Step 2's ear-clipping error in stop C; 63 scenes; 3,885 kept windows): with this commit's split (seed 20261206, the
+two-draw scenes forced into the test half): 32 test scenes; **1,104 occluded lateral test steps in 28 scenes** (803
+with the source enclosed); 225 line-of-sight lateral test steps in 15 scenes. The interval's half-width depends on how
+much a probe's correctness clusters by scene: about 0.03 if steps were independent; **about 0.14 if it clusters as
+the first-wavefront estimate's does on these same steps** (445 of 1,104 right, 0.403 [0.267, 0.544] in the dry run);
+about 0.23 in the worst case (every scene all right or all wrong). At a half-width near 0.14 "carries" needs a point
+near 0.84 and "does not" a point near 0.46, while the more common true side on these steps is 0.61 of them (0.71 on
+the line-of-sight steps): "does not" is hard to reach, and an upper-bound one-channel test would void most readings
+(a one-channel probe at chance has an upper bound near 0.64). The majority-side share is reported beside every set.
+These numbers are for planning's choice above; nothing in the rule was changed for them.
+
+**2. The two-draw subset (descriptive, no bar).** Step 2's 12 batch episodes (the first 12 ids, so already in the
+100), rendered twice at 500 rays as the noise test did: draw 1 is the main render, draw 2 the same with the listener
+1 mm higher at every step; both windowed, scaled by the one gain of S3-6 (fixed from the main draw) and given to T1
+and the references (two-ear). Their 11 scenes go to the probe's **test half**. Measured, on kept steps by draw 1's ray
+test, occluded (any direction, and lateral) and line of sight (any, and lateral): the share of probe seeds whose
+predicted side is the same for the two draws, for (a) and (b), each feature and both forms; beside it the first-
+wavefront estimate's agreement on the same steps, and the noise test's 648 of 1,169 (all its 10 fps occluded steps).
+**The saved noise-v1 audio is not enough:** its renders kept no impulse responses (stop C's `keep_brirs: false`), and
+its clips start at step 0, while every window of the first 34 kept frames of an episode needs the 10.08 s heard
+before step 0 at the start pose (S3-4's pre-roll); so both draws are rendered again on stop D's host (about 1 minute).
+On the Mac after copy-off the two draws' clips are compared with noise-v1's `a-w21` and `b-x1-d2` by sha256.
+
+**3. The host check, a standing rule from now on:** "Before any render run, re-render Step 2 episode 0710_841546_440
+with the run's settings and compare the sha256 of its _two_ear.wav with the reference
+22670415f9cde669c82e16250f1ace664776319ad50bd25ae9b65b98729daa49, which Step 2's host and the noise-v1 host both
+produced. A host that does not reproduce it is not used, or its use and the mismatch are stated before any result is
+read." In stop D it is the first render step, and a failing host is not used: the run stops and writes a marker
+(`HOST_MISMATCH`, `RUN_FAILED`) and the lead destroys the instance (RUN-stopd.md section 4). The reference was checked on
+the Mac (2026-12-05, `verified`): Step 2's batch1-v1 and noise-v1's `a-w21` clip both have it; stop C's has 76722527...
+
+**4. Settings:** indirect sound on, the plain mesh (S3-9 is not released), everything else as stop C (Step 2's
+`config.yaml` and RLR overrides, 500 indirect rays; stop C's pose export of these ids).
+
+**5. Clarification of S3-4 for training (no change):** in training, each sample gets **one** window ending at the
+sample's time t (the observation end, frame t, after its own 0.1 s step as stop A builds it), the same as at inference
+(refreshed once per query). Training is not teacher forcing, and per-block windows (block k given the window ending at
+t + 8k) would leak future audio into training that inference never has. The code read, at WNM-3D 7fe2d5f, as stop A's
+`CODE.md` gives it (on PR #167's branch, not on main when this was written; AH = `wan_flow_matching_action_tf.py`, DiT =
+`wan_video_dit_action_casual_chunk.py`, LS = `lerobot_sharded.py`, SV = `scripts/inference/wnm_3d_server.py`): no
+`clean_x` is passed (DiT 2240, AH 1400 and 1413); one sample is a clean history of 33 frames spread over [0..t] (LS 217)
+and frame t, then 4 noised blocks of video and 8 actions with independent noise levels (AH 1298); block k attends to
+the history and to the noisy tokens up to its own end (DiT 925 to 1028); at inference the layout is the same, all 4
+blocks denoised together from noise (SV 425 to 447, AH 1898), block 1's actions executed and the model queried again
+(AH 2013, SV 508 to 513). So blocks 2 to 4 are predicted futures in training and at inference alike, with no audio after t.
+
+**6. Implementation choices (ours, fixed now; `config-stopd.yaml`):** the window ends after the kept frame's own step
+(stop A's `frame_step_end`); the gain from the main draw's windows only, applied to every window of both draws; the
+probes trained on two-ear only and scored on all three inputs (part 1's E-S16), one probe per feature and form; both
+probes trained for 4,800 optimiser updates (part 1's amended pooled length, 300 epochs of ceil(1,000 / 64) batches,
+counted in updates), three seeds; the test half is round(0.5 x the scenes) including the forced ones, the rest drawn by
+seed 20261206; a T1 fail is read as "the encoder's" when at least one reference passes on the same form, else "first
+the renders'"; the ears-exchanged and one-channel bars of section 6 on point estimates (part 1's R1 choices); an
+episode whose render fails with Step 2's ear-clipping error is left out and listed (stop C found 0226_840298_114 and
+0810_841216_194 among these ids), any other failure stops the run; the pre-rolled clip after the pre-roll must equal
+Step 2's saved clip (checked on the 12 kept clips). The window, bin and gain helpers are stop A's rules restated
+(`stopa_audio.py`, PR #167); a one-off check on the Mac found them equal, and `test_stopd` checks it again once both
+are merged.
+
+**Measures and outputs, fixed now** (`summary.json`): per feature, form, probe, step set (line of sight; occluded, all,
+enclosed, not enclosed) and input: left/right, flip share, front/back and 36-class accuracy with their intervals; the
+section 6 reading per feature and form and its outcome; the occluded reading per feature and form, its headline; the
+first-wavefront estimate on the same sets; the two-draw agreements; the level per window after the gain (all, line of
+sight, occluded); the gain; the test-step counts and majority-side shares. Front/back and the level are reported without
+a bar, as section 6 says.
+
+**7. Time and machine (from measured numbers; the sums are `speculative`; RUN-stopd.md section 7):** one A100 (40 or
+80 GB; E1's timings are A100 timings), at least 16 effective cores, at least 32 GB RAM, 100 GB disk, the driver at CUDA
+12.8 or higher. About 12,100 encoder inputs (3,885 windows x 3 inputs + 484 second-draw windows) at 0.107 to 0.21 s
+each on an A100 (main-v1) is 0.35 to 0.7 h; renders about 0.1 h (stop C: 1,747 s of episode time over these 98
+episodes, the slowest 139 s, run in parallel); setup about 0.9 h (the audio environment and the 33.5 GB model). **About
+1.8 to 2.2 h from create; stop at 3.25 h.** At about 0.9 to 1.35 USD/h, about 1.6 to 3.0 USD, at most about 4.4 USD at
+the stop.
+
+Nothing else in the plan is changed by this amendment.
