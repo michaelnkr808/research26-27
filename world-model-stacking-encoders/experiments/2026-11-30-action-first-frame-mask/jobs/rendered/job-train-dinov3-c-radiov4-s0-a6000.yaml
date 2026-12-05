@@ -187,15 +187,18 @@ spec:
           echo "CARD $CARD -> --ckpt-every $CKPT_EVERY (stage 1 rule: nearest 100 steps to 45 min of step time; per-config values in RUN-stage2-train.md)"
           # CLAIM (pair PLAN amendment 2026-12-05): one Job per OUT folder. Taken before MODE and before OUT is touched; no Job removes it.
           CLAIM=$OUT.claim
-          [ -n "${JOB_NAME:-}" ] || { echo "ABORT: CLAIM: JOB_NAME is empty (downward API); failing closed, nothing written"; fail 21; }
+          claim_stop() { echo "$2"; echo "$(date -u +%FT%TZ) $2" >> $LOG || true; echo "$2" 2>/dev/null > /dev/termination-log || true; sleep 2; [ $1 = 21 ] && fail 21; exit $1; }
+          [ -n "${JOB_NAME:-}" ] || claim_stop 21 "ABORT: CLAIM: JOB_NAME is empty (downward API); failing closed, nothing written"
           if mkdir $CLAIM 2>/dev/null; then
-            { echo "$JOB_NAME" > $CLAIM/job.tmp && mv $CLAIM/job.tmp $CLAIM/job; } || { echo "ABORT: CLAIM: made $CLAIM but could not write its job file; failing closed"; fail 21; }
+            { echo "$JOB_NAME" > $CLAIM/job.tmp && mv $CLAIM/job.tmp $CLAIM/job; } || { rm -f $CLAIM/job.tmp; rmdir $CLAIM 2>/dev/null || true; claim_stop 1 "ABORT: CLAIM: storage error writing $CLAIM/job; removed the nameless claim this pod had just made; retryable"; }
             echo "CLAIM: took $CLAIM for Job $JOB_NAME"
+          elif [ ! -d $CLAIM ]; then
+            claim_stop 1 "ABORT: CLAIM: storage error: mkdir $CLAIM failed and it does not exist (parent missing, volume full, I/O or permission error); retryable, nothing written"
           else
             HOLDER=$(cat $CLAIM/job 2>/dev/null || true)
-            if [ -z "$HOLDER" ]; then echo "ABORT: CLAIM: $CLAIM exists but names no Job ($CLAIM/job missing or empty); failing closed, nothing written"; fail 21
+            if [ -z "$HOLDER" ]; then claim_stop 21 "ABORT: CLAIM: $CLAIM exists but names no Job ($CLAIM/job missing or empty); failing closed, nothing written"
             elif [ "$HOLDER" = "$JOB_NAME" ]; then echo "CLAIM: $CLAIM is held by this Job ($JOB_NAME): a retry or a recreate under the same name; going on"
-            else echo "ABORT: CLAIM: $CLAIM is held by Job $HOLDER, not this Job ($JOB_NAME); nothing written"; fail 21; fi
+            else claim_stop 21 "ABORT: CLAIM: $CLAIM is held by Job $HOLDER, not this Job ($JOB_NAME); nothing written"; fi
           fi
           MODE=fresh
           if [ -f $OUT/model.pt ] && [ -f $OUT/train.json ]; then
