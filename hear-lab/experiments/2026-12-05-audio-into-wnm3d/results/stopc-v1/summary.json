@@ -1,0 +1,414 @@
+{
+ "what": "stop C, Step 3 (config-stopc.yaml); counts and shares only",
+ "config_sha256": "baee9a363771195865b79a0f8c7e041046a0be4e3e75ec7567c5279f399c55a8",
+ "argv": [
+  "stopc_analyze.py",
+  "--run",
+  "/workspace/stopc/out/stopc-v1",
+  "--main-v1-cues",
+  "/workspace/stopc/inputs/r1_cues.csv"
+ ],
+ "dry_pass": false,
+ "repo_commit": "5a717b6",
+ "paths": {
+  "selection": {
+   "n_selected": 143,
+   "n_scanned": 200,
+   "target": 150,
+   "cap": 200,
+   "reached_target": false,
+   "failed_skipped": [
+    "0226_840298_114",
+    "0810_841216_194",
+    "0898_841277_276",
+    "0226_840298_214",
+    "0483_840994_331",
+    "0483_840994_285",
+    "0245_841008_180",
+    "0810_841216_165"
+   ]
+  },
+  "renders": {
+   "indirect_on": {
+    "plain_mesh": {
+     "n_episodes": 143,
+     "n_steps": 11270,
+     "n_correct": 5396,
+     "share": 0.47879325643300796,
+     "ci": [
+      0.3981018219605191,
+      0.5590350968373509
+     ],
+     "n_resamples_without_steps": 0,
+     "outcome": "not_settled",
+     "cue_kinds": {
+      "right": 5396,
+      "wrong": 1498,
+      "no_cue": 4376
+     },
+     "enclosed": {
+      "n_episodes": 85,
+      "n_steps": 7621,
+      "n_correct": 3991,
+      "share": 0.5236845558325679,
+      "ci": [
+       0.4223667576041568,
+       0.6239475125252344
+      ],
+      "n_resamples_without_steps": 0
+     },
+     "not_enclosed": {
+      "n_episodes": 58,
+      "n_steps": 3649,
+      "n_correct": 1405,
+      "share": 0.3850369964373801,
+      "ci": [
+       0.2634431929913718,
+       0.5144986970195589
+      ],
+      "n_resamples_without_steps": 0
+     }
+    },
+    "own_los": {
+     "n_episodes": 143,
+     "n_steps": 11270,
+     "n_correct": 5396,
+     "share": 0.47879325643300796,
+     "ci": [
+      0.3981018219605191,
+      0.5590350968373509
+     ],
+     "n_resamples_without_steps": 0,
+     "cue_kinds": {
+      "right": 5396,
+      "wrong": 1498,
+      "no_cue": 4376
+     },
+     "enclosed": {
+      "n_episodes": 85,
+      "n_steps": 7621,
+      "n_correct": 3991,
+      "share": 0.5236845558325679,
+      "ci": [
+       0.4223667576041568,
+       0.6239475125252344
+      ],
+      "n_resamples_without_steps": 0
+     },
+     "not_enclosed": {
+      "n_episodes": 58,
+      "n_steps": 3649,
+      "n_correct": 1405,
+      "share": 0.3850369964373801,
+      "ci": [
+       0.2634431929913718,
+       0.5144986970195589
+      ],
+      "n_resamples_without_steps": 0
+     }
+    },
+    "line_of_sight_counted": {
+     "n_steps": 1582,
+     "n_correct": 1432,
+     "share": 0.9051833122629582
+    }
+   },
+   "indirect_off": {
+    "plain_mesh": {
+     "n_episodes": 143,
+     "n_steps": 11270,
+     "n_correct": 11245,
+     "share": 0.9977817213842058,
+     "ci": [
+      0.9956823667816143,
+      0.9992414914700198
+     ],
+     "n_resamples_without_steps": 0,
+     "cue_kinds": {
+      "right": 11245,
+      "wrong": 0,
+      "no_cue": 25
+     },
+     "enclosed": {
+      "n_episodes": 85,
+      "n_steps": 7621,
+      "n_correct": 7607,
+      "share": 0.9981629707387482,
+      "ci": [
+       0.9964367121936984,
+       0.9994391612525166
+      ],
+      "n_resamples_without_steps": 0
+     },
+     "not_enclosed": {
+      "n_episodes": 58,
+      "n_steps": 3649,
+      "n_correct": 3638,
+      "share": 0.9969854754727323,
+      "ci": [
+       0.9912432287102206,
+       1.0
+      ],
+      "n_resamples_without_steps": 0
+     }
+    },
+    "own_los": {
+     "n_episodes": 143,
+     "n_steps": 11270,
+     "n_correct": 11245,
+     "share": 0.9977817213842058,
+     "ci": [
+      0.9956823667816143,
+      0.9992414914700198
+     ],
+     "n_resamples_without_steps": 0,
+     "cue_kinds": {
+      "right": 11245,
+      "wrong": 0,
+      "no_cue": 25
+     },
+     "enclosed": {
+      "n_episodes": 85,
+      "n_steps": 7621,
+      "n_correct": 7607,
+      "share": 0.9981629707387482,
+      "ci": [
+       0.9964367121936984,
+       0.9994391612525166
+      ],
+      "n_resamples_without_steps": 0
+     },
+     "not_enclosed": {
+      "n_episodes": 58,
+      "n_steps": 3649,
+      "n_correct": 3638,
+      "share": 0.9969854754727323,
+      "ci": [
+       0.9912432287102206,
+       1.0
+      ],
+      "n_resamples_without_steps": 0
+     }
+    },
+    "line_of_sight_counted": {
+     "n_steps": 1582,
+     "n_correct": 1555,
+     "share": 0.9829329962073325
+    }
+   },
+   "mesh_rule": {
+    "plain_mesh": {
+     "n_episodes": 143,
+     "n_steps": 11270,
+     "n_correct": 5604,
+     "share": 0.4972493345164153,
+     "ci": [
+      0.4235856261928077,
+      0.5709924067087614
+     ],
+     "n_resamples_without_steps": 0,
+     "outcome": "not_settled",
+     "cue_kinds": {
+      "right": 5604,
+      "wrong": 675,
+      "no_cue": 4991
+     },
+     "enclosed": {
+      "n_episodes": 85,
+      "n_steps": 7621,
+      "n_correct": 4199,
+      "share": 0.5509775619997376,
+      "ci": [
+       0.46206317841803474,
+       0.6394813414476025
+      ],
+      "n_resamples_without_steps": 0
+     },
+     "not_enclosed": {
+      "n_episodes": 58,
+      "n_steps": 3649,
+      "n_correct": 1405,
+      "share": 0.3850369964373801,
+      "ci": [
+       0.2634431929913718,
+       0.5144986970195589
+      ],
+      "n_resamples_without_steps": 0
+     }
+    },
+    "own_los": {
+     "n_episodes": 143,
+     "n_steps": 9790,
+     "n_correct": 4155,
+     "share": 0.4244126659856997,
+     "ci": [
+      0.34007203335902647,
+      0.5080752505723477
+     ],
+     "n_resamples_without_steps": 0,
+     "cue_kinds": {
+      "right": 4155,
+      "wrong": 673,
+      "no_cue": 4962
+     },
+     "enclosed": {
+      "n_episodes": 85,
+      "n_steps": 6141,
+      "n_correct": 2750,
+      "share": 0.4478098029636867,
+      "ci": [
+       0.33456041675457493,
+       0.5557233792445716
+      ],
+      "n_resamples_without_steps": 0
+     },
+     "not_enclosed": {
+      "n_episodes": 58,
+      "n_steps": 3649,
+      "n_correct": 1405,
+      "share": 0.3850369964373801,
+      "ci": [
+       0.2634431929913718,
+       0.5144986970195589
+      ],
+      "n_resamples_without_steps": 0
+     }
+    },
+    "line_of_sight_counted": {
+     "n_steps": 3062,
+     "n_correct": 2952,
+     "share": 0.9640757674722403
+    }
+   }
+  },
+  "outcomes": {
+   "indirect_on": "not_settled",
+   "mesh_rule": "not_settled"
+  },
+  "reading": {
+   "label": "not_settled",
+   "text": "neither candidate render passes and at least one is not settled (point share below the bar, upper bound at or above it): reported, and the owner is asked before training."
+  },
+  "n_enclosed_episodes": 85
+ },
+ "reference_step2": {
+  "correct": 360,
+  "steps": 1007
+ },
+ "batch_check": {
+  "n_batch": 12,
+  "n_identical_tallies": 1,
+  "differences": {
+   "0180_840102_232": {
+    "n_occluded_correct": [
+     27,
+     59
+    ]
+   },
+   "0168_840093_498": {
+    "n_occluded_correct": [
+     39,
+     30
+    ]
+   },
+   "0168_840093_53": {
+    "n_occluded_correct": [
+     32,
+     175
+    ]
+   },
+   "0358_840577_406": {
+    "n_correct": [
+     66,
+     67
+    ]
+   },
+   "0198_840131_34": {
+    "n_occluded_correct": [
+     2,
+     0
+    ]
+   },
+   "0710_841546_440": {
+    "n_occluded_correct": [
+     0,
+     31
+    ]
+   },
+   "0575_840970_111": {
+    "n_occluded_correct": [
+     49,
+     48
+    ]
+   },
+   "0561_840937_153": {
+    "n_occluded_correct": [
+     0,
+     38
+    ]
+   },
+   "0682_841506_233": {
+    "n_occluded_correct": [
+     103,
+     79
+    ]
+   },
+   "0280_840772_165": {
+    "n_occluded_correct": [
+     69,
+     10
+    ]
+   },
+   "0284_840761_85": {
+    "n_occluded_correct": [
+     35,
+     36
+    ]
+   }
+  }
+ },
+ "r1": {
+  "n_files": 100,
+  "by_variant": {
+   "indirect_on": {
+    "n_rows": 100,
+    "n_lateral": 87,
+    "column": "ild_db_all",
+    "median_abs_db": 2.2516,
+    "q1_abs_db": 0.95475,
+    "q3_abs_db": 3.7691,
+    "max_abs_db": 11.4106,
+    "share_under_1db": 0.27586206896551724,
+    "n_sign_as_azimuth": 73,
+    "share_sign_as_azimuth": 0.8390804597701149,
+    "n_itd_high_phat_zero": 56,
+    "n_itd_low_phat_sign_as_azimuth": 73
+   },
+   "indirect_off": {
+    "n_rows": 100,
+    "n_lateral": 87,
+    "column": "ild_db_all",
+    "median_abs_db": 6.7374,
+    "q1_abs_db": 4.5922,
+    "q3_abs_db": 9.915700000000001,
+    "max_abs_db": 19.2803,
+    "share_under_1db": 0.0,
+    "n_sign_as_azimuth": 87,
+    "share_sign_as_azimuth": 1.0,
+    "n_itd_high_phat_zero": 0,
+    "n_itd_low_phat_sign_as_azimuth": 87
+   }
+  },
+  "reading": {
+   "label": "indirect_sound",
+   "ratio_off_on": 2.9922721620181205,
+   "text": "the small level cue comes from the indirect sound at these settings: the owner chooses between keeping SoundSpaces 2.0's settings and a deviation, before any Step 3 data"
+  },
+  "rerender_vs_main_v1": {
+   "n": 100,
+   "max_abs_diff_db": 10.0945,
+   "n_equal_to_4_decimals": 0
+  }
+ },
+ "written_utc": "2026-12-05T10:30:05Z"
+}
