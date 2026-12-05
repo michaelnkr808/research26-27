@@ -1,0 +1,14 @@
+# Run outputs of Step 3: anything InteriorGS-derived (episode lists with scene coordinates, boxes, renders, audio,
+# features) stays out of git (hear-lab/STANDARDS.md "Results storage"; hear-lab/data/README.md). Everything is
+# ignored except the files listed below. Folders are un-ignored so git can reach them. Do not force-add anything.
+*
+!*/
+!.gitignore
+!.gitkeep
+# sha256 manifest of every file of a run, committed or not
+!*/manifest.sha256
+# small count and summary files (counts and quantiles only; no ids, coordinates or labels)
+!*/counts.json
+!*/summary.json
+# NOT listed (local only): stopb-v1/dev_set_ids.txt (episode ids of the development set), code-v1/ (third-party
+# clones), and every later run's renders, audio, features and logs.
