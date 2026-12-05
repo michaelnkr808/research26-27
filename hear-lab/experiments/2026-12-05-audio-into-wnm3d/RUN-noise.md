@@ -56,7 +56,7 @@ machine with the lead's Hugging Face token (as stop C).
 
 One Linux x86-64 CPU-only instance; the lead's pick: AMD EPYC 7502, 16 cores, 31 GB RAM; at least 20 GB disk. **No GPU
 and no CUDA image are needed:** the poses already exist (no GN0 render), and RLR's library needs only glibc
-(`results/stopc-v1/env/rlr-ldd.txt`: libpthread, libm, libgcc_s, libc), so the plain `ubuntu:22.04` image works; Python
+(`results/stopc-v1/env/rlr-ldd.txt`: libpthread, libm, libgcc_s, libc), so in principle the plain `ubuntu:22.04` image works; but **noise-v1 note (2026-12-05):** two tries on another host, with plain `ubuntu:22.04` and then `nvidia/cuda:12.4.1-devel-ubuntu22.04`, never got sshd ("ssh: command not found" in Vast's launch) and were destroyed; noise-v1 ran on `nvidia/cuda:12.4.1-devel-ubuntu22.04` on a host where sshd worked, so try that image first; Python
 comes from the pinned Miniconda as in stop C. AVX-512 is not needed for arm A (a same-host test); this CPU differs from
 stop C's (Intel Xeon E5-2699 v4), so its 1x renders can also be compared with stop C's files after copy-off.
 
@@ -155,8 +155,8 @@ a machine without a working stop.
     grep -q e7035994f5fd754058424c061380ee92b1d5ed58fccef2887a4266916616acdf $R/env/hrtf-telephone.sha256
     grep -q 3522b2ebadc2893d09bcff02755bee6471029579897eec750745a711673fe9bd $R/env/hrtf-telephone.sha256
     INC=(); for s in $(cat $W/inputs/scenes.txt); do for f in labels.json structure.json occupancy.json occupancy.png; do INC+=("$s/$f"); done; done
-    HF_TOKEN="$(cat /dev/shm/hft)" hf download spatialverse/InteriorGS --repo-type dataset --revision 334dfeea4e0241033b4e5de97c01bc7c9c080530 \
-      --local-dir $W/scenes --include "${INC[@]}"
+    HF_TOKEN="$(cat /dev/shm/hft)" hf download spatialverse/InteriorGS "${INC[@]}" --repo-type dataset --revision 334dfeea4e0241033b4e5de97c01bc7c9c080530 \
+      --local-dir $W/scenes    # file names, not --include: huggingface_hub 2.6.0 took only the first --include value (noise-v1)
     rm -f /dev/shm/hft
     for s in $(cat $W/inputs/scenes.txt); do for f in labels.json structure.json; do test -s $W/scenes/$s/$f; done; done
     ( cd $S2/src && python -m unittest test_step2lib ) > $R/env/unit-tests-step2.txt 2>&1
