@@ -9,6 +9,7 @@
 - `2026-11-07-measures.md` (16 papers): ways to compare representations beyond CKA, measures of what one representation adds to another, and choosing models or combinations without training (transferability).
 - `2026-11-25-dreamworld-fusion-details.md`: DreamWorld (2603.00466) fusion details for the channel-wise questions; read in HTML full text 2026-11-25; in PR #103.
 - `2026-11-18-novelty-check-encoder-pairing.md`: novelty check for "predicting which frozen encoders work together and why" (searcher + reviewer, verdicts per question). In PR #103.
+- `2026-12-05-novelty-check-action-mask-and-encoders.md`: novelty check for the action-first-frame-mask result and encoder pairs in world action models (2026 papers, full-text reads). Lead, not yet by PR.
 - `2026-11-07-wam-context.md` (16 papers): world models built on pretrained encoder features, robustness of visual features under scene changes, and middle-layer features.
 
 Touches key (used in every list): Q1 why a pair of encoders can hurt; Q2 measuring what encoder B adds to A; Q3 what is new vs prior model-selection work; Q4 the fusion-step suspects (feature scale, near-duplicate targets, grid resizing); Q5 the perturbed-frame test; Q6 middle-layer features; Q7 background on world action models.
