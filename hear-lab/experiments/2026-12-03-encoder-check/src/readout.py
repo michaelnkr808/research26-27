@@ -262,6 +262,7 @@ class _Probe:
 
     def _prep(self, X, fit=False):
         if fit:
+            self.loss_history.clear()          # a second fit on the same object starts a new history
             self.std.fit(X)
         return torch.from_numpy(self.std(X)).to(self.device)
 

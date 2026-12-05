@@ -92,6 +92,9 @@ def test_compare_notes_a_probe_seed_found_in_one_run_only(runs, tmp_path):
     (d / "loss_history.jsonl").write_text("\n".join(lines[:-1]) + "\n")
     res = bc.compare(b1 / "e20", d, main, 20, 40)
     assert len(res["meta"]["unmatched_probe_seeds"]) == 1 and res["meta"]["n_probe_seeds_matched"] == 2 * 3 * 14 - 1
+    k = res["meta"]["unmatched_probe_seeds"][0]
+    t = res["taps"][f"{k[0]}/{k[1]}"]["converged"]
+    assert t["all_probe_seeds"]["all"] is False and t["all_probe_seeds"]["n_missing"] == 1       # a missing seed is not converged
 
 
 def test_compare_refuses_histories_that_are_not_the_stated_length(runs):
@@ -118,7 +121,7 @@ def test_cli_writes_compare_json_prints_the_table_and_refuses_to_overwrite(runs,
     cj = work / "compare.json"
     res = json.loads(cj.read_text())
     assert res["meta"]["epochs_short"] == 20 and "e1/t1" in res["taps"]
-    for needle in ("B1 recheck", "labels 20", "labels 40", "labels main-v1", "R1/two_ear_lr_lower", "e1/t1", "ref/ild", "per_class/R2/dog", "s0 "):
+    for needle in ("B1 recheck", "labels 20", "labels 40", "labels main-v1", "R1/two_ear_lr_lower", "e1/t1", "ref/ild", "per_class/R2/dog", "s0 ", "gate left/right"):
         assert needle in text, needle
     before = cj.read_bytes()
     with pytest.raises(FileExistsError):

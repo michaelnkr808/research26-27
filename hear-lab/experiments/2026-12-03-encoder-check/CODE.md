@@ -122,11 +122,16 @@ main-v1 side by side: `python b1_compare.py --b1 <results>/b1-recheck-v1 [--main
 seed: final losses at both lengths, `difference`, `converged`, training accuracy, `draft_rule_met_short` and `_long`, descriptive). Converged:
 `|final_loss_long - final_loss_short| <= 0.01`. Tests: `test_b1_compare.py`; the loss recording and the config copies in `test_readout.py`.
 
-Run on the Mac, from the main checkout's `src/`, after the pull request merges (about 35 minutes in all, timed estimate in the PLAN amendment;
-`R=../results`; `OMP_NUM_THREADS=8` is the Mac's performance-core count; the folders must not exist):
+Run on the Mac after the pull request merges (about 35 to 40 minutes in all, timed estimate in the PLAN amendment; `OMP_NUM_THREADS=8` is the
+Mac's performance-core count). Every input and output is an absolute path into the MAIN checkout's `results/`, so the commands run the same from
+the main checkout's `src/` or from a worktree's `src/` (the config copy comes with the code, so `../config-b1-eNNN.yaml` is the one of the
+`src/` you run from). `--known-answer` must be given: its default is taken from the code's own experiment folder, which in a worktree has no
+`results/`; `--no-r4` leaves the other results-relative default (R4's ground truth) unused. The output folders must not exist.
 ```
-OMP_NUM_THREADS=8 /opt/homebrew/bin/python3.11 run_readout.py --scenes ../results/main-v1/scenes.jsonl --features ../results/main-v1/features --out ../results/b1-recheck-v1/e400 --config ../config-b1-e400.yaml --no-r4 --device cpu
-OMP_NUM_THREADS=8 /opt/homebrew/bin/python3.11 run_readout.py --scenes ../results/main-v1/scenes.jsonl --features ../results/main-v1/features --out ../results/b1-recheck-v1/e800 --config ../config-b1-e800.yaml --no-r4 --device cpu
-/opt/homebrew/bin/python3.11 b1_compare.py --b1 ../results/b1-recheck-v1
+X=/Users/michaelr808/Desktop/research/research26-27/hear-lab/experiments
+OMP_NUM_THREADS=8 /opt/homebrew/bin/python3.11 run_readout.py --scenes $X/2026-12-03-encoder-check/results/main-v1/scenes.jsonl --features $X/2026-12-03-encoder-check/results/main-v1/features --out $X/2026-12-03-encoder-check/results/b1-recheck-v1/e400 --config ../config-b1-e400.yaml --known-answer $X/2026-11-29-midasheng-spatial-bringup/results/bringup-v2/known_answer/clips.csv --no-r4 --device cpu
+OMP_NUM_THREADS=8 /opt/homebrew/bin/python3.11 run_readout.py --scenes $X/2026-12-03-encoder-check/results/main-v1/scenes.jsonl --features $X/2026-12-03-encoder-check/results/main-v1/features --out $X/2026-12-03-encoder-check/results/b1-recheck-v1/e800 --config ../config-b1-e800.yaml --known-answer $X/2026-11-29-midasheng-spatial-bringup/results/bringup-v2/known_answer/clips.csv --no-r4 --device cpu
+/opt/homebrew/bin/python3.11 b1_compare.py --b1 $X/2026-12-03-encoder-check/results/b1-recheck-v1 --main $X/2026-12-03-encoder-check/results/main-v1/readout
 ```
-The known-answer clips come from the bring-up folder as in main-v1 (config `known_answer.clips_csv`).
+Committed from this check: `compare.json` and the two `summary.json` files (`results/.gitignore`); `loss_history.jsonl` and `predictions.jsonl` stay local.
+The per-epoch loss is the plain mean of that epoch's batch losses (the last batch of an epoch is smaller and is not weighted up).

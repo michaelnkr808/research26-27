@@ -113,6 +113,7 @@ def compare(short_dir, long_dir, main_dir=None, n_short=400, n_long=800):
             rm = ((m_sum["reading"].get(enc) or {}).get("taps") or {}).get(tap) if m_sum else None
             labels = {"short": rs["labels"], "long": rl["labels"] if rl else None, "main_v1": rm["labels"] if rm else None}
             pr = [r for r in rows if f"{r['encoder']}/{r['tap']}" == et]
+            miss = [k for k in unmatched if f"{k[0]}/{k[1]}" == et]            # probe seeds found in one run only
             feeding = [r for r in pr if r["probe"] in ("one_source", "per_class")]
             parts_s, parts_l, parts_m = _reading_parts(rs), _reading_parts(rl), _reading_parts(rm)
             gates = {"short": _gate(s_sum, et), "long": _gate(l_sum, et), "main_v1": _gate(m_sum, et) if m_sum else None}
@@ -125,11 +126,11 @@ def compare(short_dir, long_dir, main_dir=None, n_short=400, n_long=800):
                 "gate": gates,
                 "reading_parts": {k: {"short": parts_s.get(k), "long": parts_l.get(k), "main_v1": parts_m.get(k) if m_sum else None}
                                   for k in sorted(set(parts_s) | set(parts_l))},
-                "converged": {"all_probe_seeds": _share(pr), "reading_probes_one_source_and_per_class": _share(feeding),
+                "converged": {"all_probe_seeds": _share(pr, miss), "reading_probes_one_source_and_per_class": _share(feeding, [k for k in miss if k[2] in ("one_source", "per_class")]),
                               # the probes behind each item of the reading: R1 and the gate use the one-source probe, R2 and R3 their per-class ones
-                              "by_item": {"R1_and_gate": _share([r for r in pr if r["probe"] == "one_source"]),
-                                          "R2": _share([r for r in pr if r["probe"] == "per_class" and r["level"] == "R2"]),
-                                          "R3": _share([r for r in pr if r["probe"] == "per_class" and r["level"] == "R3"])}}}
+                              "by_item": {"R1_and_gate": _share([r for r in pr if r["probe"] == "one_source"], [k for k in miss if k[2] == "one_source"]),
+                                          "R2": _share([r for r in pr if r["probe"] == "per_class" and r["level"] == "R2"], [k for k in miss if k[2] == "per_class" and k[3] == "R2"]),
+                                          "R3": _share([r for r in pr if r["probe"] == "per_class" and r["level"] == "R3"], [k for k in miss if k[2] == "per_class" and k[3] == "R3"])}}}
     return {"meta": {"short_dir": str(short_dir), "long_dir": str(long_dir), "main_dir": None if main_dir is None else str(main_dir),
                      "epochs_short": n_short, "epochs_long": n_long, "converged_rule": f"|final_loss_long - final_loss_short| <= {CONVERGED_TOL}",
                      "short_optimizer": s_sum["meta"].get("pooled_optimizer"), "long_optimizer": l_sum["meta"].get("pooled_optimizer"),
@@ -138,10 +139,11 @@ def compare(short_dir, long_dir, main_dir=None, n_short=400, n_long=800):
             "taps": taps, "probes": rows}
 
 
-def _share(rows):
+def _share(rows, missing=()):
+    """Converged count over the probe seeds found in both runs; a seed found in only one run (missing) makes "all" false."""
     n = len(rows)
     c = sum(r["converged"] for r in rows)
-    return {"n": n, "converged": c, "all": (c == n) if n else None}
+    return {"n": n, "n_missing": len(missing), "converged": c, "all": (c == n and not missing) if n else None}
 
 
 # ------------------------------------------------------------------------------------------------ table
@@ -149,16 +151,22 @@ def _f(v):
     return "-" if v is None else (v if isinstance(v, str) else (str(v) if isinstance(v, bool) else f"{v:.3f}"))
 
 
+def _gate_text(g):
+    if not g:
+        return "-"
+    p = "-" if g["passed"] is None else ("pass" if g["passed"] else "FAIL")
+    return f"{_f(g['lr_mean'])} ({_f(g['lr_lo'])}) {p}"
+
+
 def format_table(res):
     m = res["meta"]
     s, l = m["epochs_short"], m["epochs_long"]
     out = [f"B1 recheck (post hoc): {s} epochs (labels and measures) with {l} epochs beside, main-v1 beside both. "
            f"Converged: {m['converged_rule']}", ""]
-    out.append(f"{'encoder/tap':<16} {'gate ' + str(s):<11} {'gate ' + str(l):<11} {'gate main':<11} labels")
+    out.append(f"{'encoder/tap':<16} gate left/right mean (lower), pass/FAIL: {s} | {l} | main-v1")
     for et, t in res["taps"].items():
         g = t["gate"]
-        gm = (g["main_v1"] or {}).get("lr_mean")
-        out.append(f"{et:<16} {_f(g['short']['lr_mean']):<11} {_f(g['long']['lr_mean']):<11} {_f(gm):<11}")
+        out.append(f"{et:<16} " + " | ".join(_gate_text(g[k]) for k in ("short", "long", "main_v1")))
         for name in ("short", "long", "main_v1"):
             lab = t["labels"][name]
             out.append(f"    labels {(str(s) if name == 'short' else str(l) if name == 'long' else 'main-v1'):<8} " + ("-" if lab is None else ", ".join(lab) or "(none)"))
