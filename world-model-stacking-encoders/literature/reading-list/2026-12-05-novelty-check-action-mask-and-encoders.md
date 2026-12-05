@@ -1,6 +1,6 @@
 # Novelty check: action attention to imagined future, encoder-feature prediction, and encoder pairs in world action models (literature lead, 2026-12-05)
 
-**Status:** leads, not citations (the user has read none of these). Requested by planning (-vis-planning) on the user's word "check if anyone else has already done what we are trying recently". Goes to main by PR with a fact-check reviewer before anything cites it.
+**Status:** leads, not citations (the user has read none of these). Requested by planning (vis-planning) on the user's word "check if anyone else has already done what we are trying recently". Goes to main by PR with a fact-check reviewer before anything cites it.
 **Labels:** *verified* = read in the arXiv HTML full text this session (text only; figures and tables drawn as images not seen); *abstract-only* = only the abstract part of the HTML read; *speculative* = my inference.
 **What "ours" is (from planning):** (1) in Fast-WAM's joint model (8 of 30 layers), frozen DINOv3 / C-RADIOv4 features concatenated onto the VAE grid (as in liu2026what, 2610.13024) scored well below no-encoder on clean LIBERO; with the action tokens limited to the current frame (Fast-WAM's base mask) retrained encoder models were level with no-encoder (one run each). (2) Decision 006: why some pairs help and others hurt.
 
@@ -54,5 +54,5 @@ No fact in it changes. Two new papers build on DreamWorld: DreamWAM (2608.04996,
 - No PDF or paywalled papers were needed; all read from arXiv HTML. No AI summaries used.
 - Search was arXiv API keyword queries (about 32), Semantic Scholar citer lists for 3 papers, and title screening. Absence claims above are limited to that.
 
-## Flag for the user to read herself or himself (leads only)
+## Flag for the user to read (leads only)
 2609.24048 Sec. IV-A (the matched route-enabled pairs); 2611.41489 Sec. 4.3 (masked vs joint); 2611.24938 Table 5 (DINOv3 below VAE-only).
