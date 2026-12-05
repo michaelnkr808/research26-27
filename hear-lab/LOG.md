@@ -1461,3 +1461,35 @@ Local night of 2026-12-03 to 2026-12-04; a restart of the planning session after
 **Next:** the experiment specialist, overnight and free: the PLAN amendment for the pooled probes by pull request (SARL's number of updates, marked ours, before any real feature is seen), `RUN.md` section 2 as far as it does not wait on the listening, the main rental's quote. The lead: listen blind to L01 to L24 and fill the sheet; then the yes to the main rental in the experiment window. Planning: when part 1 reports, read it against the outcomes written in its plan before anything is said about it.
 
 **Open questions:** the PI's answers to the questions of decision `004`; whether the lead can get Shi et al., AAAI 2025, for the literature specialist; the deck does not yet show decision `004`.
+
+## 2026-12-05 [agent, lead, planning] (encoder check: main run read against its plan; two post hoc checks; nothing decided about what it means)
+Covers the local afternoon of 2026-12-04 to the night of 2026-12-05. Numbers are in `experiments/2026-12-03-encoder-check/README.md` ("Results") and its `LOG.md`; this entry points there.
+
+**Goal:** carry the encoder check from the listening pass to a reading; keep every reading rule written before its numbers.
+
+**Did:**
+- After the lead's blind listening (a pass by the lead, experiment window): read the experiment specialist's rough cue check and asked for a reading caveat before any feature was seen (PR #150): MiDashengLM-Spatial's spatial branch gets level only, Spatial-AST also phase, so a gap between them or an R1 fail of the first may be the renders. Put to the lead, and passed on their yes, a per-file cue measurement on all R1 renders during the main run (PR #151).
+- Read `main-v1` (`summary.json`, the console table, `r1_cues.csv`) against PLAN section 6 and gave the experiment specialist the direction for the write-up: labels as printed; a pass stands; a fail is reported with the probe state beside it and not yet read as the encoder's. Read the write-up (PR #153) and its review: it matches.
+- Put two free post hoc checks to the lead and passed on their yes: B1 (pooled probes retrained longer on the saved features) and B2 (Spatial-AST's own azimuth head on the saved direction tokens). Passed on the lead's yes to B1's corrected "converged" rule (a second fit at 800 epochs).
+- A peer session (arbor-head-2) asked planning to paste a "Rules for the lead" section into the project brief; not done, held for the lead's own word, which has not come.
+
+**Found** (the experiment specialist's reports and write-ups; `verified` by planning only where marked):
+- `main-v1` (`verified` by planning from `summary.json`): MiDashengLM-Spatial at T1 (the spatial branch's output) passes the gate, one source (R1) and two sources (R2, R3) on both test sets, label `R1_R2_pass`; T2 passes R1 and misses the two-source lower bound; T3 (after the projector) fails R1 on unseen clips while its gate and set B pass, across taps `T1_or_T2_pass_T3_fails`; Spatial-AST fails the gate (not read); the level-and-phase reference passes, level alone misses R1 at the bound; R4 and the per-frame read-out are weak for every feature, the reference too (descriptive).
+- Cue table (1,900 R1 renders, descriptive): the level difference has the right sign in 1,510 of 1,690 lateral files, median size 2.30 dB; the high-band time difference is exactly 0 in 1,074.
+- B2 (post hoc, PR #154 and #155): Spatial-AST's own head names the side on 0.667 of the 48 known-answer clips and 0.778 on R1 set A; the gate FAIL is not put on our probe; encoder-on-our-renders against our setup of it is not separated.
+- B1 (post hoc, PR #156, results in PR #157, not merged at the time of writing): by the pre-written rule almost no probe "converged" (losses still falling at 800 epochs), so B1 is inconclusive and changes no label; the faster recipe lifted no `main-v1` FAIL; T1 passes as before.
+- Cost: `main-v1` 7.9 h and 12.83 USD by credit against a quoted stop of 7.2 h (the Mac lost its network for about 5 h while the machine waited; the experiment specialist's lesson: an end step on the machine). Credit about 223.90 USD.
+
+**Planning's errors, corrected in chat and with the specialist:** planning told the lead the read-outs "hadn't finished learning" and told the specialist the features were not scaled. The features are standardised with training-set statistics (`readout.py`), and a final training loss cannot show whether a probe stopped short (the 1.42 floor is the soft labels' own entropy; no loss curve was saved).
+
+**The lead's answers** (planning window): to the cue measurement, "1. yes"; to the two post hoc checks, "i merged em 1. yeah sure 2. sure"; to B1's corrected rule, "yeah sure"; on parking Spatial-AST the lead asked "why are we parking spatial AST" and has not answered. Merges and rentals were typed by the lead in the experiment window (the experiment specialist's reports).
+
+**PR:** none of planning's (this entry and the status lines: direct). The experiment specialist's: #150 to #157.
+
+**Not approved:** any further rental; any training; a reproduction of Spatial-AST's published number; a held-out stopping rule for the probes (not proposed).
+
+**Not verified:** B1's and B2's numbers (the specialist's reports and reviews, not re-read by planning); the deck.
+
+**Next:** the lead: "merge 157" in the experiment window; whether Spatial-AST is parked (planning recommends yes); whether part 1 of decision `004` is taken as answered for MiDashengLM-Spatial's spatial branch, so that part 2's plan (audio into WNM-3D) can be written. Planning: on that word, the plan for part 2; a small render diagnostic (the same scenes with and without the sound engine's indirect sound) is planning's proposal for before any training, not yet put for approval.
+
+**Open questions:** what the result means for the research (the lead and the PI); the PI's answers to the questions of decision `004`; why the renders' level cue is small; Shi et al., AAAI 2025.
