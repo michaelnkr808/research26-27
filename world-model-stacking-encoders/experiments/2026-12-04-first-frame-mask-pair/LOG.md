@@ -62,3 +62,9 @@ NO CASE: self-check on stage 2's joint-mask records: clean LIBERO not read, so t
   - Job script, after the card check (rendered lines 179 to 190): `MODE=fresh`; if `$OUT/model.pt` and `$OUT/train.json` exist, `MODE=complete` (harmless); elif `$OUT/ckpt.pt` exists, `MODE=resume`; elif `$OUT` has files, "STALE": `mv $OUT $OUT.stale-$D`; then (line 196) `mkdir -p $OUT`.
   - `pretrained_train.py` lines 585 to 607: if `ckpt.pt` exists it is loaded and the run continues from its step unless `run_identity` differs. `run_identity` (config, suites, epochs, buffer, global batch, seed, keep, model_kw, in_dim, episode and frame counts, steps, plan sha256) holds no card, no `--ckpt-every` and no path, so the A6000 twin would match and resume.
   - So with the first pod past its first checkpoint, a second pod resumes from the same `ckpt.pt` and both overwrite `ckpt.pt`, history and in the end `model.pt` in one folder (silent damage). Before the first checkpoint, the second pod moves the first pod's folder to `.stale-<date>` and makes a new empty OUT, into which the first pod's later writes land. Hence the claim guard (PR to follow).
+
+## 2026-12-05T09:23Z [agent, vis-experiment] Both pair training Jobs deleted and recreated with the claim guard (the user's go)
+
+- **Go:** the user in the vis-experiment window, about 09:22Z: "go both" (answering my ask to delete and recreate the L40 Job and the A6000 twin; one go named for the two). Lead's sequence after PR #165 (merged 21ea6e8).
+- **Before:** neither pod had a node at 09:23Z (L40 pod -2sbk7 Pending since 2026-12-04 10:33:17Z; twin pod -fq9g6 Pending since 2026-12-05 09:05:36Z). The renders applied are byte-equal to main ca8b4c9 (sha256 L40 474a9ef7..., twin 3f9338a7...). ConfigMap stacking-encoders-afm-train-src unchanged (the claim is in the Job script, not /src).
+- Delete, server dry run, create, scheduler messages and the watcher restart follow in the next lines.
