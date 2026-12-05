@@ -1,0 +1,6 @@
+stop C run notes (stopc-v1), written on the machine 2026-12-05 by the worker
+- Step 2 (indirect_on render of the first 200 ids) rendered 192 episodes; 8 failed, all with ValueError('ear clipping failed (polygon not simple?)') in Step 2's scene geometry, before any sound is computed: 0226_840298_114, 0226_840298_214, 0810_841216_194, 0810_841216_165, 0483_840994_331, 0483_840994_285, 0898_841277_276, 0245_841008_180 (5 scenes). run.sh stopped there (RUN_FAILED 2026-12-05T10:24:58Z).
+- The experiment agent's call (relayed by the lead, 2026-12-05): selection with --skip-failed, then steps 4 to 8 by run2.sh (same lines as run.sh at 5a717b6). Reason: a geometry failure independent of any cue outcome; the order is fixed.
+- Possible bias: scenes whose polygons are not simple are left out of the selection (the 8 ids are listed in selection.json failed_skipped).
+- The pose export took about 4.4 s per episode (200 in 14.5 min, 10:07:13Z to 10:21:47Z) against the planned 1.06 s (Step 2's figure).
+- RUN gap for a later fix: the Mac's init-run .gitignore is not in the machine's manifest, so section 5's --check also prints "not listed .gitignore".

@@ -1,0 +1,7 @@
+..............................
+----------------------------------------------------------------------
+Ran 30 tests in 0.237s
+
+OK
+[init-run] wrote /tmp/tmpbvy91yx_/stopc-v1/.gitignore
+[select] 2 episodes with a counted occluded step among the first 3 ids (target 5, cap 3); reached target: False; failed skipped: 0
