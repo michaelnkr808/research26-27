@@ -2,7 +2,8 @@
 
 What this does (PLAN.md section 6, "Stop A"; quote in section 8): on one rented A100 80 GB, WNM-3D's released stage 3
 model with stop A's change (`src/stopa_patch.py`: LoRA rank 128 on the attention projections and a zero-initialised
-audio cross-attention in every block, everything else frozen) is measured in this order, **the decisive items first**:
+audio cross-attention in TalkVerse's 11 of the 30 blocks, everything else frozen; the owner's decisions of 2026-12-05,
+PLAN amendment "owner decisions on S3-3 and S3-2") is measured in this order, **the decisive items first**:
 (1) checked against the released model at step 0 (after a repeat of the released forward that shows how reproducible
 it is); (2) fit-tested at the training batch, trying 12, then 8, 4, 2, 1 until one fits, with peak allocated and
 reserved memory; (3) timed for 50 steps after 10 warm-up at that batch; (4) its saved trainable weights sized; (5)
@@ -52,7 +53,9 @@ Decisive path, in order (section 7 runs it as one script):
   each out-of-memory step down about 3 min (check 2's trials): budget 15 min.
 - Timed run at that batch, 60 steps: at most 35 min of steps (the TimeCap, `schedule.timed_cap_min`; 60 steps at check
   2's 34.57 s per step would be 34.6 min, and a LoRA step without CPU offload should be faster, `speculative`) plus
-  launch and the 5.3 GB save: about 42 min.
+  launch and the 2.5 GB save: about 42 min. (With the audio cross-attention in 11 blocks instead of 30 the step does
+  a little less work: 19 fewer attentions over 10 audio tokens and a smaller optimizer state; not measurable before the
+  run and not counted, so the sums below are unchanged.)
 - Overfit: launch, the 30-minute cap, the save, then the loss read-out (one model build, 8 episodes x 8 samples x 3
   conditions): about 45 min.
 - Manifest, copy-off, destroy: about 15 min.
@@ -95,19 +98,19 @@ and VGGT-Omega 4,576,706,117 bytes (route A check 2 RUN step 4), the E1 model 33
 three conda environments, one or two InteriorGS scenes, the conversion, Step 2's impulse responses, and each run's
 saved trainable weights.
 
-**Known size of the trainable part (bears on O4):** 1,333,776,384 trainable parameters, from the config by
-`stopa_patch.expected_trainable` (LoRA 188,743,680; audio projector 11,833,344; audio cross-attention in all 30 blocks
-1,133,199,360), so **about 1.1 B in the audio cross-attention alone and about 5.3 GB per save in float32** (2.7 GB if
-saved in bfloat16). Every run that ends with a save (the timed runs, the overfit run) writes one such file; each
+**Known size of the trainable part (bears on O4):** 616,083,456 trainable parameters, from the config by
+`stopa_patch.expected_trainable` (LoRA 188,743,680; audio projector 11,833,344; audio cross-attention in the 11 listed
+blocks, 11 x 37,773,312 = 415,506,432), so **about 2.5 GB per save in float32** (2,464,333,824 bytes; 1.2 GB if saved in
+bfloat16). With the audio cross-attention in all 30 blocks (the plan's first wording) it was 1,333,776,384 and 5.3 GB. Every run that ends with a save (the timed runs, the overfit run) writes one such file; each
 run's `stopa_trainable.json` records the count on the real model, which must equal this (`stopa_measure.py fits`
 refuses a run where it does not).
 
 **This bears on the 48 GB question (PLAN section 8).** Section 8 reasoned that the trainable part and its Adam state
-are "small next to" the model. They are not: 1.33 B trainable parameters with float32 master weights, gradients and
-two Adam moments are roughly 16 bytes each, about 21 GB, on top of the bf16 backbone (11.2 GB) and the activations
-(`speculative` arithmetic; ZeRO-2 on one GPU shards nothing). So whether a 48 GB card is enough is read from item 2's
-peak memory, and is less likely than section 8 assumed; a narrower audio cross-attention (ours, not MultiTalk's full
-width) would shrink it and is the lead's to offer the owner.
+are "small next to" the model. They are not negligible: 616 M trainable parameters with float32 master weights,
+gradients and two Adam moments are roughly 16 bytes each, about 9.9 GB (it was about 21 GB with all 30 blocks), on top
+of the bf16 backbone (11.2 GB) and the activations (`speculative` arithmetic; ZeRO-2 on one GPU shards nothing). So
+whether a 48 GB card is enough is read from item 2's peak memory; the 11-block choice makes it more likely than the
+30-block one did, but it is not known before the run.
 
     vastai create instance <offer> --image nvidia/cuda:12.8.1-cudnn-runtime-ubuntu22.04 --disk 300 --ssh --direct
     mkdir -p <REPO>/$X/results/<RUN> && vastai show instance <id> --raw > <REPO>/$X/results/<RUN>/instance.json   # never uploaded, never committed
@@ -476,7 +479,7 @@ What the steps mean:
 - **7c, item 2.** The first trial's log shows the "[stopa]" lines ("hook armed", "data hook installed", "BaseExperiment
   wrapped", "installed: {...}", "step logger attached; save_lora_only=True"); `trial.sh` ends a run with exit 3 if
   "installed" or `stopa_trainable.json` is missing, which ends the run, and `stopa_measure.py fits` refuses (exit 2) any
-  run whose `stopa_trainable.json` is missing or whose trainable count is not the config's 1,333,776,384.
+  run whose `stopa_trainable.json` is missing or whose trainable count is not the config's 616,083,456.
 - **7d, items 3 and 4.** `fits.json`: per run the result, peak allocated and peak reserved GPU memory (route A check 2's
   step logger), and for the timed runs the median, mean, min and max seconds per step, samples per second and the GPU
   utilisation over the timed window. If the 35-minute cap stopped the timed run early, `stopa_time_cap.json` in its

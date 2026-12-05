@@ -14,10 +14,12 @@ What is released and what is ours:
   released LoRA option is rank 4 with the feed-forward, wan_flow_matching_action_tf.yaml lines 29 to 34, and is not
   used); the freeze (S3-2: everything frozen except LoRA and the audio modules; the released LoRA mode also trains
   the state encoder, action encoder, action decoder (lines 909 to 911) and the VGGT geometry adapter
-  (_set_vggt_geometry_trainable): one switch, train_released_lora_extras, the owner's decision); AudioProjector,
-  AudioCrossAttention (zero-initialised output projection: TalkVerse's pattern, survey 2026-11-21 Q1; placement after
-  the text cross-attention: MultiTalk's), the per-sample audio drop (O8 (a)), the batch keys and the wrappers that
-  feed the audio to the blocks.
+  (_set_vggt_geometry_trainable): one switch, train_released_lora_extras, false = frozen by the owner's decision of
+  2026-12-05); AudioProjector, AudioCrossAttention (zero-initialised output projection: stated by MusicInfuser and by
+  TalkVerse's paper, Sec. 4.1.4, though TalkVerse's released 5B config does not apply it; kept for the step-0 check;
+  placement after the text cross-attention: MultiTalk's), in the blocks of audio.cross_attn.blocks only (TalkVerse's
+  11 of 30 at full width, the owner's decision of 2026-12-05; the other blocks keep the released forward), the
+  per-sample audio drop (O8 (a)), the batch keys and the wrappers that feed the audio to the blocks.
 """
 from __future__ import annotations
 
@@ -248,9 +250,23 @@ def apply_lora(action_head, cfg: dict) -> list:
     return names
 
 
+def audio_blocks(cfg: dict) -> list:
+    """The block indices that get an audio cross-attention: audio.cross_attn.blocks, a list of indices or "all"
+    (default "all"). Since the owner's decision of 2026-12-05 the config lists TalkVerse's 11 of 30."""
+    n = int(cfg["model"]["num_layers"])
+    spec = cfg["audio"]["cross_attn"].get("blocks", "all")
+    if spec == "all":
+        return list(range(n))
+    idx = [int(i) for i in spec]
+    if not idx or idx != sorted(set(idx)) or idx[0] < 0 or idx[-1] >= n:
+        raise ValueError(f"audio.cross_attn.blocks must be sorted unique indices in [0, {n}), got {spec!r}")
+    return idx
+
+
 def install_audio(action_head, cfg: dict) -> AudioBranch:
-    """Adds the projector to the action head, one AudioCrossAttention per block, swaps each block's forward for
-    stopa_block_forward, and wraps the action head's forward and inference entry to read the audio keys."""
+    """Adds the projector to the action head, one AudioCrossAttention in each listed block (audio_blocks), swaps
+    those blocks' forward for stopa_block_forward (the other blocks keep the released forward), and wraps the action
+    head's forward and inference entry to read the audio keys."""
     ac, mc = cfg["audio"], cfg["model"]
     core = core_model(action_head)
     dim, heads, n_layers = int(core.dim), int(core.num_heads), int(core.num_layers)
@@ -261,7 +277,8 @@ def install_audio(action_head, cfg: dict) -> AudioBranch:
     ref = next(core.parameters())
     branch.to(device=ref.device, dtype=ref.dtype)
     action_head.stopa_audio = branch
-    for block in core.blocks:
+    for i in audio_blocks(cfg):
+        block = core.blocks[i]
         att = AudioCrossAttention(dim, heads, eps=float(getattr(block, "eps", 1e-6)),
                                   qk_norm=bool(ac["cross_attn"]["qk_norm"]),
                                   zero_init=bool(ac["cross_attn"]["zero_init_output"]))
@@ -362,6 +379,9 @@ def install(model, cfg: dict) -> dict:
     if bad:
         raise RuntimeError(f"unexpected trainable groups {bad}: {rep}")
     rep["lora_modules"] = len(names)
+    rep["audio_blocks"] = [i for i, b in enumerate(core_model(head).blocks) if hasattr(b, "stopa_audio_attn")]
+    if rep["audio_blocks"] != audio_blocks(cfg):
+        raise RuntimeError(f"audio cross-attention in blocks {rep['audio_blocks']}, config asks {audio_blocks(cfg)}")
     rep["lora_first_last"] = [names[0], names[-1]]
     rep["train_released_lora_extras"] = cfg["train_released_lora_extras"]
     return rep
@@ -370,13 +390,14 @@ def install(model, cfg: dict) -> dict:
 def expected_trainable(cfg: dict, extras_counts: Optional[dict] = None) -> dict:
     """Arithmetic count of the trainable parameters from the config alone (for the report and the quote)."""
     d, n_l, r = int(cfg["model"]["dim"]), int(cfg["model"]["num_layers"]), int(cfg["lora"]["rank"])
+    n_audio = len(audio_blocks(cfg))
     ac = cfg["audio"]
     fdim, nt = int(ac["feature_dim"]), int(ac["n_tokens"])
     hid = int(ac["projector"].get("hidden") or d)
     lora = len(cfg["lora"]["targets"]) * n_l * r * (d + d)
     proj = (fdim * hid + hid) + (hid * d + d) + nt * d
     per_block = 4 * (d * d + d) + 2 * d + (2 * d if ac["cross_attn"]["qk_norm"] else 0)
-    out = {"lora": lora, "audio_projector": proj, "audio_cross_attention": n_l * per_block}
+    out = {"lora": lora, "audio_projector": proj, "audio_cross_attention": n_audio * per_block}
     if extras_counts:
         out.update(extras_counts)
     out["total"] = sum(out.values())

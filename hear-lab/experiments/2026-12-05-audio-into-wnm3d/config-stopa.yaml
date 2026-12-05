@@ -9,13 +9,15 @@ model:                                # wan22 (WNM-3D 7fe2d5f, the stage 3 relea
 
 lora:                                 # S3-2 as settled by the planning lead 2026-12-05
   rank: 128
-  alpha: 128                          # ours: scale alpha / rank = 1 (the plan gives only the rank)
+  alpha: 128                          # from the paper: TalkVerse (arXiv 2512.14938) Sec. 4.1.4, LoRA rank 128, alpha 128
+                                      # (literature/survey/2026-12-05-audio-cross-attention-placement-and-size.md)
   init: kaiming                       # the release's add_lora_to_model maps it to peft init_lora_weights=True (B = 0)
   targets: [self_attn.q, self_attn.k, self_attn.v, self_attn.o, cross_attn.q, cross_attn.k, cross_attn.v, cross_attn.o]
   expected_n_modules: 240             # 8 x 30 blocks; the released LoRA option (rank 4, + ffn.0, ffn.2) is not used
 
-# The owner's decision (pending, relayed by the lead 2026-12-05): also train the parts the released LoRA mode trains
-# (state encoder, action encoder, action decoder, VGGT geometry adapter). Default false = frozen, as instructed.
+# The owner's decision (2026-12-05, PLAN amendment "owner decisions on S3-3 and S3-2"): the parts the released LoRA
+# mode trains (state encoder, action encoder, action decoder, VGGT geometry adapter = 3D Scene-to-Token Adapter) stay
+# FROZEN; our own LoRA goes on after the stage 3 load instead of the release's deferred switch.
 train_released_lora_extras: false
 
 audio:
@@ -36,7 +38,12 @@ audio:
   drop_seed: 20261205
   render_workers: 16
   projector: {hidden: null}           # null = the backbone width
-  cross_attn: {qk_norm: true, zero_init_output: true}
+  cross_attn:
+    qk_norm: true
+    zero_init_output: true            # ours, kept for stop A's step-0 check (MusicInfuser states it; TalkVerse's paper
+                                      # states it, Sec. 4.1.4, but its released 5B config does not apply it)
+    blocks: [0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 29]   # the owner's decision 2026-12-05: TalkVerse's 11 of 30
+                                      # (arXiv 2512.14938 Sec. 5.1 and Table 3), full width; "all" = every block
 
 sampling:
   mode: as_they_come                  # or rebalance_visibility (needs visibility_file); a proposal for the lead

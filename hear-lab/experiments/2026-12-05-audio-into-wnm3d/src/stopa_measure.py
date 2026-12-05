@@ -406,7 +406,7 @@ def cmd_zeroinit(a) -> int:
     head = H.model.action_head
     core = __import__("stopa_patch").core_model(head)
     g = torch.Generator(device="cpu").manual_seed(seed)
-    att = core.blocks[0].stopa_audio_attn
+    att = core.blocks[__import__("stopa_patch").audio_blocks(scfg)[0]].stopa_audio_attn   # first listed block
     saved = att.to_out.weight.detach().clone()
     with torch.no_grad():
         att.to_out.weight.copy_((torch.randn(saved.shape, generator=g) * 1e-2).to(saved))

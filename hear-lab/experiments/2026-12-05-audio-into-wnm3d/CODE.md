@@ -91,25 +91,30 @@ each block instance (`types.MethodType`); the class is untouched.
 - LoRA targets: q, k, v, o of the self-attention and of the image+text cross-attention in all 30 blocks, rank 128 (the
   planning lead's reading of S3-2, settled 2026-12-05; the released option is rank 4 with `ffn.0` and `ffn.2` and is not
   used), passed to the release's function as the 240 full module names, so no peft name-matching rule can widen it;
-  after injection the wrapped set is checked to equal the asked set. `lora_alpha` = rank (scale 1).
-- The freeze and the switch `train_released_lora_extras` (default false; the owner's decision): true also trains the
-  state encoder, action encoder, action decoder and VGGT geometry adapter, as the released LoRA mode does.
+  after injection the wrapped set is checked to equal the asked set. `lora_alpha` = rank = 128 (scale 1), TalkVerse's value (Sec. 4.1.4).
+- The freeze and the switch `train_released_lora_extras`: false (frozen) by the owner's decision of 2026-12-05 (PLAN
+  amendment "owner decisions on S3-3 and S3-2"); true would also train the state encoder, action encoder, action
+  decoder and VGGT geometry adapter, as the released LoRA mode does.
 - Audio modules (S3-3): `AudioProjector` (768 to 3072 to 3072, tanh GELU, plus a learned position embedding over the 10
-  tokens); per block `AudioCrossAttention` (LayerNorm on the block's tokens, `to_q/to_k/to_v/to_out`, RMS norms on q and
-  k, `scaled_dot_product_attention` with 24 heads, `to_out` weight and bias zero). Named `to_*` so no LoRA target can
-  match them, and added after LoRA. **Known size (bears on O4):** 1,333,776,384 trainable parameters by the config (`expected_trainable`): LoRA
-  188,743,680; projector 11,833,344; audio cross-attention 1,133,199,360 (30 x 4 x 3072 x 3072 plus biases and norms),
-  so about 1.1 B in the audio cross-attention and **about 5.3 GB per save in float32** (2.7 GB in bfloat16). The
-  machine's `stopa_trainable.json` counts the real model and must match. **This bears on the 48 GB question** (PLAN
-  section 8 assumed the trainable part and its Adam state were "small next to" the model): with float32 master weights,
-  gradients and two Adam moments, about 16 bytes per trainable parameter, the optimizer side alone is about 21 GB on top
-  of the 11.2 GB bf16 backbone and the activations (`speculative` arithmetic; ZeRO-2 on one GPU shards nothing), so
-  item 2's peak memory decides it and a 48 GB card is less likely than section 8 assumed. The full-width cross-attention
-  is MultiTalk's pattern; a narrower inner width would be ours and is the lead's to offer the owner.
+  tokens); `AudioCrossAttention` (LayerNorm on the block's tokens, `to_q/to_k/to_v/to_out`, RMS norms on q and k,
+  `scaled_dot_product_attention` with 24 heads, `to_out` weight and bias zero) in the blocks of
+  `audio.cross_attn.blocks` only (`audio_blocks`): TalkVerse's 11 of 30, {0, 3, 6, ..., 27, 29}, full width (arXiv
+  2512.14938 Sec. 5.1 and Table 3; the owner's decision of 2026-12-05); the other 19 blocks keep the released forward
+  untouched, and `install` checks the installed set equals the listed one. The zero-initialised output is stated by
+  MusicInfuser (arXiv 2503.14505) and by TalkVerse's paper (Sec. 4.1.4), but TalkVerse's released 5B config does not
+  apply it (`zero_init = False`); kept here because stop A's step-0 check needs it. Named `to_*` so no LoRA target
+  can match them, and added after LoRA. **Known size (bears on O4):** 616,083,456 trainable parameters by the config
+  (`expected_trainable`): LoRA 188,743,680; projector 11,833,344; audio cross-attention 11 x 37,773,312 = 415,506,432
+  (4 x 3072 x 3072 plus biases and norms per block), so **about 2.5 GB per save in float32** (1.2 GB in bfloat16); with
+  all 30 blocks it was 1,333,776,384 and 5.3 GB. The machine's `stopa_trainable.json` counts the real model and must
+  match. **This bears on the 48 GB question** (PLAN section 8 assumed the trainable part and its Adam state were "small
+  next to" the model): with float32 master weights, gradients and two Adam moments, about 16 bytes per trainable
+  parameter, the optimizer side is about 9.9 GB (about 21 GB with 30 blocks) on top of the 11.2 GB bf16 backbone and the
+  activations (`speculative` arithmetic; ZeRO-2 on one GPU shards nothing), so item 2's peak memory decides it.
 - Not the release's deferred LoRA branch (the stop B amendment named `defer_lora_injection=true`): the hook refuses that
   flag and injects its own LoRA after the stage 3 load, with the same ordering (load, then LoRA), its own 240-name target
-  list, and no automatic re-unfreeze of the extras (that is `train_released_lora_extras`). To be written into the PLAN
-  by the lead.
+  list, and no automatic re-unfreeze of the extras (that is `train_released_lora_extras`). Written into the PLAN
+  (amendment "owner decisions on S3-3 and S3-2"). `lora_alpha` 128 is TalkVerse's (Sec. 4.1.4, rank 128, alpha 128).
 - The audio path: the batch keys `stopa_audio_tokens` (B, 10, 768), `stopa_audio_present` (B,) and, in measurement
   only, `stopa_audio_tokens_swapped`. A wrapper around the action head's `forward` and `lazy_joint_video_action` pops
   them, projects the tokens and puts them on a context shared by the 30 audio cross-attentions; it is not cleared after

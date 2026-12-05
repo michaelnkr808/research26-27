@@ -267,6 +267,33 @@ class ZeroInit(unittest.TestCase):
             lora.lora_B["default"].weight.normal_(0, 0.1)
         self.assertFalse(torch.equal(base, run(m, b)["loss"]))
 
+    def test_audio_in_listed_blocks_only(self):
+        torch.manual_seed(0)
+        cfg = cfg_small()
+        cfg["audio"]["cross_attn"]["blocks"] = [0, 2]
+        m = Model()
+        b = with_audio(batch())
+        base = run(m, b)["loss"]
+        rep = P.install(m, cfg)
+        core = P.core_model(m.action_head)
+        self.assertEqual(rep["audio_blocks"], [0, 2])
+        self.assertFalse(hasattr(core.blocks[1], "stopa_audio_attn"))
+        self.assertNotIn("forward", vars(core.blocks[1]))          # the released (class) forward
+        self.assertIn("forward", vars(core.blocks[2]))
+        self.assertEqual(rep["trainable_total"], P.expected_trainable(cfg)["total"])
+        full = cfg_small()
+        self.assertEqual(P.expected_trainable(full)["audio_cross_attention"],
+                         3 * P.expected_trainable(cfg)["audio_cross_attention"] // 2)
+        self.assertTrue(torch.equal(base, run(m, b)["loss"]))        # zero-init still exact
+        with torch.no_grad():
+            core.blocks[2].stopa_audio_attn.to_out.weight.normal_(0, 0.1)
+        self.assertFalse(torch.equal(base, run(m, b)["loss"]))
+        for bad in ([2, 0], [0, 0], [3], []):
+            c = cfg_small()
+            c["audio"]["cross_attn"]["blocks"] = bad
+            with self.assertRaises(ValueError):
+                P.audio_blocks(c)
+
     def test_per_sample_present(self):
         torch.manual_seed(0)
         m = Model()
@@ -363,6 +390,10 @@ class Trainable(unittest.TestCase):
         cfg = C.load_config(allow_pending=True)
         exp = P.expected_trainable(cfg)
         self.assertEqual(exp["lora"], 240 * 128 * (3072 + 3072))
+        self.assertEqual(P.audio_blocks(cfg), [0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 29])   # the owner's 2026-12-05 decision
+        self.assertEqual(exp["audio_cross_attention"], 11 * 37_773_312)
+        self.assertEqual(exp["total"], 616_083_456)
+        self.assertIs(cfg["train_released_lora_extras"], False)
         self.assertEqual(cfg["lora"]["expected_n_modules"], 8 * cfg["model"]["num_layers"])
         self.assertEqual(cfg["audio"]["n_tokens"] * cfg["audio"]["frames_per_token"] + 2, cfg["audio"]["t1_frames"])
 
