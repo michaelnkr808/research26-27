@@ -695,6 +695,148 @@ def test_run_readout_uses_the_features_offset_label():
     assert rr.offset_label is features.offset_label and not hasattr(rr, "off_name")
 
 
+# ------------------------------------------------------------------------------------------------ B1: loss recording (PLAN amendment 2026-12-05)
+def _reference_train_linear(Xt, out_dim, batch_loss, opt_cfg, batch_size, seed):
+    """The loop of main-v1's _train_linear as it was before the recording was added (copied), the reference for the weights."""
+    import math
+    import torch
+    from torch import nn
+    torch.manual_seed(seed)
+    gen = torch.Generator().manual_seed(seed)
+    lin = nn.Linear(Xt.shape[1], out_dim)
+    opt = torch.optim.Adam(lin.parameters(), lr=opt_cfg["lr"])
+    n = Xt.shape[0]
+    steps = opt_cfg["epochs"] * math.ceil(n / batch_size)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps)
+    done = 0
+    while done < steps:
+        perm = torch.randperm(n, generator=gen)
+        for s in range(0, n, batch_size):
+            if done >= steps:
+                break
+            idx = perm[s:s + batch_size]
+            loss = batch_loss(lin(Xt[idx]), idx)
+            opt.zero_grad(set_to_none=True)
+            loss.backward()
+            opt.step()
+            sched.step()
+            done += 1
+    return lin
+
+
+def test_loss_recording_does_not_change_the_trained_weights():
+    import torch
+    g = torch.Generator().manual_seed(5)
+    Xt = torch.randn(150, 7, generator=g)
+    y = torch.randint(0, 3, (150,), generator=g)
+    loss = lambda lg, idx: torch.nn.functional.cross_entropy(lg, y[idx])
+    cfg = {"lr": 1e-2, "epochs": 6}
+    ref = _reference_train_linear(Xt, 3, loss, cfg, 64, 4)
+    plain = ro._train_linear(Xt, 3, loss, cfg, 64, 4, "cpu")
+    hist = []
+    rec = ro._train_linear(Xt, 3, loss, cfg, 64, 4, "cpu", history=hist)
+    for m in (plain, rec):
+        assert torch.equal(m.weight, ref.weight) and torch.equal(m.bias, ref.bias)       # bit for bit
+    assert len(hist) == 6
+
+
+def test_epoch_loss_is_the_mean_of_the_epochs_batch_losses():
+    import torch
+    Xt = torch.randn(100, 5)
+    seen = []
+
+    def loss(lg, idx):
+        l = lg.pow(2).mean() + 1.0
+        seen.append(float(l.detach()))
+        return l
+
+    hist = []
+    ro._train_linear(Xt, 3, loss, {"lr": 1e-2, "epochs": 3}, 32, 0, "cpu", history=hist)
+    per_epoch = [seen[i * 4:(i + 1) * 4] for i in range(3)]                      # 100 rows, batch 32: 4 batches (32, 32, 32, 4)
+    assert len(hist) == 3 and np.allclose(hist, [np.mean(p) for p in per_epoch], rtol=1e-5)
+    assert hist[0] > hist[2] > 1.0                                                  # it falls toward the loss's floor of 1
+    hist = []
+    ro._train_linear(Xt, 3, loss, {"lr": 1e-2, "epochs": 2, "updates": 6}, 32, 0, "cpu", history=hist)
+    assert len(hist) == 2                                                           # one full pass of 4 steps, then a cut-off one of 2
+
+
+def test_every_probe_kind_records_one_loss_per_epoch(probe_world):
+    P = test_cfg()["probes"]
+    n = P["optimizer"]["epochs"]
+    tr, Xtr = _xy(probe_world, "R1", "train")
+    a = ro.AzimuthProbe(P, 0, "cpu").fit(Xtr, [s["sources"][0]["azimuth_deg"] for s in tr])
+    tr2, X2 = _xy(probe_world, "R2", "train")
+    t = ro.TwoSlotProbe(P, 0, "cpu").fit(X2, np.array([[x["azimuth_deg"] for x in s["sources"]] for s in tr2]))
+    c = ro.CountProbe(P, 0, "cpu").fit(X2, [len(s["sources"]) for s in tr2])
+    for m in (a, t, c):
+        assert len(m.loss_history) == n and all(np.isfinite(m.loss_history))
+        assert m.loss_history[-1] < m.loss_history[0]
+    assert abs(a.loss_history[-1] - a.final_loss) < 0.3        # the last epoch's mean batch loss is near the full-set loss (not equal: the weights move within an epoch)
+
+
+def test_run_writes_loss_history_and_refuses_to_overwrite_it(small_world, tmp_path):
+    root, cfg = small_world
+    kw = dict(device="cpu", log=lambda *_: None)
+    out = tmp_path / "o"
+    s = rr.run(cfg, root / "scenes.jsonl", root / "features", out, root / "ka.csv", root / "gt", **kw)
+    recs = [json.loads(l) for l in (out / "loss_history.jsonl").read_text().splitlines()]
+    n = cfg["probes"]["optimizer"]["epochs"]
+    # e1/t1: one-source (1), per-class (2 levels x 5 classes), two-slot (2), count (1), 3 seeds each
+    assert len(recs) == 3 * (1 + 10 + 2 + 1)
+    assert {r["probe"] for r in recs} == {"one_source", "per_class", "two_slot", "count"} and {r["seed"] for r in recs} == {0, 1, 2}
+    assert all(r["epochs"] == n == len(r["losses"]) and r["encoder"] == "e1" and r["tap"] == "t1" for r in recs)
+    one = {r["seed"]: r for r in recs if r["probe"] == "one_source"}
+    rows = [x for x in s["rows"] if x["probe"] == "one_source"]
+    assert [one[k]["final_loss"] for k in (0, 1, 2)] == rows[0]["final_loss"]
+    assert {r["class"] for r in recs if r["probe"] == "per_class"} == set(CLASSES) and all(r["class"] is None for r in recs if r["probe"] != "per_class")
+    assert s["meta"]["pooled_optimizer"]["epochs"] == n and s["meta"]["per_frame_enabled"] is True
+    lone = tmp_path / "lone"
+    lone.mkdir()
+    (lone / "loss_history.jsonl").write_text("x", encoding="utf-8")                  # this file alone is enough to refuse
+    with pytest.raises(FileExistsError):
+        rr.run(cfg, root / "scenes.jsonl", root / "features", lone, root / "ka.csv", root / "gt", **kw)
+    assert (lone / "loss_history.jsonl").read_text() == "x" and not (lone / "predictions.jsonl").exists()
+
+
+def test_per_frame_probes_off_means_no_r4_rows_even_with_r4_given(small_world, tmp_path):
+    root, cfg = small_world
+    c2 = copy.deepcopy(cfg)
+    c2["probes"]["per_frame"]["enabled"] = False
+    s = rr.run(c2, root / "scenes.jsonl", root / "features", tmp_path / "o", root / "ka.csv", root / "gt", device="cpu", log=lambda *_: None)
+    assert s["meta"]["n_r4_scenes"] > 0 and not any(r["level"] == "R4" for r in s["rows"]) and s["meta"]["per_frame_enabled"] is False
+    assert not any("R4" in n for n in s["notes"]["e1/t1"])
+
+
+@pytest.mark.parametrize("epochs", [400, 800])
+def test_b1_config_copies_differ_from_config_yaml_only_in_the_three_values(epochs):
+    base = yaml.safe_load((_paths.EXP / "config.yaml").read_text(encoding="utf-8"))
+    b1 = yaml.safe_load((_paths.EXP / f"config-b1-e{epochs}.yaml").read_text(encoding="utf-8"))
+    expect = copy.deepcopy(base)
+    expect["probes"]["optimizer"]["lr"] = 1e-3
+    expect["probes"]["optimizer"]["epochs"] = epochs
+    expect["probes"]["per_frame"]["enabled"] = False
+    assert b1 == expect
+    assert base["probes"]["optimizer"]["lr"] == 1e-4 and base["probes"]["optimizer"]["epochs"] == 300 and base["probes"]["per_frame"]["enabled"] is True
+    assert common.load_config(_paths.EXP / f"config-b1-e{epochs}.yaml")["probes"]["optimizer"]["epochs"] == epochs
+    assert b1["probes"]["optimizer"]["name"] == "adam" and b1["probes"]["optimizer"]["schedule"] == "cosine" and b1["probes"]["batch_size"] == 64
+    assert b1["probes"]["seeds"] == [0, 1, 2] and b1["probes"]["soft_label"]["sigma_deg"] == 10.0
+
+
+def test_cosine_leaves_under_4_percent_of_the_rate_in_the_last_50_epochs():
+    """Why the draft's 'fell by less than 1e-3 over the last 50 of 400 epochs' is not the converged rule: under cosine decay the
+    steps shrink toward zero there, so the loss flattens whether or not the probe is done."""
+    import torch
+    p = torch.nn.Parameter(torch.zeros(1))
+    opt = torch.optim.Adam([p], lr=1.0)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=400)
+    lrs = []
+    for _ in range(400):
+        lrs.append(opt.param_groups[0]["lr"])
+        opt.step()
+        sched.step()
+    assert max(lrs[350:]) < 0.04 and lrs[0] == 1.0
+
+
 # ------------------------------------------------------------------------------------------------ scripts
 def convergence_report():
     """20 epochs at the config's batch size and learning rate, on made-up features the size of ours (1,000 training scenes;

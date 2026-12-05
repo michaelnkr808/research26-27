@@ -24,6 +24,11 @@
 # read-out: predictions and the summary with the reading of PLAN section 6
 !*/readout/predictions.jsonl
 !*/readout/summary.json
+# B1 recheck (post hoc, PLAN amendment 2026-12-05): the two summaries and the comparison are committed; each run's
+# loss_history.jsonl and predictions.jsonl stay local (the results are in the summaries; manifest.sha256 above covers every file)
+!b1-recheck-v1/compare.json
+!b1-recheck-v1/e400/summary.json
+!b1-recheck-v1/e800/summary.json
 # NOT listed (local only): placements.jsonl and split_report.json (scene coordinates, InteriorGS-derived), audio/,
 # listening copies/ and key.json (committed by hand only after the owner has listened, as a separate decision),
 # features/ arrays, logs, inputs/ (third-party clips and scene files).
