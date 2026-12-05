@@ -2614,3 +2614,29 @@ On the user's go ("yep start it", then "ok, dispatch"), four workers wrote the s
 **PR:** #146 (the specialist's record of the reading in the experiment's own `LOG.md` and README, with its independent count and `analysis/clean_reading.py`; the lead reran the script on the raw logs, same numbers; fresh read-only review, no must-fix, its three should-fixes applied in `c202f8b`; merged by the lead, `464039b`). This entry and the README status line: direct (chore).
 
 **Next:** (1) the pair's start condition is met (clean case 1): the training Job waits only for the user's go typed in the experiment window, one per Job. (2) LIBERO-Plus: the no-read rule is satisfied; each checkpoint is read when its three passes are complete, after a lead recount. (3) The user's decision under case 1 (whether the study moves to the first-frame mask); the lead's recommendation is to decide after LIBERO-Plus and the pair report. Owed by the lead: the folder rename at a quiet point. Open with the user: the PI's answer on the 30-layer money.
+
+## 2026-12-05 [agent, lead, planning] (the pair's training Job queued past 8 h; novelty check on the first-frame mask result, PR #158)
+
+**Goal:** keep the two follow-ups of the clean reading moving (the pair under the mask, LIBERO-Plus), and on the user's request of 2026-12-05 find out whether recent work already does what the first-frame mask experiment did.
+
+**Did:**
+- **Pair training submitted** by the experiment specialist on the user's go typed in its window, 2026-12-04 10:33 UTC (relayed; pair experiment `LOG.md`): Job `stacking-encoders-afm-train-dinov3-c-radiov4-s0`. **Still Pending at 18:35 UTC, 8 h** (relayed, the specialist's read-only look): the usable set is 23 L40 on six nodes, all allocated, free in 1 of 97 five-minute samples; the other L40 / L40S nodes are reserved for another group, cordoned or full. The lead put three options to the user (keep waiting; a Vast.ai L40S on the user's account, projected about 40 h and about $33 to $38, speculative, with a paid-compute exception by PR as for `none`; a wider GPU selection by PLAN amendment) and recommended the rental. **No answer yet; the Job is untouched.** Not rechecked since 18:35 UTC.
+- **LIBERO-Plus for the three mask checkpoints** (relayed, 2026-12-04 18:35 UTC): 3, 3 and 2 of 16 shards done for `none`, `dinov3`, `c-radiov4`, no errors, nothing read.
+- **Slides:** the final graph (means with the three passes as dots) is the last slide of the user's deck. Two text slides the lead asked for were removed on the user's word; results go on slides as the graph only.
+- **Brief:** a "Rules for the lead" section added on the user's yes (the text of the lead's standing rules, so Arbor's changed default does not replace them).
+- **Novelty check (PR #158, merged `e04a5d1`).** The literature specialist's note `literature/reading-list/2026-12-05-novelty-check-action-mask-and-encoders.md`. A fresh read-only reviewer compared it with the arXiv HTML full text: every number and quote of the main entries matched; one must-fix (the note said DreamWAM had no test of concatenation; its Table 3 has one) and eight should-fixes, all applied in `dd48886`; the specialist re-read the table itself.
+
+**Found (leads from the note, recalled from it here; not citations until the user has read the papers):**
+- Nobody found with our exact experiment (encoder channels on the VAE grid, retrained under two action masks). Absence rests on the note's own searches.
+- The mask half is covered in 2026. Closest: arXiv 2609.24048 Sec. IV-A, matched variants where the action tokens can or cannot read the generated future: reading it was 2.33 and 4.00 points worse on in-distribution RoboCasa-GR1 and 16.14 and 14.93 points better on LIBERO-Plus. arXiv 2609.34981 (Fast-WAM's recipe, Wan 2.2 5B): LIBERO 97.75 against 96.85, LIBERO-Plus 67.72 against 53.75 for reading against not reading the future.
+- The encoder half: DreamWAM (arXiv 2608.04996, Table 3) has a DINOv2 or a depth target as extra denoised channels at 96.80 against 98.00 for its RGB-only model on clean LIBERO; Phoenix (arXiv 2611.24938, Table 5) has DINOv3 next to the VAE at 74.4 against 76.9 for VAE only on LIBERO-Plus. Both drops are far smaller than ours and neither varies the action mask.
+- Nothing found on why a pair of encoders helps or hurts beyond liu2026what.
+- **What it means for the plan (the lead's reading, speculative; the framing is the user's decision):** the first-frame mask closing the clean gap is not new as a mask effect; the open ground is encoder channels and pairs and how their harm depends on the action mask. The two papers above predict a cost of the first-frame mask on LIBERO-Plus; the running evaluation tests that, and its reading rule (mask PLAN, Amendment 2026-12-03) is unchanged by this note.
+
+**Test-set use:** none read in this entry. The LIBERO-Plus reading rule was fixed before the Jobs ran and before this literature was read.
+
+**Cost:** none. Nautilus: free. No rental made.
+
+**PR:** #158 (merged by the lead after the fact-check review and its fixes). This entry: direct (chore).
+
+**Next:** the user's answer on the pair (rent or wait). The lead recounts each LIBERO-Plus checkpoint when its three passes are complete (the specialist's rough finish: 2026-12-05 evening to 2026-12-06, speculative). Then the user's decision under clean case 1 and the framing, with the novelty note. Owed by the lead: the folder rename at a quiet point. Open with the user: the PI's answer on the 30-layer money; the helper decks in the Drive root.
