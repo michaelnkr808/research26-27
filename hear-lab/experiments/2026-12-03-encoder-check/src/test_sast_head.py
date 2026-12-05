@@ -19,6 +19,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
+import yaml
 
 import _paths
 import common
@@ -204,7 +205,11 @@ def test_primary_right_and_mirror_flips_sides(ckpt, tmp_path, b2):
         assert row(s, g, "two_ear", "C4")["lr"]["mean"] == 0.0 and row(s, g, "two_ear", "C4")["fb"]["mean"] == 0.0
     for g in ("known_answer", "R1-10-test_a", "R1-30-test_30"):
         assert row(s, g, "swapped", "C1")["flip_share"]["mean"] == 1.0
-        assert row(s, g, "swapped", "C2")["flip_share"]["mean"] == 0.0    # exchanging ears cannot tell C1 from C2
+        # flip_share is scored against the TRUE side, so it reverses between C1 and C2 (it is 1 - left/right of the input)
+        assert row(s, g, "swapped", "C2")["flip_share"]["mean"] == 0.0
+        # the convention-free check: each file's exchanged-ears side differs from its own two-ear side, under any candidate
+        sc = next(r for r in s["rows"] if r["group"] == g and r["input"] == "swapped_vs_two_ear")
+        assert sc["side_change"]["mean"] == 1.0 and sc["same_under_every_candidate"] is True
     # one channel at index 90 = 0 degrees under C1: readout.side calls it right; counted as on-axis
     oc = row(s, "known_answer", "one_channel", "C1")
     assert oc["n_pred_on_axis"] == oc["n_items"] and abs(oc["lr"]["mean"] - 0.5) < 1e-9
@@ -250,10 +255,51 @@ def test_overwrite_refused(ckpt, tmp_path, b2):
         sh.run(cfg_for(ckpt), b2, run, ckpt, empty, ka_csv, log=lambda *a: None)
 
 
-def test_default_out_under_run(ckpt, tmp_path, b2):
+def test_default_out_beside_run(ckpt, tmp_path, b2):
     rng = np.random.default_rng(4)
     run, ka_csv, _ = make_run(tmp_path, rng, lambda inp, az: 0, drop_inputs=("one_channel",))
     s = sh.run(cfg_for(ckpt), b2, run, ckpt, None, ka_csv, log=lambda *a: None)
-    assert (run / "b2-sast-head" / "summary.json").exists()
+    assert (run.parent / "b2-sast-head-v1" / "summary.json").exists() and not (run / "b2-sast-head-v1").exists()
     notes = [r for r in s["rows"] if r.get("note")]
     assert {(r["group"], r["input"]) for r in notes} == {(g, "one_channel") for g in ("known_answer", "R1-10-test_a", "R1-10-test_b", "R1-30-test_30")}
+
+
+# ------------------------------------------------------------------------------------------------ side change, primary
+def test_side_change_is_convention_free_and_uid_matched(b2):
+    sc_cfg = copy.deepcopy(common.load_config()["scoring"])
+    sc_cfg["bootstrap"]["resamples"] = 200
+    true = np.array([40.0, -60.0, 120.0, -150.0, 5.0, 100.0, -30.0, 70.0])           # 5.0 is not scored (10-degree rule)
+    k_two = np.array([200, 10, 150, 300, 100, 90, 330, 180])                          # 90 is on the axis
+    k_swap = np.array([20, 200, 160, 120, 300, 200, 10, 270])                         # 270 is on the axis
+    m = sh.side_change(k_two, k_swap, true, [f"r{i % 3}" for i in range(8)], sc_cfg)
+    # scored: files 0,1,2,3,6 (5 and 7 have an on-axis prediction, 4 is not scored); changed: 0, 1, 3 -> 3 of 5
+    assert m["n_lr_scored"] == 7 and m["n_on_axis_left_out"] == 2
+    assert m["side_change"]["mean"] == pytest.approx(3 / 5)
+    # under every candidate, the per-file side change equals the index-side change for off-axis predictions
+    off = (sh.index_side(k_two) != 0) & (sh.index_side(k_swap) != 0)
+    for c in b2["conventions"]["candidates"].values():
+        a, s = ro.side(sh.to_ours(k_two, c)), ro.side(sh.to_ours(k_swap, c))
+        assert ((a != s) == (sh.index_side(k_two) != sh.index_side(k_swap)))[off].all()
+
+
+def test_side_change_catches_a_head_that_ignores_the_ears(ckpt, tmp_path, b2):
+    """A head that gives the same index whatever the ear order: side change 0 (it is convention-free); flip_share against
+    the true side is then 0 under C1 and 1 under C2, so flip_share alone would not show it."""
+    c1 = b2["conventions"]["candidates"]["C1"]
+    rng = np.random.default_rng(5)
+    run, ka_csv, _ = make_run(tmp_path, rng, lambda inp, az: theirs_index(az, c1))   # swapped encoded like two_ear
+    s = sh.run(cfg_for(ckpt), b2, run, ckpt, tmp_path / "out", ka_csv, log=lambda *a: None)
+    for g in ("known_answer", "R1-10-test_a", "R1-30-test_30"):
+        sc = next(r for r in s["rows"] if r["group"] == g and r["input"] == "swapped_vs_two_ear")
+        assert sc["side_change"]["mean"] == 0.0
+    assert not [r for r in s["rows"] if r["group"] == "R1-10-test_b" and r["input"] == "swapped_vs_two_ear"]
+
+
+def test_primary_is_fixed_in_code(tmp_path, b2):
+    for change in ({"primary": "C2"}, {"candidates": {**b2["conventions"]["candidates"], "C1": {"sign": -1, "offset_deg": 90}}}):
+        bad = copy.deepcopy(b2)
+        bad["conventions"].update(change)
+        p = tmp_path / "b2.yaml"
+        p.write_text(yaml.safe_dump(bad), encoding="utf-8")
+        with pytest.raises(ValueError, match="C1"):
+            sh.load_b2_config(p)

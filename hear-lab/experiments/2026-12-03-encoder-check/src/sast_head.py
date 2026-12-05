@@ -1,20 +1,23 @@
 """B2, post hoc (PLAN amendment 2026-12-05): Spatial-AST's own azimuth head on the direction tokens a run saved.
 
-No probe of ours is trained. The release's azimuth head (spatial_ast.py line 107, nn.Linear(768, 360), read at line 204 on
-doa_norm's output) is applied to features/e2/dirtoken/<input>/0/pooled.npz, the doa_norm output that features.py saved
+No probe of ours is trained. The release's azimuth head (spatial_ast.py line 107, nn.Linear(768, 360); line 199 applies
+doa_norm to the direction token and line 204 applies the head to it; 1-based lines of the copy at the pinned commit) is applied to features/e2/dirtoken/<input>/0/pooled.npz, the doa_norm output that features.py saved
 (e2_forward_post_rir, line 456; per file the mean over its 10.0 s windows, e2_files lines 509 to 530). For a 10 s file that is
 the head's own input; for a 30 s file it is the mean over three windows, and since the head is linear the logits are the mean
 of the three windows' logits. The argmax index k is k degrees in the release's frame and is turned into our azimuth
 (+ = left, 0 = straight ahead, wrap180) by each candidate convention of config-b2-sast-head.yaml; all candidates are scored
-and kept, the primary one is fixed by the config (from the release's documentation, never from the result).
+and kept; the primary one is C1, fixed in this code (PRIMARY; a config naming another primary or another C1 is refused), from
+the release's documentation, never from the result.
 
 Scored with readout.score_azimuth and config.yaml scoring (10-degree left/right exclusion, room bootstrap, its seed) on the
-known-answer clips and the R1 test sets. Measures only: no bar, no pass/fail label. It changes nothing in main-v1's
-reading.
+known-answer clips and the R1 test sets, plus one convention-free measure: the side change on exchanging the ears
+(per file, two-ear against exchanged-ears prediction). Measures only: no bar, no pass/fail label. It changes nothing in
+main-v1's reading.
 
   python sast_head.py --checkpoint PATH --run ../results/main-v1 [--out DIR] [--config C] [--b2-config C2]
 
-Writes into its own folder (default <run>/b2-sast-head/, refused if it exists): summary.json, predictions.jsonl (one line
+Reads the run's features and writes into a run folder of its own beside it (default <run>/../b2-sast-head-v1/, refused if it
+exists): summary.json, predictions.jsonl (one line
 per group, input and file: the raw argmax index, its logit, our azimuth under every candidate), logits_<input>.npz (uids,
 logits (N, 360) float32, every file the head was applied to), and prints a table. Formats: CODE.md.
 
@@ -37,6 +40,8 @@ import readout as ro
 from features import E2_ALLOWED_GLOBALS, _resolve_global, sha256_file
 
 B2_CONFIG = _paths.EXP / "config-b2-sast-head.yaml"
+PRIMARY = "C1"                                   # fixed here, not by the config (PLAN amendment 2026-12-05)
+PRIMARY_DEF = {"sign": 1, "offset_deg": -90}     # ours = wrap180(k - 90)
 OUTPUT_FILES = ("summary.json", "predictions.jsonl")
 
 
@@ -45,8 +50,11 @@ def load_b2_config(path=None) -> dict:
     p = Path(path) if path else B2_CONFIG
     c = yaml.safe_load(p.read_text(encoding="utf-8"))
     conv = c["conventions"]
-    if conv["primary"] not in conv["candidates"]:
-        raise ValueError(f"primary convention {conv['primary']!r} is not among the candidates {sorted(conv['candidates'])}")
+    if conv.get("primary") != PRIMARY:
+        raise ValueError(f"primary convention {conv.get('primary')!r}: the primary is {PRIMARY}, fixed in sast_head.py")
+    c1 = conv["candidates"].get(PRIMARY) or {}
+    if {k: c1.get(k) for k in PRIMARY_DEF} != PRIMARY_DEF:
+        raise ValueError(f"{PRIMARY} must be {PRIMARY_DEF}, got {c1}")
     for name, cc in conv["candidates"].items():
         if cc["sign"] not in (1, -1):
             raise ValueError(f"convention {name}: sign must be +1 or -1, got {cc['sign']!r}")
@@ -109,6 +117,28 @@ def to_ours(k, conv: dict) -> np.ndarray:
     return ro.wrap180(conv["sign"] * np.asarray(k, dtype=float) + conv["offset_deg"])
 
 
+def index_side(k) -> np.ndarray:
+    """Side of a head index, the same for every candidate up to a sign that applies to every file alike: +1 for k in
+    (90, 270) (left under C1 and C3, right under C2 and C4), -1 for k in [0, 90) or (270, 360), 0 on the axis (k = 90 or 270:
+    0 or 180 degrees under every candidate)."""
+    k = np.mod(np.asarray(k, dtype=int), 360)
+    return np.where((k > 90) & (k < 270), 1, np.where((k == 90) | (k == 270), 0, -1))
+
+
+def side_change(k_two, k_swap, true, rooms, scoring) -> dict:
+    """Side change on exchanging the ears, per file and uid-matched: 1 when the exchanged-ears prediction is on the other side
+    from the same file's two-ear prediction. Scored on the files whose true azimuth is scorable for left/right (the
+    10-degree rule) and whose two predictions are both off the axis (on-axis files counted, left out). Mean with the room
+    bootstrap of config scoring. The same under every candidate: each keeps or reverses every off-axis side on both inputs."""
+    s2, ss = index_side(k_two), index_side(k_swap)
+    ok = ro.lr_scorable(np.asarray(true, dtype=float), scoring["left_right_exclude_deg"])
+    on_axis = ok & ((s2 == 0) | (ss == 0))
+    v = np.where(ok & ~on_axis, (s2 != ss).astype(float), np.nan)
+    bs = scoring["bootstrap"]
+    return {"side_change": ro.boot_mean(v, rooms, bs["resamples"], bs["level"], bs["seed"]),
+            "n_items": int(len(v)), "n_lr_scored": int(ok.sum()), "n_on_axis_left_out": int(on_axis.sum())}
+
+
 def to_theirs(ours, conv: dict) -> np.ndarray:
     """Inverse of to_ours: our azimuth -> the release's degrees in [0, 360) (tests: round trips, made-up heads)."""
     return np.mod(conv["sign"] * (np.asarray(ours, dtype=float) - conv["offset_deg"]), 360.0)
@@ -161,7 +191,7 @@ def _clean(o):
 def run(cfg: dict, b2: dict, run_dir, ckpt_path, out_dir=None, ka_csv=None, b2_config_path=None, log=print) -> dict:
     """The whole check; returns the summary written to <out>/summary.json. b2_config_path: recorded with its sha256."""
     run_dir = Path(run_dir)
-    out = Path(out_dir) if out_dir else run_dir / b2["out_default"]
+    out = Path(out_dir) if out_dir else run_dir.parent / b2["out_default"]
     if out.exists():
         raise FileExistsError(f"{out} exists: this check does not overwrite; give another --out")
     fcfg = b2["features"]
@@ -176,7 +206,7 @@ def run(cfg: dict, b2: dict, run_dir, ckpt_path, out_dir=None, ka_csv=None, b2_c
     ka_csv = ka_csv or str(_paths.EXP / cfg["known_answer"]["clips_csv"])
     ka = ro.build_known_answer(ka_csv)
     convs = b2["conventions"]["candidates"]
-    primary = b2["conventions"]["primary"]
+    primary = PRIMARY
     scoring = cfg["scoring"]
     measures = tuple(b2["measures"])
 
@@ -190,7 +220,7 @@ def run(cfg: dict, b2: dict, run_dir, ckpt_path, out_dir=None, ka_csv=None, b2_c
             pooled[inp] = ({u: i for i, u in enumerate(uids)}, uids, logits)
 
     out.mkdir(parents=True, exist_ok=False)
-    rows, counts = [], {}
+    rows, counts, kidx = [], {}, {}
     with open(out / "predictions.jsonl", "x", encoding="utf-8") as pf:
         for g in b2["groups"]:
             items = group_items(g, scenes, ka)
@@ -223,6 +253,12 @@ def run(cfg: dict, b2: dict, run_dir, ckpt_path, out_dir=None, ka_csv=None, b2_c
                     rows.append({**base, "convention": c, "primary": c == primary, **m, "n_pred_on_axis": on_axis})
                 rows.append({**base, "convention": None, "argmax": describe_argmax(k), "n_items": len(have)})
                 counts[f"{g['name']}/{inp}"] = len(have)
+                kidx[(g["name"], inp)] = {u: (int(kk), r, t) for (u, r, t), kk in zip(have, k)}
+            if "two_ear" in g["inputs"] and "swapped" in g["inputs"] and (g["name"], "two_ear") in kidx and (g["name"], "swapped") in kidx:
+                a, s = kidx[(g["name"], "two_ear")], kidx[(g["name"], "swapped")]
+                both = sorted(set(a) & set(s))
+                m = side_change([a[u][0] for u in both], [s[u][0] for u in both], [a[u][2] for u in both], [a[u][1] for u in both], scoring)
+                rows.append({"group": g["name"], "input": "swapped_vs_two_ear", "convention": None, "same_under_every_candidate": True, **m})
     for inp, (_, uids, logits) in pooled.items():
         np.savez(out / f"logits_{inp}.npz", uids=np.asarray(uids, dtype=str), logits=logits.astype(np.float32))
     summary = {
@@ -231,13 +267,16 @@ def run(cfg: dict, b2: dict, run_dir, ckpt_path, out_dir=None, ka_csv=None, b2_c
                  "b2_config": None if b2_config_path is None else {"path": str(b2_config_path), "sha256": sha256_file(b2_config_path)},
                  "scoring": {"left_right_exclude_deg": scoring["left_right_exclude_deg"],
                                                        "bootstrap": scoring["bootstrap"]},
-                 "measures": list(measures), "n_probe_seeds": 0, "n_files": counts,
+                 "measures": list(measures) + ["side_change"], "n_probe_seeds": 0, "n_files": counts,
                  "conventions": {"primary": primary, "formula": "ours = wrap180(sign * argmax_index + offset_deg)",
                                  "candidates": convs},
                  "notes": ["measures only: no bar and no pass/fail label (PLAN amendment 2026-12-05)",
                            "the head is deterministic: one prediction per file, so pred has one row where a probe has three seeds",
                            "30 s files: the saved token is the mean over three 10.0 s windows, so the logits are the mean of the windows' logits",
-                           "readout.side counts a prediction of exactly 0 or -180 as right; n_pred_on_axis says how many there are"]},
+                           "readout.side counts a prediction of exactly 0 or -180 as right under every candidate; n_pred_on_axis says how many there are",
+                           "flip_share is scored against the TRUE side (on the exchanged-ears input it is 1 - that input's left/right), so it reverses between C1 and C2",
+                           "side_change (rows with input swapped_vs_two_ear) compares each file's exchanged-ears prediction with its own two-ear prediction; it is the same under every candidate; on-axis files are left out and counted",
+                           "known-answer front/back scores only the 32 clips at +-30 and +-60 degrees (all in front; +-90 is excluded by the 10-degree rule), so it is the share of front clips predicted in front"]},
         "rows": rows,
     }
     (out / "summary.json").write_text(json.dumps(_clean(summary), indent=1), encoding="utf-8")
@@ -281,7 +320,10 @@ def print_table(summary, f=sys.stdout):
             cells.append(("-" if lr is None else f"{lr:.3f}") + " | " + ("-" if fb is None else f"{fb:.3f}"))
         f.write(f"{gk[0]:<16} {gk[1]:<12} " + " ".join(f"{c:<14}" for c in cells) + "\n")
     for r in summary["rows"]:
-        if r.get("convention") is None and r.get("argmax"):
+        if r.get("side_change"):
+            f.write(f"side change on exchanging ears {r['group']} (any convention): {_fmt(r, 'side_change')} "
+                    f"n={r['n_lr_scored'] - r['n_on_axis_left_out']} ({r['n_on_axis_left_out']} on-axis left out)\n")
+        elif r.get("convention") is None and r.get("argmax"):
             a = r["argmax"]
             f.write(f"argmax {r['group']}/{r['input']}: {a['n_distinct']} distinct indices, most common {a['mode_index']} "
                     f"({a['mode_share']:.3f})\n")
@@ -293,7 +335,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--checkpoint", required=True, help="SpatialAST/finetuned.pth (size and sha256 checked against config.yaml)")
     ap.add_argument("--run", required=True, help="run dir with scenes.jsonl and features/e2/dirtoken")
-    ap.add_argument("--out", help="output folder (default <run>/b2-sast-head); refused if it exists")
+    ap.add_argument("--out", help="output folder (default <run>/../b2-sast-head-v1, beside the run); refused if it exists")
     ap.add_argument("--config", help="config.yaml (default: the experiment's)")
     ap.add_argument("--b2-config", help="config-b2-sast-head.yaml (default: the experiment's)")
     ap.add_argument("--known-answer", help="clips.csv (default: config known_answer.clips_csv)")
