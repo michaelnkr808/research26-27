@@ -1,0 +1,294 @@
+{
+ "settings": {
+  "max_goal_box_m": 1.5,
+  "n_dev_max": 300,
+  "n_step1": 1000,
+  "visible_column": "visible_primary (depth tolerance 0.15 m)"
+ },
+ "inputs_sha256": {
+  "scenes.jsonl": "f7931ea18109e7f45f5eaff10ed6ca681dfbd5b149fbe1212ec40717920ce0a3",
+  "test_unseen.csv": "270297ecd2f9a3f87a7a2f4dc974c0ccea4e5219ad6709a6e2888333015510e7",
+  "train_seen.csv": "d8d87776e8257994c5fdabc68d922dccb3e3e2fe2e5a2c7f5a3d1f879fae7aca",
+  "step2_order": "953eb06c4e0585f1ba10e3ce6d0c2d221c4855c2dda566e80fa85f3fe9727bbf",
+  "step1_order": "25366209f38a242dbcec94bfed26092a9937dbf5adabbcd149f4558caed72728",
+  "step1_results": "9db6b1d84eef9b311dee681bb4a7ad534e40cdb412a27b56e41ebde0cdda0442",
+  "step2_episode_records": "8324b70dedd74be1307f19dabb68dae6cff5573fc3c2876137d27a3836c37432"
+ },
+ "item2_mirrored": {
+  "n_scenes": 39,
+  "n_scene_records": 939,
+  "n_test_unseen_episodes": 233,
+  "n_train_seen_sample_episodes": 41,
+  "n_in_step2_pool": 0,
+  "n_in_step1_first_1000": 42,
+  "n_in_dev_set": 0
+ },
+ "item3_training_pool": {
+  "n": 686,
+  "n_in_mirrored_scenes": 0,
+  "n_status_not_ok": 0,
+  "all": {
+   "n": 686,
+   "goal_to_box_m": {
+    "n": 686,
+    "q10": 0.227,
+    "q25": 0.4,
+    "q50": 0.687,
+    "q75": 1.545,
+    "q90": 3.469,
+    "max": 10.946
+   },
+   "n_kept_by_all_filters": 510,
+   "n_goal_box_over_max_not_mirrored": 176
+  },
+  "visible": {
+   "n": 343,
+   "goal_to_box_m": {
+    "n": 343,
+    "q10": 0.09,
+    "q25": 0.355,
+    "q50": 0.561,
+    "q75": 1.124,
+    "q90": 2.873,
+    "max": 10.536
+   },
+   "n_kept_by_all_filters": 282,
+   "n_goal_box_over_max_not_mirrored": 61
+  },
+  "not_visible": {
+   "n": 343,
+   "goal_to_box_m": {
+    "n": 343,
+    "q10": 0.335,
+    "q25": 0.488,
+    "q50": 0.867,
+    "q75": 2.099,
+    "q90": 4.023,
+    "max": 10.946
+   },
+   "n_kept_by_all_filters": 228,
+   "n_goal_box_over_max_not_mirrored": 115
+  }
+ },
+ "item3_step1_first_1000": {
+  "n": 1000,
+  "n_in_mirrored_scenes": 42,
+  "n_status_not_ok": 0,
+  "all": {
+   "n": 1000,
+   "goal_to_box_m": {
+    "n": 1000,
+    "q10": 0.313,
+    "q25": 0.506,
+    "q50": 1.344,
+    "q75": 3.592,
+    "q90": 7.319,
+    "max": 22.484
+   },
+   "n_kept_by_all_filters": 493,
+   "n_goal_box_over_max_not_mirrored": 465
+  },
+  "visible": {
+   "n": 220,
+   "goal_to_box_m": {
+    "n": 220,
+    "q10": 0.167,
+    "q25": 0.418,
+    "q50": 1.087,
+    "q75": 3.068,
+    "q90": 5.352,
+    "max": 17.785
+   },
+   "n_kept_by_all_filters": 124,
+   "n_goal_box_over_max_not_mirrored": 84
+  },
+  "not_visible": {
+   "n": 780,
+   "goal_to_box_m": {
+    "n": 780,
+    "q10": 0.322,
+    "q25": 0.539,
+    "q50": 1.53,
+    "q75": 3.851,
+    "q90": 7.8,
+    "max": 22.484
+   },
+   "n_kept_by_all_filters": 369,
+   "n_goal_box_over_max_not_mirrored": 381
+  }
+ },
+ "item3_test_unseen_all_5000": {
+  "n": 5000,
+  "n_in_mirrored_scenes": 233,
+  "n_status_not_ok": 0,
+  "all": {
+   "n": 5000,
+   "goal_to_box_m": {
+    "n": 5000,
+    "q10": 0.314,
+    "q25": 0.498,
+    "q50": 1.256,
+    "q75": 3.617,
+    "q90": 7.341,
+    "max": 501.429
+   },
+   "n_kept_by_all_filters": 2556,
+   "n_goal_box_over_max_not_mirrored": 2211
+  },
+  "visible": {
+   "n": 1114,
+   "goal_to_box_m": {
+    "n": 1114,
+    "q10": 0.171,
+    "q25": 0.375,
+    "q50": 0.765,
+    "q75": 2.475,
+    "q90": 5.766,
+    "max": 17.785
+   },
+   "n_kept_by_all_filters": 701,
+   "n_goal_box_over_max_not_mirrored": 363
+  },
+  "not_visible": {
+   "n": 3886,
+   "goal_to_box_m": {
+    "n": 3886,
+    "q10": 0.332,
+    "q25": 0.56,
+    "q50": 1.467,
+    "q75": 4.001,
+    "q90": 7.784,
+    "max": 501.429
+   },
+   "n_kept_by_all_filters": 1855,
+   "n_goal_box_over_max_not_mirrored": 1848
+  }
+ },
+ "item3_train_seen_sample_1000": {
+  "n": 1000,
+  "n_in_mirrored_scenes": 41,
+  "n_status_not_ok": 0,
+  "all": {
+   "n": 1000,
+   "goal_to_box_m": {
+    "n": 1000,
+    "q10": 0.27,
+    "q25": 0.428,
+    "q50": 0.741,
+    "q75": 1.735,
+    "q90": 3.658,
+    "max": 13.668
+   },
+   "n_kept_by_all_filters": 683,
+   "n_goal_box_over_max_not_mirrored": 276
+  },
+  "visible": {
+   "n": 351,
+   "goal_to_box_m": {
+    "n": 351,
+    "q10": 0.093,
+    "q25": 0.355,
+    "q50": 0.55,
+    "q75": 1.103,
+    "q90": 2.862,
+    "max": 10.536
+   },
+   "n_kept_by_all_filters": 282,
+   "n_goal_box_over_max_not_mirrored": 61
+  },
+  "not_visible": {
+   "n": 649,
+   "goal_to_box_m": {
+    "n": 649,
+    "q10": 0.34,
+    "q25": 0.492,
+    "q50": 0.912,
+    "q75": 2.15,
+    "q90": 4.066,
+    "max": 13.668
+   },
+   "n_kept_by_all_filters": 401,
+   "n_goal_box_over_max_not_mirrored": 215
+  }
+ },
+ "item3_dev_set": {
+  "n_eligible_in_step1_first_1000": 369,
+  "n_dev": 300,
+  "n_dev_scenes": 241
+ },
+ "item3_test_remainder": {
+  "n_dev_scenes": 241,
+  "n_test_unseen_episodes_in_dev_scenes": 1469,
+  "n_left_unfiltered": 3531,
+  "n_scenes_left_unfiltered": 598,
+  "n_left_after_filters": 1432,
+  "n_left_after_filters_not_visible": 967,
+  "n_left_after_filters_visible": 465,
+  "n_scenes_left_after_filters": 416,
+  "n_left_in_mirrored_scenes_after_filters": 0
+ },
+ "item1_step2_batch": {
+  "n": 12,
+  "n_source_inside_another_box": 6,
+  "n_los_at_start": 2,
+  "n_never_los": 7,
+  "n_label_entries_over_1": 0,
+  "crosstab": {
+   "enclosed|los_at_start|visible_start": 0,
+   "enclosed|los_at_start|not_visible_start": 0,
+   "enclosed|no_los_at_start|visible_start": 4,
+   "enclosed|no_los_at_start|not_visible_start": 2,
+   "not_enclosed|los_at_start|visible_start": 2,
+   "not_enclosed|los_at_start|not_visible_start": 0,
+   "not_enclosed|no_los_at_start|visible_start": 0,
+   "not_enclosed|no_los_at_start|not_visible_start": 4
+  }
+ },
+ "step1_released_model": {
+  "first_1000": {
+   "visible": {
+    "n": 220,
+    "wall_s_mean": 43.21,
+    "wall_s_median": 23.39,
+    "n_success": 143
+   },
+   "not_visible": {
+    "n": 780,
+    "wall_s_mean": 61.55,
+    "wall_s_median": 41.26,
+    "n_success": 407
+   },
+   "all": {
+    "n": 1000,
+    "wall_s_mean": 57.52,
+    "wall_s_median": 35.82,
+    "n_success": 550
+   }
+  },
+  "dev_set": {
+   "visible": {
+    "n": 0,
+    "wall_s_mean": null,
+    "wall_s_median": null,
+    "n_success": 0
+   },
+   "not_visible": {
+    "n": 300,
+    "wall_s_mean": 65.47,
+    "wall_s_median": 46.88,
+    "n_success": 165
+   },
+   "all": {
+    "n": 300,
+    "wall_s_mean": 65.47,
+    "wall_s_median": 46.88,
+    "n_success": 165
+   }
+  }
+ },
+ "item1_candidates_not_countable_on_mac": {
+  "n_training_pool_after_filters": 510,
+  "n_dev_set": 300,
+  "reason": "object boxes (InteriorGS labels) and scene meshes are not on the Mac; only the 12 Step 2 batch episodes have per-episode records with the containing boxes and the line-of-sight test"
+ }
+}
