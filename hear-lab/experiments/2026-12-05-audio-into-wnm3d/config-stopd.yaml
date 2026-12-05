@@ -81,12 +81,19 @@ scoring:
   occluded_rule:                         # the amendment, item 1 (ours, set after stop C's 0.479 and the noise test)
     metric: balanced                     # planning's choice: "balanced" (mean of the left and right steps' accuracies)
                                          # or "plain"; the thresholds apply to this one, the other is reported beside
-    carries_lower_min: 0.70
-    not_upper_max: 0.60
+    carries_lower_min: 0.70               # "carries": lower bound >= 0.70
+    not_upper_max: 0.60                   # "does not": upper bound <= 0.60
+    guess_level: 0.50                     # "partly, above guessing": lower bound > 0.50; else "not distinguishable from
+                                          # guessing" (the interval contains 0.50). Planning, amendment "stop D size and reading"
     one_channel_max: 0.60
     one_channel_test: point              # planning's choice: "point" (the point estimate) or "upper" (the upper bound)
     headline_probe: b                    # planning's choice: probe (b), trained on occluded windows only; (a) beside
     headline_form: newest                # both forms are read and reported; this one is named first
+
+keep_for_step3:                          # planning: keep for Step 3's build if the disk allows and the host check passed
+  two_ear_clips: false                   # the pre-rolled two-ear clips (float32, about 5 GB at 686 ids): off until the
+                                         # lead says yes to the copy-off size; when true they are kept, copied off and in
+                                         # the manifest. The features and the per-step records are kept either way.
 
 rental:
   stop_after_create_h: 11.5              # 1.5 x the 7.6 h upper estimate at 686 ids (RUN-stopd.md "Time"); 3.25 at 100 ids

@@ -192,7 +192,15 @@ class Readings(unittest.TestCase):
         r = lib.occluded_reading(self.blk(0.8, 0.70, 0.9), one, self.rule)
         self.assertEqual((r["label"], r["metric"]), ("carries", "balanced"))
         self.assertEqual(lib.occluded_reading(self.blk(0.5, 0.4, 0.60), one, self.rule)["label"], "does_not")
-        self.assertEqual(lib.occluded_reading(self.blk(0.65, 0.55, 0.69), one, self.rule)["label"], "partly")
+        r = lib.occluded_reading(self.blk(0.65, 0.55, 0.69), one, self.rule)
+        self.assertEqual(r["label"], "partly_above_guessing")
+        self.assertAlmostEqual(r["half_width"], 0.07)
+        self.assertEqual(lib.occluded_reading(self.blk(0.62, 0.50, 0.74), one, self.rule)["label"],
+                         "not_distinguishable_from_guessing")             # contains 0.50 (at the edge)
+        self.assertEqual(lib.occluded_reading(self.blk(0.55, 0.30, 0.80), one, self.rule)["label"],
+                         "not_distinguishable_from_guessing")             # too wide for "does not": no information
+        self.assertEqual(lib.occluded_reading(self.blk(0.55, 0.51, 0.59), one, self.rule)["label"], "does_not")   # order
+        self.assertEqual(lib.occluded_reading(self.blk(0.75, 0.70, 0.80), one, self.rule)["label"], "carries")    # at the bar
         self.assertEqual(lib.occluded_reading(self.blk(0.8, 0.75, 0.85), self.blk(0.61, 0.55, 0.7), self.rule)["label"], "void")
         self.assertEqual(lib.occluded_reading(None, one, self.rule)["label"], "not_readable")
 
@@ -221,6 +229,7 @@ class Readings(unittest.TestCase):
         b = lib.lr_block(az, np.stack([az, az, -az]), scenes, 500, 0.95, 1)      # two of three seeds right
         self.assertAlmostEqual(b["balanced"]["mean"], 2 / 3)
         self.assertLessEqual(b["balanced"]["lo"], 2 / 3 + 1e-12)
+        self.assertAlmostEqual(b["balanced"]["half_width"], (b["balanced"]["hi"] - b["balanced"]["lo"]) / 2)
         self.assertEqual(lib.lr_block(az[:0], np.zeros((3, 0)), [], 10, 0.95, 1), {"n": 0})
 
     def test_crossfit_folds(self):
@@ -241,6 +250,8 @@ class Readings(unittest.TestCase):
         self.assertEqual(cfg["scoring"]["min_lateral_deg"], 20.0)
         self.assertEqual(cfg["split"]["method"], "crossfit_two_fold")
         self.assertEqual(cfg["episodes"]["first_n"], 686)
+        self.assertEqual(o["guess_level"], 0.50)
+        self.assertIs(cfg["keep_for_step3"]["two_ear_clips"], False)
         self.assertEqual(cfg["host_check"]["episode"], "0710_841546_440")
         self.assertEqual(cfg["host_check"]["two_ear_sha256"], "22670415f9cde669c82e16250f1ace664776319ad50bd25ae9b65b98729daa49")
         self.assertEqual(cfg["renders"]["indirect_on"], {"indirect": None, "mesh_rule": False})
@@ -395,6 +406,8 @@ class AnalysisEndToEnd(unittest.TestCase):
         self.assertEqual((out["occluded"]["headline"]["probe"], out["occluded"]["headline"]["label"]), ("b", "carries"))
         self.assertLess(out["lr"]["t1/newest/b/occluded/all/one_channel"]["balanced"]["mean"], 0.6)
         self.assertIn("beside", out["section6"]["t1/newest"])
+        self.assertIsNotNone(out["section6"]["t1/newest"]["two_ear_lr_half_width"])
+        self.assertIsNotNone(out["occluded"]["t1/newest/b"]["half_width"])
         self.assertGreater(out["scores"]["t1/newest/a/los/all/swapped"]["flip_share"]["mean"], 0.9)
         self.assertAlmostEqual(out["level_after_gain_dbfs"]["all"]["median"], -25.0)
         self.assertTrue(preds)

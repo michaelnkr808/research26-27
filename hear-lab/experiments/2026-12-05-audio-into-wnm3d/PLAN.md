@@ -487,3 +487,29 @@ inputs). At 100 ids: about 1.8 to 2.2 h, stop at 3.25 h, 16 cores, 100 GB. The q
 run's disk, from an offer search made with that disk set (RUN-stopd.md section 1).
 
 Nothing else in the plan is changed by this amendment.
+
+### 2026-12-05: stop D size and reading (planning's decisions, relayed by the experiment lead; before anything of stop D is rendered)
+
+**Size: 686 ids, why.** Step 2's order holds 94 scenes and the scene count saturates past about 200 ids, so the width
+cannot go much lower inside Step 2's order; and probe (b) gets about 8,900 training windows per fold at 686 ids instead
+of about 1,300 at 100 (`speculative`, from stop C's records). The worst-case half-width of about 0.12 (the table in
+"stop D choices") is the **planning figure** only: every reading uses the run's actual scene-clustered bootstrap
+interval, and its half-width is reported beside every reading (`half_width` in `summary.json`).
+
+**Reading rule** (balanced accuracy, T1 two-ear, probe (b), newest bin as the headline; 0.70 and 0.60 unchanged; the
+middle split written now, in this order): "**carries**" when the lower 95 % bound is at least 0.70; "**does not**" when
+the upper bound is at most 0.60; "**partly, above guessing**" when the lower bound is above 0.50 (and not carries);
+"**not distinguishable from guessing**" when the interval contains 0.50. The last label also covers "no information":
+when the interval is too wide for "does not" to be reachable, a probe at chance lands there. The void rule (one-channel
+balanced accuracy, point estimate, at most 0.60) stands. Code: `stopd_lib.occluded_reading` (`guess_level: 0.50`), with
+tests. When the upper bound is at most 0.60 and the lower bound is above 0.50, the order gives "does not" (ours, from the
+order written above; flagged to the lead).
+
+**Kept for Step 3's build** (RUN-stopd.md section 6b): the per-step records, the windows table and every window's
+features after the frozen gain, for all rendered ids of the 686, with the manifest, kept only when the host check passed.
+The pre-rolled two-ear clips are about 5.1 GB at 686 ids (7.7 MB per episode, float32); they are behind a switch
+(`keep_for_step3.two_ear_clips`, off) until the lead says yes to that copy-off size. What a rebuild would still need is
+listed there (the S3-6 gain fixed here, the 1.5 m filter to 510, the ear-clipping failures, the join to the training
+frames, and the audio itself if training wants audio).
+
+Nothing else in the plan is changed by this amendment.

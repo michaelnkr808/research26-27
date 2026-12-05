@@ -304,8 +304,13 @@ off as in section 5 and tell the lead. A `429` from Hugging Face also ends setup
     step "6 E1 T1 (GPU)"
     OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 python stopd_audio.py features --run $R --draw main --what e1 --e1-model-dir $W/model --device cuda
     OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 python stopd_audio.py features --run $R --draw draw2 --what e1 --e1-model-dir $W/model --device cuda
-    step "D pre-rolled clips deleted (regenerable from the kept records and Step 2's code; features made)"
-    rm -rf $R/windows/main/clips $R/windows/draw2/clips
+    KEEP=$(python -c "import yaml; print(int(bool(yaml.safe_load(open('$E/config-stopd.yaml'))['keep_for_step3']['two_ear_clips'])))")
+    if [ "$KEEP" = 1 ]; then
+      step "D pre-rolled two-ear clips kept for Step 3's build (keep_for_step3.two_ear_clips; in the manifest and the copy-off)"
+    else
+      step "D pre-rolled clips deleted (keep_for_step3.two_ear_clips false; features and records kept)"
+      rm -rf $R/windows/main/clips $R/windows/draw2/clips
+    fi
     step "7 the reading"
     OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 python stopd_analyze.py report --run $R | tee $R/report-console.log
     step "M environment"
@@ -353,6 +358,29 @@ episode_records.jsonl, timing.json, preflight.json}` and `hostcheck/{run_config.
 `windows/*/{clip_check.json, clips_meta.json}`, `features/*/*/features_meta.json`. Per-step records, windows tables,
 audio, features, predictions and poses stay local (InteriorGS-derived). Scan as `RUN-stopc.md` section 6.
 
+## 6b. Write-up: what this run keeps for Step 3's build, and what a rebuild still needs
+
+Kept when the host check passed (it is the first render step; a failing host stops the run before anything is kept),
+local in `results/stopd-v1/` (gitignored; their sha256 in the committed `manifest.sha256`): the per-step records of
+every rendered episode of the 686 ids (`paths/main/episodes/<id>/{steps.jsonl, episode.json}`, about 40 MB), the windows
+table (`windows/main/windows.jsonl`: one row per kept frame with its window end, level before the gain and step
+fields), and every window's binned features after the frozen gain (`features/main/{e1,ref}/<id>.npz`: T1 and the two
+references, two-ear, ears exchanged and one-channel, 10 bins each, about 3.0 GB). The pre-rolled two-ear clips
+(`windows/main/clips/<id>.npy`, float32 at 44.1 kHz, about 5.1 GB at 686 ids, 7.7 MB per episode) are kept only with
+`keep_for_step3.two_ear_clips: true`, which waits for the lead's yes on that size. The responses (`brirs.npy`) are
+deleted on the machine either way (about 34 GB).
+
+What a Step 3 build would still need, if the settings stay (indirect on, plain mesh, Step 2's telephone, offsets and
+crossfade): (1) the S3-6 gain fixed here (`gain.json`), used as it is, not refit on the pool; (2) the 1.5 m goal-to-box filter
+(S3-10 (ii)) that keeps 510 of the 686 ids (PLAN, the amendment's "Item 3, goal point against the target's box"),
+applied to these ids; the 2 to 4 % of ids that fail
+with Step 2's ear-clipping error are absent (`render_failures_main.json`), and the pool has to say what it does with them;
+(3) the join of each window to the training sample at the same time t (the converter's kept frames, `frame` and `k` in
+the windows table, against the WNM-3D data's frame indices; not checked by stop D); (4) if training wants
+audio rather than T1 tokens (another tap, another window, or E1 inside the training loop), the two-ear clips: kept only
+with the switch above, else re-rendered (the renders are about 0.2 h of this run). A change of settings (S3-9's mesh rule,
+another sound, more rays) means a new render and new features; the host check comes first either way.
+
 ## 7. Time (from measured numbers; the sums are `speculative`)
 
 Measured: stop C's render of the first 100 ids on its Intel host (`results/stopc-v1/paths/indirect_on/timing.json`): 98
@@ -370,8 +398,8 @@ bae environment and the 94 scenes' full files (about 3.8 GB) about 0.3 to 0.5 h 
 
 **At 686 ids, one A100 and 32 cores:** boot, timer and upload 0.1 h; setup 1.2 to 1.4 h; host check 0.05 h; export and
 its check 0.2 h; renders 0.1 to 0.2 h; clips 0.05 to 0.1 h; references 0.3 to 0.6 h; E1 2.2 to 4.3 h (73,300 inputs at
-0.107 to 0.21 s); the reading 0.1 to 0.15 h; copy-off (about 3.5 GB: features and records; the pre-rolled clips are
-deleted on the machine) and the check 0.2 to 0.5 h, the Mac's download speed not measured. **About 4.5 to 7.6 h from
+0.107 to 0.21 s); the reading 0.1 to 0.15 h; copy-off (about 3.3 GB: features about 3.0 GB, records and kept Step 2 clips about 0.3 GB; the pre-rolled
+two-ear clips, about 5.1 GB more, only if `keep_for_step3.two_ear_clips` is set) and the check 0.2 to 0.5 h, the Mac's download speed not measured. **About 4.5 to 7.6 h from
 create; stop at 11.5 h** (1.5 times the upper estimate). At A100 prices of about 0.9 to 1.35 USD/h (PLAN section 8 and
 main-v1; 200 GB of disk adds little per hour, the quote states it), about 4 to 10 USD expected and at most about 16 USD
 at the stop. With 16 cores instead of 32: about 0.4 h more.

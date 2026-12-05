@@ -189,6 +189,9 @@ def report(run: Path, cfg: dict, device: str = "cpu", log=print) -> tuple:
         for frm in lib.FORMS:
             g = lambda inp: out["scores"].get(f"{feat}/{frm}/a/los/all/{inp}")
             r = lib.section6_reading(g("two_ear"), g("swapped"), g("one_channel"), bars)
+            lr2 = (g("two_ear") or {}).get("lr") or {}
+            r["two_ear_lr_half_width"] = (float(lr2["hi"] - lr2["lo"]) / 2.0 if lr2.get("lo") is not None and lr2.get("hi") is not None
+                                          else None)
             r["beside"] = {inp: {k: out["lr"][f"{feat}/{frm}/a/los/all/{inp}"].get(k)
                                  for k in ("balanced", "plain", "majority_side_share")} for inp in ("two_ear", "one_channel")}
             out["section6"][f"{feat}/{frm}"] = r
@@ -314,7 +317,7 @@ def summary_lines(s: dict, cfg: dict) -> list:
             r = s["section6"][f"{feat}/{frm}"]
             sc = s["scores"].get(f"{feat}/{frm}/a/los/all/two_ear") or {}
             bb = (r.get("beside") or {}).get("two_ear") or {}
-            L.append(f"[section 6] {feat}/{frm}: two-ear left/right {_ci(sc.get('lr'))} (balanced {_ci(bb.get('balanced'))}, "
+            L.append(f"[section 6] {feat}/{frm}: two-ear left/right {_ci(sc.get('lr'))} (half-width {r.get('two_ear_lr_half_width')}; balanced {_ci(bb.get('balanced'))}, "
                      f"majority side {bb.get('majority_side_share')}), parts {r['parts']}, passed {r['passed']}")
     o = s["section6"]["outcome"]
     L.append(f"[section 6] reading: {o['label']}: {o['text']}; T1 fails read as {o['t1_fail_read_as']}")
@@ -326,7 +329,8 @@ def summary_lines(s: dict, cfg: dict) -> list:
                 r = s["occluded"][f"{feat}/{frm}/{pk}"]
                 L.append(f"[occluded] {feat}/{frm}/({pk}): {r['metric']} two-ear {_blk(r.get('two_ear'))} (plain "
                          f"{_blk(r.get('plain_two_ear'))}, majority side {r.get('majority_side_share')}); one-channel "
-                         f"{_blk(r.get('one_channel'))} (test: {r.get('one_channel_test')}); flip {r.get('swapped_flip')}: {r['label']}")
+                         f"{_blk(r.get('one_channel'))} (test: {r.get('one_channel_test')}); flip {r.get('swapped_flip')}; half-width "
+                         f"{r.get('half_width')}: {r['label']}")
     h = s["occluded"]["headline"]
     L.append(f"[occluded] headline (T1, probe ({h['probe']}), {h['form']}, {h['metric']}): {h['label']}; beside: {h['beside']}")
     w = s["wavefront"].get("occluded/all", {})

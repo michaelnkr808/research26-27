@@ -318,7 +318,7 @@ def lr_block(true_az, preds, scenes: Sequence[str], resamples: int, level: float
         if len(b) == 0 or point is None:
             return {"mean": point, "lo": None, "hi": None}
         lo, hi = np.quantile(b, [a, 1.0 - a])
-        return {"mean": float(point), "lo": float(lo), "hi": float(hi)}
+        return {"mean": float(point), "lo": float(lo), "hi": float(hi), "half_width": float(hi - lo) / 2.0}
 
     with np.errstate(invalid="ignore", divide="ignore"):
         plain_b = (counts @ (cL + cR)) / (counts @ (nL + nR))
@@ -333,9 +333,12 @@ def lr_block(true_az, preds, scenes: Sequence[str], resamples: int, level: float
 
 def occluded_reading(two_ear: Optional[dict], one_channel: Optional[dict], rule: Mapping) -> dict:
     """The amendment's occluded-step reading for one feature, form and probe. two_ear and one_channel: lr_block dicts of
-    the same probe on the same steps. The measure is rule['metric'] ('balanced', planning's choice, or 'plain').
-    Lower 95 % bound >= carries_lower_min: 'carries'; upper bound <= not_upper_max: 'does_not'; otherwise 'partly'
-    (the owner decides). Void unless the one-channel figure of the same measure is at most one_channel_max: its point
+    the same probe on the same steps. The measure is rule['metric'] ('balanced', planning's choice, or 'plain'); the
+    interval is the run's own scene-clustered bootstrap interval, its half-width reported beside. In this order (planning,
+    amendment "stop D size and reading"): lower 95 % bound >= carries_lower_min: 'carries'; upper bound <= not_upper_max:
+    'does_not'; lower bound > guess_level (0.50): 'partly_above_guessing'; otherwise the interval contains 0.50:
+    'not_distinguishable_from_guessing' (this also covers "no information" when the interval is too wide for
+    'does_not' to be reachable). Void unless the one-channel figure of the same measure is at most one_channel_max: its point
     estimate (one_channel_test 'point', planning's choice) or its upper bound ('upper'). The one-channel interval, the
     plain accuracy and the majority-side share are reported beside."""
     metric = rule.get("metric", "balanced")
@@ -349,7 +352,8 @@ def occluded_reading(two_ear: Optional[dict], one_channel: Optional[dict], rule:
     out = {"metric": metric, "two_ear": acc, "one_channel": one, "one_channel_test": test,
            "one_channel_value": _g(one, "mean" if test == "point" else "hi"),
            "plain_two_ear": (two_ear or {}).get("plain"), "majority_side_share": (two_ear or {}).get("majority_side_share"),
-           "n": (two_ear or {}).get("n"), "n_scenes": (two_ear or {}).get("n_scenes"), "rule": dict(rule)}
+           "n": (two_ear or {}).get("n"), "n_scenes": (two_ear or {}).get("n_scenes"), "rule": dict(rule),
+           "half_width": (float(acc["hi"] - acc["lo"]) / 2.0 if _g(acc, "lo") is not None and _g(acc, "hi") is not None else None)}
     one_v = out["one_channel_value"]
     if _g(acc, "mean") is None or acc.get("lo") is None or acc.get("hi") is None or one_v is None:
         return dict(out, label="not_readable", note="no occluded step scored, or an interval or the one-channel figure is missing")
@@ -360,7 +364,11 @@ def occluded_reading(two_ear: Optional[dict], one_channel: Optional[dict], rule:
         return dict(out, label="carries", text="T1 carries the side behind obstacles")
     if acc["hi"] <= float(rule["not_upper_max"]):
         return dict(out, label="does_not", text="it does not; behind obstacles the model has loudness and presence")
-    return dict(out, label="partly", text="partly: the owner decides")
+    if acc["lo"] > float(rule.get("guess_level", 0.5)):
+        return dict(out, label="partly_above_guessing", text="partly, above guessing: the owner decides")
+    return dict(out, label="not_distinguishable_from_guessing",
+                text=("not distinguishable from guessing: the interval contains 0.50 (this covers 'no information' when "
+                      "the interval is too wide for 'does not' to be reachable)"))
 
 
 def level_summary(values: Sequence[float]) -> dict:
