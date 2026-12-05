@@ -1,0 +1,146 @@
+"""Tests of the render noise test's pure parts on made-up inputs (no RLR). Run from src/:
+/opt/homebrew/bin/python3.11 -m unittest -v test_stopc_noise"""
+import csv
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import stopc_noise as nz
+import stopc_noise_analyze as na
+
+
+def st(step, los, lat, cue, true, itd=0.1, ild=1.0):
+    return {"step": step, "los": los, "lateral_deg": lat, "cue_side": cue, "true_side": true, "itd_ms": itd,
+            "ild_db": ild, "onset_index": 5, "ir_samples": 100}
+
+
+class Conditions(unittest.TestCase):
+    def test_ray_mult_changes_only_the_ray_count(self):
+        ov = {"transmission": True, "indirectRayCount": 500, "temporalCoherence": True, "threadCount": 1}
+        out = nz.noisy_overrides(ov, 16)
+        self.assertEqual(out["indirectRayCount"], 8000)
+        self.assertEqual({k: v for k, v in out.items() if k != "indirectRayCount"},
+                         {k: v for k, v in ov.items() if k != "indirectRayCount"})
+        self.assertEqual(ov["indirectRayCount"], 500)          # input untouched
+        with self.assertRaises(ValueError):
+            nz.noisy_overrides({"threadCount": 1}, 4)
+
+    def test_condition_limits(self):
+        nz.check_condition(4, 1.0, 21)
+        for bad in ((2, 0.0, 1), (1, 0.5, 1), (1, 0.0, 0)):
+            with self.assertRaises(SystemExit):
+                nz.check_condition(*bad)
+
+    def test_lift_moves_every_frame_and_the_expected_height(self):
+        p = {"listener_height_m": 1.3, "frames": [{"gs_eye": [1.0, 2.0, 1.3]}, {"gs_eye": [3.0, 4.0, 1.3]}]}
+        q = nz.lifted_poses(p, 0.001)
+        self.assertAlmostEqual(q["listener_height_m"], 1.301)
+        self.assertEqual([round(f["gs_eye"][2], 6) for f in q["frames"]], [1.301, 1.301])
+        self.assertEqual(q["frames"][1]["gs_eye"][:2], [3.0, 4.0])
+        self.assertEqual(p["frames"][0]["gs_eye"][2], 1.3)     # input untouched
+        cfg = {"rlr": {"overrides": {"indirectRayCount": 500}}, "poses": {"listener_height_m_expected": 1.3}}
+        c = nz.noisy_step2_cfg(cfg, 4, 0.001)
+        self.assertEqual(c["rlr"]["overrides"]["indirectRayCount"], 2000)
+        self.assertAlmostEqual(c["poses"]["listener_height_m_expected"], 1.301)
+        self.assertEqual(cfg["poses"]["listener_height_m_expected"], 1.3)
+
+    def test_r1_lift_and_order(self):
+        r = nz.LiftedResponder("rlr", {}, "h.sofa", "scenes", "mat.json", 0.1, lift_m=0.001)
+        self.assertEqual([round(x, 6) for x in r.lifted_eye([0.5, 0.25, 1.3])], [0.5, 0.25, 1.301])
+        self.assertEqual(nz.ordered([1, 2, 3], True), [3, 2, 1])
+        self.assertEqual(nz.ordered([1, 2, 3], False), [1, 2, 3])
+
+
+class Compare(unittest.TestCase):
+    def test_identical_draws_agree_fully(self):
+        A = {"e1": [st(0, False, 30, 1, 1), st(1, True, 30, 1, 1), st(2, False, 5, 0, 1)]}
+        c = na.compare_steps(A, json.loads(json.dumps(A)))
+        self.assertTrue(c["identical"])
+        self.assertEqual((c["occluded"]["side_agree"], c["occluded"]["n"]), (2, 2))
+        self.assertEqual(c["occluded"]["side_disagree_share"], 0.0)
+        self.assertEqual(c["unit"]["draw_A"], {"right": 1, "wrong": 0, "no_cue": 0})
+
+    def test_differing_draws_split_by_line_of_sight(self):
+        A = {"e1": [st(0, False, 30, 1, 1), st(1, False, 30, 0, 1), st(2, True, 30, 1, 1)]}
+        B = {"e1": [st(0, False, 30, -1, 1, ild=2.0), st(1, False, 30, 0, 1), st(2, True, 30, 1, 1, ild=1.5)]}
+        c = na.compare_steps(A, B)
+        self.assertFalse(c["identical"])
+        self.assertEqual(c["occluded"]["side_agree"], 1)
+        self.assertAlmostEqual(c["occluded"]["side_disagree_share"], 0.5)
+        self.assertEqual(c["los"]["side_agree"], 1)
+        self.assertAlmostEqual(c["los"]["ild_abs_diff_db_max"], 0.5)
+        self.assertEqual(c["unit"]["draw_B"], {"right": 0, "wrong": 1, "no_cue": 1})
+
+    def test_steps_must_match(self):
+        with self.assertRaises(SystemExit):
+            na.compare_steps({"e": [st(0, False, 30, 1, 1)]}, {"e": [st(1, False, 30, 1, 1)]})
+
+    def test_cues(self):
+        A = {"u1": {"azimuth_deg": "90", "ild_db_all": "3.0"}, "u2": {"azimuth_deg": "0", "ild_db_all": "0.5"}}
+        B = {"u1": {"azimuth_deg": "90", "ild_db_all": "-1.0"}, "u2": {"azimuth_deg": "0", "ild_db_all": "0.5"}}
+        c = na.compare_cues(A, B)
+        self.assertEqual(c["n_lateral"], 1)
+        self.assertAlmostEqual(c["ild_abs_diff_db_max"], 4.0)
+        self.assertEqual(c["n_ild_equal_4dp"], 1)
+        self.assertEqual(c["sign_agree_lateral"], 0)
+
+    def test_gap_reading(self):
+        self.assertEqual(na.gap_closes({1: 0.4, 4: 0.25, 16: 0.15}), "closes")
+        self.assertEqual(na.gap_closes({1: 0.4, 4: 0.3, 16: 0.25}), "does_not_close")   # not halved
+        self.assertEqual(na.gap_closes({1: 0.4, 4: 0.45, 16: 0.1}), "does_not_close")   # not falling at each step
+        self.assertEqual(na.gap_closes({1: 0.0, 4: 0.0, 16: 0.0}), "no_gap_at_1x")
+        self.assertEqual(na.gap_closes({1: 0.4}), "incomplete")
+        self.assertEqual(na.gap_closes({}), "not_measured")
+
+    def test_draw2_choice(self):
+        same = {"identical": True}
+        diff = {"identical": False}
+        r_same = {"audio": {"n_compared": 10, "n_bit_identical": 10}}
+        r_diff = {"audio": {"n_compared": 10, "n_bit_identical": 9}}
+        a = {"paths": {"a-w1": same, "a-w12": diff, "a-w30": diff, "a-w21rev": same},
+             "r1": {c: r_same for c in na.ARM_A}}
+        ch = na.draw2_choice(a)
+        self.assertEqual(ch["paths"], {"from": "a-w12", "workers": 12, "reverse": 0, "lift_mm": 0})
+        self.assertEqual(ch["r1"], {"from": "lift", "workers": 21, "reverse": 0, "lift_mm": 1})
+        a["r1"]["a-w21rev"] = r_diff
+        self.assertEqual(na.draw2_choice(a)["r1"]["from"], "a-w21rev")
+
+
+class Report(unittest.TestCase):
+    def test_report_on_a_made_up_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            run = Path(d)
+            base = [st(0, False, 30, 1, 1), st(1, False, 30, 0, 1), st(2, True, 30, 1, 1)]
+            noisy = {1: [st(0, False, 30, -1, 1), st(1, False, 30, 1, 1), st(2, True, 30, 1, 1)],
+                     4: [st(0, False, 30, -1, 1), st(1, False, 30, 0, 1), st(2, True, 30, 1, 1)],
+                     16: base}
+
+            def put(cond, steps, ild):
+                e = run / "paths" / cond / "episodes" / "e1"
+                e.mkdir(parents=True)
+                (e / "steps.jsonl").write_text("".join(json.dumps(s) + "\n" for s in steps))
+                c = run / "r1" / cond / "cues"
+                c.mkdir(parents=True)
+                with open(c / "r1_cues.csv", "w", newline="") as fh:
+                    w = csv.DictWriter(fh, ["uid", "azimuth_deg", "ild_db_all"])
+                    w.writeheader()
+                    w.writerow({"uid": "u1", "azimuth_deg": 90, "ild_db_all": ild})
+            for c in ("a-w21",) + na.ARM_A:
+                put(c, base, 2.0)
+            put("b-x1-d2", noisy[1], 4.0)
+            put("b-x4-d1", base, 2.0)
+            put("b-x4-d2", noisy[4], 3.0)
+            put("b-x16-d1", base, 2.0)
+            put("b-x16-d2", noisy[16], 2.2)
+            na.main(["report", "--run", str(run)])
+            s = json.loads((run / "summary.json").read_text())
+            self.assertEqual(s["arm_b"]["paths_reading"], "closes")
+            self.assertEqual(s["arm_b"]["r1_reading"], "closes")
+            self.assertEqual(s["draw2"]["paths"]["from"], "lift")
+            with self.assertRaises(SystemExit):
+                na.main(["report", "--run", str(run)])          # never overwritten
+
+
+if __name__ == "__main__":
+    unittest.main()
