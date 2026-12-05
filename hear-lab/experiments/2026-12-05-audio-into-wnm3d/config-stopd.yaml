@@ -98,7 +98,7 @@ keep_for_step3:                          # planning: keep for Step 3's build if 
                                          # (planning, 2026-12-05). The features and the per-step records are kept either way.
 
 rental:
-  stop_after_create_h: 11.5              # 1.5 x the 7.6 h upper estimate at 686 ids (RUN-stopd.md "Time"); 3.25 at 100 ids
+  stop_after_create_h: 11.5              # set at 1.5 x the 7.6 h upper estimate; with the clips kept the upper estimate is 8.3 h (1.4 x; PLAN "stop D keep and overlap", RUN-stopd.md "Time"); 3.25 at 100 ids
   end_grace_min: 20
   vastai_cli: "1.11.0"
   run_name: stopd-v1

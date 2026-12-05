@@ -481,7 +481,7 @@ the 4,800 updates of 64 are about 35 passes over it.
 built.
 
 **Time and machine:** at 686 ids, one A100 (40 or 80 GB), at least 32 effective cores (16 work, about 0.4 h longer),
-at least 64 GB RAM, 200 GB disk, the driver at CUDA 12.8 or higher: **about 4.5 to 7.6 h from create, stop at 11.5 h**,
+at least 64 GB RAM, 200 GB disk, the driver at CUDA 12.8 or higher: **about 4.5 to 7.6 h from create, stop at 11.5 h** (replaced by "stop D keep and overlap": 4.8 to 8.3 h with the clips kept),
 about 4 to 10 USD expected at 0.9 to 1.35 USD/h and at most about 16 USD at the stop; E1 is most of it (about 73,300
 inputs). At 100 ids: about 1.8 to 2.2 h, stop at 3.25 h, 16 cores, 100 GB. The quote states the billed rate with the
 run's disk, from an offer search made with that disk set (RUN-stopd.md section 1).
@@ -508,7 +508,7 @@ order written above; flagged to the lead).
 **Kept for Step 3's build** (RUN-stopd.md section 6b): the per-step records, the windows table and every window's
 features after the frozen gain, for all rendered ids of the 686, with the manifest, kept only when the host check passed.
 The pre-rolled two-ear clips are about 5.1 GB at 686 ids (7.7 MB per episode, float32); they are behind a switch
-(`keep_for_step3.two_ear_clips`, off) until the lead says yes to that copy-off size. What a rebuild would still need is
+(`keep_for_step3.two_ear_clips`, off) until the lead says yes to that copy-off size (replaced by "stop D keep and overlap": the switch is on). What a rebuild would still need is
 listed there (the S3-6 gain fixed here, the 1.5 m filter to 510, the ear-clipping failures, the join to the training
 frames, and the audio itself if training wants audio).
 
