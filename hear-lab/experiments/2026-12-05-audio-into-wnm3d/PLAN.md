@@ -340,7 +340,7 @@ over test scenes (10,000 resamples), for (a) the stop D probe as section 6 train
 and `ref/ild`, on two-ear, ears-exchanged and one-channel input, on the newest bin and the 10-bin mean; beside them
 Step 2's first-wavefront estimate on the same steps (share right, no side counted as not right, the same bootstrap);
 every figure also split by enclosed source (the source point inside another object's box) or not.
-**Reading** (for the better of (a) and (b), the one with the higher point estimate, ties to (a); on T1 two-ear):
+**Reading (superseded by "stop D choices" item 4 and "stop D size and reading")** (for the better of (a) and (b), the one with the higher point estimate, ties to (a); on T1 two-ear):
 lower 95 % bound at least **0.70**: "T1 carries the side behind obstacles"; upper bound at most **0.60**: "it does
 not; behind obstacles the model has loudness and presence"; otherwise "partly", and the owner decides. **Void** unless
 the one-channel left/right of the same probe on the same steps is at most 0.60 (`scoring.occluded_rule.one_channel_test`:
@@ -511,5 +511,20 @@ The pre-rolled two-ear clips are about 5.1 GB at 686 ids (7.7 MB per episode, fl
 (`keep_for_step3.two_ear_clips`, off) until the lead says yes to that copy-off size. What a rebuild would still need is
 listed there (the S3-6 gain fixed here, the 1.5 m filter to 510, the ear-clipping failures, the join to the training
 frames, and the audio itself if training wants audio).
+
+Nothing else in the plan is changed by this amendment.
+
+### 2026-12-05: stop D keep and overlap (planning's decisions, relayed by the experiment lead; before anything of stop D is rendered)
+
+**The overlap case of the reading rule:** "does not" stays first; when the upper bound is at most 0.60 and the lower
+bound is above 0.50, the label is "**does not (weakly above guessing)**" (`does_not_weakly_above_guessing`, in code and
+tested). This replaces the "flagged to the lead" sentence of "stop D size and reading".
+
+**Two-ear audio kept:** `keep_for_step3.two_ear_clips` is on. The pre-rolled two-ear clips (about 5.1 GB at 686 ids) are
+copied off with the features and records into the main checkout's gitignored `results/stopd-v1/` (about 8.4 GB in all),
+and every file is listed in the committed `manifest.sha256` with its size and sha256 (hear-lab STANDARDS, "Results
+storage"). Time with the larger copy-off: about 4.8 to 8.3 h from create (`speculative`; the Mac's download speed is not
+measured, taken as 2 to 5 MB/s); the 11.5 h stop still fits (1.4 times the upper estimate); about 4.3 to 11.2 USD
+expected at 0.9 to 1.35 USD/h, at most about 16 USD at the stop. Disk (200 GB) is unchanged.
 
 Nothing else in the plan is changed by this amendment.

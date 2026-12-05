@@ -1,23 +1,28 @@
 """Stop D of Step 3: the pure parts (numpy only; no RLR, no torch, no encoder), tested on the Mac.
 
-PLAN.md section 6 "Stop D" and the amendment "2026-12-05: stop D design" (the occluded-step reading, the two-draw
-subset, the host check, the settings, the S3-4 clarification). Every value comes from ../config-stopd.yaml.
+PLAN.md section 6 "Stop D" and the amendments of 2026-12-05 "stop D design" (the two-draw subset, the host check, the
+settings, the S3-4 clarification), "stop D choices" (cross-fitting, size, balanced accuracy, probe (b)), "stop D size
+and reading" (the four-label reading) and "stop D keep and overlap". Every value comes from ../config-stopd.yaml.
 
 What each part does and where its rule comes from:
 - windows (S3-4, S3-7): the source frame of each frame the converter keeps (range(0, n, 3)); Step 2's clip with the
   start pose's response before step 0 (the pre-roll), so every window is all audio; one 10.08 s window per kept frame,
-  ending after that frame's own 0.1 s step ("frame_step_end"). The same rules as stop A's stopa_audio.py (PR #167, not
-  on main when this was written; restated here, the window helpers are the same arithmetic).
+  ending after that frame's own 0.1 s step ("frame_step_end"). The same rules as stop A's stopa_audio.py (merged with
+  PR #167; restated here, and test_stopd checks that they agree).
 - the gain (S3-6): one gain for every window, the 99th percentile of the windows' two-ear RMS put at -20 dBFS.
 - the bins (S3-5): per-frame features over the window -> 10 bins of 1 s, the oldest frames dropped, newest last
   (T1: 252 frames at 25 per second, 2 dropped; the references: 1,009 frames at 100 per second, 9 dropped).
-- the split (section 6): room-disjoint halves over InteriorGS scenes, seeded; the two-draw episodes' scenes are put in
-  the test half first (the amendment, item 2).
+- the folds ("stop D choices"): two-fold cross-fitting over InteriorGS scenes, seeded (crossfit_folds, built on
+  split_scenes); each fold is scored by the probes trained on the other, so every scene is tested once.
 - the step sets: line of sight and occluded steps (Step 2's ray test on the plain mesh, as stop C), each with the
   source at least 20 degrees off the median plane (Step 2's lateral rule).
-- the readings: section 6's bars (the encoder check's R1 bars) and the amendment's occluded-step reading, mechanical.
-Ours (choices the plan does not fix, marked in config-stopd.yaml): the split seed and rounding, which probe the
-"better of (a) and (b)" is (the higher point estimate, ties to (a)), and the outcome labels.
+- the measures: left/right accuracy, plain and balanced (the mean of the left and right steps' accuracies), with a
+  scene bootstrap over all scenes and the majority-side share beside (lr_block).
+- the readings: section 6's bars (the encoder check's R1 bars, probe (a)) and the occluded-step reading on balanced
+  accuracy with probe (b) as the headline: carries / does not (weakly above guessing) / partly above guessing / not
+  distinguishable from guessing, void on the one-channel point estimate; mechanical.
+Ours (choices the plan does not fix, marked in config-stopd.yaml): the fold seed and rounding, and the outcome labels'
+names in code.
 """
 from __future__ import annotations
 
@@ -336,7 +341,8 @@ def occluded_reading(two_ear: Optional[dict], one_channel: Optional[dict], rule:
     the same probe on the same steps. The measure is rule['metric'] ('balanced', planning's choice, or 'plain'); the
     interval is the run's own scene-clustered bootstrap interval, its half-width reported beside. In this order (planning,
     amendment "stop D size and reading"): lower 95 % bound >= carries_lower_min: 'carries'; upper bound <= not_upper_max:
-    'does_not'; lower bound > guess_level (0.50): 'partly_above_guessing'; otherwise the interval contains 0.50:
+    'does_not', named 'does_not_weakly_above_guessing' when the lower bound is also above guess_level (0.50); lower
+    bound > guess_level: 'partly_above_guessing'; otherwise the interval contains 0.50:
     'not_distinguishable_from_guessing' (this also covers "no information" when the interval is too wide for
     'does_not' to be reachable). Void unless the one-channel figure of the same measure is at most one_channel_max: its point
     estimate (one_channel_test 'point', planning's choice) or its upper bound ('upper'). The one-channel interval, the
@@ -363,6 +369,9 @@ def occluded_reading(two_ear: Optional[dict], one_channel: Optional[dict], rule:
     if acc["lo"] >= float(rule["carries_lower_min"]):
         return dict(out, label="carries", text="T1 carries the side behind obstacles")
     if acc["hi"] <= float(rule["not_upper_max"]):
+        if acc["lo"] > float(rule.get("guess_level", 0.5)):
+            return dict(out, label="does_not_weakly_above_guessing",
+                        text=("does not (weakly above guessing): the upper bound is at most 0.60 and the lower bound above 0.50"))
         return dict(out, label="does_not", text="it does not; behind obstacles the model has loudness and presence")
     if acc["lo"] > float(rule.get("guess_level", 0.5)):
         return dict(out, label="partly_above_guessing", text="partly, above guessing: the owner decides")

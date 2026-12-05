@@ -199,7 +199,9 @@ class Readings(unittest.TestCase):
                          "not_distinguishable_from_guessing")             # contains 0.50 (at the edge)
         self.assertEqual(lib.occluded_reading(self.blk(0.55, 0.30, 0.80), one, self.rule)["label"],
                          "not_distinguishable_from_guessing")             # too wide for "does not": no information
-        self.assertEqual(lib.occluded_reading(self.blk(0.55, 0.51, 0.59), one, self.rule)["label"], "does_not")   # order
+        self.assertEqual(lib.occluded_reading(self.blk(0.55, 0.51, 0.59), one, self.rule)["label"],
+                         "does_not_weakly_above_guessing")                # "does not" first, the overlap named
+        self.assertEqual(lib.occluded_reading(self.blk(0.55, 0.50, 0.60), one, self.rule)["label"], "does_not")
         self.assertEqual(lib.occluded_reading(self.blk(0.75, 0.70, 0.80), one, self.rule)["label"], "carries")    # at the bar
         self.assertEqual(lib.occluded_reading(self.blk(0.8, 0.75, 0.85), self.blk(0.61, 0.55, 0.7), self.rule)["label"], "void")
         self.assertEqual(lib.occluded_reading(None, one, self.rule)["label"], "not_readable")
@@ -251,7 +253,7 @@ class Readings(unittest.TestCase):
         self.assertEqual(cfg["split"]["method"], "crossfit_two_fold")
         self.assertEqual(cfg["episodes"]["first_n"], 686)
         self.assertEqual(o["guess_level"], 0.50)
-        self.assertIs(cfg["keep_for_step3"]["two_ear_clips"], False)
+        self.assertIs(cfg["keep_for_step3"]["two_ear_clips"], True)
         self.assertEqual(cfg["host_check"]["episode"], "0710_841546_440")
         self.assertEqual(cfg["host_check"]["two_ear_sha256"], "22670415f9cde669c82e16250f1ace664776319ad50bd25ae9b65b98729daa49")
         self.assertEqual(cfg["renders"]["indirect_on"], {"indirect": None, "mesh_rule": False})

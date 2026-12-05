@@ -183,7 +183,7 @@ each block instance (`types.MethodType`); the class is untouched.
   loss, action_loss, dynamics_loss) and `losses_summary.json` (per-episode means, the intact minus exchanged contrast);
   `fits.json`; `adapter.json`.
 
-## Stop D, the per-step check of T1 (PLAN section 6 "Stop D"; amendments 2026-12-05 "stop D design", "stop D choices" and "stop D size and reading")
+## Stop D, the per-step check of T1 (PLAN section 6 "Stop D"; amendments 2026-12-05 "stop D design", "stop D choices", "stop D size and reading" and "stop D keep and overlap")
 
 Values: `config-stopd.yaml`. How to run: `RUN-stopd.md`. Tests: `python3.11 -m unittest test_stopd` (made-up inputs; no
 RLR, no encoder weights, no scene files; one test checks the window rules against stop A's `stopa_audio.py`).

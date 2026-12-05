@@ -84,16 +84,18 @@ scoring:
     carries_lower_min: 0.70               # "carries": lower bound >= 0.70
     not_upper_max: 0.60                   # "does not": upper bound <= 0.60
     guess_level: 0.50                     # "partly, above guessing": lower bound > 0.50; else "not distinguishable from
-                                          # guessing" (the interval contains 0.50). Planning, amendment "stop D size and reading"
+                                          # guessing" (the interval contains 0.50). "Does not" comes first; with the lower
+                                          # bound above 0.50 it is named "does not (weakly above guessing)". Planning,
+                                          # amendments "stop D size and reading" and "stop D keep and overlap"
     one_channel_max: 0.60
     one_channel_test: point              # planning's choice: "point" (the point estimate) or "upper" (the upper bound)
     headline_probe: b                    # planning's choice: probe (b), trained on occluded windows only; (a) beside
     headline_form: newest                # both forms are read and reported; this one is named first
 
 keep_for_step3:                          # planning: keep for Step 3's build if the disk allows and the host check passed
-  two_ear_clips: false                   # the pre-rolled two-ear clips (float32, about 5 GB at 686 ids): off until the
-                                         # lead says yes to the copy-off size; when true they are kept, copied off and in
-                                         # the manifest. The features and the per-step records are kept either way.
+  two_ear_clips: true                    # the pre-rolled two-ear clips (float32, about 5.1 GB at 686 ids): kept, copied
+                                         # off (about 8.4 GB in all) and listed in the manifest with size and sha256
+                                         # (planning, 2026-12-05). The features and the per-step records are kept either way.
 
 rental:
   stop_after_create_h: 11.5              # 1.5 x the 7.6 h upper estimate at 686 ids (RUN-stopd.md "Time"); 3.25 at 100 ids

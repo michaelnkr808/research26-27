@@ -13,7 +13,7 @@ two-draw agreement of the PLAN amendments "2026-12-05: stop D design" and "2026-
 
 **The rental.** The experiment lead's: the owner's yes on the quote, `vastai show user` (HEAR Lab), the offer, destroy.
 It runs only after this code is merged. Nothing here rents anything. Stop: `config-stopd.yaml` `rental.stop_after_create_h`
-(11.25 h after create at 686 ids; section 7).
+(11.5 h after create at 686 ids; section 7).
 
 Placeholders as `RUN-noise.md`: `<REPO>` the MAIN checkout on the Mac (never a worktree), `<COMMIT>` the merged commit,
 `<SCRATCH>` the Mac session's scratchpad, `<ID>` `<host>` `<port>`, `<W>` render workers = the offer's effective cores
@@ -233,6 +233,7 @@ references and the reading; scipy and pyyaml added through a constraints file th
     python $BU/src/check_pins.py --model-dir $W/model > $R/env/model-pins.txt 2>&1
     tail -1 $R/env/model-pins.txt | grep -q "pins OK"
     ( cd $E/src && PYTHONDONTWRITEBYTECODE=1 python -m unittest test_stopd ) > $R/env/unit-tests-stopd.txt 2>&1
+    if grep -q "skipped" $R/env/unit-tests-stopd.txt; then echo "TEST_STOPD SKIPPED A TEST"; false; fi   # no skip expected (stop A's code is in the archive)
     conda deactivate
     ls ~/.cache/huggingface/token /dev/shm/hft 2>/dev/null && { echo "TOKEN FILE PRESENT"; exit 1; } || true
     touch $W/out/SETUP_DONE
@@ -242,8 +243,10 @@ references and the reading; scipy and pyyaml added through a constraints file th
 
 Watch from the Mac: `tail -3 /workspace/stopd/setup.log; ls /workspace/stopd/out`. A failure (`out/SETUP_FAILED`): copy
 off as in section 5 and tell the lead. A `429` from Hugging Face also ends setup with `out/SETUP_FAILED` (the timer's
-20-minute grace starts): `rm /workspace/stopd/out/SETUP_FAILED` at once, wait 5 minutes, rerun only the download lines
-(they resume), then the rest (as RUN-stopc.md 3). Any test failure or skip stops setup.
+20-minute grace starts): `rm /workspace/stopd/out/SETUP_FAILED` at once, wait 5 minutes, **upload the token again first** (the ERR trap
+deleted `/dev/shm/hft`: the last line of 2b), rerun only the download lines (they resume) and then
+`rm -f /dev/shm/hft`, then the rest (as RUN-stopc.md 3). Any test failure stops setup, and so does a skipped test in
+`test_stopd` (checked in setup).
 
 ## 4. The run (on the machine, in the background, with markers)
 
@@ -366,8 +369,10 @@ every rendered episode of the 686 ids (`paths/main/episodes/<id>/{steps.jsonl, e
 table (`windows/main/windows.jsonl`: one row per kept frame with its window end, level before the gain and step
 fields), and every window's binned features after the frozen gain (`features/main/{e1,ref}/<id>.npz`: T1 and the two
 references, two-ear, ears exchanged and one-channel, 10 bins each, about 3.0 GB). The pre-rolled two-ear clips
-(`windows/main/clips/<id>.npy`, float32 at 44.1 kHz, about 5.1 GB at 686 ids, 7.7 MB per episode) are kept only with
-`keep_for_step3.two_ear_clips: true`, which waits for the lead's yes on that size. The responses (`brirs.npy`) are
+(`windows/main/clips/<id>.npy` and `windows/draw2/clips/`, float32 at 44.1 kHz, about 5.1 GB at 686 ids, 7.7 MB per
+episode) are kept too (`keep_for_step3.two_ear_clips: true`, planning 2026-12-05): copied off into the main checkout's
+gitignored `results/stopd-v1/` (about 8.4 GB in all), every file listed in `manifest.sha256` with its size and sha256
+(`make_manifest.py`'s line format), checked with `--check` before destroy. The responses (`brirs.npy`) are
 deleted on the machine either way (about 34 GB).
 
 What a Step 3 build would still need, if the settings stay (indirect on, plain mesh, Step 2's telephone, offsets and
@@ -377,8 +382,8 @@ applied to these ids; the 2 to 4 % of ids that fail
 with Step 2's ear-clipping error are absent (`render_failures_main.json`), and the pool has to say what it does with them;
 (3) the join of each window to the training sample at the same time t (the converter's kept frames, `frame` and `k` in
 the windows table, against the WNM-3D data's frame indices; not checked by stop D); (4) if training wants
-audio rather than T1 tokens (another tap, another window, or E1 inside the training loop), the two-ear clips: kept only
-with the switch above, else re-rendered (the renders are about 0.2 h of this run). A change of settings (S3-9's mesh rule,
+audio rather than T1 tokens (another tap, another window, or E1 inside the training loop), the kept two-ear clips are
+enough while the settings stay (windows are cut from them by `frame` and `window_end_sample`). A change of settings (S3-9's mesh rule,
 another sound, more rays) means a new render and new features; the host check comes first either way.
 
 ## 7. Time (from measured numbers; the sums are `speculative`)
@@ -398,10 +403,10 @@ bae environment and the 94 scenes' full files (about 3.8 GB) about 0.3 to 0.5 h 
 
 **At 686 ids, one A100 and 32 cores:** boot, timer and upload 0.1 h; setup 1.2 to 1.4 h; host check 0.05 h; export and
 its check 0.2 h; renders 0.1 to 0.2 h; clips 0.05 to 0.1 h; references 0.3 to 0.6 h; E1 2.2 to 4.3 h (73,300 inputs at
-0.107 to 0.21 s); the reading 0.1 to 0.15 h; copy-off (about 3.3 GB: features about 3.0 GB, records and kept Step 2 clips about 0.3 GB; the pre-rolled
-two-ear clips, about 5.1 GB more, only if `keep_for_step3.two_ear_clips` is set) and the check 0.2 to 0.5 h, the Mac's download speed not measured. **About 4.5 to 7.6 h from
-create; stop at 11.5 h** (1.5 times the upper estimate). At A100 prices of about 0.9 to 1.35 USD/h (PLAN section 8 and
-main-v1; 200 GB of disk adds little per hour, the quote states it), about 4 to 10 USD expected and at most about 16 USD
+0.107 to 0.21 s); the reading 0.1 to 0.15 h; copy-off (about 8.4 GB: the pre-rolled two-ear clips about 5.1 GB, features about 3.0 GB, records and the kept
+Step 2 clips about 0.3 GB) and the check 0.5 to 1.2 h at 2 to 5 MB/s, the Mac's download speed not measured. **About 4.8 to 8.3 h from
+create; stop at 11.5 h** (1.4 times the upper estimate; the larger copy-off still fits). At A100 prices of about 0.9 to 1.35 USD/h (PLAN section 8 and
+main-v1; 200 GB of disk adds little per hour, the quote states it), about 4.3 to 11.2 USD expected and at most about 16 USD
 at the stop. With 16 cores instead of 32: about 0.4 h more.
 
 **At 100 ids** (section 6's size, no export): about 1.8 to 2.2 h from create (E1 about 0.35 to 0.7 h for 12,100 inputs),
