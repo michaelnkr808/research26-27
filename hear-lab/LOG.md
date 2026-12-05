@@ -1493,3 +1493,8 @@ Covers the local afternoon of 2026-12-04 to the night of 2026-12-05. Numbers are
 **Next:** the lead: "merge 157" in the experiment window; whether Spatial-AST is parked (planning recommends yes); whether part 1 of decision `004` is taken as answered for MiDashengLM-Spatial's spatial branch, so that part 2's plan (audio into WNM-3D) can be written. Planning: on that word, the plan for part 2; a small render diagnostic (the same scenes with and without the sound engine's indirect sound) is planning's proposal for before any training, not yet put for approval.
 
 **Open questions:** what the result means for the research (the lead and the PI); the PI's answers to the questions of decision `004`; why the renders' level cue is small; Shi et al., AAAI 2025.
+
+## 2026-12-05 [agent, lead, planning] (second entry: Spatial-AST parked; the PI's reply)
+**The lead's answers** (planning window, 2026-12-05): "i guess we can park spatial-AST" (moved to `PLAN.md`, Parked); "my PI was a bit vague and just responded with an emoji so I think the plan is still for interspeech". So Interspeech 2027 stays the target on the lead's reading, and the PI's questions of decision `004` (whether the navigation tests are what the PI wants, sound classes, money for training, the sound engine) are still unanswered.
+**PR:** #157 (the experiment specialist's B1 write-up) merged at 63e5d35 on the lead's word in the experiment window (its report). This entry and the Parked move: direct.
+**Next:** the lead's word on taking part 1 as answered, then planning writes part 2's plan. Planning's suggestion: raise the PI questions at the Thursday meeting, money for training first.
