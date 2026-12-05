@@ -272,27 +272,87 @@ def section6_outcome(t1: Mapping[str, Optional[bool]], refs: Mapping[str, Mappin
     return {"label": label, "text": text, "t1_fail_read_as": blame}
 
 
-def occluded_reading(acc_a: Optional[dict], acc_b: Optional[dict], one_a: Optional[dict], one_b: Optional[dict],
-                     rule: Mapping) -> dict:
-    """The amendment's occluded-step reading for T1 two-ear on one form. acc_*: the two-ear left/right of probe (a) and
-    (b) on the occluded test steps ({'mean','lo','hi'}); one_*: the one-channel left/right of the same probe on the same
-    steps. The better probe is the one with the higher point estimate (ties: (a)). Lower 95 % bound >= carries_lower_min:
-    'carries'; upper bound <= not_upper_max: 'does_not'; otherwise 'partly' (the owner decides). Void unless the
-    one-channel left/right of the better probe is at most one_channel_max: on its point estimate
-    (one_channel_test 'point', as the encoder check's R1 rule) or on its upper bound ('upper')."""
-    cands = [(k, acc, one) for k, acc, one in (("a", acc_a, one_a), ("b", acc_b, one_b)) if _g(acc, "mean") is not None]
-    if not cands:
-        return {"label": "not_readable", "note": "no occluded test step scored"}
-    best = max(cands, key=lambda c: (c[1]["mean"], c[0] == "a"))
-    k, acc, one = best
+def crossfit_folds(scenes: Iterable[str], seed: int) -> dict:
+    """Two-fold cross-fitting over scenes (planning's choice, amendment 'stop D choices'): the scenes, sorted, are cut
+    into two halves by a seeded permutation (split_scenes with no forced scene); fold 0 is one half, fold 1 the other.
+    Each fold's windows are scored by the probe trained on the other fold, so every scene is tested once."""
+    sp = split_scenes(scenes, [], 0.5, seed)
+    fold = {s: 0 for s in sp["test"]}
+    fold.update({s: 1 for s in sp["train"]})
+    return {"fold_of_scene": fold, "folds": [sorted(sp["test"]), sorted(sp["train"])], "seed": int(seed),
+            "n_scenes": sp["n_scenes"]}
+
+
+def side_correct(true_az, preds) -> np.ndarray:
+    """Per step, the share of probe seeds whose predicted side equals the true side. preds: (seeds, n) azimuths."""
+    t = side_of(true_az)
+    p = np.asarray(preds, dtype=float)
+    if p.ndim == 1:
+        p = p[None, :]
+    return (side_of(p) == t[None, :]).mean(axis=0) if p.shape[1] else np.zeros(0)
+
+
+def lr_block(true_az, preds, scenes: Sequence[str], resamples: int, level: float, seed: int) -> dict:
+    """Left/right accuracy on a step set, plain (the mean over steps) and balanced (the mean of the left steps' and the
+    right steps' accuracies: a constant guess scores 0.50 whatever the imbalance), each the mean over probe seeds per
+    step, with an interval from a bootstrap over scenes (the encoder check's resampling: multinomial scene counts, the
+    quantile interval); the majority-side share beside (what a constant guess of the more common side scores, plain)."""
+    corr = side_correct(true_az, preds)
+    t = side_of(true_az)
+    n = len(corr)
+    if n == 0:
+        return {"n": 0}
+    uniq, inv = np.unique(np.asarray(scenes), return_inverse=True)
+    S = len(uniq)
+    isL, isR = (t > 0).astype(float), (t < 0).astype(float)
+    cL = np.bincount(inv, weights=corr * isL, minlength=S)
+    cR = np.bincount(inv, weights=corr * isR, minlength=S)
+    nL = np.bincount(inv, weights=isL, minlength=S)
+    nR = np.bincount(inv, weights=isR, minlength=S)
+    rng = np.random.default_rng(seed)
+    counts = rng.multinomial(S, np.full(S, 1.0 / S), size=int(resamples)).astype(float)
+    a = (1.0 - level) / 2.0
+
+    def ci(point, boots):
+        b = boots[~np.isnan(boots)]
+        if len(b) == 0 or point is None:
+            return {"mean": point, "lo": None, "hi": None}
+        lo, hi = np.quantile(b, [a, 1.0 - a])
+        return {"mean": float(point), "lo": float(lo), "hi": float(hi)}
+
+    with np.errstate(invalid="ignore", divide="ignore"):
+        plain_b = (counts @ (cL + cR)) / (counts @ (nL + nR))
+        bl, br = counts @ cL / (counts @ nL), counts @ cR / (counts @ nR)
+        bal_b = 0.5 * (bl + br)
+    both = nL.sum() > 0 and nR.sum() > 0
+    bal = 0.5 * (cL.sum() / nL.sum() + cR.sum() / nR.sum()) if both else None
+    return {"n": int(n), "n_scenes": int(S), "n_left": int(nL.sum()), "n_right": int(nR.sum()),
+            "plain": ci(float(corr.mean()), plain_b), "balanced": ci(bal, bal_b if both else np.array([np.nan])),
+            "majority_side_share": float(max(nL.sum(), nR.sum()) / n)}
+
+
+def occluded_reading(two_ear: Optional[dict], one_channel: Optional[dict], rule: Mapping) -> dict:
+    """The amendment's occluded-step reading for one feature, form and probe. two_ear and one_channel: lr_block dicts of
+    the same probe on the same steps. The measure is rule['metric'] ('balanced', planning's choice, or 'plain').
+    Lower 95 % bound >= carries_lower_min: 'carries'; upper bound <= not_upper_max: 'does_not'; otherwise 'partly'
+    (the owner decides). Void unless the one-channel figure of the same measure is at most one_channel_max: its point
+    estimate (one_channel_test 'point', planning's choice) or its upper bound ('upper'). The one-channel interval, the
+    plain accuracy and the majority-side share are reported beside."""
+    metric = rule.get("metric", "balanced")
+    if metric not in ("balanced", "plain"):
+        raise ValueError(f"metric must be balanced or plain, got {metric!r}")
     test = rule["one_channel_test"]
     if test not in ("point", "upper"):
         raise ValueError(f"one_channel_test must be point or upper, got {test!r}")
-    one_v = _g(one, "mean" if test == "point" else "hi")
-    out = {"probe": k, "two_ear": acc, "one_channel": one, "one_channel_test": test, "one_channel_value": one_v,
-           "rule": dict(rule)}
-    if one_v is None or acc.get("lo") is None or acc.get("hi") is None:
-        return dict(out, label="not_readable", note="an interval or the one-channel figure is missing")
+    acc = (two_ear or {}).get(metric)
+    one = (one_channel or {}).get(metric)
+    out = {"metric": metric, "two_ear": acc, "one_channel": one, "one_channel_test": test,
+           "one_channel_value": _g(one, "mean" if test == "point" else "hi"),
+           "plain_two_ear": (two_ear or {}).get("plain"), "majority_side_share": (two_ear or {}).get("majority_side_share"),
+           "n": (two_ear or {}).get("n"), "n_scenes": (two_ear or {}).get("n_scenes"), "rule": dict(rule)}
+    one_v = out["one_channel_value"]
+    if _g(acc, "mean") is None or acc.get("lo") is None or acc.get("hi") is None or one_v is None:
+        return dict(out, label="not_readable", note="no occluded step scored, or an interval or the one-channel figure is missing")
     if one_v > float(rule["one_channel_max"]):
         return dict(out, label="void", text=("one-channel left/right is above the bar on the same steps: the reading "
                                              "is void (the side could come from something other than the two ears)"))

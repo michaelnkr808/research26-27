@@ -5,8 +5,9 @@ features (T1 and the two hand-crafted references), on the rented machine (PLAN.m
 
   stopd_audio.py init-run RUN                                          the run folder's .gitignore (allow list)
   stopd_audio.py inputs --poses-from P --out-dir I                     Mac, before renting: id and scene lists, poses
+  stopd_audio.py poses-check --run RUN --exported E --uploaded U       machine, after an export beyond stop C's 200 poses
   stopd_audio.py hostcheck --run RUN <render args>                     the first render step (amendment item 3)
-  stopd_audio.py render --run RUN --draw main|draw2 <render args>      Step 2's render of the 100 ids, or the 12 lifted
+  stopd_audio.py render --run RUN --draw main|draw2 <render args>      Step 2's render of the first_n ids, or the 12 lifted
   stopd_audio.py clips --run RUN --draw main|draw2 --sound W --workers N   pre-rolled clips, windows table, clip check
   stopd_audio.py gain --run RUN                                        S3-6 from the main draw's windows, then frozen
   stopd_audio.py features --run RUN --draw D --what e1|ref [...]       T1 or the references, binned (S3-5)
@@ -54,6 +55,8 @@ RUN_GITIGNORE = """# Stop D run outputs (Step 3, config-stopd.yaml). Everything 
 !env/*.txt
 !env/*.sha256
 !host_check.json
+!poses_check.json
+!export/export_meta.json
 !gain.json
 !split.json
 !summary.json
@@ -70,7 +73,7 @@ RUN_GITIGNORE = """# Stop D run outputs (Step 3, config-stopd.yaml). Everything 
 !features/*/*/features_meta.json
 # NOT listed (local only): paths/*/episodes/ (per-step records, box-derived values), paths/*/clips/ and windows/*/clips/
 # (rendered audio), windows/*/windows.jsonl (per-step values), features/*/*/*.npz (per-window features),
-# predictions.jsonl, poses, logs.
+# predictions.jsonl, poses (export/poses/), logs.
 """
 
 
@@ -136,8 +139,10 @@ def cmd_init_run(a, cfg) -> int:
 
 
 def cmd_inputs(a, cfg) -> int:
-    """Mac, before renting: ids.txt (the first 100), draw2_ids.txt (the first 12), hostcheck_ids.txt, scenes.txt (the
-    scenes of the 100, first seen first) and the 100 pose files copied from stop C's export into OUT/poses/poses/."""
+    """Mac, before renting: ids.txt (the first first_n ids), draw2_ids.txt (the first 12), hostcheck_ids.txt, scenes.txt
+    (the scenes of the ids, first seen first), the pose files stop C's export holds (its first 200 ids) copied into
+    OUT/poses/poses/, and export_n.txt: 0 when every id has a pose here, else first_n (the machine then exports the
+    first first_n ids with Step 2's export_poses.py and checks the overlap against these files, poses-check)."""
     main, d2 = draw_ids(cfg, "main"), draw_ids(cfg, "draw2")
     if d2 != main[: len(d2)]:
         raise SystemExit("the two-draw ids are not the first ids of the main list")
@@ -152,13 +157,36 @@ def cmd_inputs(a, cfg) -> int:
         if p.exists():
             raise SystemExit(f"{p} exists; never overwritten")
         p.write_text("".join(f"{x}\n" for x in rows), encoding="utf-8")
-    for x in main:
+    have = [x for x in main if (Path(a.poses_from) / f"{x}.json").exists()]
+    if not set(d2) <= set(have):
+        raise SystemExit("the two-draw episodes' poses are missing from --poses-from (the host check needs them)")
+    for x in have:
         src, dst = Path(a.poses_from) / f"{x}.json", out / "poses" / "poses" / f"{x}.json"
         if dst.exists():
             raise SystemExit(f"{dst} exists; never overwritten")
         shutil.copyfile(src, dst)
-    print(f"[inputs] {len(main)} ids, {len(d2)} two-draw ids, {len(scenes)} scenes, {len(main)} pose files -> {out}")
+    export_n = 0 if len(have) == len(main) else len(main)
+    (out / "export_n.txt").write_text(f"{export_n}\n", encoding="utf-8")
+    print(f"[inputs] {len(main)} ids, {len(d2)} two-draw ids, {len(scenes)} scenes, {len(have)} pose files -> {out}; "
+          f"export on the machine: {export_n or 'none'}")
     return 0
+
+
+def cmd_poses_check(a, cfg) -> int:
+    """Machine, after the export (only when export_n > 0): every id of the main draw has an exported pose file, and every
+    id with an uploaded pose (stop C's export, which the noise test rendered from and which reproduced Step 2's clips)
+    has a bit-identical exported one. Exit 5 on any difference (RUN-stopd.md stops the run: EXPORT_MISMATCH)."""
+    run = Path(a.run)
+    ids = draw_ids(cfg, "main")
+    exp, up = Path(a.exported) / "poses", Path(a.uploaded) / "poses"
+    missing = [x for x in ids if not (exp / f"{x}.json").exists()]
+    over = [x for x in ids if (up / f"{x}.json").exists()]
+    diff = [x for x in over if (exp / f"{x}.json").exists() and sha256_file(exp / f"{x}.json") != sha256_file(up / f"{x}.json")]
+    res = {"n_ids": len(ids), "missing_exported": missing, "n_compared": len(over), "differ": diff,
+           "passed": not missing and not diff}
+    write_json(run / "poses_check.json", res)
+    print(f"[poses check] {len(ids)} ids; missing {len(missing)}; compared {len(over)} with stop C's export, {len(diff)} differ")
+    return 0 if res["passed"] else 5
 
 
 # ----------------------------------------------------------------------------- renders (machine, step2audio)
@@ -483,6 +511,10 @@ def main(argv=None) -> int:
             p.add_argument(k, type=Path, required=True)
         p.add_argument("--workers", type=int, required=True)
 
+    p = sub.add_parser("poses-check")
+    p.add_argument("--run", type=Path, required=True)
+    p.add_argument("--exported", type=Path, required=True)
+    p.add_argument("--uploaded", type=Path, required=True)
     p = sub.add_parser("hostcheck")
     render_args(p)
     p = sub.add_parser("render")
@@ -504,7 +536,7 @@ def main(argv=None) -> int:
     p.add_argument("--workers", type=int, default=1)
     a = ap.parse_args(argv)
     cfg = load_cfg(a.config)
-    return {"init-run": cmd_init_run, "inputs": cmd_inputs, "hostcheck": cmd_hostcheck, "render": cmd_render,
+    return {"init-run": cmd_init_run, "inputs": cmd_inputs, "poses-check": cmd_poses_check, "hostcheck": cmd_hostcheck, "render": cmd_render,
             "clips": cmd_clips, "gain": cmd_gain, "features": cmd_features}[a.cmd](a, cfg)
 
 

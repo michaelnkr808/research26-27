@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Stop D, the reading: SARL's probe (via the encoder check) on T1 and the two hand-crafted references, binned per
-query (S3-5), trained on the windows of half the scenes and tested on the other half; section 6's bars on the line-of-
-sight steps; the amendment's occluded-step reading; the two-draw agreement; the first-wavefront estimate beside them.
-Writes RUN/split.json and RUN/summary.json (committed: counts, shares and intervals) and RUN/predictions.jsonl
+query (S3-5), two-fold cross-fitted over scenes (each fold scored by the probes trained on the other; planning's
+choice); section 6's bars on the line-of-sight steps; the occluded-step reading (balanced accuracy, probe (b) as the
+headline); the two-draw agreement; the first-wavefront estimate beside them.
+Writes RUN/split.json (the folds) and RUN/summary.json (committed: counts, shares and intervals) and RUN/predictions.jsonl
 (local). Runs on the machine after the features, and again on the Mac on the copied run (--summary-name).
 
   stopd_analyze.py report --run RUN [--summary-name summary.json] [--device cpu]
@@ -114,87 +115,115 @@ def report(run: Path, cfg: dict, device: str = "cpu", log=print) -> tuple:
     rows2, F2 = load_draw(run, "draw2", d2_inputs) if have_d2 else ([], {})
     min_lat = float(cfg["scoring"]["min_lateral_deg"])
     sc = scoring_cfg(cfg)
+    bs = sc["bootstrap"]
     P = probe_cfg(cfg, xcfg)
     seeds = P["seeds"]
 
-    # ---- split (section 6; amendment item 2)
-    import stopd_audio
-    d2_ids = stopd_audio.draw_ids(cfg, "draw2")
+    # ---- two-fold cross-fitting over scenes (amendment "stop D choices", item 1 (i)): each fold's windows are scored
+    # by the probes trained on the other fold, so every scene is tested once and the bootstrap runs over all scenes
     scenes = [r["scene"] for r in rows]
-    forced = sorted({stopd_audio.scene_of(e) for e in d2_ids if any(r["episode_id"] == e for r in rows)})
-    split = lib.split_scenes(scenes, forced, float(cfg["split"]["test_share"]), int(cfg["split"]["seed"]))
-    test_sc = set(split["test"])
-    is_test = np.array([s in test_sc for s in scenes])
-    is_train = ~is_test
+    cf = lib.crossfit_folds(scenes, int(cfg["split"]["seed"]))
+    fold = np.array([cf["fold_of_scene"][s] for s in scenes])
     az = np.array([float(r["azimuth_deg"]) for r in rows])
     enclosed = np.array([bool(r["enclosed"]) for r in rows])
     masks = {s: lib.step_set(rows, s, min_lat) for s in ("los", "occluded", "occluded_any", "los_any")}
-    log(f"[split] {split['n_scenes']} scenes: {len(split['train'])} train, {len(split['test'])} test "
-        f"({len(forced)} forced by the two-draw episodes); windows {int(is_train.sum())} train, {int(is_test.sum())} test")
+    log(f"[cross-fitting] {cf['n_scenes']} scenes: {len(cf['folds'][0])} in fold 0, {len(cf['folds'][1])} in fold 1; "
+        f"windows {int((fold == 0).sum())} and {int((fold == 1).sum())}")
 
-    out = {"split": {k: split[k] for k in ("n_scenes", "n_test_target", "seed", "test_share")},
-           "n_windows": {"all": len(rows), "train": int(is_train.sum()), "test": int(is_test.sum())},
-           "test_steps": {}, "scores": {}, "section6": {}, "occluded": {}, "two_draw": {}, "wavefront": {}}
+    out = {"crossfit": {"folds": 2, "seed": cf["seed"], "n_scenes": cf["n_scenes"],
+                        "n_scenes_per_fold": [len(cf["folds"][0]), len(cf["folds"][1])]},
+           "n_windows": {"all": len(rows), "fold0": int((fold == 0).sum()), "fold1": int((fold == 1).sum())},
+           "test_steps": {}, "probe_training_windows": {}, "scores": {}, "lr": {}, "section6": {}, "occluded": {},
+           "two_draw": {}, "wavefront": {}}
     for s in ("los", "occluded"):
-        m = masks[s] & is_test
+        m = masks[s]
         out["test_steps"][s] = {"n": int(m.sum()), "n_scenes": len({x for x, mm in zip(scenes, m) if mm}),
                                 "n_enclosed": int((m & enclosed).sum()),
                                 "majority_side_share": lib.majority_side_share([r["true_side"] for r, mm in zip(rows, m) if mm])}
+
+    def part_mask(st, part):
+        return masks[st] if part == "all" else masks[st] & (enclosed if part == "enclosed" else ~enclosed)
 
     preds_out = []
     models = {}
     for feat in lib.FEATURES:
         for frm in lib.FORMS:
             Xall = {inp: lib.form(F[(feat, inp)], frm) for inp in inputs}
-            tr_b = is_train & masks[cfg["probe"]["b_train_steps"]]
-            for pk, tr in (("a", is_train), ("b", tr_b)):
-                ms = [ro.AzimuthProbe(P, s, device).fit(Xall["two_ear"][tr], az[tr]) for s in seeds]
-                models[(feat, frm, pk)] = ms
+            for pk in ("a", "b"):
+                pred = {inp: np.zeros((len(seeds), len(rows))) for inp in inputs}
+                ntr = []
+                for f in (0, 1):
+                    tr = fold != f
+                    if pk == "b":
+                        tr = tr & masks[cfg["probe"]["b_train_steps"]]
+                    ntr.append(int(tr.sum()))
+                    ms = [ro.AzimuthProbe(P, s, device).fit(Xall["two_ear"][tr], az[tr]) for s in seeds]
+                    models[(feat, frm, pk, f)] = ms
+                    te = np.flatnonzero(fold == f)
+                    for inp in inputs:
+                        pred[inp][:, te] = stack_pred(ms, Xall[inp][te])
+                out["probe_training_windows"][f"{feat}/{frm}/{pk}"] = ntr
                 for st in SETS:
-                    for part, extra in (("all", None), ("enclosed", enclosed), ("not_enclosed", ~enclosed)):
+                    for part in ("all", "enclosed", "not_enclosed"):
                         if st == "los" and part != "all":
                             continue
-                        m = masks[st] & is_test if extra is None else masks[st] & is_test & extra
-                        idx = np.flatnonzero(m)
+                        idx = np.flatnonzero(part_mask(st, part))
                         for inp in inputs:
-                            pr = stack_pred(ms, Xall[inp][idx])
                             key = f"{feat}/{frm}/{pk}/{st}/{part}/{inp}"
-                            if len(idx):
-                                out["scores"][key] = ro.score_azimuth(az[idx], pr, [scenes[i] for i in idx], sc, measures=MEASURES)
-                            else:
-                                out["scores"][key] = None
-                            if part == "all":
+                            pr = pred[inp][:, idx]
+                            sc_i = [scenes[i] for i in idx]
+                            out["scores"][key] = ro.score_azimuth(az[idx], pr, sc_i, sc, measures=MEASURES) if len(idx) else None
+                            out["lr"][key] = (lib.lr_block(az[idx], pr, sc_i, bs["resamples"], bs["level"], bs["seed"])
+                                              if len(idx) else {"n": 0})
+                            if part == "all" and inp == "two_ear":
                                 for j, i in enumerate(idx):
                                     preds_out.append({"key": key, "episode_id": rows[i]["episode_id"], "k": rows[i]["k"],
-                                                      "true_azimuth_deg": az[i], "pred_azimuth_deg": pr[:, j].tolist()})
-                log(f"  {feat}/{frm}/{pk}: probes trained on {int(tr.sum())} windows; scored")
+                                                      "fold": int(fold[i]), "true_azimuth_deg": az[i],
+                                                      "pred_azimuth_deg": pr[:, j].tolist()})
+                log(f"  {feat}/{frm}/{pk}: probes trained on {ntr[0]} and {ntr[1]} windows (one per fold); scored")
 
-    # ---- section 6 (probe (a), line-of-sight steps)
+    # ---- section 6 (probe (a), line-of-sight steps; bars unchanged; balanced accuracy beside)
     bars = cfg["scoring"]["bars"]
     passed = {}
     for feat in lib.FEATURES:
         for frm in lib.FORMS:
             g = lambda inp: out["scores"].get(f"{feat}/{frm}/a/los/all/{inp}")
             r = lib.section6_reading(g("two_ear"), g("swapped"), g("one_channel"), bars)
+            r["beside"] = {inp: {k: out["lr"][f"{feat}/{frm}/a/los/all/{inp}"].get(k)
+                                 for k in ("balanced", "plain", "majority_side_share")} for inp in ("two_ear", "one_channel")}
             out["section6"][f"{feat}/{frm}"] = r
             passed.setdefault(feat, {})[frm] = r["passed"]
     out["section6"]["outcome"] = lib.section6_outcome(passed["t1"], {k: v for k, v in passed.items() if k != "t1"})
 
-    # ---- the amendment's occluded reading (T1 two-ear; both forms; the others reported)
+    # ---- the occluded reading: every feature, form and probe; the headline is T1 two-ear, headline_probe, headline_form
     rule = cfg["scoring"]["occluded_rule"]
     for feat in lib.FEATURES:
         for frm in lib.FORMS:
-            g = lambda pk, inp: (out["scores"].get(f"{feat}/{frm}/{pk}/occluded/all/{inp}") or {}).get("lr")
-            r = lib.occluded_reading(g("a", "two_ear"), g("b", "two_ear"), g("a", "one_channel"), g("b", "one_channel"), rule)
-            sw = {pk: (out["scores"].get(f"{feat}/{frm}/{pk}/occluded/all/swapped") or {}).get("flip_share") for pk in ("a", "b")}
-            out["occluded"][f"{feat}/{frm}"] = dict(r, swapped_flip=sw)
-    out["occluded"]["headline"] = {"form": rule["headline_form"], "label": out["occluded"][f"t1/{rule['headline_form']}"]["label"]}
+            for pk in ("a", "b"):
+                g = lambda inp: out["lr"].get(f"{feat}/{frm}/{pk}/occluded/all/{inp}")
+                r = lib.occluded_reading(g("two_ear"), g("one_channel"), rule)
+                r["swapped_flip"] = (out["scores"].get(f"{feat}/{frm}/{pk}/occluded/all/swapped") or {}).get("flip_share")
+                out["occluded"][f"{feat}/{frm}/{pk}"] = r
+    hp, hf = rule["headline_probe"], rule["headline_form"]
+    out["occluded"]["headline"] = {"probe": hp, "form": hf, "metric": rule["metric"],
+                                   "label": out["occluded"][f"t1/{hf}/{hp}"]["label"],
+                                   "beside": {f"t1/{f}/{p}": out["occluded"][f"t1/{f}/{p}"]["label"]
+                                              for f in lib.FORMS for p in ("a", "b") if (f, p) != (hf, hp)}}
 
-    # ---- the first-wavefront estimate on the same test steps
+    # ---- the first-wavefront estimate on the same steps (plain share right, as before; balanced beside)
     for st in SETS:
-        for part, extra in (("all", None), ("enclosed", enclosed), ("not_enclosed", ~enclosed)):
-            m = masks[st] & is_test if extra is None else masks[st] & is_test & extra
-            out["wavefront"][f"{st}/{part}"] = wavefront_block(rows, m, scenes, sc, ro)
+        for part in ("all", "enclosed", "not_enclosed"):
+            m = part_mask(st, part)
+            blk = wavefront_block(rows, m, scenes, sc, ro)
+            idx = np.flatnonzero(m)
+            if len(idx):
+                cs = np.array([float(rows[i]["cue_side"]) for i in idx])
+                # the cue side as a "prediction" at +-90 degrees (0 = no side: counted as not right, at 0 degrees = right
+                # side by side_of, so it is set to a wrong side explicitly)
+                t = lib.side_of(az[idx])
+                pseudo = np.where(cs > 0, 90.0, np.where(cs < 0, -90.0, -90.0 * t))
+                blk["lr_block"] = lib.lr_block(az[idx], pseudo[None, :], [scenes[i] for i in idx], bs["resamples"], bs["level"], bs["seed"])
+            out["wavefront"][f"{st}/{part}"] = blk
 
     # ---- front/back and the level per window (reported, no bar)
     gain = json.loads((run / "gain.json").read_text(encoding="utf-8"))
@@ -204,7 +233,7 @@ def report(run: Path, cfg: dict, device: str = "cpu", log=print) -> tuple:
         out["level_after_gain_dbfs"][s] = lib.level_summary([v for v, m in zip(lv, masks[s2]) if m])
     out["gain"] = {k: gain[k] for k in ("gain_db", "level_at_percentile_dbfs", "n_windows") if k in gain}
 
-    # ---- two draws (descriptive)
+    # ---- two draws (descriptive): each pair scored by the probes that did not train on its scene
     if have_d2:
         pos = {(r["episode_id"], r["k"]): i for i, r in enumerate(rows)}
         pairs = [(pos[(r["episode_id"], r["k"])], j) for j, r in enumerate(rows2) if (r["episode_id"], r["k"]) in pos]
@@ -212,23 +241,28 @@ def report(run: Path, cfg: dict, device: str = "cpu", log=print) -> tuple:
         i2 = np.array([p[1] for p in pairs], dtype=int)
         r1 = [rows[i] for i in i1]
         d2 = {"n_pairs": len(pairs), "n_episodes": len({rows[i]["episode_id"] for i in i1}),
-              "all_test": bool(is_test[i1].all()) if len(i1) else None,
               "reference_wavefront_agree_all_10fps_steps": cfg["two_draw"]["reference_wavefront_agree"], "sets": {}}
         smask = {s: lib.step_set(r1, s, min_lat) for s in ("occluded_any", "occluded", "los_any", "los")}
         wf = lib.wavefront_agreement([rows[i]["cue_side"] for i in i1], [rows2[j]["cue_side"] for j in i2])
+        f1 = fold[i1] if len(i1) else np.zeros(0, dtype=int)
         for s, m in smask.items():
             blk = {"n": int(m.sum()), "wavefront_same_side": float(wf[m].mean()) if m.any() else None}
             for feat in lib.FEATURES:
                 for frm in lib.FORMS:
-                    X1 = lib.form(F[(feat, "two_ear")][i1[m]], frm)
-                    X2 = lib.form(F2[(feat, "two_ear")][i2[m]], frm)
                     for pk in ("a", "b"):
-                        ms = models[(feat, frm, pk)]
-                        ag = lib.probe_side_agreement(stack_pred(ms, X1), stack_pred(ms, X2)) if m.any() else np.zeros(0)
+                        ag = []
+                        for f in (0, 1):
+                            mm = m & (f1 == f)
+                            if mm.any():
+                                ms = models[(feat, frm, pk, f)]
+                                X1 = lib.form(F[(feat, "two_ear")][i1[mm]], frm)
+                                X2 = lib.form(F2[(feat, "two_ear")][i2[mm]], frm)
+                                ag.append(lib.probe_side_agreement(stack_pred(ms, X1), stack_pred(ms, X2)))
+                        ag = np.concatenate(ag) if ag else np.zeros(0)
                         blk[f"{feat}/{frm}/{pk}"] = float(ag.mean()) if len(ag) else None
             d2["sets"][s] = blk
         out["two_draw"] = d2
-    return out, split, preds_out
+    return out, cf, preds_out
 
 
 def cmd_report(a, cfg) -> int:
@@ -279,15 +313,22 @@ def summary_lines(s: dict, cfg: dict) -> list:
         for frm in lib.FORMS:
             r = s["section6"][f"{feat}/{frm}"]
             sc = s["scores"].get(f"{feat}/{frm}/a/los/all/two_ear") or {}
-            L.append(f"[section 6] {feat}/{frm}: two-ear left/right {_ci(sc.get('lr'))}, parts {r['parts']}, passed {r['passed']}")
+            bb = (r.get("beside") or {}).get("two_ear") or {}
+            L.append(f"[section 6] {feat}/{frm}: two-ear left/right {_ci(sc.get('lr'))} (balanced {_ci(bb.get('balanced'))}, "
+                     f"majority side {bb.get('majority_side_share')}), parts {r['parts']}, passed {r['passed']}")
     o = s["section6"]["outcome"]
     L.append(f"[section 6] reading: {o['label']}: {o['text']}; T1 fails read as {o['t1_fail_read_as']}")
+    def _blk(d):
+        return "none" if not d else f"{d['mean']:.3f} [{d['lo']:.3f}, {d['hi']:.3f}]" if d.get("lo") is not None else str(d.get("mean"))
     for feat in lib.FEATURES:
         for frm in lib.FORMS:
-            r = s["occluded"][f"{feat}/{frm}"]
-            L.append(f"[occluded] {feat}/{frm}: probe {r.get('probe')}, two-ear {_ci(r.get('two_ear'))}, one-channel "
-                     f"({r.get('one_channel_test')}) {r.get('one_channel_value')}, flip {r.get('swapped_flip')}: {r['label']}")
-    L.append(f"[occluded] headline ({s['occluded']['headline']['form']}): {s['occluded']['headline']['label']}")
+            for pk in ("b", "a"):
+                r = s["occluded"][f"{feat}/{frm}/{pk}"]
+                L.append(f"[occluded] {feat}/{frm}/({pk}): {r['metric']} two-ear {_blk(r.get('two_ear'))} (plain "
+                         f"{_blk(r.get('plain_two_ear'))}, majority side {r.get('majority_side_share')}); one-channel "
+                         f"{_blk(r.get('one_channel'))} (test: {r.get('one_channel_test')}); flip {r.get('swapped_flip')}: {r['label']}")
+    h = s["occluded"]["headline"]
+    L.append(f"[occluded] headline (T1, probe ({h['probe']}), {h['form']}, {h['metric']}): {h['label']}; beside: {h['beside']}")
     w = s["wavefront"].get("occluded/all", {})
     L.append(f"[wavefront] occluded test steps: {w.get('n_right')} of {w.get('n')} right, {_ci(w.get('share'))}")
     if s.get("two_draw"):

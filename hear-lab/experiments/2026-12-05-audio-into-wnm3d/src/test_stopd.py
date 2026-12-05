@@ -162,7 +162,8 @@ def s6(lo, flip, one):
 
 class Readings(unittest.TestCase):
     bars = {"two_ear_lr_lower_min": 0.90, "swapped_flip_min": 0.90, "one_channel_lr_max": 0.60}
-    rule = {"carries_lower_min": 0.70, "not_upper_max": 0.60, "one_channel_max": 0.60, "one_channel_test": "point"}
+    rule = {"metric": "balanced", "carries_lower_min": 0.70, "not_upper_max": 0.60, "one_channel_max": 0.60,
+            "one_channel_test": "point"}
 
     def test_section6_bars(self):
         self.assertTrue(lib.section6_reading(*s6(0.90, 0.90, 0.60), self.bars)["passed"])
@@ -182,39 +183,64 @@ class Readings(unittest.TestCase):
         self.assertEqual(o["t1_fail_read_as"]["mean10"][0], "renders_first")
         self.assertEqual(lib.section6_outcome({"newest": None}, {})["label"], "not_readable")
 
-    def acc(self, m, lo, hi):
-        return {"mean": m, "lo": lo, "hi": hi}
+    def blk(self, m, lo, hi, plain=None):
+        return {"balanced": {"mean": m, "lo": lo, "hi": hi}, "plain": plain or {"mean": m, "lo": lo, "hi": hi},
+                "majority_side_share": 0.6, "n": 10, "n_scenes": 3}
 
     def test_occluded_labels(self):
-        one = self.acc(0.5, 0.4, 0.63)
-        r = lib.occluded_reading(self.acc(0.8, 0.70, 0.9), self.acc(0.6, 0.5, 0.7), one, one, self.rule)
-        self.assertEqual((r["label"], r["probe"]), ("carries", "a"))
-        r = lib.occluded_reading(self.acc(0.5, 0.4, 0.60), None, one, None, self.rule)
-        self.assertEqual(r["label"], "does_not")
-        r = lib.occluded_reading(self.acc(0.6, 0.5, 0.61), self.acc(0.65, 0.55, 0.69), one, one, self.rule)
-        self.assertEqual((r["label"], r["probe"]), ("partly", "b"))
-        r = lib.occluded_reading(self.acc(0.8, 0.75, 0.85), None, self.acc(0.61, 0.55, 0.7), None, self.rule)
-        self.assertEqual(r["label"], "void")
-        r = lib.occluded_reading(self.acc(0.7, 0.6, 0.8), self.acc(0.7, 0.62, 0.8), one, one, self.rule)
-        self.assertEqual(r["probe"], "a")            # ties go to (a)
+        one = self.blk(0.5, 0.4, 0.63)
+        r = lib.occluded_reading(self.blk(0.8, 0.70, 0.9), one, self.rule)
+        self.assertEqual((r["label"], r["metric"]), ("carries", "balanced"))
+        self.assertEqual(lib.occluded_reading(self.blk(0.5, 0.4, 0.60), one, self.rule)["label"], "does_not")
+        self.assertEqual(lib.occluded_reading(self.blk(0.65, 0.55, 0.69), one, self.rule)["label"], "partly")
+        self.assertEqual(lib.occluded_reading(self.blk(0.8, 0.75, 0.85), self.blk(0.61, 0.55, 0.7), self.rule)["label"], "void")
+        self.assertEqual(lib.occluded_reading(None, one, self.rule)["label"], "not_readable")
 
-    def test_one_channel_test_is_a_parameter(self):
-        acc = self.acc(0.8, 0.72, 0.9)
-        one = self.acc(0.5, 0.4, 0.63)
-        self.assertEqual(lib.occluded_reading(acc, None, one, None, self.rule)["label"], "carries")
-        up = dict(self.rule, one_channel_test="upper")
-        self.assertEqual(lib.occluded_reading(acc, None, one, None, up)["label"], "void")
+    def test_metric_and_one_channel_test_are_parameters(self):
+        # balanced 0.5 (a constant guess) but plain 0.75 on an imbalanced set: the metric decides
+        acc = self.blk(0.5, 0.45, 0.55, plain={"mean": 0.8, "lo": 0.75, "hi": 0.85})
+        one = self.blk(0.5, 0.4, 0.63)
+        self.assertEqual(lib.occluded_reading(acc, one, self.rule)["label"], "does_not")
+        self.assertEqual(lib.occluded_reading(acc, one, dict(self.rule, metric="plain"))["label"], "carries")
+        acc = self.blk(0.8, 0.72, 0.9)
+        self.assertEqual(lib.occluded_reading(acc, one, self.rule)["label"], "carries")
+        self.assertEqual(lib.occluded_reading(acc, one, dict(self.rule, one_channel_test="upper"))["label"], "void")
         with self.assertRaises(ValueError):
-            lib.occluded_reading(acc, None, one, None, dict(self.rule, one_channel_test="mean"))
+            lib.occluded_reading(acc, one, dict(self.rule, one_channel_test="mean"))
+        with self.assertRaises(ValueError):
+            lib.occluded_reading(acc, one, dict(self.rule, metric="other"))
+
+    def test_lr_block_balanced_and_baseline(self):
+        az = np.array([30.0] * 61 + [-30.0] * 39)
+        scenes = [f"s{i % 7}" for i in range(100)]
+        b = lib.lr_block(az, np.full((3, 100), 30.0), scenes, 500, 0.95, 1)      # always "left"
+        self.assertAlmostEqual(b["plain"]["mean"], 0.61)
+        self.assertAlmostEqual(b["balanced"]["mean"], 0.5)
+        self.assertAlmostEqual(b["majority_side_share"], 0.61)
+        self.assertEqual((b["n_left"], b["n_right"], b["n_scenes"]), (61, 39, 7))
+        b = lib.lr_block(az, np.stack([az, az, -az]), scenes, 500, 0.95, 1)      # two of three seeds right
+        self.assertAlmostEqual(b["balanced"]["mean"], 2 / 3)
+        self.assertLessEqual(b["balanced"]["lo"], 2 / 3 + 1e-12)
+        self.assertEqual(lib.lr_block(az[:0], np.zeros((3, 0)), [], 10, 0.95, 1), {"n": 0})
+
+    def test_crossfit_folds(self):
+        sc = [f"s{i:02d}" for i in range(9)] * 3
+        cf = lib.crossfit_folds(sc, 7)
+        f0, f1 = set(cf["folds"][0]), set(cf["folds"][1])
+        self.assertFalse(f0 & f1)
+        self.assertEqual(f0 | f1, set(sc))
+        self.assertEqual(abs(len(f0) - len(f1)), 1)
+        self.assertEqual(cf, lib.crossfit_folds(list(reversed(sc)), 7))
 
     def test_config_holds_the_plan_numbers(self):
         cfg = sa.load_cfg()
         self.assertEqual(cfg["scoring"]["bars"], {"two_ear_lr_lower_min": 0.90, "swapped_flip_min": 0.90, "one_channel_lr_max": 0.60})
         o = cfg["scoring"]["occluded_rule"]
         self.assertEqual((o["carries_lower_min"], o["not_upper_max"], o["one_channel_max"]), (0.70, 0.60, 0.60))
-        self.assertIn(o["one_channel_test"], ("point", "upper"))
+        self.assertEqual((o["metric"], o["one_channel_test"], o["headline_probe"]), ("balanced", "point", "b"))
         self.assertEqual(cfg["scoring"]["min_lateral_deg"], 20.0)
-        self.assertEqual(cfg["episodes"]["first_n"], 100)
+        self.assertEqual(cfg["split"]["method"], "crossfit_two_fold")
+        self.assertEqual(cfg["episodes"]["first_n"], 686)
         self.assertEqual(cfg["host_check"]["episode"], "0710_841546_440")
         self.assertEqual(cfg["host_check"]["two_ear_sha256"], "22670415f9cde669c82e16250f1ace664776319ad50bd25ae9b65b98729daa49")
         self.assertEqual(cfg["renders"]["indirect_on"], {"indirect": None, "mesh_rule": False})
@@ -237,15 +263,40 @@ class AudioCommands(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             pf = Path(d) / "poses_from"
             pf.mkdir()
-            for e in ids:
+            for e in ids[:200]:                       # stop C exported the first 200 only
                 (pf / f"{e}.json").write_text("{}", encoding="utf-8")
             out = Path(d) / "inputs"
             sa.cmd_inputs(type("A", (), {"poses_from": pf, "out_dir": out})(), cfg)
             self.assertEqual((out / "ids.txt").read_text().split(), ids)
             self.assertEqual((out / "hostcheck_ids.txt").read_text().split(), ["0710_841546_440"])
-            self.assertEqual(len(list((out / "poses" / "poses").glob("*.json"))), 100)
+            self.assertEqual(len(list((out / "poses" / "poses").glob("*.json"))), 200)
+            self.assertEqual((out / "export_n.txt").read_text().split(), [str(len(ids))])
             with self.assertRaises(SystemExit):
                 sa.cmd_inputs(type("A", (), {"poses_from": pf, "out_dir": out})(), cfg)
+
+    def test_poses_check(self):
+        cfg = sa.load_cfg()
+        ids = sa.draw_ids(cfg, "main")
+        with tempfile.TemporaryDirectory() as d:
+            exp, up, run = Path(d) / "exp" / "poses", Path(d) / "up" / "poses", Path(d) / "run"
+            for p in (exp, up, run):
+                p.mkdir(parents=True)
+            for e in ids:
+                (exp / f"{e}.json").write_text(e, encoding="utf-8")
+            for e in ids[:200]:
+                (up / f"{e}.json").write_text(e, encoding="utf-8")
+            A = type("A", (), {"run": run, "exported": exp.parent, "uploaded": up.parent})()
+            self.assertEqual(sa.cmd_poses_check(A, cfg), 0)
+            with self.assertRaises(SystemExit):                     # never overwritten
+                sa.cmd_poses_check(A, cfg)
+            (run / "poses_check.json").unlink()
+            (up / f"{ids[5]}.json").write_text("other", encoding="utf-8")
+            self.assertEqual(sa.cmd_poses_check(A, cfg), 5)
+            self.assertEqual(json.loads((run / "poses_check.json").read_text())["differ"], [ids[5]])
+            (run / "poses_check.json").unlink()
+            (up / f"{ids[5]}.json").write_text(ids[5], encoding="utf-8")
+            (exp / f"{ids[-1]}.json").unlink()
+            self.assertEqual(sa.cmd_poses_check(A, cfg), 5)
 
     def test_episode_clip_end_to_end(self):
         """A made-up render folder in Step 2's layout: the pre-rolled clip, the window rows, the check against the saved
@@ -335,13 +386,15 @@ class AnalysisEndToEnd(unittest.TestCase):
                         np.savez(fd / f"{e}.npz", **arr)
             (run / "gain.json").write_text(json.dumps({"gain_db": 5.0, "level_at_percentile_dbfs": -25.0, "n_windows": 600}))
             out, split, preds = an.report(run, cfg, "cpu", log=lambda *x: None)
-        forced = {sa.scene_of(e) for e in d2}
-        self.assertTrue(forced <= set(split["test"]))
-        self.assertTrue(out["two_draw"]["all_test"])
+        self.assertEqual(set(split["fold_of_scene"]), {sa.scene_of(e) for e in ids[:40]})
+        self.assertEqual(out["test_steps"]["occluded"]["n"], out["lr"]["t1/newest/b/occluded/all/two_ear"]["n"])
+        self.assertEqual(len(out["probe_training_windows"]["t1/newest/b"]), 2)
         self.assertEqual(out["two_draw"]["n_pairs"], 15 * len([e for e in d2 if e in ids[:40]]))
         self.assertEqual(out["section6"]["outcome"]["label"], "pass", out["section6"])
-        self.assertEqual(out["occluded"]["t1/newest"]["label"], "carries")
-        self.assertIn(out["occluded"]["headline"]["label"], ("carries",))
+        self.assertEqual(out["occluded"]["t1/newest/b"]["label"], "carries")
+        self.assertEqual((out["occluded"]["headline"]["probe"], out["occluded"]["headline"]["label"]), ("b", "carries"))
+        self.assertLess(out["lr"]["t1/newest/b/occluded/all/one_channel"]["balanced"]["mean"], 0.6)
+        self.assertIn("beside", out["section6"]["t1/newest"])
         self.assertGreater(out["scores"]["t1/newest/a/los/all/swapped"]["flip_share"]["mean"], 0.9)
         self.assertAlmostEqual(out["level_after_gain_dbfs"]["all"]["median"], -25.0)
         self.assertTrue(preds)

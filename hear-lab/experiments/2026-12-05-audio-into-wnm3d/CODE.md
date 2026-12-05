@@ -183,16 +183,16 @@ each block instance (`types.MethodType`); the class is untouched.
   loss, action_loss, dynamics_loss) and `losses_summary.json` (per-episode means, the intact minus exchanged contrast);
   `fits.json`; `adapter.json`.
 
-## Stop D, the per-step check of T1 (PLAN section 6 "Stop D"; amendment 2026-12-05 "stop D design")
+## Stop D, the per-step check of T1 (PLAN section 6 "Stop D"; amendments 2026-12-05 "stop D design" and "stop D choices")
 
 Values: `config-stopd.yaml`. How to run: `RUN-stopd.md`. Tests: `python3.11 -m unittest test_stopd` (made-up inputs; no
 RLR, no encoder weights, no scene files; one test checks the window rules against stop A's `stopa_audio.py`).
 
 | Part | File (`src/`) | Runs where |
 |---|---|---|
-| Pure parts: kept frames, the pre-roll and window end (stop A's rules restated), the window cut, the level and the fixed gain (S3-6), the bins and forms (S3-5), the host check, the failure rule, the room-disjoint split with forced test scenes, the step sets, the side helpers and agreements, section 6's bars and outcome, the occluded reading (one-channel test as a parameter) | `stopd_lib.py` | anywhere (numpy) |
-| Audio: the run folder's `.gitignore` (`init-run`), the input lists and poses (`inputs`), the host check (`hostcheck`, exit 4 on a mismatch), the renders of the main draw and the 1 mm second draw through `stopc_paths.cmd_render` (`render`), the pre-rolled clips, windows and the check against Step 2's saved clip (`clips`), the gain (`gain`), the references and T1 (`features`) | `stopd_audio.py` | lists: Mac; render and clips: Linux x86-64 (RLR), thread caps 1; features: the `midasheng` environment, E1 on the GPU |
-| The reading: the split, probes (a) and (b) per feature and form, scores per step set and input with the scene bootstrap, section 6, the occluded reading, the first-wavefront estimate, the two-draw agreement, the level after the gain (`report`); the Mac comparison of the two draws with noise-v1's clips (`twodraw-check`); the dry-run tables from saved records with SYNTHETIC features (`dryrun-tables`) | `stopd_analyze.py` | machine and Mac |
+| Pure parts: kept frames, the pre-roll and window end (stop A's rules restated), the window cut, the level and the fixed gain (S3-6), the bins and forms (S3-5), the host check, the failure rule, the room-disjoint split, the two cross-fitting folds, the step sets, the side helpers and agreements, plain and balanced left/right accuracy with the scene bootstrap and the majority-side share (`lr_block`), section 6's bars and outcome, the occluded reading (metric and one-channel test as parameters) | `stopd_lib.py` | anywhere (numpy) |
+| Audio: the run folder's `.gitignore` (`init-run`), the input lists and poses (`inputs`), the check of a machine export against stop C's poses (`poses-check`, exit 5 on a difference), the host check (`hostcheck`, exit 4 on a mismatch), the renders of the main draw and the 1 mm second draw through `stopc_paths.cmd_render` (`render`), the pre-rolled clips, windows and the check against Step 2's saved clip (`clips`), the gain (`gain`), the references and T1 (`features`) | `stopd_audio.py` | lists: Mac; render and clips: Linux x86-64 (RLR), thread caps 1; features: the `midasheng` environment, E1 on the GPU |
+| The reading: two-fold cross-fitting over scenes, probes (a) and (b) per feature, form and fold, scores per step set and input with the scene bootstrap over all scenes, section 6, the occluded reading, the first-wavefront estimate, the two-draw agreement, the level after the gain (`report`); the Mac comparison of the two draws with noise-v1's clips (`twodraw-check`); the dry-run tables from saved records with SYNTHETIC features (`dryrun-tables`) | `stopd_analyze.py` | machine and Mac |
 | Tests | `test_stopd.py` | anywhere |
 
 Reused, not copied: `stopc_paths.py` and `stopc_noise.py` (renders, the 1 mm lift), `../2026-11-26-step2-audio-check/src/`
@@ -211,7 +211,9 @@ Reused, not copied: `stopc_paths.py` and `stopc_noise.py` (renders, the 1 mm lif
 - `gain.json` (committed): the 99th-percentile level and the gain (main draw only).
 - `features/<draw>/{e1,ref}/<id>.npz` (local): keys `<feature>__<input>`, shape (windows, 10, dim);
   `features_meta.json` (committed) with timing.
-- `split.json`, `summary.json` (committed): the measures listed in the PLAN amendment, with the config's sha256, the
+- `poses_check.json`, `export/export_meta.json` (committed, with an export): the export against stop C's pose files;
+  `export/poses/` local.
+- `split.json` (the two folds), `summary.json` (committed): the measures listed in the PLAN amendment, with the config's sha256, the
   command line and `REPO_COMMIT`; `predictions.jsonl` (local). `report` refuses to overwrite, and writes no
   `summary.json` from SYNTHETIC features.
 - `env/`, `manifest.sha256` (committed), `steps.log` (local).

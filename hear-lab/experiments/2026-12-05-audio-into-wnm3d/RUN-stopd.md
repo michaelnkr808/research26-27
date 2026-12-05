@@ -1,21 +1,23 @@
 # Stop D: how to run it (the per-step check of T1, Step 3)
 
 What this does, in one breath: on one rented GPU machine it first re-renders one Step 2 episode and stops unless the
-host reproduces Step 2's audio bit for bit; then it renders Step 2's telephone along the first 100 ids of Step 2's order
-(indirect sound on, plain mesh), plus the 12 batch episodes a second time with the listener 1 mm higher (the noise
+host reproduces Step 2's audio bit for bit; exports the paths of the ids past stop C's 200 pose files (Step 2's
+export_poses.py, as stop C) and stops unless the overlap with stop C's export is bit-identical; then it renders Step 2's
+telephone along the first `episodes.first_n` ids of Step 2's order (686, the whole order, by planning's rule; indirect
+sound on, plain mesh), plus the 12 batch episodes a second time with the listener 1 mm higher (the noise
 test's second draw); cuts one 10.08 s two-ear window per frame the converter keeps (S3-4), fixes the gain from those
 windows (S3-6), runs MiDashengLM-Spatial's T1 and the two hand-crafted references on two-ear, ears-exchanged and
-one-channel input, bins them into 10 one-second tokens (S3-5), and reads them with SARL's probe on room-disjoint halves:
-section 6's bars on the line-of-sight steps, the occluded-step reading and the two-draw agreement of the PLAN amendment
-"2026-12-05: stop D design". Values: `config-stopd.yaml`; code: `CODE.md`, "Stop D"; tests: `src/test_stopd.py`.
+one-channel input, bins them into 10 one-second tokens (S3-5), and reads them with SARL's probe, two-fold cross-fitted over
+scenes: section 6's bars on the line-of-sight steps, the occluded-step reading (balanced accuracy, probe (b)) and the
+two-draw agreement of the PLAN amendments "2026-12-05: stop D design" and "2026-12-05: stop D choices". Values: `config-stopd.yaml`; code: `CODE.md`, "Stop D"; tests: `src/test_stopd.py`.
 
 **The rental.** The experiment lead's: the owner's yes on the quote, `vastai show user` (HEAR Lab), the offer, destroy.
 It runs only after this code is merged. Nothing here rents anything. Stop: `config-stopd.yaml` `rental.stop_after_create_h`
-(3.25 h after create; section 7).
+(11.25 h after create at 686 ids; section 7).
 
 Placeholders as `RUN-noise.md`: `<REPO>` the MAIN checkout on the Mac (never a worktree), `<COMMIT>` the merged commit,
 `<SCRATCH>` the Mac session's scratchpad, `<ID>` `<host>` `<port>`, `<W>` render workers = the offer's effective cores
-minus 1, `<STOP_AT>` = the instance's creation time + 3.25 h as Unix seconds. On the Mac:
+minus 1, `<STOP_AT>` = the instance's creation time + `rental.stop_after_create_h` as Unix seconds. On the Mac:
 `E=hear-lab/experiments/2026-12-05-audio-into-wnm3d`, `S2=hear-lab/experiments/2026-11-26-step2-audio-check`,
 `X=hear-lab/experiments/2026-12-03-encoder-check`, `G=hear-lab/experiments/2026-11-29-scene-generator`,
 `S=hear-lab/experiments/2026-12-01-scored-run-10s`, `BU=hear-lab/experiments/2026-11-29-midasheng-spatial-bringup`,
@@ -31,49 +33,59 @@ deleted, and setup checks it is gone); `init-run` runs on the machine too, so th
 manifest; the manifest is written after the last `steps.log` line; the copy-off rsync never uses `--delete`;
 `--check` before destroy. **The host check is the first render step** (PLAN amendment, item 3): a host that does not
 reproduce Step 2 episode 0710_841546_440's `_two_ear.wav` (sha256 22670415...) is not used: the run stops with
-`HOST_MISMATCH` and `RUN_FAILED`, and the lead destroys the instance.
+`HOST_MISMATCH` and `RUN_FAILED`, and the lead destroys the instance. An export that does not reproduce stop C's pose
+files where they overlap stops the run the same way (`EXPORT_MISMATCH`).
 
 ## 0. On the Mac, before renting (free)
 
     cd <REPO>
     git worktree add --detach <SCRATCH>/stopd-code <COMMIT>      # read-only copy of the code (not in <REPO>)
     P=/opt/homebrew/bin/python3.11; C=<SCRATCH>/stopd-code/$E/src
-    ( cd $C && PYTHONDONTWRITEBYTECODE=1 $P -m unittest test_stopd test_stopc_lib test_stopc_paths test_stopc_noise 2>&1 | tail -3 )   # OK
+    ( cd $C && PYTHONDONTWRITEBYTECODE=1 $P -m unittest test_stopd test_stopa test_stopc_lib test_stopc_paths test_stopc_noise 2>&1 | tail -3 )   # OK
     $P $C/stopd_audio.py init-run <REPO>/$E/results/stopd-v1
     I=<REPO>/$E/results/stopd-inputs && $P $C/stopd_audio.py init-run $I      # its allow list keeps every input local
     $P $C/stopd_audio.py inputs --poses-from <REPO>/$E/results/stopc-v1/export/poses --out-dir $I
-    # "100 ids, 12 two-draw ids, 65 scenes, 100 pose files"
-    # the dry run of the reading on saved records (stop C's for the 100 ids, the noise test's for the 12) and SYNTHETIC
-    # features, in the scratchpad (never in results/):
+    # "686 ids, 12 two-draw ids, 94 scenes, 200 pose files ...; export on the machine: 686"
+    # the dry run of the reading on saved records (stop C's for the 192 of the first 200 ids it rendered, the noise
+    # test's for the 12; the ids past 200 have no records yet and are skipped) and SYNTHETIC features, in the scratchpad
+    # (never in results/):
     D=<SCRATCH>/stopd-dry; rm -rf $D
     $P $C/stopd_analyze.py dryrun-tables --steps-from <REPO>/$E/results/stopc-v1/paths/indirect_on \
       --steps-override <REPO>/$E/results/noise-v1/paths/a-w21 --draw2-steps <REPO>/$E/results/noise-v1/paths/b-x1-d2 --out $D
     # "first-wavefront two-draw agreement, all occluded 10 fps steps of the 12: 648 of 1169" (noise-v1's figure)
     $P $C/stopd_analyze.py report --run $D --allow-synthetic --summary-name dry_summary.json
-    # "[split] 63 scenes: 31 train, 32 test (11 forced by the two-draw episodes)"; "[test steps] line of sight 225 in 15
-    # scenes ... occluded 1104 in 28 scenes" (the dry run of 2026-12-05); about 1 minute
+    # "[cross-fitting] 78 scenes: 39 in fold 0, 39 in fold 1"; "[test steps] line of sight 921 in 47 scenes ... occluded
+    # 3792 in 69 scenes" (the dry run of 2026-12-05); about 2 minutes
     git -C <REPO> status --short $E/results      # only stopd-v1/.gitignore and stopd-inputs/.gitignore may show
 
 **What goes up** (all already on the Mac): the code by `git archive`; from `results/stopd-inputs/`: `ids.txt`,
-`draw2_ids.txt`, `hostcheck_ids.txt`, `scenes.txt` and `poses/poses/<the 100 ids>.json` (stop C's pose export, the
-files the noise test rendered from); Step 2's `results/inputs/telephone.wav`. The 63 rendered scenes' InteriorGS
-structure and label files are downloaded on the machine with the lead's Hugging Face token (as stop C and the noise
-test). The model is downloaded on the machine (not gated).
+`draw2_ids.txt`, `hostcheck_ids.txt`, `scenes.txt`, `export_n.txt` and `poses/poses/<the first 200 ids>.json` (stop
+C's pose export, the files the noise test rendered from); Step 2's `results/inputs/telephone.wav`. The scenes'
+InteriorGS files are downloaded on the machine with the lead's Hugging Face token (as stop C and the noise test): with an
+export (`export_n.txt` above 0) the full five files of each of the 94 scenes (the export renders the paths from the
+splats, about 3.8 GB, as stop C's 83 scenes), plus Step 2's train_seen parquet; without one, the small files only.
+The model is downloaded on the machine (not gated).
 
 **0c. The SSH key** (after the lead creates the instance): `vastai attach ssh <ID> "$(cat ~/.ssh/id_ed25519.pub)"`
 
-## 1. Machine
+## 1. Machine and quote
 
-One Linux x86-64 on-demand instance: **one A100** (40 or 80 GB; every E1 timing we hold is an A100's: 0.21 s per
-10 s file in main-v1's timed batch, 5,827 files in 624 s in its main pass; the encoder-only load is about 3 GB in
-float32, `speculative`, so a 24 GB card would likely do, untested and its time unknown), **at least 16 effective CPU
-cores** (the renders run one episode per core, the references one episode per worker), at least 32 GB RAM, **100 GB
-disk** (the model snapshot 33.5 GB, two conda environments about 15 GB, the kept responses up to about 5 GB before
-they are deleted, the pre-rolled clips about 1 GB, features about 0.5 GB), host reliability at least 0.98, the driver
-showing CUDA 12.8 or higher in `nvidia-smi` (torch 2.8.0's wheels, as the bring-up; `recalled`). Image
-`nvidia/cuda:12.4.1-devel-ubuntu22.04` (sshd worked on stop C's and noise-v1's hosts; plain `ubuntu:22.04` and this image
-never got sshd on one California host, RUN-noise.md section 1: if a host never gets sshd, the lead destroys it and takes
-the next offer).
+**At 686 ids (the config):** one Linux x86-64 on-demand instance with **one A100** (40 or 80 GB; every E1 timing we
+hold is an A100's: 0.21 s per 10 s file in main-v1's timed batch, 5,827 files in 624 s in its main pass), **at least 32
+effective CPU cores** (16 work, about 0.4 h longer: the renders and the references run one episode per worker),
+at least 64 GB RAM, **200 GB disk** (the model snapshot 33.5 GB; three conda environments about 30 GB; the kept
+responses up to about 34 GB before each is deleted, 5 GB per 100 episodes in stop C; the pre-rolled clips about 5 GB;
+features about 3 GB; the 94 scenes' files about 4 GB and the export's videos, deleted after the export), host
+reliability at least 0.98, the driver showing CUDA 12.8 or higher in `nvidia-smi` (torch 2.8.0's wheels, as the
+bring-up; `recalled`). **At 100 ids** (if the lead keeps section 6's size: `episodes.first_n: 100`, no export): the same
+GPU, at least 16 cores, at least 32 GB RAM, 100 GB disk, stop at 3.25 h. Image `nvidia/cuda:12.4.1-devel-ubuntu22.04`
+(sshd worked on stop C's and noise-v1's hosts; plain `ubuntu:22.04` and this image never got sshd on one California
+host, RUN-noise.md section 1: if a host never gets sshd, the lead destroys it and takes the next offer).
+
+**Quote:** state the billed hourly rate including this run's disk (200 GB at 686 ids, 100 GB at 100 ids), from an offer
+search made with that disk set, e.g. `vastai search offers 'gpu_name=A100_SXM4 num_gpus=1 cpu_cores_effective>=32
+disk_space>=200 reliability>=0.98 cuda_vers>=12.8' --storage 200 -o dph` (`--storage` is the GiB the listed price
+includes, default 5); then the expected hours and the total and the cost at the stop (section 7).
 
 ## 2. The stop timer first, then the upload
 
@@ -120,7 +132,7 @@ from the Mac (`echo y | vastai destroy instance <ID>`); nothing is uploaded to a
     cd <SCRATCH>/stopd-code && git archive --format=tar -o <SCRATCH>/stopd-code.tar <COMMIT> hear-lab/src $E $S2 $X $G $BU $S/clips.yaml $RA/src
     ssh -p <port> root@<host> 'tar -x -C /workspace/stopd/repo' < <SCRATCH>/stopd-code.tar
     I=<REPO>/$E/results/stopd-inputs
-    rsync -av -e "ssh -p <port>" $I/ids.txt $I/draw2_ids.txt $I/hostcheck_ids.txt $I/scenes.txt <REPO>/$S2/results/inputs/telephone.wav root@<host>:/workspace/stopd/inputs/
+    rsync -av -e "ssh -p <port>" $I/ids.txt $I/draw2_ids.txt $I/hostcheck_ids.txt $I/scenes.txt $I/export_n.txt <REPO>/$S2/results/inputs/telephone.wav root@<host>:/workspace/stopd/inputs/
     rsync -av -e "ssh -p <port>" $I/poses/ root@<host>:/workspace/stopd/inputs/poses/
     ssh -p <port> root@<host> 'umask 077 && cat > /dev/shm/hft' < ~/.cache/huggingface/token     # InteriorGS is gated; tmpfs only
 
@@ -136,7 +148,8 @@ references and the reading; scipy and pyyaml added through a constraints file th
     S2=$W/repo/hear-lab/experiments/2026-11-26-step2-audio-check; BU=$W/repo/hear-lab/experiments/2026-11-29-midasheng-spatial-bringup
     mkdir -p $R/env && cd $W
     trap 'echo "SETUP FAILED at line $LINENO"; rm -f /dev/shm/hft; python3 $S2/src/make_manifest.py $R || true; touch $W/out/SETUP_FAILED' ERR
-    DEBIAN_FRONTEND=noninteractive apt-get install -y git wget file binutils ca-certificates libsndfile1
+    DEBIAN_FRONTEND=noninteractive apt-get install -y git git-lfs wget file binutils ca-certificates libsndfile1 libgl1 libglib2.0-0
+    EXPORT_N=$(cat $W/inputs/export_n.txt)
     wget -q https://repo.anaconda.com/miniconda/Miniconda3-py313_25.11.1-1-Linux-x86_64.sh
     echo "e0b10e050e8928e2eb9aad2c522ee3b5d31d30048b8a9997663a8a460d538cef  Miniconda3-py313_25.11.1-1-Linux-x86_64.sh" | sha256sum -c
     bash Miniconda3-py313_25.11.1-1-Linux-x86_64.sh -b -p $W/miniconda3
@@ -163,11 +176,45 @@ references and the reading; scipy and pyyaml added through a constraints file th
     sha256sum hrtf/mit_kemar_normal_pinna.sofa inputs/telephone.wav > $R/env/hrtf-telephone.sha256
     grep -q e7035994f5fd754058424c061380ee92b1d5ed58fccef2887a4266916616acdf $R/env/hrtf-telephone.sha256
     grep -q 3522b2ebadc2893d09bcff02755bee6471029579897eec750745a711673fe9bd $R/env/hrtf-telephone.sha256
-    INC=(); for s in $(cat $W/inputs/scenes.txt); do for f in labels.json structure.json occupancy.json occupancy.png; do INC+=("$s/$f"); done; done
-    HF_TOKEN="$(cat /dev/shm/hft)" hf download spatialverse/InteriorGS "${INC[@]}" --repo-type dataset --revision 334dfeea4e0241033b4e5de97c01bc7c9c080530 \
-      --local-dir $W/scenes
+    if [ "$EXPORT_N" -gt 0 ]; then
+      # --- with an export: GN0 and bae (stop C's RUN-stopc.md 3, Step 2 RUN.md 3b), the train_seen parquet, the full
+      # files of every scene (the export renders the paths from the splats); the renders read the same scene folder
+      conda deactivate
+      git clone -q https://github.com/TeleHuman/GN0.git && cd GN0 && git checkout -q c92778118542bf1dd7d437855d06e0d822e8361d
+      git submodule update --init GN-Bench-Tools
+      test "$(git rev-parse HEAD)" = c92778118542bf1dd7d437855d06e0d822e8361d
+      test "$(git -C GN-Bench-Tools rev-parse HEAD)" = 0ce83677532591c582b0c8a2879ab431a1efff18
+      printf 'torch==2.4.0+cu124\ntorchvision==0.19.0+cu124\ntorchaudio==2.4.0+cu124\nnumpy==2.2.6\ngsplat==1.5.3+pt24cu124\n' > $W/constraints-bae.txt
+      conda create -n bae python=3.10 -y && conda activate bae
+      export PIP_CONSTRAINT=$W/constraints-bae.txt
+      pip install torch==2.4.0 torchvision==0.19.0 torchaudio==2.4.0 --index-url https://download.pytorch.org/whl/cu124
+      conda install -c "nvidia/label/cuda-12.4.0" -c nvidia -c conda-forge cuda-toolkit=12.4 -y
+      pip install -e ./GN-Bench-Tools && pip install -r requirements.txt && pip install -e .
+      pip install gsplat --index-url https://docs.gsplat.studio/whl/pt24cu124
+      pip install pyyaml huggingface_hub
+      unset PIP_CONSTRAINT
+      pip check
+      python -c "import torch, gsplat; assert torch.__version__ == '2.4.0+cu124', torch.__version__; print(torch.__version__, torch.cuda.get_device_name(0), gsplat.__version__)"
+      pip freeze > $R/env/bae-pip-freeze.txt; conda list > $R/env/bae-conda-list.txt
+      hf download TeleEmbodied/GN-Matrix InteriorGS/InteriorGS_train_seen.parquet --repo-type dataset \
+        --revision 50a68253b5436f0595779cd3f91baf65228a0238 --local-dir data/datasets/GN_Matrix
+      sha256sum data/datasets/GN_Matrix/InteriorGS/InteriorGS_train_seen.parquet > $R/env/parquet.sha256
+      grep -q dadaedec2255e8734fb87f8198f2eea7325c9a8353d0c06b676abfceed10259c $R/env/parquet.sha256    # train_seen, as Step 2
+      SCF="3dgs_compressed.ply labels.json structure.json occupancy.json occupancy.png"
+      SCD=$W/GN0/data/scene_datasets/InteriorGS
+      git -C $W/GN0/GN-Bench-Tools rev-parse HEAD > $R/env/gn-bench-tools-commit.txt; git -C $W/GN0 rev-parse HEAD > $R/env/gn0-commit.txt
+      conda deactivate && cd $W && conda activate step2audio
+    else
+      SCF="labels.json structure.json occupancy.json occupancy.png"
+      SCD=$W/scenes-dl
+    fi
+    INC=(); for s in $(cat $W/inputs/scenes.txt); do for f in $SCF; do INC+=("$s/$f"); done; done
+    HF_TOKEN="$(cat /dev/shm/hft)" hf download spatialverse/InteriorGS --repo-type dataset --revision 334dfeea4e0241033b4e5de97c01bc7c9c080530 \
+      --local-dir $SCD --include "${INC[@]}"
     rm -f /dev/shm/hft
-    for s in $(cat $W/inputs/scenes.txt); do for f in labels.json structure.json; do test -s $W/scenes/$s/$f; done; done
+    MISS=0; for s in $(cat $W/inputs/scenes.txt); do for f in $SCF; do [ -s $SCD/$s/$f ] || { echo "MISSING $s/$f"; MISS=1; }; done; done
+    test $MISS = 0
+    ln -sfn $SCD $W/scenes                       # the renders read $W/scenes either way
     ( cd $S2/src && python -m unittest test_step2lib ) > $R/env/unit-tests-step2.txt 2>&1
     ( cd $E/src && python -m unittest test_stopc_lib test_stopc_paths test_stopc_noise ) > $R/env/unit-tests-stopc.txt 2>&1
     conda deactivate
@@ -194,8 +241,9 @@ references and the reading; scipy and pyyaml added through a constraints file th
     cd /workspace/stopd && nohup bash setup.sh > setup.log 2>&1 < /dev/null &
 
 Watch from the Mac: `tail -3 /workspace/stopd/setup.log; ls /workspace/stopd/out`. A failure (`out/SETUP_FAILED`): copy
-off as in section 5 and tell the lead. (`test_stopd` skips one test, the cross-check with stop A's `stopa_audio.py`, when
-that file is not in the archive; any other skip or failure stops setup.)
+off as in section 5 and tell the lead. A `429` from Hugging Face also ends setup with `out/SETUP_FAILED` (the timer's
+20-minute grace starts): `rm /workspace/stopd/out/SETUP_FAILED` at once, wait 5 minutes, rerun only the download lines
+(they resume), then the rest (as RUN-stopc.md 3). Any test failure or skip stops setup.
 
 ## 4. The run (on the machine, in the background, with markers)
 
@@ -206,10 +254,12 @@ that file is not in the archive; any other skip or failure stops setup.)
     E=$W/repo/hear-lab/experiments/2026-12-05-audio-into-wnm3d; S2=$W/repo/hear-lab/experiments/2026-11-26-step2-audio-check
     RLR=$W/rlr-audio-propagation; HRTF=$W/hrtf/mit_kemar_normal_pinna.sofa; SND=$W/inputs/telephone.wav
     export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 REPO_COMMIT=$COMMIT
-    trap 'echo "RUN FAILED at line $LINENO"; python3 $S2/src/make_manifest.py $R || true; touch $W/out/RUN_FAILED' ERR
+    trap 'echo "RUN FAILED at line $LINENO"; rm -rf $R/export/videos; python3 $S2/src/make_manifest.py $R || true; touch $W/out/RUN_FAILED' ERR
     step() { echo "$(date -u +%FT%TZ) $*" | tee -a $R/steps.log; }
     source $W/miniconda3/etc/profile.d/conda.sh; cd $E/src
-    PA="--poses-dir $W/inputs/poses --scenes-root $W/scenes --rlr-root $RLR --hrtf $HRTF --sound $SND --workers $NW"
+    EXPORT_N=$(cat $W/inputs/export_n.txt); POSES=$W/inputs/poses
+    RA="--scenes-root $W/scenes --rlr-root $RLR --hrtf $HRTF --sound $SND --workers $NW"
+    PA="--poses-dir $W/inputs/poses $RA"
     conda activate step2audio
     step "H host check: Step 2 episode 0710_841546_440 with the run's settings (PLAN amendment item 3)"
     set +e; python stopd_audio.py hostcheck --run $R $PA; rc=$?; set -e
@@ -221,10 +271,27 @@ that file is not in the archive; any other skip or failure stops setup.)
       exit 1
     fi
     [ $rc -eq 0 ]          # any other failure of the host check: the ERR trap (manifest, RUN_FAILED)
-    step "1 render: the first 100 ids (indirect on, plain mesh)"
-    python stopd_audio.py render --run $R --draw main $PA
+    if [ "$EXPORT_N" -gt 0 ]; then
+      step "X pose export of the first $EXPORT_N ids (GPU, GN0, Step 2's export_poses.py as stop C), then the check against stop C's"
+      conda deactivate; conda activate bae; cd $W/GN0
+      python $S2/src/export_poses.py --step2-config $S2/config.yaml --order $S2/episode_order.txt --n $EXPORT_N --out $R/export
+      rm -rf $R/export/videos                       # GN0's renders of the paths: not read by stop D; regenerable
+      conda deactivate; conda activate step2audio; cd $E/src
+      set +e; python stopd_audio.py poses-check --run $R --exported $R/export --uploaded $W/inputs/poses; rc=$?; set -e
+      if [ $rc -eq 5 ]; then
+        step "EXPORT MISMATCH: the export does not reproduce stop C's pose files (poses_check.json); not rendered"
+        touch $W/out/EXPORT_MISMATCH
+        python3 $S2/src/make_manifest.py $R || true
+        touch $W/out/RUN_FAILED
+        exit 1
+      fi
+      [ $rc -eq 0 ]
+      POSES=$R/export
+    fi
+    step "1 render: the first first_n ids (indirect on, plain mesh)"
+    python stopd_audio.py render --run $R --draw main --poses-dir $POSES $RA
     step "2 render: the 12 batch episodes, second draw (listener 1 mm higher)"
-    python stopd_audio.py render --run $R --draw draw2 $PA
+    python stopd_audio.py render --run $R --draw draw2 --poses-dir $POSES $RA
     step "3 pre-rolled clips, windows, clip check"
     python stopd_audio.py clips --run $R --draw main --sound $SND --workers $NW
     python stopd_audio.py clips --run $R --draw draw2 --sound $SND --workers $NW
@@ -237,6 +304,8 @@ that file is not in the archive; any other skip or failure stops setup.)
     step "6 E1 T1 (GPU)"
     OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 python stopd_audio.py features --run $R --draw main --what e1 --e1-model-dir $W/model --device cuda
     OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 python stopd_audio.py features --run $R --draw draw2 --what e1 --e1-model-dir $W/model --device cuda
+    step "D pre-rolled clips deleted (regenerable from the kept records and Step 2's code; features made)"
+    rm -rf $R/windows/main/clips $R/windows/draw2/clips
     step "7 the reading"
     OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 python stopd_analyze.py report --run $R | tee $R/report-console.log
     step "M environment"
@@ -249,7 +318,8 @@ that file is not in the archive; any other skip or failure stops setup.)
 
 A few minutes into step 6: `nvidia-smi` must show the GPU busy (the rental rule); before leaving it unattended:
 `ssh ... 'pgrep -f timer.sh && tail -2 /workspace/stopd/out/stopd-v1/steps.log; uptime'`. A render failure other than
-Step 2's ear-clipping error (`render_failures_*.json` "other"), a clip that differs from Step 2's saved clip
+Step 2's ear-clipping error (`render_failures_*.json` "other"), an export that differs from stop C's
+(`EXPORT_MISMATCH`), a clip that differs from Step 2's saved clip
 (`windows/*/clip_check.json`) or any failed episode stops the run (`RUN_FAILED`): copy off and tell the lead.
 
 ## 5. Copy off, check (from the Mac); the lead destroys
@@ -278,28 +348,36 @@ reading may differ from the machine's in the last digits (another torch build tr
 ## 6. What gets committed
 
 The run's allow list (`init-run`'s `.gitignore`): `manifest.sha256`, `env/*.txt`, `env/*.sha256`, `host_check.json`,
-`gain.json`, `split.json`, `summary.json`, `render_failures_*.json`, per render `paths/*/{run_config.json,
+`poses_check.json`, `export/export_meta.json`, `gain.json`, `split.json` (the folds), `summary.json`, `render_failures_*.json`, per render `paths/*/{run_config.json,
 episode_records.jsonl, timing.json, preflight.json}` and `hostcheck/{run_config.json, episode_records.jsonl, timing.json}`,
 `windows/*/{clip_check.json, clips_meta.json}`, `features/*/*/features_meta.json`. Per-step records, windows tables,
 audio, features, predictions and poses stay local (InteriorGS-derived). Scan as `RUN-stopc.md` section 6.
 
 ## 7. Time (from measured numbers; the sums are `speculative`)
 
-Measured: stop C's render of these 100 ids on its Intel host (`results/stopc-v1/paths/indirect_on/timing.json`): 98
-episodes, 1,747 s of episode time in all, the slowest 139 s (192 episodes in 185 s wall with 21 workers); the noise
-test's EPYC host took about half stop C's time per episode (its 12 episodes in 25 s wall). Clip synthesis in those
-renders: 466 s over the 98 episodes; the pre-roll adds 101 steps of one response per episode, taken as twice that.
-E1 on an A100 (main-v1, `../2026-12-03-encoder-check/LOG.md` 2026-12-05): 0.21 s per 10 s file in the timed batch,
-0.107 s per file over the main pass (5,827 files in 624 s); the reference 0.42 s per file on the CPU in the timed batch
-(1,442 s for 5,827 files in the main pass). Window count: 3,885 kept frames over the 98 episodes (stop C's records),
-times three inputs, plus 484 for the second draw (two-ear only): about 12,100 encoder inputs. The reading: about 1
-minute on the Mac (the dry run, 36 probes of 4,800 updates and the bootstraps). Setup: stop C's audio setup 18 minutes;
-a GPU machine with the MiDashengLM-Spatial download about 36 minutes (`../2026-12-03-encoder-check/PLAN.md` section 8).
+Measured: stop C's render of the first 100 ids on its Intel host (`results/stopc-v1/paths/indirect_on/timing.json`): 98
+episodes, 1,747 s of episode time in all (17.8 s each), the slowest 139 s (192 episodes in 185 s wall with 21
+workers); the noise test's EPYC host took about half stop C's time per episode. Clip synthesis in those renders: 466 s
+over the 98 episodes; the pre-roll taken as doubling it. Pose export about 1.06 s per episode (Step 2 LOG; stop C's 200
+in about 3.5 minutes). E1 on an A100 (main-v1, `../2026-12-03-encoder-check/LOG.md` 2026-12-05): 0.21 s per 10 s file
+in the timed batch, 0.107 s per file over the main pass (5,827 files in 624 s); the reference 0.42 s per file on the CPU.
+Kept windows: 3,885 over the first 100 ids and 7,283 over the first 200 (stop C's records, 98 and 192 episodes); past
+200 ids extrapolated at stop C's per-episode rate (`speculative`): about 24,300 at 686, so about 73,300 encoder inputs
+(three per window, plus 484 for the second draw). The reading: about 2 minutes on the Mac for 7,283 windows (the dry
+run, 72 probes of 4,800 updates, cross-fitted, and the bootstraps). Setup: the audio and encoder environments about
+0.9 h (stop C 18 minutes; a GPU machine with the MiDashengLM-Spatial download about 36 minutes); with the export, GN0's
+bae environment and the 94 scenes' full files (about 3.8 GB) about 0.3 to 0.5 h more (stop C's RUN, section 7).
 
-Sums: boot, timer and upload about 0.1 h; setup about 0.9 h (the two in sequence); host check and renders about 0.1 h
-(the 100 episodes over 16 or more workers take about their slowest episode, 2 to 4 minutes); clips about 0.05 h;
-references about 0.1 h over 16 workers; E1 about 0.35 to 0.7 h (12,100 inputs at 0.107 to 0.21 s); the reading 0.05 h;
-copy-off about 1.5 GB and the check about 0.15 h. **About 1.8 to 2.2 h from create.** **Stop at 3.25 h after create**
-(1.5 times the upper estimate); the timer stops the machine 20 minutes after the work ends, so the stop is a ceiling,
-not the expected bill. At A100 prices of about 0.9 to 1.35 USD/h (PLAN section 8 and main-v1), about 1.6 to 3.0 USD
-expected and at most about 4.4 USD at the stop, quoted from offers at rental time.
+**At 686 ids, one A100 and 32 cores:** boot, timer and upload 0.1 h; setup 1.2 to 1.4 h; host check 0.05 h; export and
+its check 0.2 h; renders 0.1 to 0.2 h; clips 0.05 to 0.1 h; references 0.3 to 0.6 h; E1 2.2 to 4.3 h (73,300 inputs at
+0.107 to 0.21 s); the reading 0.1 to 0.15 h; copy-off (about 3.5 GB: features and records; the pre-rolled clips are
+deleted on the machine) and the check 0.2 to 0.5 h, the Mac's download speed not measured. **About 4.5 to 7.6 h from
+create; stop at 11.5 h** (1.5 times the upper estimate). At A100 prices of about 0.9 to 1.35 USD/h (PLAN section 8 and
+main-v1; 200 GB of disk adds little per hour, the quote states it), about 4 to 10 USD expected and at most about 16 USD
+at the stop. With 16 cores instead of 32: about 0.4 h more.
+
+**At 100 ids** (section 6's size, no export): about 1.8 to 2.2 h from create (E1 about 0.35 to 0.7 h for 12,100 inputs),
+stop at 3.25 h, about 1.6 to 3.0 USD expected and at most about 4.4 USD at the stop, on 16 cores and 100 GB of disk.
+
+The timer stops the machine 20 minutes after the work ends, so the stop is a ceiling, not the expected bill; quoted from
+offers at rental time.

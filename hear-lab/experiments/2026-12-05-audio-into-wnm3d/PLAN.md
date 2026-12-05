@@ -425,3 +425,65 @@ episodes, the slowest 139 s, run in parallel); setup about 0.9 h (the audio envi
 the stop.
 
 Nothing else in the plan is changed by this amendment.
+
+### 2026-12-05: stop D choices (planning's choices, relayed by the experiment lead; before anything of stop D is rendered)
+
+**When and on what:** made after the size check of the design note above, which used stop C's per-step records only
+(no feature and no probe output); all ours; fixed before any T1 feature on a path is seen. They replace, in the design
+note: the room-disjoint halves and the forced test scenes (item 1 and 2), the "better of (a) and (b)" and the plain
+accuracy of the occluded reading (item 1), the size (section 6's 100 ids), and the time (item 7). Everything else in
+that note stands. Code and values: `config-stopd.yaml` (`episodes.first_n`, `split`, `scoring.occluded_rule`),
+`src/stopd_lib.py` (`crossfit_folds`, `lr_block`, `occluded_reading`), `src/stopd_analyze.py`, `RUN-stopd.md`.
+
+**1. Width.** (i) Two-fold cross-fitting: the scenes are cut into two folds (seeded, as the halves were); each fold's
+windows are scored by the probes trained on the other fold, so every scene is tested once, and the bootstrap runs over
+all scenes. The two-draw scenes are scored like any other (each pair by the probes that did not train on its scene).
+(ii) The size: enough ids of Step 2's order, in order, that the scene-clustered 95 % half-width of the occluded measure
+(balanced accuracy, cross-fitted) is at most about 0.08 under the worst-case assumption (every scene all right or all
+wrong), capped at 686 (the whole order). Estimated before the rule was applied (`speculative`: scenes from the order;
+steps from stop C's records for the first 200 ids, past them resampled from those episodes; half-widths simulated,
+30 draws of 2,000 resamples each):
+
+| ids | scenes | occluded side-on steps (all scored) | half-width, worst case | half-width, clustered as the first-wavefront cue | render + export + encoder time (32 cores, one A100) |
+|---|---|---|---|---|---|
+| 100 | 63 | 1,972 | 0.17 | 0.08 | about 0.5 to 0.9 h |
+| 200 | 78 | 3,792 | 0.15 | 0.08 | about 0.8 to 1.5 h |
+| 300 | 87 | about 5,800 | 0.14 | 0.07 | about 1.6 to 2.7 h (with the export and its setup) |
+| 500 | 89 | about 9,700 | 0.13 | 0.07 | about 2.4 to 4.2 h |
+| 686 | 94 | about 12,900 | 0.12 | 0.07 | about 3.1 to 5.4 h |
+
+Step 2's order holds only 94 scenes, and past 200 ids most new episodes fall in scenes already seen, so the worst-case
+width shrinks slowly. **Nothing up to 686 reaches about 0.08 under the worst case; 686 reaches about 0.12, and the
+rule's cap applies: `episodes.first_n: 686`.** The three-outcome rule stays as it is, with that width stated. Under
+the clustering the first-wavefront cue shows (scene intraclass correlation 0.33 on stop C's records), every size
+reaches about 0.08. Check on real records (the Mac dry run at the 192 rendered episodes of the first 200 ids,
+cross-fitted): the first-wavefront estimate's balanced accuracy on the occluded side-on steps had a half-width of 0.081.
+The thresholds 0.70 and 0.60 are unchanged. Section 6's line-of-sight bars are unchanged and read on the same enlarged,
+cross-fitted set, with balanced accuracy beside them. The ids past stop C's 200 pose files are exported on the machine
+with Step 2's `export_poses.py` as stop C did, and the run stops unless the export reproduces stop C's 200 files bit
+for bit (`poses_check.json`, `EXPORT_MISMATCH`).
+
+**2. The occluded measure** is balanced accuracy: the mean of the left steps' and the right steps' left/right accuracy
+(each step the mean over the three probe seeds), so a constant guess scores 0.50 whatever the side imbalance. Plain
+accuracy and the majority-side share are reported beside every accuracy. The 0.70 and 0.60 thresholds apply to the
+balanced accuracy (`occluded_rule.metric: balanced`; `plain` remains a switch).
+
+**3. One-channel void:** the reading is void unless the one-channel balanced accuracy of the same probe on the same steps
+is at most 0.60 on its point estimate (`one_channel_test: point`; `upper` remains a switch); its interval is reported.
+
+**4. Headline probe:** (b), trained on the occluded windows (any direction) of the training fold only; (a) is reported
+beside it; there is no "better of the two". Probe (b)'s training set per fold: 2,363 and 3,017 windows in the dry run at
+200 ids; about 8,900 per fold at 686 (`speculative`, about 17,900 occluded windows in all). A 36-class probe on that is
+sensible: about 250 windows per class on average with the soft labels of part 1, more than part 1's pooled 1,000 items;
+the 4,800 updates of 64 are about 35 passes over it.
+
+**5. The two draws** are rendered again on stop D's host and compared with noise-v1's clips by sha256 after copy-off, as
+built.
+
+**Time and machine:** at 686 ids, one A100 (40 or 80 GB), at least 32 effective cores (16 work, about 0.4 h longer),
+at least 64 GB RAM, 200 GB disk, the driver at CUDA 12.8 or higher: **about 4.5 to 7.6 h from create, stop at 11.5 h**,
+about 4 to 10 USD expected at 0.9 to 1.35 USD/h and at most about 16 USD at the stop; E1 is most of it (about 73,300
+inputs). At 100 ids: about 1.8 to 2.2 h, stop at 3.25 h, 16 cores, 100 GB. The quote states the billed rate with the
+run's disk, from an offer search made with that disk set (RUN-stopd.md section 1).
+
+Nothing else in the plan is changed by this amendment.

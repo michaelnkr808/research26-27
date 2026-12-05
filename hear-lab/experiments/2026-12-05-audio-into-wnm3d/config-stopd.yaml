@@ -9,14 +9,19 @@ step2:                                   # Step 2's pipeline, reused unchanged (
   order_file: ../2026-11-26-step2-audio-check/episode_order.txt
   order_sha256: 953eb06c4e0585f1ba10e3ce6d0c2d221c4855c2dda566e80fa85f3fe9727bbf
 
-episodes:                                # section 6: the first 100 ids of Step 2's order (train_seen reference paths)
-  first_n: 100
+episodes:                                # section 6 said the first 100 ids of Step 2's order (train_seen reference paths);
+                                         # planning's choice (amendment "stop D choices", item 1 (ii)): enough ids for a
+                                         # worst-case half-width of about 0.08, capped at 686 = the whole order; nothing
+                                         # up to 686 reaches it (about 0.12 at 686), so the cap
+  first_n: 686
   # The amendment, written before rendering: an episode whose render fails with Step 2's ear-clipping error (scene
   # geometry, before any sound) is left out and listed; any other failure stops the run. Stop C found two such
   # episodes among these 100 (0226_840298_114, 0810_841216_194; LOG 2026-12-05 stopc-v1).
   allowed_failure_text: "ear clipping failed"
   poses_from: results/stopc-v1/export/poses   # stop C's pose export of the first 200 ids (local, Mac); the noise test
-                                              # rendered from the same files and reproduced Step 2's 12 clips bit for bit
+                                              # rendered from the same files and reproduced Step 2's 12 clips bit for bit.
+                                              # The ids past these are exported on the machine (Step 2's export_poses.py,
+                                              # as stop C), and the overlap must be bit-identical (poses-check)
 
 renders:                                 # read by stopc_paths.cmd_render (amendment item 4: indirect on, plain mesh)
   indirect_on: {indirect: null, mesh_rule: false}   # Step 2's settings exactly (null: the library default, on; checked)
@@ -55,10 +60,9 @@ features:
   e1_batch: 16
   ref_rate_hz: 100.0                     # 16 kHz / hop 160: 100 reference frames per second
 
-split:                                   # section 6: room-disjoint halves (scenes), seeded
-  test_share: 0.5
-  seed: 20261206                         # ours
-  forced_test: two_draw                  # amendment item 2: the two-draw episodes' scenes go to the test half
+split:                                   # planning's choice: two-fold cross-fitting over scenes (room-disjoint folds,
+  method: crossfit_two_fold              # seeded); each fold scored by the probes trained on the other, every scene
+  seed: 20261206                         # tested once (ours: the seed); the two-draw scenes are scored like any other
 
 probe:                                   # section 6: SARL's probe via the encoder check (readout.AzimuthProbe)
   updates: 4800                          # ours: the encoder check's amended pooled length counted in optimiser updates
@@ -69,20 +73,23 @@ probe:                                   # section 6: SARL's probe via the encod
 scoring:
   min_lateral_deg: 20.0                  # Step 2's lateral rule (section 6: "at least 20 degrees lateral")
   left_right_exclude_deg: 10.0           # the encoder check's rule; a no-op after the 20-degree rule
-  bootstrap: {over: test_scenes, resamples: 10000, level: 0.95, seed: 20261206}   # seed ours
+  bootstrap: {over: all_scenes_crossfit, resamples: 10000, level: 0.95, seed: 20261206}   # seed ours
   bars:                                  # section 6 (the encoder check's R1 bars), line-of-sight steps
     two_ear_lr_lower_min: 0.90
     swapped_flip_min: 0.90               # point estimate, as the encoder check's R1 rule
     one_channel_lr_max: 0.60             # point estimate, as the encoder check's R1 rule
   occluded_rule:                         # the amendment, item 1 (ours, set after stop C's 0.479 and the noise test)
+    metric: balanced                     # planning's choice: "balanced" (mean of the left and right steps' accuracies)
+                                         # or "plain"; the thresholds apply to this one, the other is reported beside
     carries_lower_min: 0.70
     not_upper_max: 0.60
     one_channel_max: 0.60
-    one_channel_test: point              # "point" (the encoder check's choice) or "upper": planning chooses before merge
+    one_channel_test: point              # planning's choice: "point" (the point estimate) or "upper" (the upper bound)
+    headline_probe: b                    # planning's choice: probe (b), trained on occluded windows only; (a) beside
     headline_form: newest                # both forms are read and reported; this one is named first
 
 rental:
-  stop_after_create_h: 3.25              # 1.5 x the expected 2.2 h upper estimate (RUN-stopd.md "Time")
+  stop_after_create_h: 11.5              # 1.5 x the 7.6 h upper estimate at 686 ids (RUN-stopd.md "Time"); 3.25 at 100 ids
   end_grace_min: 20
   vastai_cli: "1.11.0"
   run_name: stopd-v1
