@@ -11,6 +11,7 @@ How the parts of the code fit together. Design and rules: `PLAN.md`; every value
 | Read-out and scoring: probes, measures, bootstrap, reading rules, R4 and known-answer labels | `readout.py`, `run_readout.py`, `test_readout.py` | tests on the Mac (made-up features); real runs on the GPU machine |
 | Cue table (descriptive, PLAN amendment 2026-12-04): per R1 render, the ground-truth azimuth beside the level difference, time difference and correlation between the ears | `cue_table.py`, `test_cue_table.py` | tests on the Mac (made-up two-ear signals); the real table on the GPU machine's CPU beside the encoders (RUN.md 2h) |
 | B2, post hoc (PLAN amendment 2026-12-05): Spatial-AST's own azimuth head on a run's saved direction tokens, no probe; settings in `../config-b2-sast-head.yaml` | `sast_head.py`, `test_sast_head.py` | Mac CPU (needs the release checkpoint, size and sha256 as `config.yaml`); tests with a made-up head |
+| B1, post hoc (PLAN amendment 2026-12-05): the pooled probes retrained at 400 and 800 epochs on main-v1's saved features, compared; settings in `../config-b1-e400.yaml`, `../config-b1-e800.yaml` | `b1_compare.py`, `test_b1_compare.py` (and `run_readout.py`'s `loss_history.jsonl`) | Mac CPU (needs main-v1's features); tests with made-up features |
 | Shared | `_paths.py`, `common.py` (config load and refusal, uid helpers) | |
 
 ## Scene uid
@@ -103,3 +104,29 @@ main-v1's files and manifest are untouched) and must not exist. Measures only: n
   `argmax_index` k is k degrees in the release's frame; any other convention is re-derived from it.
 - `logits_<input>.npz`: `uids` (N,) str and `logits` (N, 360) float32 for every file of that input's pooled file
   (training files included), not committed (arrays).
+
+## B1: the pooled probes retrained longer (`results/b1-recheck-v1/`, post hoc, PLAN amendment 2026-12-05)
+`config-b1-e400.yaml` and `config-b1-e800.yaml` are copies of `config.yaml` with only `probes.optimizer.lr` (1e-3), `probes.optimizer.epochs`
+(400, 800) and `probes.per_frame.enabled` (false) changed. `run_readout.py` also writes `loss_history.jsonl` (any run; a rerun refuses to
+overwrite it as it does the other two files): one line per probe and seed,
+```
+{"encoder", "tap", "probe": one_source | per_class | two_slot | count, "level": R1 | R2 | R3 | null (count), "class": <class> | null,
+ "seed", "n_train", "epochs", "final_loss", "train_acc", "losses": [mean of the epoch's batch losses, one per epoch]}
+```
+`final_loss` is the loss on the whole training set after the last epoch (the same number as `summary.json`'s `final_loss`);
+`summary.json` `meta` now also holds `pooled_optimizer` and `per_frame_enabled`. `b1_compare.py` (ours) puts the two lengths and
+main-v1 side by side: `python b1_compare.py --b1 <results>/b1-recheck-v1 [--main <results>/main-v1/readout] [--epochs 400 800]` writes
+`compare.json` there (refuses to overwrite) and prints the table. `compare.json`: `meta` (rule, optimisers, unmatched probe seeds),
+`taps` per `enc/tap` (`labels` and `encoder_labels` at `short`, `long`, `main_v1`; `labels_differ_short_long`; `gate`; `reading_parts` as
+`R1/two_ear_lr_lower`, `R2/B/passed` ... with the three values; `converged` counts, `by_item` R1_and_gate, R2, R3) and `probes` (per probe and
+seed: final losses at both lengths, `difference`, `converged`, training accuracy, `draft_rule_met_short` and `_long`, descriptive). Converged:
+`|final_loss_long - final_loss_short| <= 0.01`. Tests: `test_b1_compare.py`; the loss recording and the config copies in `test_readout.py`.
+
+Run on the Mac, from the main checkout's `src/`, after the pull request merges (about 35 minutes in all, timed estimate in the PLAN amendment;
+`R=../results`; `OMP_NUM_THREADS=8` is the Mac's performance-core count; the folders must not exist):
+```
+OMP_NUM_THREADS=8 /opt/homebrew/bin/python3.11 run_readout.py --scenes ../results/main-v1/scenes.jsonl --features ../results/main-v1/features --out ../results/b1-recheck-v1/e400 --config ../config-b1-e400.yaml --no-r4 --device cpu
+OMP_NUM_THREADS=8 /opt/homebrew/bin/python3.11 run_readout.py --scenes ../results/main-v1/scenes.jsonl --features ../results/main-v1/features --out ../results/b1-recheck-v1/e800 --config ../config-b1-e800.yaml --no-r4 --device cpu
+/opt/homebrew/bin/python3.11 b1_compare.py --b1 ../results/b1-recheck-v1
+```
+The known-answer clips come from the bring-up folder as in main-v1 (config `known_answer.clips_csv`).

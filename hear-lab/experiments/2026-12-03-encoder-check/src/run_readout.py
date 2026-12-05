@@ -2,7 +2,7 @@
 
 Reads: scenes.jsonl, <features>/<encoder>/<tap>/<input>/<offset>/pooled.npz (and, for R4 and the per-frame probes,
 .../two_ear/0/frames/<uid>.npy with frames_meta.json), the scored run's committed ground truth (R4) and the bring-up's
-known-answer clips.csv. Writes <out>/predictions.jsonl and <out>/summary.json (formats: CODE.md).
+known-answer clips.csv. Writes <out>/predictions.jsonl, <out>/summary.json and <out>/loss_history.jsonl (formats: CODE.md).
 
   python run_readout.py --run <run dir>          # <run>/scenes.jsonl, <run>/features, <run>/readout
   python run_readout.py --scenes S --features F --out O [--config C] [--device cpu] [--encoders e1 ref] [--no-r4]
@@ -96,6 +96,15 @@ def stack(models, X):
     return np.stack([m.predict(X) for m in models])
 
 
+def loss_records(enc, tap, kind, level, cls, models, n_train):
+    """One loss_history.jsonl line per trained probe and seed (B1 recheck, PLAN amendment 2026-12-05): which probe, the mean batch
+    loss of every epoch, and the saved full-training-set final loss and training accuracy. level None for the count probe
+    (trained on R1 to R3 together), cls None unless per-class."""
+    return [{"encoder": enc, "tap": tap, "probe": kind, "level": level, "class": cls, "seed": int(m.seed), "n_train": int(n_train),
+             "epochs": len(m.loss_history), "final_loss": m.final_loss, "train_acc": m.train_acc, "losses": m.loss_history}
+            for m in models]
+
+
 # ------------------------------------------------------------------------------------------------ one encoder and tap
 def run_tap(enc, tap, scenes, root, cfg, ka, r4, dev, pred_f, frame_stride, log):
     P, sc = cfg["probes"], cfg["scoring"]
@@ -114,8 +123,10 @@ def run_tap(enc, tap, scenes, root, cfg, ka, r4, dev, pred_f, frame_stride, log)
             notes.append(f"{lvl}: {len(train[lvl]) - len(keep)} training scenes without features")
 
     one, per_class, two_slot, pc_n = None, {}, {}, {}
+    losses = []                                  # loss_history.jsonl lines of this tap
     if len(trs["R1"]):
         one = [ro.AzimuthProbe(P, s, dev).fit(Xtr["R1"], [x["sources"][0]["azimuth_deg"] for x in trs["R1"]]) for s in seeds]
+        losses += loss_records(enc, tap, "one_source", "R1", None, one, len(trs["R1"]))
     for lvl in ("R2", "R3"):
         if not len(trs[lvl]):
             continue
@@ -128,15 +139,18 @@ def run_tap(enc, tap, scenes, root, cfg, ka, r4, dev, pred_f, frame_stride, log)
             ii = [i for i, _ in sel]
             pc_n[lvl][c] = len(ii)
             per_class[lvl][c] = [ro.AzimuthProbe(P, s, dev).fit(Xtr[lvl][ii], [src["azimuth_deg"] for _, src in sel]) for s in seeds]
+            losses += loss_records(enc, tap, "per_class", lvl, c, per_class[lvl][c], len(ii))
         if P["two_slot"]["enabled"]:
             az2 = [[src["azimuth_deg"] for src in x["sources"]] for x in trs[lvl]]
             two_slot[lvl] = [ro.TwoSlotProbe(P, s, dev).fit(Xtr[lvl], az2) for s in seeds]
+            losses += loss_records(enc, tap, "two_slot", lvl, None, two_slot[lvl], len(trs[lvl]))
     counts = None
     if P["count"]["enabled"]:
         allsc = [x for lvl in LEVELS for x in trs[lvl]]
         if allsc:
             Xc = np.concatenate([Xtr[lvl] for lvl in LEVELS if len(trs[lvl])])
             counts = [ro.CountProbe(P, s, dev).fit(Xc, [len(x["sources"]) for x in allsc]) for s in seeds]
+            losses += loss_records(enc, tap, "count", None, None, counts, len(allsc))
     log(f"  {enc}/{tap}: probes trained ({len(seeds)} seeds)")
 
     def emit(row, uids_srcs, probe, inp, off, preds_by_item):
@@ -239,7 +253,7 @@ def run_tap(enc, tap, scenes, root, cfg, ka, r4, dev, pred_f, frame_stride, log)
         if (r["level"] == "R1" and r["probe"] == "one_source") or (r["level"] in ("R2", "R3") and r["probe"] == "per_class"):
             meas[(r["level"], r["set"], r["input"])] = r
     reading = ro.read_tap(meas, gate["passed"], cfg["scoring"]["bars"], is_reference=(enc == "ref"))
-    return {"rows": rows, "gate": gate, "reading": reading, "notes": notes}
+    return {"rows": rows, "gate": gate, "reading": reading, "notes": notes, "loss_records": losses}
 
 
 def frame_training_set(load, scs, stride, only_class=None):
@@ -354,7 +368,7 @@ def run(cfg, scenes_path, feat_root, out_dir, ka_csv=None, r4_dir=None, device=N
     if frame_stride is None:
         frame_stride = int((cfg["probes"]["per_frame"].get("train_frame_stride")) or 1)
     out = Path(out_dir)
-    for name in ("predictions.jsonl", "summary.json"):
+    for name in ("predictions.jsonl", "summary.json", "loss_history.jsonl"):
         if (out / name).exists():
             raise FileExistsError(f"{out / name} exists: a rerun does not overwrite committed output; give another --out")
     dev = ro.get_device(device)
@@ -364,9 +378,10 @@ def run(cfg, scenes_path, feat_root, out_dir, ka_csv=None, r4_dir=None, device=N
     out.mkdir(parents=True, exist_ok=True)
     summary = {"meta": {"scenes": str(scenes_path), "seeds": cfg["probes"]["seeds"], "bootstrap": cfg["scoring"]["bootstrap"],
                         "bars": cfg["scoring"]["bars"], "n_scenes": len(scenes), "n_known_answer": len(ka), "n_r4_scenes": len(r4),
-                        "device": str(dev), "choices": CHOICES},
+                        "device": str(dev), "choices": CHOICES,
+                        "pooled_optimizer": cfg["probes"]["optimizer"], "per_frame_enabled": bool(cfg["probes"]["per_frame"]["enabled"])},
                "rows": [], "gate": {}, "reading": {}, "notes": {}}
-    with open(out / "predictions.jsonl", "x", encoding="utf-8") as pf:
+    with open(out / "predictions.jsonl", "x", encoding="utf-8") as pf, open(out / "loss_history.jsonl", "x", encoding="utf-8") as lf:
         for enc, ec in cfg["encoders"].items():
             if encoders and enc not in encoders:
                 continue
@@ -376,6 +391,8 @@ def run(cfg, scenes_path, feat_root, out_dir, ka_csv=None, r4_dir=None, device=N
                     continue
                 log(f"{enc}/{tap}")
                 r = run_tap(enc, tap, scenes, feat_root, cfg, ka, r4, dev, pf, frame_stride, log)
+                for rec in r["loss_records"]:
+                    lf.write(json.dumps(clean(rec)) + "\n")
                 summary["rows"] += r["rows"]
                 summary["gate"][f"{enc}/{tap}"] = r["gate"]
                 summary["reading"].setdefault(enc, {"taps": {}, "encoder_labels": []})["taps"][tap] = r["reading"]

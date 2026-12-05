@@ -209,8 +209,11 @@ def get_device(name: str | None = None):
     return torch.device(name or ("cuda" if torch.cuda.is_available() else "cpu"))
 
 
-def _train_linear(Xt, out_dim, batch_loss, opt_cfg, batch_size, seed, device):
+def _train_linear(Xt, out_dim, batch_loss, opt_cfg, batch_size, seed, device, history=None):
     """Adam, cosine decay over all steps, the epochs of the config; returns the trained nn.Linear.
+    history: an optional list; when given, the mean of each epoch's batch losses is appended to it (B1 recheck, PLAN
+    amendment 2026-12-05). It only reads the loss (detached): no RNG use, no change to a step, so the trained weights are the
+    same with and without it (test_readout.py). In the "updates" mode a last, cut-off pass is recorded as its own entry.
     choice: the cosine schedule steps once per batch (SARL says only 'cosine decay').
     opt_cfg may carry "updates" (a fixed number of optimiser steps, ours, for the large per-frame sets): the run then does
     exactly that many steps, cycling through reshuffled epochs, with the cosine decay over that count. Absent: the epochs."""
@@ -225,6 +228,7 @@ def _train_linear(Xt, out_dim, batch_loss, opt_cfg, batch_size, seed, device):
     done = 0
     while done < steps:
         perm = torch.randperm(n, generator=gen)
+        acc, nb = None, 0
         for s in range(0, n, batch_size):
             if done >= steps:
                 break
@@ -235,6 +239,11 @@ def _train_linear(Xt, out_dim, batch_loss, opt_cfg, batch_size, seed, device):
             opt.step()
             sched.step()
             done += 1
+            if history is not None:
+                acc = loss.detach() if acc is None else acc + loss.detach()
+                nb += 1
+        if history is not None and nb:
+            history.append(float(acc) / nb)
     return lin
 
 
@@ -249,6 +258,7 @@ class _Probe:
         self.seed = seed
         self.device = get_device(device) if not isinstance(device, torch.device) else device
         self.std = Standardizer()
+        self.loss_history = []             # mean batch loss of every training epoch (run_readout.py saves it: loss_history.jsonl)
 
     def _prep(self, X, fit=False):
         if fit:
@@ -270,7 +280,8 @@ class AzimuthProbe(_Probe):
         def loss_fn(logits, idx):
             return -(soft[idx] * torch.log_softmax(logits, dim=1)).sum(dim=1).mean()
 
-        self.lin = _train_linear(Xt, N_BINS, loss_fn, self.cfg["optimizer"], self.cfg["batch_size"], self.seed, self.device)
+        self.lin = _train_linear(Xt, N_BINS, loss_fn, self.cfg["optimizer"], self.cfg["batch_size"], self.seed, self.device,
+                                 history=self.loss_history)
         logits = _logits_all(self.lin, Xt)
         self.final_loss = float(-(soft * torch.log_softmax(logits, dim=1)).sum(dim=1).mean())
         self.train_acc = float((logits.argmax(1).cpu().numpy() == bin_index(az)).mean())
@@ -311,7 +322,7 @@ class TwoSlotProbe(_Probe):
             return torch.where(use1, ce1, ce0)
 
         self.lin = _train_linear(Xt, 2 * N_BINS, lambda lg, idx: chosen_ce(lg, idx).mean(), self.cfg["optimizer"],
-                                 self.cfg["batch_size"], self.seed, self.device)
+                                 self.cfg["batch_size"], self.seed, self.device, history=self.loss_history)
         logits = _logits_all(self.lin, Xt)
         ce = chosen_ce(logits, torch.arange(n, device=self.device))
         self.final_loss = float(ce.mean())
@@ -340,7 +351,7 @@ class CountProbe(_Probe):
         Xt = self._prep(X, fit=True)
         yt = torch.from_numpy(y).long().to(self.device)
         self.lin = _train_linear(Xt, len(self.classes), lambda lg, idx: nn.functional.cross_entropy(lg, yt[idx]),
-                                 self.cfg["optimizer"], self.cfg["batch_size"], self.seed, self.device)
+                                 self.cfg["optimizer"], self.cfg["batch_size"], self.seed, self.device, history=self.loss_history)
         logits = _logits_all(self.lin, Xt)
         self.final_loss = float(nn.functional.cross_entropy(logits, yt))
         self.train_acc = float((logits.argmax(1) == yt).float().mean())
