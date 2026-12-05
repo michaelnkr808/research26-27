@@ -1,5 +1,7 @@
 # Plan: Step 3, audio into WNM-3D (part 2 of decision 004): does the adapted model use the sound when the target is out of sight?
 
+**Status:** plan confirmed 2026-12-05 (amendment of that date); next stop B. Nothing run.
+
 Written and committed before anything is built, rendered, rented or run. Once the experiment starts this design is not edited: changes go below as dated amendments that say whether any result had been seen.
 
 **Source of the task:** decision record `004` (part 2 of its ladder) and `../../PLAN.md` Next item 1; the planning lead's direction to the experiment specialist, 2026-12-05 (the question, the encoder, the stops before training, the outcomes, the cost rules, the rental lessons), its two additions of the same day on cost (a Cost section; then "use the money on vast" first, the owner's words relayed by the planning lead), and its pointer to the literature specialist's per-step audio note (PR #159). Drafted by a worker of the experiment specialist. Nothing built, rendered, rented or run. Base: main at a6d60c9.
@@ -193,7 +195,23 @@ So the unknowns leave roughly 2 to 13 USD per 1,000 steps at batch 12 across the
 ## Not in this step
 - Step 4 (the three versions of decision `001` at three seeds), part 3's source-tracking tests (silent target, distractor, same-class sound), the moving-source and two-source cases, a fine-tuned audio encoder, Spatial-AST (parked), WNM-3D's DAgger and reinforcement-learning stages, a second sound class.
 
-**Status:** planned. Nothing built, rendered, rented or run.
+**Status:** plan confirmed by the owner 2026-12-05 (amendment of that date). Nothing built, rendered, rented or run. Next: stop B.
 
 ## Amendments
 <!-- ### YYYY-MM-DD: what changed, why, and whether any results had been seen yet -->
+
+### 2026-12-05: owner's confirmation and two planning changes; nothing run or seen
+**The owner's words, verbatim** (planning window, 2026-12-05, passed on by the planning lead): "yes to all 8 and lets just keep moving for now and think about the deadline later lets just move as fast as we can right now". They answer the planning lead's question "Yes to all of it as recommended, with my two changes?", asked after the plan's choices were listed in plain words in five groups, with yes recommended to all 18 PROPOSED choices and to O1 to O8 as recommended: O1 cap after stop A; O2 one seed, a go or no-go and not a finding; O3 no-audio model at Step 4; O4 weights in the main checkout if small; O5 leave out the 39 scenes; O6 replaced by change 1; O7 option (a); O8 (a) and (c). The planning lead read it as yes to the 18 choices, the eight decisions and the two changes, and told the owner so.
+
+**Status of the choices:** S3-1 to S3-18 **confirmed** as written above. O1 to O5, O7 and O8 **confirmed** as recommended; O6 **replaced** by change 1. Their text above is not rewritten. O2 relaxes `../../_standards/07-ml-practices.md` (three seeds) for Step 3, read as a go or no-go; its `STANDARDS.md` entry is the planning lead's to propose. No stop is approved by this: each still needs its own quote and the owner's yes in the experiment window.
+
+**Change 1, order of the stops (replaces O6).** Stop B first (free, on the Mac); then stops C and A at the same time, each on its own quote and the owner's yes; then stop D; then stop E. Reason (the planning lead's): behind obstacles the Step 2 cue was right in about a third of the steps and mostly missing (section 2), out-of-sight targets are the question, and stop C costs cents.
+
+**Change 2, stop C's stop rule, written now** (the threshold is ours):
+- **What is reported:** the share of occluded steps with a correct left/right cue, in three renders of the same 12 Step 2 batch episodes: indirect sound on (the settings Step 3 would use), indirect sound off, and indirect sound on with S3-9's mesh rule.
+- **"Correct cue":** exactly as Step 2's direction check (`../2026-11-26-step2-audio-check/PLAN.md` section 6): the sign of the interaural time difference of the step's two-ear impulse response (onset at 0.1 of the larger ear peak, window 0.25 ms before to 2.0 ms after, signed cross-correlation peak within plus or minus 1.0 ms) equals the true side of the source relative to the listener's heading; a step where the estimate finds no side counts as **not correct** (Step 2's rule).
+- **Unit:** steps without line of sight (Step 2's ray test) whose source is at least 20 degrees off the median plane (Step 2's lateral rule), pooled over the 12 episodes. For reference, Step 2's batch at these settings: 360 correct of 1,007 such steps (164 of 620 with the source enclosed, 196 of 387 not; `../2026-11-26-step2-audio-check/LOG.md`, 2026-11-29 addendum), 0.36.
+- **Uncertainty:** a 95 % interval from a bootstrap over **episodes** (10,000 resamples; steps of one episode are not independent, and 12 episodes in 11 scenes is too few to resample scenes), reported per render and per enclosed or not.
+- **Rule:** "mostly no correct cue" holds for a render when the **upper** bound of its share is **below 0.50**. If it holds for indirect on and for indirect on with S3-9's rule (the two renders Step 3 could use without a deviation), the report states "in this simulator the out-of-sight case offers loudness, not direction", and no training is asked for until the owner decides: go on with the question read as loudness and presence; change the sound engine's settings as a stated deviation (for example indirect off, if that render passes); or stop. If the point share is below 0.50 but the upper bound is not, the report says "not settled at 12 episodes" and the owner is asked before training whether to render more episodes first (cents, `../../compute/vastai-rentals.csv`, listen-v1).
+- **Why 0.50:** "mostly" taken literally, more than half of the occluded steps without a correct side, counting no-side steps as Step 2 did. Below one half, a policy relying on the side behind obstacles gets no side or the wrong one more often than the right one. A stricter bar like Step 2's 0.90 for line of sight is not asked, because some loss of cue behind obstacles is physical. Comparing the upper bound makes the statement only when the data show it, not on one noisy estimate.
+- Nothing was run or seen before this amendment.
