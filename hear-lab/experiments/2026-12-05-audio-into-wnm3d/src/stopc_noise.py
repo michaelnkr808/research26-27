@@ -2,10 +2,14 @@
 """Stop C follow-up: the render noise test (PLAN note "2026-12-05: stop C follow-up, render noise test"; arms A and B).
 Renders stop C's inputs again under one changed condition at a time; nothing else differs from stop C's renders.
 
-  stopc_noise.py paths --ids-file F --poses-dir D --scenes-root S --rlr-root R --hrtf H --sound W --workers N \
+  stopc_noise.py inputs --ids-cap IDS_CAP --poses-from EXPORT/poses --out-dir INPUTS     # on the Mac, before renting
+  stopc_noise.py paths --poses-dir D --scenes-root S --rlr-root R --hrtf H --sound W --workers N \
       [--reverse] [--ray-mult 1|4|16] [--lift-mm 0|1] --out RUN/paths/<condition>
-  stopc_noise.py r1 --n 10 --place-dir P --scenes-root S --clips-root C --rlr-root R --hrtf H --workers N \
+  stopc_noise.py r1 --place-dir P --scenes-root S --clips-root C --rlr-root R --hrtf H --workers N \
       [--reverse] [--ray-mult 1|4|16] [--lift-mm 0|1] --run RUN/r1/<condition>
+
+The path episodes and the number of R1 files come from config-noise.yaml (--noise-config): Step 2's 12 batch episodes
+and the first 10 picked R1 files.
 
 Conditions (RUN-noise.md): the worker count (--workers; 0 is not allowed: every render runs in spawned processes as stop
 C's did); the order the jobs are handed out (--reverse); RLR's indirectRayCount times 1, 4 or 16 (--ray-mult;
@@ -34,6 +38,72 @@ import still_scenes as ss  # noqa: E402
 
 RAY_MULTS = (1, 4, 16)
 LIFTS_MM = (0.0, 1.0)
+NOISE_CFG = sp.EXP / "config-noise.yaml"
+
+
+def load_noise_cfg(path: Path | None = None) -> dict:
+    """config-noise.yaml, checked: a non-empty list of distinct path episode ids, first_n_of_ids_cap equal to its length,
+    and a positive R1 file count."""
+    import yaml
+    c = yaml.safe_load(Path(path or NOISE_CFG).read_text(encoding="utf-8"))
+    ids = [str(x) for x in c["path_episodes"]["ids"]]
+    if not ids or len(set(ids)) != len(ids):
+        raise SystemExit("config-noise.yaml: path_episodes.ids must be a non-empty list of distinct ids")
+    if int(c["path_episodes"]["first_n_of_ids_cap"]) != len(ids):
+        raise SystemExit("config-noise.yaml: first_n_of_ids_cap must equal the number of ids")
+    if int(c["r1"]["n"]) < 1:
+        raise SystemExit("config-noise.yaml: r1.n must be at least 1")
+    c["path_episodes"]["ids"] = ids
+    return c
+
+
+def scene_of(eid: str) -> str:
+    """The InteriorGS scene of an episode id (the id without its last _<n> part)."""
+    return eid.rsplit("_", 1)[0]
+
+
+def write_inputs(ncfg: dict, ids_cap: Path, poses_from: Path, out_dir: Path) -> dict:
+    """On the Mac before renting: checks the config's ids are the first n of Step 2's order, writes ids.txt and
+    scenes.txt (scenes in first-seen order) and copies the episodes' pose files from stop C's export into out_dir/poses/.
+    Never overwrites."""
+    import shutil
+    ids = ncfg["path_episodes"]["ids"]
+    cap = [x for x in Path(ids_cap).read_text(encoding="utf-8").split() if x]
+    if cap[: len(ids)] != ids:
+        raise SystemExit(f"config-noise.yaml ids are not the first {len(ids)} of {ids_cap}")
+    out_dir = Path(out_dir)
+    (out_dir / "poses").mkdir(parents=True, exist_ok=True)
+    scenes = list(dict.fromkeys(scene_of(x) for x in ids))
+    for name, rows in (("ids.txt", ids), ("scenes.txt", scenes)):
+        if (out_dir / name).exists():
+            raise SystemExit(f"{out_dir / name} exists; never overwritten")
+        (out_dir / name).write_text("".join(f"{x}\n" for x in rows), encoding="utf-8")
+    for x in ids:
+        src, dst = Path(poses_from) / f"{x}.json", out_dir / "poses" / f"{x}.json"
+        if dst.exists():
+            raise SystemExit(f"{dst} exists; never overwritten")
+        shutil.copyfile(src, dst)
+    return {"n_ids": len(ids), "n_scenes": len(scenes), "out_dir": str(out_dir)}
+
+
+def prepare_paths(out: Path, ids: list, reverse: bool, poses_dir: Path, lift_m: float) -> tuple:
+    """Creates out's parent folder, writes <out>.ids.txt in the render order and, with a lift, <out>.lifted-poses/;
+    returns (ids_file, poses_dir to render from). Refuses an existing out."""
+    out = Path(out)
+    if out.exists():
+        raise SystemExit(f"--out {out} exists; results are never overwritten")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    ids = ordered(ids, reverse)
+    ids_file = Path(str(out) + ".ids.txt")
+    ids_file.write_text("".join(f"{x}\n" for x in ids), encoding="utf-8")
+    if not lift_m:
+        return ids_file, Path(poses_dir)
+    lifted = Path(str(out) + ".lifted-poses")
+    (lifted / "poses").mkdir(parents=True)
+    for eid in ids:
+        p = json.loads((Path(poses_dir) / "poses" / f"{eid}.json").read_text(encoding="utf-8"))
+        (lifted / "poses" / f"{eid}.json").write_text(json.dumps(lifted_poses(p, lift_m)), encoding="utf-8")
+    return ids_file, lifted
 
 
 # ----------------------------------------------------------------------------- pure parts (tested on the Mac)
@@ -88,23 +158,15 @@ def condition_record(a) -> dict:
 def cmd_paths(a, cfg) -> int:
     check_condition(a.ray_mult, a.lift_mm, a.workers)
     lift_m = float(a.lift_mm) / 1000.0
-    ids = [x for x in Path(a.ids_file).read_text(encoding="utf-8").split() if x]
-    ids = ordered(ids, a.reverse)
-    if a.out.exists():
-        raise SystemExit(f"--out {a.out} exists; results are never overwritten")
-    ids_file = Path(str(a.out) + ".ids.txt")
-    ids_file.write_text("".join(f"{x}\n" for x in ids), encoding="utf-8")
-    poses_dir = a.poses_dir
-    if lift_m:
-        poses_dir = Path(str(a.out) + ".lifted-poses")
-        (poses_dir / "poses").mkdir(parents=True)
-        for eid in ids:
-            p = json.loads((a.poses_dir / "poses" / f"{eid}.json").read_text(encoding="utf-8"))
-            (poses_dir / "poses" / f"{eid}.json").write_text(json.dumps(lifted_poses(p, lift_m)), encoding="utf-8")
+    ids = load_noise_cfg(a.noise_config)["path_episodes"]["ids"]
+    ids_file, poses_dir = prepare_paths(a.out, ids, a.reverse, a.poses_dir, lift_m)
     orig = sp.variant_cfg
+    seen = {}
 
     def variant_cfg(s2cfg, variant):           # the one place stop C's render reads its settings from
-        return noisy_step2_cfg(orig(s2cfg, variant), a.ray_mult, lift_m)
+        v = orig(s2cfg, variant)
+        seen["base_rays"] = int(v["rlr"]["overrides"]["indirectRayCount"])
+        return noisy_step2_cfg(v, a.ray_mult, lift_m)
 
     sp.variant_cfg = variant_cfg
     ns = argparse.Namespace(variant="indirect_on", ids_file=ids_file, poses_dir=poses_dir, scenes_root=a.scenes_root,
@@ -113,7 +175,10 @@ def cmd_paths(a, cfg) -> int:
     if a.out.exists():
         (a.out / "noise_condition.json").write_text(json.dumps(condition_record(a), indent=1) + "\n", encoding="utf-8")
         used = json.loads((a.out / "run_config.json").read_text(encoding="utf-8"))["rlr_config_used"]
-        want = 500 * int(a.ray_mult)
+        if "base_rays" not in seen:
+            print("STOP: stop C's render never read its settings through variant_cfg", file=sys.stderr)
+            return 2
+        want = seen["base_rays"] * int(a.ray_mult)
         if int(used["indirectRayCount"]) != want:
             print(f"STOP: the library was given indirectRayCount {used['indirectRayCount']}, not {want}", file=sys.stderr)
             return 2
@@ -161,7 +226,7 @@ def cmd_r1(a, cfg) -> int:
     ecfg = common.load_config(sp.EXP / r["encoder_check_config"])
     gcfg = ss.generator_config(ecfg)
     ov = noisy_overrides(stopc_r1.variant_overrides(gcfg["rlr"]["overrides"], r["variants"]["indirect_on"]), a.ray_mult)
-    uids = stopc_r1.pick(cfg)[: int(a.n)]
+    uids = stopc_r1.pick(cfg)[: int(load_noise_cfg(a.noise_config)["r1"]["n"])]
     run = Path(a.run)
     if run.exists():
         raise SystemExit(f"{run} exists; results are never overwritten")
@@ -179,14 +244,21 @@ def cmd_r1(a, cfg) -> int:
         raise SystemExit(f"REFUSED: ctypes struct sizes {rlr.struct_sizes()}")
     with rlr.RLRContext(rlr_tracks.lib(a.rlr_root), ov, log=lambda *x: None) as ctx:
         used = ctx.config_used
-    if not bool(used["indirect"]) or int(used["indirectRayCount"]) != 500 * int(a.ray_mult):
+    base = int(stopc_r1.variant_overrides(gcfg["rlr"]["overrides"], r["variants"]["indirect_on"])["indirectRayCount"])
+    if not bool(used["indirect"]) or int(used["indirectRayCount"]) != base * int(a.ray_mult):
         raise SystemExit(f"REFUSED: the library is given indirect {used['indirect']}, rays {used['indirectRayCount']}")
+    pf = rlr_tracks.preflight(a.rlr_root, ov, a.hrtf, gcfg["rlr"]["preflight"], gcfg["rlr"]["direction_check"],
+                              float(gcfg["rlr"]["sample_rate_hz"]))      # as stop C's R1 render, at this ray count
+    (run / "preflight.json").write_text(json.dumps(pf, indent=2, default=float), encoding="utf-8")
     (run / "run_config.json").write_text(json.dumps({
         "argv": sys.argv, "variant": "indirect_on", "rlr_overrides": ov, "rlr_config_used": used, "uids": uids,
         "hashes": hashes, "workers": a.workers, "noise_condition": condition_record(a),
         "repo_commit": os.environ.get("REPO_COMMIT", "not set"),
         "thread_env": {k: os.environ.get(k) for k in sp.THREAD_VARS}}, indent=2, default=float), encoding="utf-8")
     (run / "noise_condition.json").write_text(json.dumps(condition_record(a), indent=1) + "\n", encoding="utf-8")
+    if not pf["pass"]:
+        print("[preflight] FAIL: nothing rendered", file=sys.stderr)
+        return 3
     passing, _e, _x, _i = ss.load_clips(ecfg, gcfg, Path(a.clips_root))
     clips = {c.clip_id: c.signal for c in passing}
     resp = LiftedResponder(a.rlr_root, ov, a.hrtf, a.scenes_root, ss.material_config_path(gcfg, a.rlr_root, None),
@@ -221,7 +293,12 @@ def cmd_r1(a, cfg) -> int:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", type=Path, default=None)
+    ap.add_argument("--noise-config", type=Path, default=None, help="default: config-noise.yaml")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("inputs")
+    p.add_argument("--ids-cap", type=Path, required=True)
+    p.add_argument("--poses-from", type=Path, required=True)
+    p.add_argument("--out-dir", type=Path, required=True)
     for name in ("paths", "r1"):
         p = sub.add_parser(name)
         p.add_argument("--workers", type=int, required=True)
@@ -232,16 +309,17 @@ def main(argv=None) -> int:
         p.add_argument("--hrtf", type=Path, required=True)
         p.add_argument("--scenes-root", type=Path, required=True)
         if name == "paths":
-            p.add_argument("--ids-file", type=Path, required=True)
             p.add_argument("--poses-dir", type=Path, required=True)
             p.add_argument("--sound", type=Path, required=True)
             p.add_argument("--out", type=Path, required=True)
         else:
-            p.add_argument("--n", type=int, required=True)
             p.add_argument("--place-dir", type=Path, required=True)
             p.add_argument("--clips-root", type=Path, required=True)
             p.add_argument("--run", type=Path, required=True)
     a = ap.parse_args(argv)
+    if a.cmd == "inputs":
+        print(f"[noise inputs] {write_inputs(load_noise_cfg(a.noise_config), a.ids_cap, a.poses_from, a.out_dir)}")
+        return 0
     cfg = sp.load_cfg(a.config)
     return {"paths": cmd_paths, "r1": cmd_r1}[a.cmd](a, cfg)
 

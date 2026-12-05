@@ -1,17 +1,18 @@
 # Stop C follow-up: the render noise test, how to run it
 
-What this does, in one breath: on one small CPU-only rented machine, it renders stop C's first 2 batch episodes along
-their paths and the first 10 picked R1 files again, (arm A) with 1, 12, 21 and 30 worker processes and in reversed
+What this does, in one breath: on one small CPU-only rented machine, it renders Step 2's 12 batch episodes along
+their paths (the set the cross-host figure was counted on; `config-noise.yaml`) and the first 10 picked R1 files again, (arm A) with 1, 12, 21 and 30 worker processes and in reversed
 order, then (arm B) with RLR's indirect rays at 1, 4 and 16 times SoundSpaces 2.0's 500, each as two draws, and prints
 how far two draws of the same thing differ. Design, measures and readings: `PLAN.md`, note "2026-12-05: stop C
 follow-up, render noise test" (PROPOSED; this runs only on the owner's yes). Code: `src/stopc_noise.py` (renders),
 `src/stopc_noise_analyze.py` (the reading), tests `src/test_stopc_noise.py` (their docstrings say what each part does).
 
 **The rental.** The experiment lead's: the owner's yes on the quote, `vastai show user` (HEAR Lab), the offer, destroy.
-Nothing here rents anything. Stop: 1 h after create (PLAN note: about 0.4 h of work).
+Nothing here rents anything. Stop: 2.5 h after create (section 7: about 0.9 to 1.2 h of work as expected, up to
+about 2.2 h if arm A picks the one-worker condition as the second draw).
 
 Placeholders as `RUN-stopc.md`: `<REPO>` the MAIN checkout on the Mac (never a worktree), `<COMMIT>` the merged
-commit, `<ID>` `<host>` `<port>`, `<STOP_AT>` = the instance's creation time + 1 h as Unix seconds. On the Mac:
+commit, `<ID>` `<host>` `<port>`, `<STOP_AT>` = the instance's creation time + 2.5 h as Unix seconds. On the Mac:
 `E=hear-lab/experiments/2026-12-05-audio-into-wnm3d`, `S2=hear-lab/experiments/2026-11-26-step2-audio-check`,
 `X=hear-lab/experiments/2026-12-03-encoder-check`, `G=hear-lab/experiments/2026-11-29-scene-generator`,
 `S=hear-lab/experiments/2026-12-01-scored-run-10s`, `RA=hear-lab/experiments/2026-11-20-route-a-checks`. Code blocks are
@@ -31,20 +32,22 @@ after the last `steps.log` line; the copy-off rsync never uses `--delete`; `--ch
     ( cd $C && $P -m unittest test_stopc_noise test_stopc_lib test_stopc_paths test_stopc_start test_stopc_analyze 2>&1 | tail -3 )   # OK
     $P $C/stopc_paths.py init-run <REPO>/$E/results/noise-v1
     I=<REPO>/$E/results/noise-inputs && $P $C/stopc_paths.py init-run $I
-    head -2 <REPO>/$E/results/stopc-inputs/ids_cap.txt > $I/ids2.txt          # 0754_840890_138, 0180_840102_232
-    mkdir -p $I/poses && cp <REPO>/$E/results/stopc-v1/export/poses/0754_840890_138.json <REPO>/$E/results/stopc-v1/export/poses/0180_840102_232.json $I/poses/
-    sed 's/_[^_]*$//' $I/ids2.txt > $I/scenes2.txt                              # 0754_840890, 0180_840102
+    # the path episodes from config-noise.yaml: checked to be the first 12 of Step 2's order; writes ids.txt (12),
+    # scenes.txt (11 scenes) and copies their stop C pose files into $I/poses/
+    $P $C/stopc_noise.py inputs --ids-cap <REPO>/$E/results/stopc-inputs/ids_cap.txt --poses-from <REPO>/$E/results/stopc-v1/export/poses --out-dir $I
     # the dry run: stop C's own files against themselves must agree fully
     $P $C/stopc_noise_analyze.py pair --paths <REPO>/$E/results/stopc-v1/paths/indirect_on <REPO>/$E/results/stopc-v1/paths/indirect_on \
       --r1 <REPO>/$E/results/stopc-v1/r1/indirect_on <REPO>/$E/results/stopc-v1/r1/indirect_on
     # expected: "identical True", occluded side agrees 15992 of 15992; R1 audio bit-identical 100 of 100
+    # and the cross-host figure the test reads against, on the same 12 episodes: occluded side agrees 568 of 1169
+    $P $C/stopc_noise_analyze.py pair --paths <REPO>/$E/results/stopc-v1/paths/indirect_on <REPO>/$S2/results/batch1-v1/render
 
 **What goes up** (all already on the Mac; nothing new is selected): the code by `git archive` (as stop C); from
-`results/noise-inputs/`: `ids2.txt`, `scenes2.txt`, `poses/<the 2 ids>.json` (stop C's pose export of the 2 episodes,
-copied from `results/stopc-v1/export/poses/`); Step 2's `results/inputs/telephone.wav`; the encoder check's
+`results/noise-inputs/`: `ids.txt`, `scenes.txt`, `poses/<the 12 ids>.json` (stop C's pose export of the 12
+episodes, copied from `results/stopc-v1/export/poses/`); Step 2's `results/inputs/telephone.wav`; the encoder check's
 `results/place-v1/{scenes.jsonl, placements.jsonl}`; the scored run's `results/inputs/clips/` and
 `results/inputs/scenes/` (as stop C, about 57 MB). From `stopc-v1-logs/`: nothing is needed (the repeat check's
-files stay on the Mac for the comparison after copy-off). The 2 path scenes' InteriorGS files are downloaded on the
+files stay on the Mac for the comparison after copy-off). The 11 path scenes' InteriorGS files are downloaded on the
 machine with the lead's Hugging Face token (as stop C).
 
 **0c. The SSH key** (after the lead creates the instance): `vastai attach ssh <ID> "$(cat ~/.ssh/id_ed25519.pub)"`
@@ -102,7 +105,7 @@ lead destroys the instance at once from the Mac (`echo y | vastai destroy instan
 agent; nothing is uploaded to a machine without a working stop.
 
 With `ubuntu:22.04` the apt line also installs `python3` (pulled in by `python3-venv`). Pass a grace of 1200 (20 minutes)
-and `<STOP_AT>` = create + 1 h. If any line of 2a fails, the lead destroys the instance at once; nothing is uploaded to
+and `<STOP_AT>` = create + 2.5 h. If any line of 2a fails, the lead destroys the instance at once; nothing is uploaded to
 a machine without a working stop.
 
 **2b. Upload (from the Mac), only after 2a printed "timer running"**
@@ -110,7 +113,7 @@ a machine without a working stop.
     cd <SCRATCH>/noise-code && git archive --format=tar -o <SCRATCH>/noise-code.tar <COMMIT> hear-lab/src $E $S2 $X $G $S/clips.yaml $RA/src
     ssh -p <port> root@<host> 'tar -x -C /workspace/noise/repo' < <SCRATCH>/noise-code.tar
     I=<REPO>/$E/results/noise-inputs; R=<REPO>
-    rsync -av -e "ssh -p <port>" $I/ids2.txt $I/scenes2.txt $R/$S2/results/inputs/telephone.wav root@<host>:/workspace/noise/inputs/
+    rsync -av -e "ssh -p <port>" $I/ids.txt $I/scenes.txt $R/$S2/results/inputs/telephone.wav root@<host>:/workspace/noise/inputs/
     rsync -av -e "ssh -p <port>" $I/poses/ root@<host>:/workspace/noise/inputs/poses/poses/
     rsync -av -e "ssh -p <port>" $R/$S/results/inputs/clips/ root@<host>:/workspace/noise/inputs/clips/
     rsync -av -e "ssh -p <port>" $R/$S/results/inputs/scenes/ root@<host>:/workspace/noise/inputs/scenes/
@@ -121,7 +124,7 @@ a machine without a working stop.
 
     cat > /workspace/noise/setup.sh <<'EOF'
     #!/bin/bash
-    set -euo pipefail
+    set -eEuo pipefail    # -E: the ERR trap also fires inside functions and subshells
     W=/workspace/noise; R=$W/out/noise-v1; E=$W/repo/hear-lab/experiments/2026-12-05-audio-into-wnm3d
     S2=$W/repo/hear-lab/experiments/2026-11-26-step2-audio-check
     mkdir -p $R/env && cd $W
@@ -151,11 +154,11 @@ a machine without a working stop.
     sha256sum hrtf/mit_kemar_normal_pinna.sofa inputs/telephone.wav > $R/env/hrtf-telephone.sha256
     grep -q e7035994f5fd754058424c061380ee92b1d5ed58fccef2887a4266916616acdf $R/env/hrtf-telephone.sha256
     grep -q 3522b2ebadc2893d09bcff02755bee6471029579897eec750745a711673fe9bd $R/env/hrtf-telephone.sha256
-    INC=(); for s in $(cat $W/inputs/scenes2.txt); do for f in labels.json structure.json occupancy.json occupancy.png; do INC+=("$s/$f"); done; done
+    INC=(); for s in $(cat $W/inputs/scenes.txt); do for f in labels.json structure.json occupancy.json occupancy.png; do INC+=("$s/$f"); done; done
     HF_TOKEN="$(cat /dev/shm/hft)" hf download spatialverse/InteriorGS --repo-type dataset --revision 334dfeea4e0241033b4e5de97c01bc7c9c080530 \
       --local-dir $W/scenes --include "${INC[@]}"
     rm -f /dev/shm/hft
-    for s in $(cat $W/inputs/scenes2.txt); do for f in labels.json structure.json; do test -s $W/scenes/$s/$f; done; done
+    for s in $(cat $W/inputs/scenes.txt); do for f in labels.json structure.json; do test -s $W/scenes/$s/$f; done; done
     ( cd $S2/src && python -m unittest test_step2lib ) > $R/env/unit-tests-step2.txt 2>&1
     ( cd $E/src && python -m unittest test_stopc_noise test_stopc_lib test_stopc_paths test_stopc_analyze ) > $R/env/unit-tests-stopc.txt 2>&1
     ls ~/.cache/huggingface/token /dev/shm/hft 2>/dev/null && { echo "TOKEN FILE PRESENT"; exit 1; } || true
@@ -171,7 +174,7 @@ off as in step 5 and tell the lead.
 
     cat > /workspace/noise/run.sh <<'EOF'
     #!/bin/bash
-    set -euo pipefail
+    set -eEuo pipefail    # -E: the ERR trap also fires inside cond() and the ( ... ) subshells
     W=/workspace/noise; R=$W/out/noise-v1; COMMIT=$1
     E=$W/repo/hear-lab/experiments/2026-12-05-audio-into-wnm3d; S2=$W/repo/hear-lab/experiments/2026-11-26-step2-audio-check
     X=$W/repo/hear-lab/experiments/2026-12-03-encoder-check
@@ -179,9 +182,10 @@ off as in step 5 and tell the lead.
     export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 REPO_COMMIT=$COMMIT
     trap 'echo "RUN FAILED at line $LINENO"; python3 $S2/src/make_manifest.py $R || true; touch $W/out/RUN_FAILED' ERR
     step() { echo "$(date -u +%FT%TZ) $*" | tee -a $R/steps.log; }
+    mkdir -p $R/paths $R/r1
     source $W/miniconda3/etc/profile.d/conda.sh; conda activate step2audio; cd $E/src
-    PA="--ids-file $W/inputs/ids2.txt --poses-dir $W/inputs/poses --scenes-root $W/scenes --rlr-root $RLR --hrtf $HRTF --sound $W/inputs/telephone.wav"
-    RA="--n 10 --place-dir $W/inputs/place-v1 --scenes-root $W/inputs/scenes --clips-root $W/inputs/clips --rlr-root $RLR --hrtf $HRTF"
+    PA="--poses-dir $W/inputs/poses --scenes-root $W/scenes --rlr-root $RLR --hrtf $HRTF --sound $W/inputs/telephone.wav"
+    RA="--place-dir $W/inputs/place-v1 --scenes-root $W/inputs/scenes --clips-root $W/inputs/clips --rlr-root $RLR --hrtf $HRTF"
     cond() {   # name workers reverse(0/1) ray_mult lift_mm
       local f=""; [ "$3" = 1 ] && f="--reverse"
       python stopc_noise.py paths $PA --workers $2 $f --ray-mult $4 --lift-mm $5 --out $R/paths/$1
@@ -212,7 +216,7 @@ off as in step 5 and tell the lead.
     step "R the reading"
     python stopc_noise_analyze.py report --run $R | tee $R/report-console.log
     step "M environment, manifest"
-    cp $E/config-stopc.yaml $R/env/config-stopc.yaml.txt
+    cp $E/config-stopc.yaml $R/env/config-stopc.yaml.txt; cp $E/config-noise.yaml $R/env/config-noise.yaml.txt
     step "done (the manifest is written next, after this last steps.log line)"
     python $S2/src/make_manifest.py $R
     touch $W/out/WORK_DONE
@@ -233,10 +237,13 @@ it unattended: `ssh ... 'pgrep -f timer.sh && tail -2 /workspace/noise/out/noise
     rsync -av -e "ssh -p <port>" root@<host>:/workspace/noise/setup.log root@<host>:/workspace/noise/run.log <REPO>/$E/results/noise-v1-logs/
     cd <REPO>/$E && /opt/homebrew/bin/python3.11 ../2026-11-26-step2-audio-check/src/make_manifest.py results/noise-v1 --check   # "manifest OK"
     ssh -p <port> root@<host> 'ls ~/.cache/huggingface/token /dev/shm/hft 2>&1'      # both absent
+    ssh -p <port> root@<host> 'rm -f /workspace/noise/out/COPYING'     # the timer may stop the machine now; the lead destroys
 
-Then the cross-host comparison on the Mac (free): this host's 1x files against stop C's,
+Then the cross-host comparisons on the Mac (free): this host's 1x files against stop C's,
 `stopc_noise_analyze.py pair --paths results/noise-v1/paths/a-w21 results/stopc-v1/paths/indirect_on --r1 results/noise-v1/r1/a-w21 results/stopc-v1/r1/indirect_on`
-(the 2 episodes and 10 files in common).
+(the 12 episodes and 10 files in common), and against Step 2's host,
+`stopc_noise_analyze.py pair --paths results/noise-v1/paths/a-w21 ../2026-11-26-step2-audio-check/results/batch1-v1/render`
+(the same 12 episodes).
 
 ## 6. What gets committed
 
@@ -247,7 +254,19 @@ pose files stay local (InteriorGS-derived). Scan as `RUN-stopc.md` section 6.
 
 ## 7. Time (from measured numbers; the sums are `speculative`)
 
-Per episode per render: 10.1 s (Step 2's host) to 20.2 s (stop C's host); R1 about 1.1 s per file; taken to scale with
-the ray count. Arm A: 5 x (2 x 10.1 + 10 x 1.1) s = about 2.6 CPU-minutes (5.2 at stop C's speed). Arm B: 2 draws x
-(1 + 4 + 16) x 31 s = about 22 CPU-minutes (44); the longest job (one episode at 16x) about 2.7 to 5.4 minutes. Setup
-about 10 minutes, copy-off a few. About 0.4 h with the 16x arm, 0.35 h without; stop at 1 h.
+Measured (stop C, `results/stopc-v1/paths/indirect_on/timing.json` and `steps.log`): the 12 episodes took 6.3 to 40.5 s
+each on stop C's host (195.6 s in all; the longest is 0682_841506_233), about half that on Step 2's host (10.1 s per
+episode against 20.2 s); R1 about 1.1 s per file (100 files in 5.4 s at 21 workers); a cue table about 21 s; stop C's
+setup 18 minutes (09:49 to 10:07, heavier than this one). Taken to scale with the ray count. **Parallelism:** the 12
+episodes are rendered at once (one process each; 21 workers on 16 cores still means 12 processes), so a paths render
+takes about its slowest episode, not the sum; with 1 worker it takes the sum. R1's 10 files likewise. About 10 s of
+start-up per command.
+
+At stop C's speed (the slower host): arm A about 10 minutes (four parallel conditions about 1.3 minutes each, the
+one-worker condition about 4 minutes); arm B about 32 minutes (16x: 2 draws of about 11 minutes each; 4x: 2 of about 3.4
+minutes; 1x: one more draw). At Step 2's speed about 6 and 18 minutes. With boot, timer and upload (about 6 minutes),
+setup (18), the reading (1) and copy-off and check (5): **about 0.9 to 1.2 h from create.** If arm A finds the
+one-worker condition differs, the second draw runs serially at every ray count (`draw2.env`), and the 16x draw alone
+takes 16 x 195.6 s, about 52 minutes: **about 1.4 to 2.2 h** then. **Stop at 2.5 h after create**, which covers that
+case with about 0.3 h to spare at the slower speed; the timer stops the machine 20 minutes after the work ends, so the
+stop is a ceiling, not the expected bill.

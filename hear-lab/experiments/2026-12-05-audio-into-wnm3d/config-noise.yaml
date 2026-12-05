@@ -1,0 +1,23 @@
+# Stop C follow-up, the render noise test (PLAN.md note "2026-12-05: stop C follow-up, render noise test").
+# Inputs only, fixed before the run; read by src/stopc_noise.py (inputs, paths, r1). Nothing here is a result.
+path_episodes:
+  # Step 2's 12 batch episodes (batch1-v1), which are the first 12 ids of Step 2's order (results/stopc-inputs/ids_cap.txt,
+  # checked by "stopc_noise.py inputs"). The cross-host figure (568 of 1,169 occluded steps kept their side, LOG
+  # 2026-12-05 stopc-v1) was counted on exactly these, so the two-draw agreement is read like for like. Pending the
+  # planning lead's OK; if it says 2 episodes, only this list changes (first_n_of_ids_cap 2 and the first 2 ids).
+  first_n_of_ids_cap: 12
+  ids:
+    - "0754_840890_138"
+    - "0180_840102_232"
+    - "0168_840093_498"
+    - "0168_840093_53"
+    - "0358_840577_406"
+    - "0198_840131_34"
+    - "0710_841546_440"
+    - "0575_840970_111"
+    - "0561_840937_153"
+    - "0682_841506_233"
+    - "0280_840772_165"
+    - "0284_840761_85"
+r1:
+  n: 10   # the first 10 picked R1 files (stopc_r1.pick order), the ones stop C's repeat check compared audio on

@@ -52,6 +52,55 @@ class Conditions(unittest.TestCase):
         self.assertEqual(nz.ordered([1, 2, 3], False), [1, 2, 3])
 
 
+class Inputs(unittest.TestCase):
+    def test_config_lists_step2s_12_batch_episodes(self):
+        c = nz.load_noise_cfg()
+        ids = c["path_episodes"]["ids"]
+        self.assertEqual(len(ids), 12)
+        self.assertEqual(ids[:2], ["0754_840890_138", "0180_840102_232"])
+        self.assertEqual(c["r1"]["n"], 10)
+        self.assertEqual(len(set(nz.scene_of(x) for x in ids)), 11)       # 0168_840093 holds two
+
+    def test_write_inputs(self):
+        c = nz.load_noise_cfg()
+        ids = c["path_episodes"]["ids"]
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "cap.txt").write_text("\n".join(ids + ["9999_999999_1"]) + "\n")
+            (d / "export").mkdir()
+            for x in ids:
+                (d / "export" / f"{x}.json").write_text(json.dumps({"id": x}))
+            r = nz.write_inputs(c, d / "cap.txt", d / "export", d / "in")
+            self.assertEqual((r["n_ids"], r["n_scenes"]), (12, 11))
+            self.assertEqual((d / "in" / "ids.txt").read_text().split(), ids)
+            self.assertEqual((d / "in" / "scenes.txt").read_text().split()[:2], ["0754_840890", "0180_840102"])
+            self.assertEqual(json.loads((d / "in" / "poses" / f"{ids[5]}.json").read_text()), {"id": ids[5]})
+            with self.assertRaises(SystemExit):
+                nz.write_inputs(c, d / "cap.txt", d / "export", d / "in")            # never overwritten
+            (d / "cap2.txt").write_text("\n".join(list(reversed(ids))) + "\n")
+            with self.assertRaises(SystemExit):
+                nz.write_inputs(c, d / "cap2.txt", d / "export", d / "in2")          # not the first n of the order
+
+    def test_prepare_paths_creates_the_parent_folder(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "poses" / "poses").mkdir(parents=True)
+            p = {"listener_height_m": 1.3, "frames": [{"gs_eye": [0.0, 0.0, 1.3]}]}
+            for x in ("e1", "e2"):
+                (d / "poses" / "poses" / f"{x}.json").write_text(json.dumps(p))
+            out = d / "R" / "paths" / "a-w21"                                     # R/paths/ does not exist yet
+            f, pd = nz.prepare_paths(out, ["e1", "e2"], False, d / "poses", 0.0)
+            self.assertEqual(f.read_text().split(), ["e1", "e2"])
+            self.assertEqual(pd, d / "poses")
+            f, pd = nz.prepare_paths(d / "R" / "paths" / "b-x1-d2", ["e1", "e2"], True, d / "poses", 0.001)
+            self.assertEqual(f.read_text().split(), ["e2", "e1"])
+            q = json.loads((pd / "poses" / "e2.json").read_text())
+            self.assertAlmostEqual(q["frames"][0]["gs_eye"][2], 1.301)
+            out.mkdir()
+            with self.assertRaises(SystemExit):
+                nz.prepare_paths(out, ["e1"], False, d / "poses", 0.0)
+
+
 class Compare(unittest.TestCase):
     def test_identical_draws_agree_fully(self):
         A = {"e1": [st(0, False, 30, 1, 1), st(1, True, 30, 1, 1), st(2, False, 5, 0, 1)]}
@@ -92,6 +141,19 @@ class Compare(unittest.TestCase):
         self.assertEqual(na.gap_closes({1: 0.0, 4: 0.0, 16: 0.0}), "no_gap_at_1x")
         self.assertEqual(na.gap_closes({1: 0.4}), "incomplete")
         self.assertEqual(na.gap_closes({}), "not_measured")
+
+    def test_levels(self):
+        def c(agree, n):
+            return {"occluded": {"side_agree": agree, "n": n}}
+        self.assertEqual(na.level_paths(c(60, 100)), "as_low_as_across_hosts")
+        self.assertEqual(na.level_paths(c(61, 100)), "between")
+        self.assertEqual(na.level_paths(c(89, 100)), "between")
+        self.assertEqual(na.level_paths(c(90, 100)), "high_at_500_rays")
+        self.assertEqual(na.level_paths(c(0, 0)), "not_measured")
+        self.assertEqual(na.level_paths(None), "not_measured")
+        self.assertEqual(na.level_r1({"ild_abs_diff_db_median": 0.5}), "as_large_as_across_hosts")
+        self.assertEqual(na.level_r1({"ild_abs_diff_db_median": 0.3}), "between")
+        self.assertEqual(na.level_r1({"ild_abs_diff_db_median": 0.1}), "small")
 
     def test_draw2_choice(self):
         same = {"identical": True}
@@ -138,6 +200,8 @@ class Report(unittest.TestCase):
             self.assertEqual(s["arm_b"]["paths_reading"], "closes")
             self.assertEqual(s["arm_b"]["r1_reading"], "closes")
             self.assertEqual(s["draw2"]["paths"]["from"], "lift")
+            self.assertEqual(s["arm_b"]["paths_level_1x"], "as_low_as_across_hosts")   # 0 of 2 occluded agree
+            self.assertEqual(s["arm_b"]["r1_level_1x"], "as_large_as_across_hosts")    # 2 dB apart
             with self.assertRaises(SystemExit):
                 na.main(["report", "--run", str(run)])          # never overwritten
 

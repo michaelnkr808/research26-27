@@ -14,6 +14,13 @@ b-x<k>-d1 and b-x<k>-d2 for k in 4, 16, with b-x1-d1 = a-w21 and b-x1-d2 the sec
 The reading "more rays close the gap" (ours, written before any render): the share of occluded path steps whose side
 differs between the two draws (paths), or the median |ILD| difference between the two draws (R1), falls from 1x to 4x
 and from 4x to 16x, and at 16x is at most half its 1x value. A gap of exactly 0 at 1x is read as "no gap".
+
+The level of agreement at 1x (ours, written before any render; the PLAN note states the same numbers): over the path
+episodes' occluded steps, the share whose side agrees between the two draws at 1x is "about as low as across hosts" at
+or below LOW_AGREE (0.60; across hosts it was 568 of 1,169, 0.486, on the same 12 episodes) and "already high at 500
+rays" at or above HIGH_AGREE (0.90); in between, "between". For R1, the median |ILD| difference between the two draws
+at 1x is "about as large as across hosts" at or above R1_LARGE_DB (0.5 dB; across hosts 0.73 dB) and "small" at or
+below R1_SMALL_DB (0.1 dB); in between, "between".
 """
 from __future__ import annotations
 
@@ -34,6 +41,10 @@ FIELDS = ("itd_ms", "ild_db", "cue_side", "onset_index", "ir_samples")
 ARM_A = ("a-w1", "a-w12", "a-w30", "a-w21rev")
 REF = "a-w21"
 RAYS = (1, 4, 16)
+LOW_AGREE = 0.60           # paths, occluded side agreement at 1x: at or below, "about as low as across hosts"
+HIGH_AGREE = 0.90          # at or above, "already high at 500 rays"
+R1_LARGE_DB = 0.5          # R1, median |ILD| difference at 1x: at or above, "about as large as across hosts"
+R1_SMALL_DB = 0.1          # at or below, "small"
 MIN_LATERAL_DEG = 20.0      # Step 2's lateral rule (the stop rule's unit)
 LATERAL_EXCLUDE_DEG = 10.0  # the encoder check's left/right rule for R1 files
 
@@ -140,6 +151,21 @@ def gap_closes(gaps: dict) -> str:
     return "closes" if (g4 < g1 and g16 < g4 and g16 <= g1 / 2) else "does_not_close"
 
 
+def level_paths(c: dict | None) -> str:
+    """The 1x paths comparison's level (module docstring)."""
+    if not c or not c["occluded"]["n"]:
+        return "not_measured"
+    s = c["occluded"]["side_agree"] / c["occluded"]["n"]
+    return "as_low_as_across_hosts" if s <= LOW_AGREE else ("high_at_500_rays" if s >= HIGH_AGREE else "between")
+
+
+def level_r1(c: dict | None) -> str:
+    if not c:
+        return "not_measured"
+    m = c["ild_abs_diff_db_median"]
+    return "as_large_as_across_hosts" if m >= R1_LARGE_DB else ("small" if m <= R1_SMALL_DB else "between")
+
+
 # ----------------------------------------------------------------------------- arm A, arm B
 def arm_a(run: Path) -> dict:
     out = {"paths": {}, "r1": {}}
@@ -186,6 +212,10 @@ def arm_b(run: Path) -> dict:
             out["r1"][k] = compare_cues(read_cues(run / "r1" / d1), read_cues(run / "r1" / d2))
     out["paths_reading"] = gap_closes({k: v["occluded"]["side_disagree_share"] for k, v in out["paths"].items()})
     out["r1_reading"] = gap_closes({k: v["ild_abs_diff_db_median"] for k, v in out["r1"].items()})
+    out["paths_level_1x"] = level_paths(out["paths"].get(1))
+    out["r1_level_1x"] = level_r1(out["r1"].get(1))
+    out["thresholds"] = {"low_agree": LOW_AGREE, "high_agree": HIGH_AGREE, "r1_large_db": R1_LARGE_DB,
+                         "r1_small_db": R1_SMALL_DB}
     return out
 
 
@@ -250,6 +280,10 @@ def main(argv=None) -> int:
             print(f"[arm B {part}] " + f(f"{k}x, draw 1 vs draw 2", v))
     print(f"[arm B paths] more rays close the gap between two draws: {B['paths_reading']}")
     print(f"[arm B r1] more rays close the gap between two draws: {B['r1_reading']}")
+    print(f"[arm B paths] agreement at 1x: {B['paths_level_1x']} (at or below {LOW_AGREE}: as low as across hosts; "
+          f"at or above {HIGH_AGREE}: high at 500 rays)")
+    print(f"[arm B r1] |ILD| difference at 1x: {B['r1_level_1x']} (at or above {R1_LARGE_DB} dB: as large as across "
+          f"hosts; at or below {R1_SMALL_DB} dB: small)")
     summary = {"what": "stop C follow-up, render noise test; counts only", "arm_a": A, "arm_b": B,
                "draw2": draw2_choice(A), "written_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     out_p.write_text(json.dumps(summary, indent=1, default=float) + "\n", encoding="utf-8")
