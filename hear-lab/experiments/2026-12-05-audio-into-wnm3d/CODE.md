@@ -39,10 +39,154 @@ Reused, not copied: `../2026-11-26-step2-audio-check/src/` (`render_audio.py`, `
 - `start/`: `start_counts.json` (committed: counts and the check against the export), `start_records.jsonl` (local).
 - `env/`, `manifest.sha256` (committed), `steps.log` (local).
 
+## Stop A (timed training step of the LoRA and audio set-up)
+
+Run instructions: `RUN-stopa.md`. Values: `config-stopa.yaml`. Tests: `src/test_stopa.py` (Mac: a made-up model with the
+release's block structure; machine: the same tests with real torch, then `stopa_measure.py zeroinit` on the real model).
+
+**Files**
+
+- `src/stopa_patch.py`: the change to the model. `install(model, cfg)` runs after the release has built the model and
+  loaded the stage 3 weights: LoRA (`apply_lora`), then the audio modules (`install_audio`), then the freeze
+  (`set_trainable`), and returns the trainable counts by group. Also the data side: `install_data_hook`,
+  `AudioStore`, `drop_audio`, `rebalance_by_visibility`.
+- `src/stopa_runtime.py` and `src/stopa_hook/sitecustomize.py`: how the change gets into WNM-3D's own training process
+  without editing it. The released launcher runs unchanged; `PYTHONPATH` holds `stopa_hook/`, whose sitecustomize (route A
+  check 2's pattern) waits for WNM-3D's experiment base module and its LeRobot dataset module, then wraps
+  `BaseExperiment.create_model` (install the change, write `stopa_trainable.json`), `BaseExperiment.create_trainer`
+  (save only trainable weights, route A check 2's step logger, the audio-use counter, the overfit time cap) and the
+  mixture dataset (audio keys per sample, the sampling switch, the overfit episode restriction). Unlike check 2's hook,
+  a failure here stops the run; in a training process (`LOCAL_RANK` set) with `STOPA_CONFIG` empty, or with a
+  target module imported before the hook, it ends the process at start-up (`os._exit(3)`, since Python's site module
+  would swallow an exception raised from sitecustomize).
+- `src/stopa_audio.py`: `order` (episode ids of a converted dataset), `render` (Step 2's renderer on stop A's order),
+  `features` (windows, the provisional gain, E1 T1, 10 tokens per kept frame).
+- `src/stopa_measure.py`: `zeroinit` (item 1), `losses` (items 5 and 6; with `--overfit-outcome`, the plan's
+  pre-written overfit outcome, `overfit_outcome`: the sign of the mean intact minus ears-exchanged action loss, no margin of ours), `fits` (items 2 and 3; refuses a run without stop A's `stopa_trainable.json` or with another trainable count), `adapter` (item 4), `budget` (the time guard before each optional step).
+- `src/stopa_common.py`: config loading (refuses without `plan_confirmed` or with a value left "pending"), paths of the
+  reused code, batch key names.
+- `src/stopa_episode_order.txt`: route A check 2's 46 converted episodes as Step 2 ids, in the converter's
+  episode_index order (sha256 in the config). `src/stopa_overfit_episodes.txt`: the 8 overfit episodes,
+  `numpy.random.default_rng(20261205).choice(46, 8, replace=False)` (all 46 come from one scene,
+  0863_841785, so the 8 do too: a pick across scenes is not possible from these renders).
+
+**Released (WNM-3D 7fe2d5f), called as is:** the launcher `scripts/train/wnm_3d_stage2.sh`; Hydra config, model build and
+stage 3 load (`BaseExperiment.create_model`); `WANPolicyHead.add_lora_to_model` (peft `get_peft_model` with
+`LoraConfig(r, lora_alpha, init_lora_weights=True, target_modules)`, then every parameter cast to float32); the trainer,
+optimizer, loss, data pipeline, collator, DeepSpeed `zero2.json`; `save_model` with `save_lora_only` (parameters with
+`requires_grad` only).
+
+**Copied from the release with one line added:** `stopa_block_forward` is `CausalWanAttentionBlock.forward`
+(`wan_video_dit_action_casual_chunk.py` lines 1589 to 1627) with the release's inner `cross_attn_ffn` inlined and
+`x = self.stopa_audio_attn.add_to(x)` after the image+text cross-attention and before the feed-forward. It is bound to
+each block instance (`types.MethodType`); the class is untouched.
+
+**Reused from earlier experiments (imported):** Step 2's `render_audio.render_episode`, `load_source`, `preflight`,
+`pending_values` and `step2lib.synthesize`; Step 2's `export_poses.py` (run as a command); the encoder check's
+`run_features.E1Runner` (E1 at the pinned revision, T1 hook) and its config; route A check 2's `check2_steplog`
+(`Check2StepLogger`, `summarize`) and `check2_keycheck.overrides_from_dry_run`; Step 2's `make_manifest.py`.
+
+**Ours** (each also flagged in the config or the report):
+
+- LoRA targets: q, k, v, o of the self-attention and of the image+text cross-attention in all 30 blocks, rank 128 (the
+  planning lead's reading of S3-2, settled 2026-12-05; the released option is rank 4 with `ffn.0` and `ffn.2` and is not
+  used), passed to the release's function as the 240 full module names, so no peft name-matching rule can widen it;
+  after injection the wrapped set is checked to equal the asked set. `lora_alpha` = rank = 128 (scale 1), TalkVerse's value (Sec. 4.1.4).
+- The freeze and the switch `train_released_lora_extras`: false (frozen) by the owner's decision of 2026-12-05 (PLAN
+  amendment "owner decisions on S3-3 and S3-2"); true would also train the state encoder, action encoder, action
+  decoder and VGGT geometry adapter, as the released LoRA mode does.
+- Audio modules (S3-3): `AudioProjector` (768 to 3072 to 3072, tanh GELU, plus a learned position embedding over the 10
+  tokens); `AudioCrossAttention` (LayerNorm on the block's tokens, `to_q/to_k/to_v/to_out`, RMS norms on q and k,
+  `scaled_dot_product_attention` with 24 heads, `to_out` weight and bias zero) in the blocks of
+  `audio.cross_attn.blocks` only (`audio_blocks`): TalkVerse's 11 of 30, {0, 3, 6, ..., 27, 29}, full width (arXiv
+  2512.14938 Sec. 5.1 and Table 3; the owner's decision of 2026-12-05); the other 19 blocks keep the released forward
+  untouched, and `install` checks the installed set equals the listed one. The zero-initialised output is stated by
+  MusicInfuser (arXiv 2503.14505) and by TalkVerse's paper (Sec. 4.1.4), but TalkVerse's released 5B config does not
+  apply it (`zero_init = False`); kept here because stop A's step-0 check needs it. Named `to_*` so no LoRA target
+  can match them, and added after LoRA. **Known size (bears on O4):** 616,083,456 trainable parameters by the config
+  (`expected_trainable`): LoRA 188,743,680; projector 11,833,344; audio cross-attention 11 x 37,773,312 = 415,506,432
+  (4 x 3072 x 3072 plus biases and norms per block), so **about 2.5 GB per save in float32** (1.2 GB in bfloat16); with
+  all 30 blocks it was 1,333,776,384 and 5.3 GB. The machine's `stopa_trainable.json` counts the real model and must
+  match. **This bears on the 48 GB question** (PLAN section 8 assumed the trainable part and its Adam state were "small
+  next to" the model): with float32 master weights, gradients and two Adam moments, about 16 bytes per trainable
+  parameter, the optimizer side is about 9.9 GB (about 21 GB with 30 blocks) on top of the 11.2 GB bf16 backbone and the
+  activations (`speculative` arithmetic; ZeRO-2 on one GPU shards nothing), so item 2's peak memory decides it.
+- Not the release's deferred LoRA branch (the stop B amendment named `defer_lora_injection=true`): the hook refuses that
+  flag and injects its own LoRA after the stage 3 load, with the same ordering (load, then LoRA), its own 240-name target
+  list, and no automatic re-unfreeze of the extras (that is `train_released_lora_extras`). Written into the PLAN
+  (amendment "owner decisions on S3-3 and S3-2"). `lora_alpha` 128 is TalkVerse's (Sec. 4.1.4, rank 128, alpha 128).
+- The audio path: the batch keys `stopa_audio_tokens` (B, 10, 768), `stopa_audio_present` (B,) and, in measurement
+  only, `stopa_audio_tokens_swapped`. A wrapper around the action head's `forward` and `lazy_joint_video_action` pops
+  them, projects the tokens and puts them on a context shared by the 11 audio cross-attentions (the listed blocks); it is not cleared after
+  the forward, because gradient checkpointing (non-reentrant) recomputes the blocks during backward. Without the keys
+  the computation is the released one; in training a batch without them is an error (`require_audio`).
+- O8 (a): `drop_audio(epoch, index, seed, 0.10)` zeroes the audio branch of a sample (present = 0), a pure function of
+  its arguments, so the same in every loader worker and on a rerun; only when the dataset is in training mode.
+- The data hook: after the release's `LeRobotMixtureDataset.__getitem__`, `sample_step(index)` is called again (a pure
+  function of epoch, index and seed in training) to get the (dataset, trajectory, step) the release used; the tokens
+  are row `step` of that episode's file, whose row count must equal the converted episode length.
+- Sampling switch `sampling.mode`: `as_they_come` (the release's weights) or `rebalance_visibility` (visible and
+  not-visible starts get half the probability each, the release's relative weights kept within each half; needs a
+  visibility file). The overfit run's restriction zeroes the weights of every other episode.
+- Audio (S3-4, S3-5, S3-7): Step 2's clip with 101 steps of the start pose's response before step 0 (Step 2's clip is
+  sample-for-sample the part after the pre-roll; tested); a 10.08 s window per converted frame k (source frame 3k),
+  ending after that frame's own 0.1 s step (`window_end: frame_step_end`; alternative `frame_start`); T1 per window (252
+  frames), the oldest 2 dropped, mean over 10 bins of 25, newest last; ears exchanged before the encoder for the
+  swapped tokens. Gain: provisional, S3-6's rule (99th percentile of the windows' two-ear RMS to -20 dBFS) on stop A's
+  own windows, since stop D has not run.
+- Measurements: the zero-init check runs the released forward (and action block) twice first and records
+  `released_repeat_equal`; if the repeat is bit-identical the installed model must be bit-identical too (timing entries
+  left out), else every compared value may differ by at most `measure.zeroinit_noise_factor` (2, ours, fixed before
+  the run) times the repeat's own largest difference (`within_noise`), and the two live checks must move the loss by
+  more than that (`exceeds_noise`); the loss conditions reuse one sample and one noise seed (`torch.manual_seed(seed +
+  index)` before each forward); the model is cast to bfloat16 for measurement, as DeepSpeed's bf16 does in training
+  (`recalled`).
+- On the machine: thread caps raised to 8 for training and 1 per render worker; the released `zero2`; an end step that
+  stops the instance with the per-instance key, retried until it succeeds, at the hard stop or 45 minutes after
+  `WORK_DONE`, `SETUP_FAILED` or `RUN_FAILED` (RUN-stopa.md section 2); every block under a trap that writes the
+  manifest and the failure marker; the decisive measurements first and the optional ones behind `stopa_measure.py
+  budget` (`schedule` in the config; RUN-stopa.md "Time" and section 7); the timed run at the training batch capped at
+  35 minutes so it cannot eat the overfit check.
+- One audio window per training sample, ending at the observation end (frame t, the sample's first target frame):
+  this matches inference (S3-4: the audio is refreshed once per query). From the release at 7fe2d5f
+  (AH = `wan_flow_matching_action_tf.py`, DiT = `wan_video_dit_action_casual_chunk.py`, LS = `lerobot_sharded.py`,
+  SV = `scripts/inference/wnm_3d_server.py`): training is not teacher forcing (no `clean_x` is passed, DiT 2240, AH
+  1400 and 1413). One sample is a clean history (33 frames spread evenly over [0..t], LS 217, as VGGT tokens) and frame t
+  as the start frame, then 4 noised blocks (video and 8 actions each) with independent noise levels (diffusion forcing,
+  AH 1298); block k attends to the history and to the noisy video and action tokens up to its own end (DiT 925 to 1028).
+  At inference the layout is the same: history up to the current frame, the target clip is the current frame repeated
+  (SV 425 to 447), all 4 blocks are denoised together from pure noise at one shared level (AH 1898), and the server
+  executes block 1's 8 actions and replans (AH 2013, SV 508 to 513). The loss weights the blocks equally (a plain mean
+  over action tokens, AH 1461 to 1468; only the sampled noise level's weight differs). So blocks 2 to 4 are predicted
+  futures in both training and inference, and neither has audio after t; per-block windows (block k given the window
+  ending at t+8k) would leak future audio into training that inference never has, and are not built.
+- A release fact, not ours: the state tokens differ between training and inference in the release itself. In training
+  block k's state token is the ground-truth pose at t+8k, a future pose (LS 200, `state_delta` = k x 8); at inference
+  the server sends the current pose and it is copied to all 4 blocks (AH 1817).
+- Note for stop E: `window_end: frame_step_end` includes the 0.1 s heard at the kept pose itself, so the closed-loop
+  render must simulate that step at the new pose before the query, or training and inference windows differ by one step.
+
+**Files written** (under the run folder `O`):
+
+- `audio_tokens/<scene>_<trajectory>.npz`: `tokens` and `tokens_swapped`, float32 (n_kept_frames, 10, 768).
+  `features_meta.json`: gain, per-episode window levels, timings, E1 load record.
+- `render/`: Step 2's layout (`episodes/<id>/brirs.npy`, `steps.jsonl`, `clips/`, `episode_records.jsonl`), plus
+  `run_config.json` and `timing.json`.
+- `runs/<id>/stopa_trainable.json` (counts by group, expected counts), `stopa_sampling.json`, `stopa_audio_use.json`
+  (forwards with and without audio, samples, samples dropped), `check2_steps.jsonl` (route A check 2's format),
+  `stopa_time_cap.json` (when a time cap stopped the run: the overfit, or the timed run at the training batch);
+  `runs/<id>.log` and `runs/<id>.nvidia-smi.csv`; `fits.txt` (one RESULT line per trial); `training_batch.txt`.
+- `steps.log` (every step's start, the guard's RUN or SKIP lines, failures), the markers `SETUP_DONE`,
+  `DECISIVE_DONE`, `WORK_DONE`, `SETUP_FAILED`, `RUN_FAILED`, `blocks/*.log`, `endstep.log`,
+  `env/config-stopa.sha256`, `env/*-pins.txt`.
+- `zeroinit/zeroinit.json`; `<name>/losses.jsonl` (one line per sample and condition: episode, index, step, condition,
+  loss, action_loss, dynamics_loss) and `losses_summary.json` (per-episode means, the intact minus exchanged contrast);
+  `fits.json`; `adapter.json`.
+
 ## Stop D, the per-step check of T1 (PLAN section 6 "Stop D"; amendment 2026-12-05 "stop D design")
 
 Values: `config-stopd.yaml`. How to run: `RUN-stopd.md`. Tests: `python3.11 -m unittest test_stopd` (made-up inputs; no
-RLR, no encoder weights, no scene files; one test is skipped until stop A's `stopa_audio.py` is on the same branch).
+RLR, no encoder weights, no scene files; one test checks the window rules against stop A's `stopa_audio.py`).
 
 | Part | File (`src/`) | Runs where |
 |---|---|---|

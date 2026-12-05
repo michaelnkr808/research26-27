@@ -305,6 +305,15 @@ Why: stop C's renders repeat exactly on one host but not across hosts (LOG 2026-
 
 Nothing else in the plan is changed by this note.
 
+### 2026-12-05: owner decisions on S3-3 and S3-2
+**The question and the answer** (planning window, 2026-12-05, passed on by the planning lead): the planning lead recommended "11 blocks and freeze" ("Say '11 and freeze' and the timing test can go"); the owner answered "2. sure sounds good". Nothing had been run or seen for Step 3 at this point (stop A not rented; stops B, C and the noise test are about renders and counts, not about these modules).
+
+**S3-3, changed.** The audio cross-attention goes in **11 of the 30 blocks**, indices {0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 29}, each at full model width (3072), replacing "in every DiT block" (which was ours). From the paper: TalkVerse, arXiv 2512.14938, Sec. 5.1 ("Audio layers are injected sparsely at DiT blocks 3k for k = 0, ..., 9, plus the final block") and its supplement's Table 3 (the same eleven indices on Wan2.2-5B's 30 layers, width 3072); read in `../../literature/survey/2026-12-05-audio-cross-attention-placement-and-size.md` section 1. What we do **not** copy from TalkVerse: its per-layer AdaLayerNorm in each injected block, initialising the audio cross-attention from the text cross-attention weights (Sec. 4.1.4), and LoRA on the feed-forward layers ("for all DiT weights"); so "from the paper" here covers only the block list, the full width, and the LoRA rank and alpha below. Unchanged: the two-layer projector from 768 to the width, the learned position embedding over the 10 tokens, and the placement after the existing text (image+text) cross-attention and before the feed-forward (MultiTalk). **Correction of the zero-init attribution** in S3-3 and the PROPOSED table, where it reads "zero-initialised audio cross-attention (TalkVerse)": TalkVerse's paper states a zero-initialised connection (Sec. 4.1.4), but its released 5B config does not apply it (`zero_init = False`, `wan/configs/wan_s2v_5B.py` line 43, survey file above); MusicInfuser (arXiv 2503.14505, Sec. 4.3, "The output projection is initialized with a zero matrix") states and uses it. We keep the zero-initialised output projection because stop A's step-0 check (item 1) needs the model to equal the released one at step 0. Size by this choice (`computed` from the config, `src/stopa_patch.py` `expected_trainable`): 616,083,456 trainable parameters (LoRA 188,743,680; projector 11,833,344; audio cross-attention 11 x 37,773,312 = 415,506,432), about 2.5 GB per float32 save, against 1,333,776,384 and 5.3 GB with every block.
+
+**S3-2, confirmed and its wording fixed.** LoRA rank 128 on q, k, v, o of the self-attention and of the cross-attention in every block, no feed-forward (240 modules). `lora_alpha` **128, from the paper**: TalkVerse uses LoRA rank 128, alpha 128 (Sec. 4.1.4; survey file above, section 1). The state encoder, action encoder, action decoder and the 3D Scene-to-Token Adapter (the VGGT geometry adapter) are all **frozen**, as are VGGT-Omega, the VAE and the text, image and audio encoders. This is done by our own LoRA injection after the stage 3 load (stop A's start-up hook, `src/stopa_runtime.py`, `src/stopa_patch.py` `install`), in place of the release's deferred switch (`defer_lora_injection=true`), which the stop B amendment named and which would unfreeze the encoders, decoder and adapter (its lines 955 to 962); the hook refuses that switch. Same ordering as the deferred branch: weights loaded first, then LoRA. Config: `config-stopa.yaml` `audio.cross_attn.blocks` and `train_released_lora_extras: false`.
+
+**Effect on stop A's quote:** none on the machine, the stop or the total. The trainable part is about half as large (smaller optimizer state and saves), which can only lower peak memory and save time; the quote stands as approved: A100 80 GB, stop 5 h on the machine, cap under about 7 USD by the owner's yes in the experiment window on 2026-12-05 (about 6 USD at the Texas offer 59431039's 1.147 USD/h). This replaces section 8's "under about 5 USD" for stop A. The 48 GB question (section 8) is still answered only by stop A's peak memory; with this choice the optimizer side is about 9.9 GB (16 bytes per trainable parameter, `speculative` arithmetic) instead of about 21 GB.
+
 ### 2026-12-05: stop D design (the owner's yes to the design, relayed by the experiment lead; written before anything of stop D is rendered)
 
 **What had been seen when this was written:** stop C's results (LOG 2026-12-05 stopc-v1: the stop rule not settled at
@@ -380,7 +389,7 @@ the Mac (2026-12-05, `verified`): Step 2's batch1-v1 and noise-v1's `a-w21` clip
 sample's time t (the observation end, frame t, after its own 0.1 s step as stop A builds it), the same as at inference
 (refreshed once per query). Training is not teacher forcing, and per-block windows (block k given the window ending at
 t + 8k) would leak future audio into training that inference never has. The code read, at WNM-3D 7fe2d5f, as stop A's
-`CODE.md` gives it (on PR #167's branch, not on main when this was written; AH = `wan_flow_matching_action_tf.py`, DiT =
+`CODE.md` gives it (merged with PR #167, 269afaa; AH = `wan_flow_matching_action_tf.py`, DiT =
 `wan_video_dit_action_casual_chunk.py`, LS = `lerobot_sharded.py`, SV = `scripts/inference/wnm_3d_server.py`): no
 `clean_x` is passed (DiT 2240, AH 1400 and 1413); one sample is a clean history of 33 frames spread over [0..t] (LS 217)
 and frame t, then 4 noised blocks of video and 8 actions with independent noise levels (AH 1298); block k attends to
@@ -398,8 +407,7 @@ the renders'"; the ears-exchanged and one-channel bars of section 6 on point est
 episode whose render fails with Step 2's ear-clipping error is left out and listed (stop C found 0226_840298_114 and
 0810_841216_194 among these ids), any other failure stops the run; the pre-rolled clip after the pre-roll must equal
 Step 2's saved clip (checked on the 12 kept clips). The window, bin and gain helpers are stop A's rules restated
-(`stopa_audio.py`, PR #167); a one-off check on the Mac found them equal, and `test_stopd` checks it again once both
-are merged.
+(`stopa_audio.py`, merged with PR #167); `test_stopd` checks that they agree.
 
 **Measures and outputs, fixed now** (`summary.json`): per feature, form, probe, step set (line of sight; occluded, all,
 enclosed, not enclosed) and input: left/right, flip share, front/back and 36-class accuracy with their intervals; the

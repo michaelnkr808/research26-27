@@ -1,0 +1,88 @@
+# Stop A (PLAN.md section 6 "Stop A"; S3-2 to S3-8, S3-18, O8). Read by src/stopa_*.py (stopa_common.load_config).
+# "ours" = not from a paper or the release. A value "pending" refuses every machine command until it is set.
+plan_confirmed: 2026-12-05            # PLAN.md status: confirmed 2026-12-05 (the owner's "yes to all 8", planning's reading)
+
+model:                                # wan22 (WNM-3D 7fe2d5f, the stage 3 release); checked against the loaded model
+  dim: 3072
+  num_heads: 24
+  num_layers: 30
+
+lora:                                 # S3-2 as settled by the planning lead 2026-12-05
+  rank: 128
+  alpha: 128                          # from the paper: TalkVerse (arXiv 2512.14938) Sec. 4.1.4, LoRA rank 128, alpha 128
+                                      # (literature/survey/2026-12-05-audio-cross-attention-placement-and-size.md)
+  init: kaiming                       # the release's add_lora_to_model maps it to peft init_lora_weights=True (B = 0)
+  targets: [self_attn.q, self_attn.k, self_attn.v, self_attn.o, cross_attn.q, cross_attn.k, cross_attn.v, cross_attn.o]
+  expected_n_modules: 240             # 8 x 30 blocks; the released LoRA option (rank 4, + ffn.0, ffn.2) is not used
+
+# The owner's decision (2026-12-05, PLAN amendment "owner decisions on S3-3 and S3-2"): the parts the released LoRA
+# mode trains (state encoder, action encoder, action decoder, VGGT geometry adapter = 3D Scene-to-Token Adapter) stay
+# FROZEN; our own LoRA goes on after the stage 3 load instead of the release's deferred switch.
+train_released_lora_extras: false
+
+audio:
+  order_file: src/stopa_episode_order.txt     # route A check 2's 46 converted episodes, episode_index order
+  order_sha256: 9828f7e984997d6a1e5cdd6da988e48c6f825cc326b9c38712c42d26bb33fca9
+  video_fps: 10.0                     # Step 2's collector (and route A check 2's renders)
+  source_frame_stride: 3              # the converter keeps range(0, n, 3)
+  window_s: 10.08                     # S3-4: one E1 chunk
+  window_end: frame_step_end          # ours: the window ends after the kept frame's own 0.1 s step; alternative frame_start
+  t1_frames: 252                      # 10.08 s x 25 frames per second
+  n_tokens: 10                        # S3-5: 10 bins of 25 frames, oldest 2 frames dropped, newest last
+  frames_per_token: 25
+  feature_dim: 768                    # T1
+  gain:                               # PROVISIONAL (ours): S3-6's rule on stop A's own windows; stop D sets the real one
+    target_dbfs: -20.0
+    percentile: 99.0
+  drop_rate: 0.10                     # O8 (a)
+  drop_seed: 20261205
+  render_workers: 16
+  projector: {hidden: null}           # null = the backbone width
+  cross_attn:
+    qk_norm: true
+    zero_init_output: true            # ours, kept for stop A's step-0 check (MusicInfuser states it; TalkVerse's paper
+                                      # states it, Sec. 4.1.4, but its released 5B config does not apply it)
+    blocks: [0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 29]   # the owner's decision 2026-12-05: TalkVerse's 11 of 30
+                                      # (arXiv 2512.14938 Sec. 5.1 and Table 3), full width; "all" = every block
+
+sampling:
+  mode: as_they_come                  # or rebalance_visibility (needs visibility_file); a proposal for the lead
+  visibility_file: null
+
+train:                                # S3-18
+  learning_rate: 1.0e-4
+  seed: 0
+  save_trainable_only: true           # base.py save_model with save_lora_only: parameters with requires_grad only
+  threads: 8                          # ours: OMP/MKL/OPENBLAS/NUMEXPR/RAYON/OPENCV caps (the launcher's default is 1)
+  dataloader_workers: 4               # the launcher's default
+  fit_batches: [1, 2, 4, 8, 12]
+  fit_steps: 3                        # ours: past the first optimizer step, where check 2 ran out of memory
+  timed_warmup: 10
+  timed_steps: 50
+
+overfit:                              # _standards/07 sanity check 1
+  episodes_file: src/stopa_overfit_episodes.txt   # 8 of the 46, numpy default_rng(20261205).choice(46, 8); all 46 are in one scene
+  # outcome: the plan's rule (intact action loss below ears exchanged; no margin), stopa_measure.overfit_outcome
+  cap_minutes: 30
+  per_episode_eval: 8                 # samples per episode for the intact / swapped / off losses after training
+
+measure:
+  param_dtype: bfloat16               # as DeepSpeed's bf16 casts the model in training (recalled)
+  seed: 1234
+  zeroinit_batch: 2
+  zeroinit_noise_factor: 2.0          # ours, fixed before the run: used only if the released model's own repeat is not
+                                      # bit-identical; then every compared value may differ from the release by at most
+                                      # 2 x the repeat's own largest difference, and the live checks must exceed that
+
+schedule:                             # ours (PR #167 review): RUN-stopa.md section 7 runs the decisive steps first
+  reserve_min: 30                     # kept free before the hard stop for the manifest, copy-off and slack
+  timed_cap_min: 35                   # the timed run at the training batch stops after this long (TimeCap): 60 steps at
+                                      # check 2's 34.57 s per step would take 34.6 min, so it cannot eat the overfit check
+  budgets_min:                        # optional steps, in this order; each skipped by stopa_measure.py budget if its
+    released_losses: 12               # budget + reserve_min no longer fit before the stop (RUN-stopa.md "Time")
+    timed1: 20
+    extra_fit: 10                     # per batch size
+
+machine:
+  stop_hours: 5                       # PLAN section 8 quote: stop at 5 h by the on-machine end step
+  grace_after_done_min: 45            # ours: the end step stops the instance this long after the last step ends
