@@ -10,6 +10,7 @@ How the parts of the code fit together. Design and rules: `PLAN.md`; every value
 | Features: level rule, the three inputs, E1 taps T1 to T3, E2 patches and direction token, the hand-crafted reference | `features.py`, `run_features.py`, `test_features.py` | tests on the Mac (randomly initialised small copies); real runs on the GPU machine |
 | Read-out and scoring: probes, measures, bootstrap, reading rules, R4 and known-answer labels | `readout.py`, `run_readout.py`, `test_readout.py` | tests on the Mac (made-up features); real runs on the GPU machine |
 | Cue table (descriptive, PLAN amendment 2026-12-04): per R1 render, the ground-truth azimuth beside the level difference, time difference and correlation between the ears | `cue_table.py`, `test_cue_table.py` | tests on the Mac (made-up two-ear signals); the real table on the GPU machine's CPU beside the encoders (RUN.md 2h) |
+| B2, post hoc (PLAN amendment 2026-12-05): Spatial-AST's own azimuth head on a run's saved direction tokens, no probe; settings in `../config-b2-sast-head.yaml` | `sast_head.py`, `test_sast_head.py` | Mac CPU (needs the release checkpoint, size and sha256 as `config.yaml`); tests with a made-up head |
 | Shared | `_paths.py`, `common.py` (config load and refusal, uid helpers) | |
 
 ## Scene uid
@@ -75,3 +76,30 @@ itd_ms_high_phat                                                1,500 to 6,000 H
 r0_200_800, r0_800_2k, r0_2k_6k, r0_6k_16k                      zero-lag correlation between the ears in the band
 ```
 Descriptive only: no bar, no reading rule reads it (PLAN amendment 2026-12-04).
+
+## B2: Spatial-AST's own azimuth head (`results/b2-sast-head-v1/`, post hoc, PLAN amendment 2026-12-05)
+`python sast_head.py --checkpoint <finetuned.pth> --run <run> [--out <dir>]`. Loads only `azimuth_head.weight` (360, 768)
+and `azimuth_head.bias` (360,) from the checkpoint (size and sha256 against `config.yaml` `encoders.e2.checkpoint`, then
+`torch.load(weights_only=True)` with `features.E2_ALLOWED_GLOBALS`), applies them to
+`features/e2/dirtoken/<input>/0/pooled.npz` and scores the argmax with `readout.score_azimuth` and `config.yaml` `scoring`.
+Groups, inputs, measures and the candidate conventions are in `config-b2-sast-head.yaml`; the primary convention is C1,
+fixed in `sast_head.py` (`PRIMARY`; a config naming another primary or another C1 is refused). The output is a run folder
+of its own beside the run it reads (default `<run>/../b2-sast-head-v1/`, i.e. `results/b2-sast-head-v1/` for main-v1, so
+main-v1's files and manifest are untouched) and must not exist. Measures only: no bar, no label.
+- `summary.json`: `meta` (checkpoint path, bytes, sha256 and the keys used; the B2 config's path and sha256; scoring;
+  conventions with `primary` and the formula `ours = wrap180(sign * argmax_index + offset_deg)`; files per group and
+  input; notes) and `rows`: per group, input and candidate convention, `score_azimuth`'s `lr`, `fb`,
+  `median_err_deg`, `flip_share` (each `{mean, lo, hi}`, one prediction per file), `n_items`, `n_lr_scored`,
+  `n_expected`, `n_missing`, `primary` and `n_pred_on_axis` (predictions exactly at 0 or 180 degrees, which
+  `readout.side` counts as right); one more row per group and input with `convention: null` and `argmax`
+  (`n_distinct`, `mode_index`, `mode_share`); a row with `note` when an input's pooled file is missing. `flip_share` is
+  against the true side (on the swapped input 1 - its `lr`), so it reverses between C1 and C2. Per group with both
+  inputs, one row with `input: "swapped_vs_two_ear"`, `convention: null`, `same_under_every_candidate: true`:
+  `side_change` `{mean, lo, hi}` (per file, matched by uid: exchanged-ears side differs from the same file's two-ear
+  side; true azimuth scorable for left/right; room bootstrap), `n_items`, `n_lr_scored`, `n_on_axis_left_out` (files
+  with a prediction at head index 90 or 270, left out).
+- `predictions.jsonl`, one line per group, input and file:
+  `{"group", "input", "uid", "room", "true_azimuth_deg", "argmax_index", "max_logit", "pred_azimuth_deg": {"C1": .., "C2": .., "C3": .., "C4": ..}}`.
+  `argmax_index` k is k degrees in the release's frame; any other convention is re-derived from it.
+- `logits_<input>.npz`: `uids` (N,) str and `logits` (N, 360) float32 for every file of that input's pooled file
+  (training files included), not committed (arrays).

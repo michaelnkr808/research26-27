@@ -1,0 +1,37 @@
+# B2, post hoc (PLAN amendment 2026-12-05): Spatial-AST's own azimuth head applied to the direction tokens main-v1
+# saved. Read by src/sast_head.py beside config.yaml, which stays unchanged and gives the checkpoint pins
+# (encoders.e2.checkpoint), the known-answer clips (known_answer.clips_csv) and the scoring rule and bootstrap (scoring).
+# No bar and no reading rule here: the check reports measures only. Every value is ours (the B2 amendment), none from a paper.
+check: b2_sast_head
+post_hoc: true                              # main-v1's results had been seen when this check was written
+
+features: {encoder: e2, tap: dirtoken, offset: "0"}   # features/e2/dirtoken/<input>/0/pooled.npz of the run
+head:                                       # spatial_ast.py line 107: azimuth_head = nn.Linear(768, 360); line 199 applies doa_norm, line 204 the head
+  keys: [azimuth_head.weight, azimuth_head.bias]
+  n_classes: 360
+  embed_dim: 768
+out_default: b2-sast-head-v1                # a run folder of its own BESIDE --run (results/b2-sast-head-v1/ for main-v1), unless --out; refuses to overwrite
+
+# Which files and inputs are scored. inputs as CODE.md's file list: set B has no exchanged-ears input.
+groups:
+  - {name: known_answer, source: known_answer, inputs: [two_ear, swapped, one_channel]}   # the 48 clips, uids KA-<clip_id>, room = the bring-up scene
+  - {name: R1-10-test_a, source: scenes, level: R1, length_s: 10, set: test_a, inputs: [two_ear, swapped, one_channel]}
+  - {name: R1-10-test_b, source: scenes, level: R1, length_s: 10, set: test_b, inputs: [two_ear, one_channel]}
+  - {name: R1-30-test_30, source: scenes, level: R1, length_s: 30, set: test_30, inputs: [two_ear, swapped, one_channel]}
+
+measures: [lr, fb, median_err_deg, flip_share]   # readout.score_azimuth, with config.yaml scoring (10-degree exclusion, room bootstrap, seed);
+                                            # flip_share is against the TRUE side, so it reverses between C1 and C2. sast_head.py adds side_change
+                                            # (exchanged-ears prediction against the same file's two-ear prediction), the same under every candidate
+
+# The head's argmax index k (0..359) is k degrees in the release's frame (data/dataset.py lines 176-177; engine_finetune.py
+# lines 67, 145, 204-206). Our azimuth: + = left, 0 = straight ahead, degrees, wrap180:  ours = wrap180(sign * k + offset_deg).
+# Which candidate is right is not settled by the release's code and documentation (PLAN amendment 2026-12-05); all four are
+# computed and kept. The primary one is C1, from the documentation only, never chosen by the result; it is fixed in
+# sast_head.py (PRIMARY), which refuses a config naming another primary or defining C1 otherwise.
+conventions:
+  primary: C1
+  candidates:
+    C1: {sign: 1, offset_deg: -90, what: "release README frame (FRONT = -z, LEFT = -x, RIGHT = +x) with an unrotated receiver facing FRONT and channel 0 = left ear, as ours"}
+    C2: {sign: -1, offset_deg: 90, what: "left/right mirror of C1 (e.g. their channel 0 is the right ear)"}
+    C3: {sign: -1, offset_deg: 270, what: "front/back mirror of C1 (e.g. receivers facing +z and channel 0 = right ear)"}
+    C4: {sign: 1, offset_deg: 90, what: "half turn of C1 (receivers facing +z, channel 0 = left ear)"}
