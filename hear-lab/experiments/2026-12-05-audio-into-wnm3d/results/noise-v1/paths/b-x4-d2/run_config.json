@@ -1,0 +1,237 @@
+{
+  "argv": [
+    "stopc_noise.py",
+    "paths",
+    "--poses-dir",
+    "/workspace/noise/inputs/poses",
+    "--scenes-root",
+    "/workspace/noise/scenes",
+    "--rlr-root",
+    "/workspace/noise/rlr-audio-propagation",
+    "--hrtf",
+    "/workspace/noise/hrtf/mit_kemar_normal_pinna.sofa",
+    "--sound",
+    "/workspace/noise/inputs/telephone.wav",
+    "--workers",
+    "21",
+    "--ray-mult",
+    "4",
+    "--lift-mm",
+    "1",
+    "--out",
+    "/workspace/noise/out/noise-v1/paths/b-x4-d2"
+  ],
+  "variant": "indirect_on",
+  "variant_settings": {
+    "indirect": null,
+    "mesh_rule": false,
+    "episodes": "first_cap"
+  },
+  "stopc_config": {
+    "step2": {
+      "config": "../2026-11-26-step2-audio-check/config.yaml",
+      "config_sha256": "83aff221ae4652a06428ef5235f0167e34b3e404c9d7b32c1f91683519c5bc71",
+      "order_file": "../2026-11-26-step2-audio-check/episode_order.txt",
+      "order_sha256": "953eb06c4e0585f1ba10e3ce6d0c2d221c4855c2dda566e80fa85f3fe9727bbf",
+      "batch1_records": "../2026-11-26-step2-audio-check/results/batch1-v1/render/episode_records.jsonl",
+      "batch1_records_sha256": "8324b70dedd74be1307f19dabb68dae6cff5573fc3c2876137d27a3836c37432"
+    },
+    "selection": {
+      "target_episodes": 150,
+      "cap_ids": 200,
+      "batch_first_n": 12,
+      "from_render": "indirect_on"
+    },
+    "renders": {
+      "indirect_on": {
+        "indirect": null,
+        "mesh_rule": false,
+        "episodes": "first_cap"
+      },
+      "indirect_off": {
+        "indirect": false,
+        "mesh_rule": false,
+        "episodes": "selected"
+      },
+      "mesh_rule": {
+        "indirect": null,
+        "mesh_rule": true,
+        "episodes": "selected"
+      },
+      "keep_brirs": false,
+      "keep_clips_first_n": 12
+    },
+    "stop_rule": {
+      "candidates": [
+        "indirect_on",
+        "mesh_rule"
+      ],
+      "informational": [
+        "indirect_off"
+      ],
+      "bar": 0.5,
+      "n_boot": 10000,
+      "ci": 0.95,
+      "boot_seed": 20261205,
+      "statistic": "pooled_share",
+      "interval": "percentile",
+      "step_set": "plain_mesh",
+      "reference_step2": {
+        "correct": 360,
+        "steps": 1007
+      }
+    },
+    "r1": {
+      "encoder_check_config": "../2026-12-03-encoder-check/config.yaml",
+      "encoder_check_config_sha256": "e24819b001f4398281554592ff564579eea4f7a7daab0a0ff948d526e4f1f79a",
+      "scenes_jsonl": "../2026-12-03-encoder-check/results/place-v1/scenes.jsonl",
+      "scenes_jsonl_sha256": "ebb3e9d357a2fba2d2bea26f14a3b7009ec1161ee4e9db6f04ee1c51711f2ea0",
+      "level": "R1",
+      "set": "test_a",
+      "length_s": 10.0,
+      "n": 100,
+      "variants": {
+        "indirect_on": {
+          "indirect": null
+        },
+        "indirect_off": {
+          "indirect": false
+        }
+      },
+      "lateral_exclude_deg": 10.0,
+      "ild_column": "ild_db_all",
+      "ratio_clearly_larger": 2.0,
+      "main_v1_cues": "../2026-12-03-encoder-check/results/main-v1/cues/r1_cues.csv"
+    },
+    "start_check": {
+      "max_goal_box_m": 1.5,
+      "inputs_sha256": {
+        "train_csv": "d8d87776e8257994c5fdabc68d922dccb3e3e2fe2e5a2c7f5a3d1f879fae7aca",
+        "test_csv": "270297ecd2f9a3f87a7a2f4dc974c0ccea4e5219ad6709a6e2888333015510e7",
+        "scenes_jsonl": "f7931ea18109e7f45f5eaff10ed6ca681dfbd5b149fbe1212ec40717920ce0a3",
+        "dev_ids": "1611d36c7b4f4ea2f6a7653616c932b3eff44a355074913f5a88c0c4210d57fb"
+      },
+      "expected": {
+        "pool": {
+          "n": 510,
+          "n_visible_start": 282
+        },
+        "dev": {
+          "n": 300,
+          "n_visible_start": 0,
+          "n_scenes": 241
+        }
+      },
+      "test_parquet": {
+        "repo": "TeleEmbodied/GN-Matrix",
+        "revision": "50a68253b5436f0595779cd3f91baf65228a0238",
+        "file": "InteriorGS/InteriorGS_test_unseen.parquet"
+      },
+      "scene_files": [
+        "structure.json",
+        "labels.json",
+        "occupancy.json",
+        "occupancy.png"
+      ],
+      "skip_if_minutes_to_stop_below": 25
+    },
+    "rental": {
+      "stop_after_create_h": 1.5,
+      "end_grace_min": 20,
+      "vastai_cli": "1.11.0",
+      "run_name": "stopc-v1"
+    }
+  },
+  "step2_config_sha256": "83aff221ae4652a06428ef5235f0167e34b3e404c9d7b32c1f91683519c5bc71",
+  "rlr_overrides": {
+    "transmission": true,
+    "indirectRayCount": 2000,
+    "temporalCoherence": true,
+    "threadCount": 1,
+    "sampleRate": 44100
+  },
+  "rlr_config_used": {
+    "thisSize": 146,
+    "frequencyBands": 4,
+    "directSHOrder": 3,
+    "indirectSHOrder": 1,
+    "directRayCount": 500,
+    "indirectRayCount": 2000,
+    "indirectRayDepth": 200,
+    "sourceRayCount": 200,
+    "sourceRayDepth": 10,
+    "maxDiffractionOrder": 10,
+    "threadCount": 1,
+    "sampleRate": 44100.0,
+    "maxIRLength": 4.0,
+    "unitScale": 1.0,
+    "globalVolume": 1.0,
+    "hrtfRight": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "hrtfUp": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "hrtfBack": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "direct": true,
+    "indirect": true,
+    "diffraction": true,
+    "transmission": true,
+    "meshSimplification": false,
+    "temporalCoherence": true
+  },
+  "n": 12,
+  "episode_ids": [
+    "0754_840890_138",
+    "0180_840102_232",
+    "0168_840093_498",
+    "0168_840093_53",
+    "0358_840577_406",
+    "0198_840131_34",
+    "0710_841546_440",
+    "0575_840970_111",
+    "0561_840937_153",
+    "0682_841506_233",
+    "0280_840772_165",
+    "0284_840761_85"
+  ],
+  "hashes": {
+    "library": "31e948eef4908d8cbb403b5f445d9d0eab59fc81b05a658538f8795984f9bfb4",
+    "hrtf": "e7035994f5fd754058424c061380ee92b1d5ed58fccef2887a4266916616acdf",
+    "sound_wav": "3522b2ebadc2893d09bcff02755bee6471029579897eec750745a711673fe9bd"
+  },
+  "source": {
+    "native_rate_hz": 44100,
+    "native_samples": 44100,
+    "native_dtype": "float32",
+    "native_channels": 1,
+    "native_rms_dbfs": -16.25070236314247,
+    "rate_hz": 44100,
+    "samples": 44100,
+    "duration_s": 1.0,
+    "gain": 1.2957914742772154,
+    "rms_dbfs": -13.999999999999996,
+    "peak_abs": 1.2422087884970143
+  },
+  "repo_commit": "6206ceb",
+  "python": "3.11.18 (main, Oct 26 2026, 18:19:35) [GCC 14.3.0]",
+  "numpy": "1.26.4",
+  "platform": "Linux-5.4.0-216-generic-x86_64-with-glibc2.35",
+  "cpu_count": 64,
+  "cpu_affinity": 64,
+  "workers": 21,
+  "thread_env": {
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1"
+  },
+  "started_utc": "2026-12-05T21:01:25Z"
+}

@@ -1,0 +1,85 @@
+# Stop C of Step 3: the render diagnostic (PLAN.md section 6 "Stop C", S3-16; the amendment of 2026-12-05, change 2,
+# for the episodes, the unit, the uncertainty and the stop rule). Every value the stop C scripts use is read from
+# here; how to run: RUN-stopc.md; code: CODE.md. Values marked "ours" are implementation choices the plan does not fix.
+# Paths are relative to this experiment folder.
+
+step2:                                   # Step 2's pipeline, reused unchanged (render_audio.render_episode, export_poses.py)
+  config: ../2026-11-26-step2-audio-check/config.yaml
+  config_sha256: 83aff221ae4652a06428ef5235f0167e34b3e404c9d7b32c1f91683519c5bc71   # as committed at 99c22b0
+  order_file: ../2026-11-26-step2-audio-check/episode_order.txt
+  order_sha256: 953eb06c4e0585f1ba10e3ce6d0c2d221c4855c2dda566e80fa85f3fe9727bbf    # = Step 2 config episodes.order_sha256
+  batch1_records: ../2026-11-26-step2-audio-check/results/batch1-v1/render/episode_records.jsonl   # committed; the re-render check
+  batch1_records_sha256: 8324b70dedd74be1307f19dabb68dae6cff5573fc3c2876137d27a3836c37432
+
+selection:                               # amendment change 2, "Episodes"
+  target_episodes: 150                   # episodes with at least one counted occluded step
+  cap_ids: 200                           # at most the first 200 ids of Step 2's order
+  batch_first_n: 12                      # the order's first 12 ids are Step 2's batch episodes (Step 2 config batch1_n)
+  from_render: indirect_on               # the counted occluded steps that qualify an episode are read on the render with
+                                         # Step 2's settings (ours: the plain mesh is Step 2's ray test as run)
+
+renders:                                 # three renders of the same episodes (amendment, "What is reported")
+  indirect_on:  {indirect: null,  mesh_rule: false, episodes: first_cap}   # Step 2's settings exactly (null: the library
+                                                                           # default, which is on; checked at run time)
+  indirect_off: {indirect: false, mesh_rule: false, episodes: selected}    # RLR's indirect flag (rlr_binding.py line 65)
+  mesh_rule:    {indirect: null,  mesh_rule: true,  episodes: selected}    # S3-9: every box containing the source point is
+                                                                           # left out of the acoustic mesh, beside the target's own
+  keep_brirs: false                      # ours: impulse responses (about 0.4 MB per step, Step 2 RUN.md) are deleted after each
+                                         # episode's direction check; stop C reads only steps.jsonl. Regenerable from the commit.
+  keep_clips_first_n: 12                 # ours: listening clips kept only for the 12 batch episodes (order positions 0 to 11)
+
+stop_rule:                               # amendment change 2, "Unit", "Uncertainty", "Rule"
+  candidates: [indirect_on, mesh_rule]   # the two renders Step 3 could use without a deviation
+  informational: [indirect_off]          # a deviation: reported with the same numbers, outside the rule
+  bar: 0.50
+  n_boot: 10000
+  ci: 0.95
+  boot_seed: 20261205                    # ours
+  statistic: pooled_share                # sum of correct steps / sum of steps over the (resampled) episodes
+  interval: percentile                   # ours
+  step_set: plain_mesh                   # ours, decided (PLAN amendment "stop C build choices", (a)): the occluded steps are
+                                         # fixed by the plain mesh's line-of-sight test (the indirect_on render) and scored in all
+                                         # three renders; each render's own test is reported beside it, descriptive (own_los)
+  reference_step2: {correct: 360, steps: 1007}   # Step 2's batch at these settings (Step 2 LOG 2026-11-29 addendum)
+
+r1:                                      # PLAN section 6 "Stop C", descriptive part, no bar
+  encoder_check_config: ../2026-12-03-encoder-check/config.yaml
+  encoder_check_config_sha256: e24819b001f4398281554592ff564579eea4f7a7daab0a0ff948d526e4f1f79a
+  scenes_jsonl: ../2026-12-03-encoder-check/results/place-v1/scenes.jsonl     # committed; placements.jsonl is local only
+  scenes_jsonl_sha256: ebb3e9d357a2fba2d2bea26f14a3b7009ec1161ee4e9db6f04ee1c51711f2ea0
+  level: R1
+  set: test_a                            # unseen rooms and clips
+  length_s: 10.0
+  n: 100                                 # the first 100 uids in sorted order = R1-10-test_a-0000 to -0099; equal to the
+                                         # first 100 R1 uids cue_table.py reads with --limit 100 (checked by stopc_r1.py pick)
+  variants:
+    indirect_on: {indirect: null}        # the generator's overrides as main-v1 rendered them
+    indirect_off: {indirect: false}
+  lateral_exclude_deg: 10.0              # the encoder check README item 7 (config scoring.left_right_exclude_deg)
+  ild_column: ild_db_all
+  ratio_clearly_larger: 2.0              # PLAN section 6 "Stop C": "median at least twice as large"
+  main_v1_cues: ../2026-12-03-encoder-check/results/main-v1/cues/r1_cues.csv   # local only (Mac); re-render comparison
+
+start_check:                             # the planning lead's addition (2026-12-05): enclosed source and line of sight at the
+                                         # start for stop B's 510 pool and 300 development episodes; counts only, no bar
+  max_goal_box_m: 1.5                    # S3-10 (ii), as stop B (stopb_counts.py MAX_GOAL_BOX_M)
+  inputs_sha256:                         # stop B's inputs (its counts.json inputs_sha256 and manifest), local files on the Mac
+    train_csv: d8d87776e8257994c5fdabc68d922dccb3e3e2fe2e5a2c7f5a3d1f879fae7aca     # check3_InteriorGS_train_seen.csv
+    test_csv: 270297ecd2f9a3f87a7a2f4dc974c0ccea4e5219ad6709a6e2888333015510e7      # check3_InteriorGS_test_unseen.csv
+    scenes_jsonl: f7931ea18109e7f45f5eaff10ed6ca681dfbd5b149fbe1212ec40717920ce0a3  # check 3 scenes.jsonl
+    dev_ids: 1611d36c7b4f4ea2f6a7653616c932b3eff44a355074913f5a88c0c4210d57fb       # results/stopb-v1/dev_set_ids.txt
+  expected:                              # stop B's counts (PLAN amendment "stop B results", PR #162)
+    pool: {n: 510, n_visible_start: 282}
+    dev: {n: 300, n_visible_start: 0, n_scenes: 241}
+  test_parquet: {repo: TeleEmbodied/GN-Matrix, revision: 50a68253b5436f0595779cd3f91baf65228a0238, file: InteriorGS/InteriorGS_test_unseen.parquet}
+  scene_files: [structure.json, labels.json, occupancy.json, occupancy.png]   # no splats: nothing is rendered
+  skip_if_minutes_to_stop_below: 25      # ours: run last; skipped (and said so) if less time than this is left before the stop
+
+rental:                                  # the owner's yes, relayed by the experiment lead: RTX 3090 class host, about 0.8 h, stop at 1.5 h
+  stop_after_create_h: 1.5
+  end_grace_min: 20                      # ours, decided (PLAN amendment "stop C build choices", (c)): minutes the machine waits
+                                         # after the run ends (or fails) before it stops itself, so the Mac can copy off first;
+                                         # the hard stop stays stop_after_create_h after create
+  vastai_cli: "1.11.0"                   # the Mac's vastai version (vastai --version, 2026-12-05), installed on the machine for
+                                         # the self-stop (Vast docs, docker-environment guide: vastai stop instance $CONTAINER_ID)
+  run_name: stopc-v1
