@@ -1,0 +1,24 @@
+# Stop C run outputs (Step 3, config-stopc.yaml). Everything is ignored except the files listed below; folders are
+# un-ignored so git can reach them. Written by src/stopc_paths.py init-run. Do not force-add anything.
+*
+!*/
+!.gitignore
+!manifest.sha256
+!env/*.txt
+!env/*.sha256
+!selection.json
+!summary.json
+!export/export_meta.json
+!paths/*/run_config.json
+!paths/*/episode_records.jsonl
+!paths/*/timing.json
+!paths/*/preflight.json
+!r1/*/render.jsonl
+!r1/*/render_runs.jsonl
+!r1/*/preflight.json
+!r1/*/run_config.json
+!start/start_counts.json
+# NOT listed (local only): export/poses/ and export/videos/ (scene coordinates, renders), paths/*/episodes/ (per-step
+# records, box-derived values), paths/*/clips/ and r1/*/audio/ (rendered audio), r1/*/placements.jsonl (scene
+# coordinates), r1/*/cues/ and episode_table.csv (per-file and per-episode values; the summary holds the counts),
+# r1/*/ground_truth/, start/start_records.jsonl and start_lists.jsonl (per-episode, box-derived), logs.

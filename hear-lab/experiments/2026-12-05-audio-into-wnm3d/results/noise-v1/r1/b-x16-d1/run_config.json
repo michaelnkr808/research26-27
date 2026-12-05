@@ -1,0 +1,123 @@
+{
+  "argv": [
+    "stopc_noise.py",
+    "r1",
+    "--place-dir",
+    "/workspace/noise/inputs/place-v1",
+    "--scenes-root",
+    "/workspace/noise/inputs/scenes",
+    "--clips-root",
+    "/workspace/noise/inputs/clips",
+    "--rlr-root",
+    "/workspace/noise/rlr-audio-propagation",
+    "--hrtf",
+    "/workspace/noise/hrtf/mit_kemar_normal_pinna.sofa",
+    "--workers",
+    "21",
+    "--ray-mult",
+    "16",
+    "--lift-mm",
+    "0",
+    "--run",
+    "/workspace/noise/out/noise-v1/r1/b-x16-d1"
+  ],
+  "variant": "indirect_on",
+  "rlr_overrides": {
+    "transmission": true,
+    "indirectRayCount": 8000,
+    "temporalCoherence": true,
+    "threadCount": 1,
+    "sampleRate": 44100
+  },
+  "rlr_config_used": {
+    "thisSize": 146,
+    "frequencyBands": 4,
+    "directSHOrder": 3,
+    "indirectSHOrder": 1,
+    "directRayCount": 500,
+    "indirectRayCount": 8000,
+    "indirectRayDepth": 200,
+    "sourceRayCount": 200,
+    "sourceRayDepth": 10,
+    "maxDiffractionOrder": 10,
+    "threadCount": 1,
+    "sampleRate": 44100.0,
+    "maxIRLength": 4.0,
+    "unitScale": 1.0,
+    "globalVolume": 1.0,
+    "hrtfRight": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "hrtfUp": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "hrtfBack": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "direct": true,
+    "indirect": true,
+    "diffraction": true,
+    "transmission": true,
+    "meshSimplification": false,
+    "temporalCoherence": true
+  },
+  "uids": [
+    "R1-10-test_a-0000",
+    "R1-10-test_a-0001",
+    "R1-10-test_a-0002",
+    "R1-10-test_a-0003",
+    "R1-10-test_a-0004",
+    "R1-10-test_a-0005",
+    "R1-10-test_a-0006",
+    "R1-10-test_a-0007",
+    "R1-10-test_a-0008",
+    "R1-10-test_a-0009"
+  ],
+  "hashes": {
+    "library": "31e948eef4908d8cbb403b5f445d9d0eab59fc81b05a658538f8795984f9bfb4",
+    "hrtf": "e7035994f5fd754058424c061380ee92b1d5ed58fccef2887a4266916616acdf"
+  },
+  "workers": 21,
+  "noise_condition": {
+    "workers": 21,
+    "reverse": false,
+    "ray_mult": 16,
+    "lift_mm": 0.0,
+    "argv": [
+      "stopc_noise.py",
+      "r1",
+      "--place-dir",
+      "/workspace/noise/inputs/place-v1",
+      "--scenes-root",
+      "/workspace/noise/inputs/scenes",
+      "--clips-root",
+      "/workspace/noise/inputs/clips",
+      "--rlr-root",
+      "/workspace/noise/rlr-audio-propagation",
+      "--hrtf",
+      "/workspace/noise/hrtf/mit_kemar_normal_pinna.sofa",
+      "--workers",
+      "21",
+      "--ray-mult",
+      "16",
+      "--lift-mm",
+      "0",
+      "--run",
+      "/workspace/noise/out/noise-v1/r1/b-x16-d1"
+    ],
+    "repo_commit": "6206ceb",
+    "written_utc": "2026-12-05T21:07:45Z"
+  },
+  "repo_commit": "6206ceb",
+  "thread_env": {
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1"
+  }
+}

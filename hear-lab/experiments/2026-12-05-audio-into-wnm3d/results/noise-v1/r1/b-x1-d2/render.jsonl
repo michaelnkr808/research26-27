@@ -1,0 +1,10 @@
+{"uid": "R1-10-test_a-0001", "problems": [], "response_s": 0.35235896706581116, "status": "rendered", "peak_abs": 2.697777814940743, "rms_dbfs": -9.602767572403264, "render_s": 0.7784540839493275}
+{"uid": "R1-10-test_a-0004", "problems": [], "response_s": 0.3632054505869746, "status": "rendered", "peak_abs": 1.4858747275911652, "rms_dbfs": -17.306458610937334, "render_s": 0.8001200598664582}
+{"uid": "R1-10-test_a-0007", "problems": [], "response_s": 0.3558070478029549, "status": "rendered", "peak_abs": 5.861807199845018, "rms_dbfs": -12.070342261618585, "render_s": 0.8786071557551622}
+{"uid": "R1-10-test_a-0009", "problems": [], "response_s": 0.38188098510727286, "status": "rendered", "peak_abs": 1.4632003325238956, "rms_dbfs": -11.942009960307008, "render_s": 0.8719369480386376}
+{"uid": "R1-10-test_a-0002", "problems": [], "response_s": 0.38104833802208304, "status": "rendered", "peak_abs": 0.9669336732332177, "rms_dbfs": -15.401435848097895, "render_s": 0.8975789663381875}
+{"uid": "R1-10-test_a-0003", "problems": [], "response_s": 0.4123951243236661, "status": "rendered", "peak_abs": 1.651610228006998, "rms_dbfs": -11.767732803258113, "render_s": 0.9342832020483911}
+{"uid": "R1-10-test_a-0008", "problems": [], "response_s": 0.368202893063426, "status": "rendered", "peak_abs": 2.3215373970741373, "rms_dbfs": -15.933466266537604, "render_s": 0.9071222729980946}
+{"uid": "R1-10-test_a-0000", "problems": [], "response_s": 0.36480026273056865, "status": "rendered", "peak_abs": 1.7680836821593078, "rms_dbfs": -10.492484916597405, "render_s": 0.9570669909007847}
+{"uid": "R1-10-test_a-0006", "problems": [], "response_s": 0.382784154266119, "status": "rendered", "peak_abs": 1.840061091217889, "rms_dbfs": -16.456045254879314, "render_s": 1.001043576747179}
+{"uid": "R1-10-test_a-0005", "problems": [], "response_s": 0.3623630730435252, "status": "rendered", "peak_abs": 3.8022892514800555, "rms_dbfs": -6.784622093012331, "render_s": 1.0966573972254992}
