@@ -142,15 +142,22 @@ each block instance (`types.MethodType`); the class is untouched.
   manifest and the failure marker; the decisive measurements first and the optional ones behind `stopa_measure.py
   budget` (`schedule` in the config; RUN-stopa.md "Time" and section 7); the timed run at the training batch capped at
   35 minutes so it cannot eat the overfit check.
-- One audio window per training sample (ours, not in the PLAN): a sample's target is 33 frames and 32 actions, 4 action
-  blocks of 8 (`interiorgs_wan22.yaml`), but all 30 audio cross-attentions see the one window ending at the sample's
-  first target frame. In closed loop (S3-4, S3-7) the audio is refreshed once per returned block, so in training blocks
-  2 to 4 see audio up to about 7 s older than they would at inference. Per-block windows were not built: the
-  causal-chunk DiT lays out clean and noisy frame halves, image blocks, action and state tokens with block-causal masks
-  (`wan_video_dit_action_casual_chunk.py`, block layout helpers around lines 192 to 270 and 382 to 520), so each audio
-  query token would need its action-block index for both training halves and the inference path, plus 4 windows per
-  sample from the data hook and a rule for blocks past the episode end. That is a new attention mask and new tests,
-  not a contained change; the choice is for the lead and planning (M1 reads only the first block).
+- One audio window per training sample, ending at the observation end (frame t, the sample's first target frame):
+  this matches inference (S3-4: the audio is refreshed once per query). From the release at 7fe2d5f
+  (AH = `wan_flow_matching_action_tf.py`, DiT = `wan_video_dit_action_casual_chunk.py`, LS = `lerobot_sharded.py`,
+  SV = `scripts/inference/wnm_3d_server.py`): training is not teacher forcing (no `clean_x` is passed, DiT 2240, AH
+  1400 and 1413). One sample is a clean history (33 frames spread evenly over [0..t], LS 217, as VGGT tokens) and frame t
+  as the start frame, then 4 noised blocks (video and 8 actions each) with independent noise levels (diffusion forcing,
+  AH 1298); block k attends to the history and to the noisy video and action tokens up to its own end (DiT 925 to 1028).
+  At inference the layout is the same: history up to the current frame, the target clip is the current frame repeated
+  (SV 425 to 447), all 4 blocks are denoised together from pure noise at one shared level (AH 1898), and the server
+  executes block 1's 8 actions and replans (AH 2013, SV 508 to 513). The loss weights the blocks equally (a plain mean
+  over action tokens, AH 1461 to 1468; only the sampled noise level's weight differs). So blocks 2 to 4 are predicted
+  futures in both training and inference, and neither has audio after t; per-block windows (block k given the window
+  ending at t+8k) would leak future audio into training that inference never has, and are not built.
+- A release fact, not ours: the state tokens differ between training and inference in the release itself. In training
+  block k's state token is the ground-truth pose at t+8k, a future pose (LS 200, `state_delta` = k x 8); at inference
+  the server sends the current pose and it is copied to all 4 blocks (AH 1817).
 - Note for stop E: `window_end: frame_step_end` includes the 0.1 s heard at the kept pose itself, so the closed-loop
   render must simulate that step at the new pose before the query, or training and inference windows differ by one step.
 
