@@ -1,0 +1,21 @@
+.................F......F...
+======================================================================
+FAIL: test_pending_refused (test_stope.Config)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/stope/repo/hear-lab/experiments/2026-12-05-audio-into-wnm3d/src/test_stope.py", line 537, in test_pending_refused
+    with self.assertRaises(SystemExit):
+AssertionError: SystemExit not raised
+
+======================================================================
+FAIL: test_server_hook (test_stope.Hooks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/stope/repo/hear-lab/experiments/2026-12-05-audio-into-wnm3d/src/test_stope.py", line 503, in test_server_hook
+    self.assertEqual(r.returncode, 3)                    # the committed config is not confirmed yet: refused
+AssertionError: 0 != 3
+
+----------------------------------------------------------------------
+Ran 28 tests in 3.599s
+
+FAILED (failures=2)

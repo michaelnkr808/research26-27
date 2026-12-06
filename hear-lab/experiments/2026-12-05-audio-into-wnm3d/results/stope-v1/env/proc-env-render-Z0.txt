@@ -1,0 +1,7 @@
+pid 21906 seen 2026-12-06T22:03:24Z pass Z0
+cmdline: python stope_audio_service.py serve --port 18601 --authkey-file /dev/shm/stope-key-20261206T220323Z --scenes-root /workspace/GN0/data/scene_datasets/InteriorGS --rlr-root /workspace/stope/rlr-audio-propagation --hrtf /workspace/stope/hrtf/mit_kemar_normal_pinna.sofa --sound /workspace/stope/inputs/telephone.wav --log /workspace/stope/out/stope-v1/runs/Z0/stope_render_frames.jsonl --ready-file /workspace/stope/out/stope-v1/runs/Z0/launch_20261206T220323Z/render.ready 
+  OMP_NUM_THREADS=1
+  OPENBLAS_NUM_THREADS=1
+  MKL_NUM_THREADS=1
+  STOPE_VARIANT (unset)
+

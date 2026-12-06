@@ -1,0 +1,6 @@
+launch /workspace/stope/out/stope-v1/runs/Z/launch_20261206T224054Z
+[stope server] hook armed (pid 27693)
+[stope server] openpi_client.msgpack_numpy.unpackb wrapped
+[stope server] WNM3DModel.post_initialize wrapped
+[stope server] installed {'install': {'trainable_by_group': {'lora': 188743680, 'audio_cross_attention': 415506432, 'audio_projector': 11833344}, 'trainable_total': 616083456, 'all_parameters': 14172340051, 'trainable_bytes_float32': 2464333824, 'trainable_bytes_bfloat16': 1232166912, 'lora_modules': 240, 'audio_blocks': [0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 29], 'lora_first_last': ['blocks.0.self_attn.q', 'blocks.29.cross_attn.o'], 'train_released_lora_extras': False, 'variant': 'Z'}, 'after': {'dit_dtype': 'torch.bfloat16', 'audio_and_lora_dtypes': ['torch.bfloat16']}}
+OK   Z build: LoRA and audio modules installed (see the line)

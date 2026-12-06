@@ -129,17 +129,18 @@ host-check scene comes first, while the token is there; then the audio and encod
     # --- Step 1's machine record, apt, Miniforge, wnm_3d, bae (unchanged)
     bash $S1/src/setup.sh record apt conda env-wnm env-bae
     source /workspace/miniforge3/etc/profile.d/conda.sh
-    conda activate bae && python $E/src/stope_analyze.py init-run $R && conda deactivate
+    cact() { set +u; conda activate "$1"; set -u; }; cdeact() { set +u; conda deactivate; set -u; }   # set -u breaks wnm_3d's activate.d (stope-v1)
+    cact bae && python $E/src/stope_analyze.py init-run $R && cdeact
     # --- the host-check scene's small files (Step 2's train_seen scene), while the token is there
-    conda activate wnm_3d
+    cact wnm_3d
     HF_TOKEN="$(cat /dev/shm/hft)" hf download spatialverse/InteriorGS --repo-type dataset --revision 334dfeea4e0241033b4e5de97c01bc7c9c080530 \
       --local-dir $W/scenes-hc --include 0710_841546/labels.json 0710_841546/structure.json 0710_841546/occupancy.json 0710_841546/occupancy.png
-    conda deactivate
+    cdeact
     # --- Step 1's downloads (checkpoint, tokenizer, parquet, the 839 scene folders; it deletes /dev/shm/hft), verify, token check
     bash $S1/src/setup.sh downloads verify token-check
     cp -r /workspace/rung1/env $R/env/step1-setup
     # --- the audio environment, RLR, HRTF (RUN-stopd.md 3, unchanged)
-    conda create -n step2audio python=3.11 -y && conda activate step2audio
+    conda create -n step2audio python=3.11 -y && cact step2audio
     pip install -r $S2/src/requirements-step2.txt && pip check && pip freeze > $R/env/step2audio-pip-freeze.txt
     git clone -q https://github.com/facebookresearch/rlr-audio-propagation.git
     git -C rlr-audio-propagation checkout -q 4fd446b4abb5c71fb7a232a083bbddd65f25fc6f
@@ -153,11 +154,11 @@ host-check scene comes first, while the token is there; then the audio and encod
     grep -q e7035994f5fd754058424c061380ee92b1d5ed58fccef2887a4266916616acdf $R/env/hrtf-telephone.sha256
     grep -q 3522b2ebadc2893d09bcff02755bee6471029579897eec750745a711673fe9bd $R/env/hrtf-telephone.sha256
     ( cd $S2/src && python -m unittest test_step2lib ) > $R/env/unit-tests-step2.txt 2>&1
-    conda deactivate
+    cdeact
     # --- the encoder environment and the E1 snapshot (RUN-stopd.md 3, unchanged)
     git clone -q https://github.com/xiaomi-research/midashenglm-spatial.git
     git -C midashenglm-spatial checkout -q f314b3455e7fd94c60ad078655a39d69bcd05232
-    conda create -n midasheng python=3.13.5 -y && conda activate midasheng
+    conda create -n midasheng python=3.13.5 -y && cact midasheng
     pip install -r midashenglm-spatial/requirements.txt
     printf 'torch==2.8.0\ntorchaudio==2.8.0\n' > $W/constraints.txt
     pip install -c $W/constraints.txt pyyaml==6.0.3 scipy==1.16.3 && pip check
@@ -165,11 +166,11 @@ host-check scene comes first, while the token is there; then the audio and encod
     python $BU/src/fetch.py model --dest $W/model
     python $BU/src/check_pins.py --model-dir $W/model > $R/env/model-pins.txt 2>&1
     tail -1 $R/env/model-pins.txt | grep -q "pins OK"
-    conda deactivate
+    cdeact
     # --- stop E's Mac tests once more, in GN0's bae environment (msgpack, torch, scipy, PyYAML are there)
-    conda activate bae
+    cact bae
     ( cd $E/src && PYTHONDONTWRITEBYTECODE=1 python -m unittest test_stope ) > $R/env/unit-tests-stope.txt 2>&1
-    conda deactivate
+    cdeact
     # --- the upstream files the hooks wrap, at the pins (config-stope.yaml upstream.files_sha256)
     ( cd /workspace && sha256sum WNM-3D/scripts/inference/wnm_3d_server.py WNM-3D/scripts/inference/wnm_3d_server.sh \
         WNM-3D/gammanav/vln/model/wnm_3d/inference_policy.py WNM-3D/gammanav/vln/model/wnm_3d/model.py \
@@ -208,9 +209,10 @@ it), rerun only the remaining lines. Any test failure stops setup.
     trap 'echo "RUN FAILED at line $LINENO"; python3 $S2/src/make_manifest.py $R || true; touch $W/out/RUN_FAILED' ERR
     step() { echo "$(date -u +%FT%TZ) $*" | tee -a $R/steps.log; }
     source /workspace/miniforge3/etc/profile.d/conda.sh; cd $E/src
-    conda activate step2audio
+    cact() { set +u; conda activate "$1"; set -u; }; cdeact() { set +u; conda deactivate; set -u; }   # set -u breaks wnm_3d's activate.d (stope-v1)
+    cact step2audio
     step "H host check: Step 2 episode 0710_841546_440 with the run's settings (stop D's command)"
-    set +e; OMP_NUM_THREADS=1 python stopd_audio.py hostcheck --run $R --poses-dir $W/inputs/poses --scenes-root $W/scenes-hc \
+    set +e; OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 python stopd_audio.py hostcheck --run $R --poses-dir $W/inputs/poses --scenes-root $W/scenes-hc \
       --rlr-root $RLR --hrtf $HRTF --sound $SND --workers 1; rc=$?; set -e
     if [ $rc -eq 4 ]; then
       step "HOST MISMATCH: this host does not reproduce the reference render; not used (host_check.json)"
@@ -219,26 +221,26 @@ it), rerun only the remaining lines. Any test failure stops setup.
     [ $rc -eq 0 ]
     step "S the first 10 candidates whose scene builds Step 2's mesh"
     python stope_audio_service.py check-scenes --ids $W/inputs/candidates.txt --scenes-root $SCN --rlr-root $RLR --out $R/scenes_checked.json
-    conda deactivate; conda activate bae
+    cdeact; cact bae
     python stope_analyze.py pick --checked $R/scenes_checked.json --out $R/ids.txt
     python stope_analyze.py check-config --ids $R/ids.txt --candidates $W/inputs/dev_set_ids.txt
-    conda deactivate
+    cdeact
     AUD="--scenes-root $SCN --rlr-root $RLR --hrtf $HRTF --sound $SND --e1-model-dir $W/model --gain-file $W/inputs/gain.json"
     for V in R Z0 Z; do
       step "P pass $V (one server load)"
       if [ $V = R ]; then bash stope_run.sh --variant $V --run-root $R --ids $R/ids.txt --repo-commit $COMMIT
       else bash stope_run.sh --variant $V --run-root $R --ids $R/ids.txt --repo-commit $COMMIT $AUD; fi
     done
-    conda activate bae
+    cact bae
     python stope_analyze.py report --run $R | tee $R/report-1.log
     if grep -q "^\[proposed rule\] R2 needed" $R/report-1.log; then
-      conda deactivate
+      cdeact
       step "P pass R2 (Z0 differs from R: a second load of the released model)"
       bash stope_run.sh --variant R2 --run-root $R --ids $R/ids.txt --repo-commit $COMMIT
-      conda activate bae
+      cact bae
       python stope_analyze.py report --run $R | tee $R/report-2.log
     fi
-    conda deactivate
+    cdeact
     step "M environment"
     cp $E/config-stope.yaml $R/env/config-stope.yaml.txt
     step "done (the manifest is written next, after this last steps.log line)"
@@ -268,7 +270,9 @@ run with `RUN_FAILED`: copy off and tell the lead; do not rerun a pass on the sa
 Then on the Mac (free): the reading again, with R against Step 1's outcomes on the same ids (another host and GPU type):
 
     cd <REPO>/$E && /opt/homebrew/bin/python3.11 <SCRATCH>/stope-code/$E/src/stope_analyze.py report --run results/stope-v1 \
-      --step1-outcomes <REPO>/$S1/results/main/runs/main/rung1_episodes.jsonl
+      --step1-outcomes <REPO>/$S1/results/main/runs/main/rung1_episodes.jsonl \
+      --summary-out results/stope-v1-logs/summary-with-step1.json | tee results/stope-v1-logs/report-mac-step1.txt
+    # --summary-out keeps the machine's summary.json (listed in the manifest) as it is; check again: "manifest OK"
 
 **For the write-up** (the lead's `LOG.md` entry; PLAN amendment 2026-12-06, item 3, rules 2 and 3):
 - For every comparison `report` writes (Z0_vs_R, Z_vs_R, R2_vs_R when R2 ran, and R_vs_step1 when
@@ -327,3 +331,24 @@ Per pass of the 10 episodes (`stope_analyze.py estimate`): R about 10 to 19 minu
 0.4 h; the passes 0.65 to 1.4 h, R2 in the high end; copy-off and the check 0.2 to 0.3 h). Proposed stop: **5.5 h after
 create** (1.5 times the high end). The cost is the quote's hourly rate times these hours plus the download charge of
 section 1; the lead quotes it from the offer at rental time.
+
+
+## Known from stope-v1 (2026-12-06; LOG 2026-12-06 stope-v1; PLAN amendment "2026-12-06: stop E run departures")
+
+Fixed in the text and code above after the run, one line each per departure:
+- 1: `test_stope.py`'s two refusal tests asserted that the committed config was unconfirmed; they now use a temporary
+  copy with `plan_confirmed: pending` (`pending_config()`), so setup's `unittest test_stope` passes on the confirmed config.
+- 2: under `set -u`, `conda activate wnm_3d` stops in wnm_3d's `activate.d/~cuda-nvcc_activate.sh` (unset
+  `NVCC_PREPEND_FLAGS`), and an unbound-variable exit skips the ERR trap (no marker). Sections 3 and 4 activate and
+  deactivate through `cact` / `cdeact` (`set +u` around the call), as Step 1's `setup.sh` and `stope_run.sh` do.
+- 3: `config-stope.yaml` `upstream.files_sha256` now holds the pinned files' hashes as checked out on the machine; six
+  values had been taken from copies that had lost their final newline.
+- 4: the host check runs with `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` at 1 (the render refuses
+  otherwise, `stopc_paths.py` lines 48 and 242 to 244); on that command only, so the servers keep Step 1's environment.
+- 5: `stope_run.sh` line 55 puts `--config` before `check-config` (a top-level option of `stope_analyze.py`); a test
+  runs the line's own arguments.
+- 6, 6b: `stope_run.sh`'s cleanup signals each started process's whole tree (collected before any signal; TERM, then
+  KILL after 30 s); a TERM to the server's bash wrapper alone left torchrun and the server worker running, holding port
+  8000 and the GPU, after R and after Z0.
+- The Mac reading again (section 5) writes `--summary-out results/stope-v1-logs/summary-with-step1.json`; without it,
+  it rewrote the run's `summary.json` and the manifest check failed.

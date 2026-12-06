@@ -1,0 +1,9 @@
+{
+ "passed": false,
+ "found": null,
+ "reference": "22670415f9cde669c82e16250f1ace664776319ad50bd25ae9b65b98729daa49",
+ "text": "the host-check render did not produce the clip (a failure, not a mismatch): the run stops",
+ "episode": "0710_841546_440",
+ "render_exit": 2,
+ "written_utc": "2026-12-06T21:32:56Z"
+}

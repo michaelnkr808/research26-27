@@ -292,3 +292,90 @@ Credit went from 215.26 to 212.12. That is under the quote: about 4.3 to 11.2 US
 
 **Next:** the owner reads the headline. By the PLAN's rule, "partly, above guessing" means the owner decides. Training
 and stop E wait for their own quotes and the owner's yes.
+
+## 2026-12-06 [agent, hear-experiment] (stop E run, stope-v1; rules 1 to 5 as printed, read only by the pre-written rule)
+
+**What ran:** `RUN-stope.md` at commit 83429fb (the owner's yes to the stop E check, experiment window 19:53Z, and to
+the Poland offer). Vast.ai instance 64455537 (offer 53645770, Poland): A100 SXM4 80 GB, AMD EPYC 7532 and 32 cores per the offer, 200 GB
+disk, 1.27 USD/h billed (invoice: GPU 1.173 + disk 0.096), STOP_AT 2026-12-07T01:56:05Z (5.5 h after create). The
+on-machine timer was armed first. Raw outputs are in the main checkout's `results/stope-v1/` (local, 226 files,
+42.7 MB by the manifest's byte sizes). Committed: the run's allow list (`results/stope-v1/.gitignore`), including
+`manifest.sha256` and `summary.json`. Logs are in `results/stope-v1-logs/` (local, except rule 4's two source files, committed). The
+three small files of the stopped attempts under `deviation/attempt1-hostcheck/` and `deviation/attempt2/` are committed
+with the allow list. Rentals:
+`../../compute/vastai-rentals.csv`. Seven departures (1 to 6b), each approved by the experiment lead before the run went
+on, are in the PLAN amendment "2026-12-06: stop E run departures"; none changes a pass, a setting or the rule.
+
+**Timings (UTC, `verified` from steps.log, the run logs and the deviation notes):**
+- Created 20:26:05. Timer armed about 20:30.
+- Setup attempt 1 about 20:34 to 20:45, stopped by departure 2; resume about 20:52 to 21:30; the upstream check failed
+  (departure 3) and the sheet's last setup lines were run by hand to about 21:33.
+- Run attempt 1 21:32:56 (stopped at the host check, departure 4); attempt 2 about 21:36 (stopped before R's server,
+  departure 5); attempt 3 from 21:41:20.
+- Host check 21:41:20 to 21:41:26: passed (`host_check.json`, found = reference 22670415...). Pick 21:41:26 to 21:41:32:
+  20 of 20 candidates build, the first 10 taken, none skipped (`picked.json`).
+- R 21:41:32 to 21:57:09 (server ready after 191 s). Z0 of attempt 3 refused at once (port 8000 held by R's leftover
+  server, departure 6).
+- Z0 22:03:22 to 22:21:47 (audio services ready after 25 s, server after 190 s). The before-Z check then stopped the run
+  script too (departure 6b); held at 22:36.
+- Z 22:40:53 to 23:04:42 (audio services after 25 s, server after 201 s). R2 not run (not needed by the rule).
+  WORK_DONE 23:04:43.
+- Copy-off to the Mac, then destroyed by the lead at 23:06 (2.665 h from create).
+- `RUN-stope.md` section 7 said about 2.0 to 3.7 h from create; the work took about 2.6 h (create to WORK_DONE),
+  including the holds and resumes for the departures.
+
+**Readings, as printed** (`report` on the machine, `summary.json` written 23:04:42Z; rule 4 from the Mac's reading
+again with Step 1's outcomes, `results/stope-v1-logs/report-mac-step1.txt`; `verified`). The rule is the PLAN
+amendment "2026-12-06: stop E build and outcome check", items 1 to 5, fixed before the run; nothing else is read into
+these counts.
+- Finished: R 10 of 10; Z0 10 of 10, 104 queries, 0 audio problems; Z 10 of 10, 125 queries, 0 audio problems.
+- **Rule 1, plumbing:** "[plumbing] pass".
+- **Rule 2, Z0 against R:** "[proposed rule] pass: Z0 equals R on every episode and field". Differing: success 0, any
+  field 0 (0 in each of the six fields). So R2 was not needed.
+- **Rule 3, Z against R (reported, no bar):** differing: success 1, any field 10. Per field: success 1, spl 2,
+  oracle_success 1, distance_to_goal 9, path_length 10, stop 2. The success that differs is 0499_840794_121 (R 0, Z 1).
+  This count is the first estimate of the flip rate (one load of R and one of Z, not repeated). The cause, as stop A
+  named it: the bf16 LoRA path.
+- **Rule 4, R against Step 1 on the same ids (reported, no bar):** (source: the Mac's reading,
+  committed as `results/stope-v1-logs/report-mac-step1.txt` and `results/stope-v1-logs/summary-with-step1.json`; the
+  run's `summary.json` is the machine's and has no Step 1 comparison) differing: success 2, any field 10. Per field:
+  success 2, spl 4, oracle_success 2, distance_to_goal 8, path_length 10, stop 2. The two successes that differ are
+  0098_839977_50 and 0499_840794_121 (Step 1 1, R 0).
+- Successes on the 10 ids (counted on the Mac from each pass's `rung1_episodes.jsonl` and Step 1's; not a rule item):
+  Step 1 7, R 5, Z0 5, Z 6.
+- **Rule 5, time per episode** (Step 1's hook line, wall seconds; the first episode of a launch includes the warm-up):
+  - R: mean 73.9 (67.6 without the first), max 129.9, sum 738.7.
+  - Z0: mean 88.2 (88.9 without the first), max 165.5, sum 881.8.
+  - Z: mean 119.2 (120.4 without the first), max 307.2, sum 1,192.2.
+  - Audio parts per query, mean (max): Z0 window 0.0064 (0.0104), E1 call 0.089 (0.872), request 5.76 (21.83); Z window
+    0.0075 (0.0224), E1 call 0.085 (0.429), request 6.80 (24.20).
+  - Queries: Z0 104, Z 125 (Step 1 106 on these ids).
+- Build lines (`env/build-Z0.txt`, `env/build-Z.txt`; `runs/Z/stope_server_install.json`): Z0 audio blocks
+  [0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 29], 0 LoRA modules; Z 240 LoRA modules, 616,083,456 trainable parameters
+  (LoRA 188,743,680, audio cross-attention 415,506,432, audio projector 11,833,344), bf16.
+- Each pass was a clean load (`deviation/r-clean-load.txt`, `env/listener-Z0.txt`, `env/listener-Z.txt`): one
+  listener on port 8000 started after the between-pass check, with the pass's STOPE_VARIANT; GPU at 0 MiB before.
+  The render service ran with the three thread caps at 1 in Z0 and Z (`env/proc-env-render-*.txt`).
+
+**Copy-off check** (on the Mac, `make_manifest.py --check`, `verified`): "manifest OK", confirmed again by the lead
+before destroying. The Mac's reading again had rewritten `summary.json`; the machine's copy was put back and its output
+moved to `results/stope-v1-logs/summary-with-step1.json` (fixed in `stope_analyze.py report --summary-out`). The token
+file `/dev/shm/hft` was deleted after the downloads; it was never printed or saved.
+
+**Deviations** (`verified`): 1 to 6b in the PLAN amendment. Each departure's note, scripts and diffs are in
+`results/stope-v1/deviation/` (local, in the manifest). The causes are fixed in this commit: `test_stope.py` (a
+temporary pending config, and tests for `stope_run.sh`'s check-config line, its cleanup and `report --summary-out`),
+`config-stope.yaml` (the upstream hashes), `stope_run.sh` (line 55, and the cleanup stops each started process's whole
+tree), `stope_analyze.py` (`--summary-out`) and `RUN-stope.md` (conda under `set -u`, the host check's thread
+caps, the Mac's reading again, and a "Known from stope-v1" section). Tests on the Mac after the fixes:
+`test_stope test_stopa test_stopd` ran 92 tests, OK.
+
+**Cost** (the lead's invoice read): **4.684 USD**, made up of:
+- GPU 3.072 (2.618 h at 1.173 USD/h);
+- disk 0.255 (2.653 h at 0.096 USD/h);
+- download 1.332 (99.9 GB);
+- upload 0.025 (1.9 GB).
+
+Credit went from 212.12 to 207.43. The quote was 8.8 USD (about 4.4 to 6.5 expected).
+
+**Next:** rules 3 and 4 have no bar; the lead and the owner read them and decide what follows.

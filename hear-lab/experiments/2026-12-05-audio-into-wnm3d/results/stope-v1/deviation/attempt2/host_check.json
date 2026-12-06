@@ -1,0 +1,9 @@
+{
+ "passed": true,
+ "found": "22670415f9cde669c82e16250f1ace664776319ad50bd25ae9b65b98729daa49",
+ "reference": "22670415f9cde669c82e16250f1ace664776319ad50bd25ae9b65b98729daa49",
+ "text": "host reproduces the reference render",
+ "episode": "0710_841546_440",
+ "render_exit": 0,
+ "written_utc": "2026-12-06T21:36:33Z"
+}

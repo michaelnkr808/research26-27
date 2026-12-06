@@ -1,0 +1,6 @@
+launch /workspace/stope/out/stope-v1/runs/Z0/launch_20261206T220323Z
+[stope server] hook armed (pid 22215)
+[stope server] openpi_client.msgpack_numpy.unpackb wrapped
+[stope server] WNM3DModel.post_initialize wrapped
+[stope server] installed {'install': {'audio_blocks': [0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 29], 'lora_modules': 0, 'variant': 'Z0'}, 'after': {'dit_dtype': 'torch.bfloat16', 'audio_and_lora_dtypes': ['torch.bfloat16']}}
+OK   Z0 build: audio blocks attached, no LoRA

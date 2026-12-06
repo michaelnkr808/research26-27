@@ -1,0 +1,7 @@
+....................REFUSED: config values still pending: ['direction_check.proposals_confirmed_by_lead']
+...............
+----------------------------------------------------------------------
+Ran 35 tests in 0.481s
+
+OK
+wrote /tmp/tmp0cotkbt8/manifest.sha256

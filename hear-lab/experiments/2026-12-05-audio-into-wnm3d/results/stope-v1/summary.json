@@ -1,0 +1,479 @@
+{
+ "ids": [
+  "0098_839977_50",
+  "0499_840794_121",
+  "0568_840948_191",
+  "0606_841171_449",
+  "0314_840535_165",
+  "0715_841551_313",
+  "0258_840819_100",
+  "0329_840484_326",
+  "0378_840225_366",
+  "0285_840765_285"
+ ],
+ "variants": {
+  "R": {
+   "finished": {
+    "n_requested": 10,
+    "n_finished": 10,
+    "missing": [],
+    "duplicated": [],
+    "foreign": [],
+    "pass": true
+   },
+   "times": {
+    "n": 10,
+    "sum_s": 738.713752746582,
+    "mean_s": 73.8713752746582,
+    "mean_s_without_first": 67.64739457766215,
+    "max_s": 129.88720154762268
+   }
+  },
+  "Z0": {
+   "finished": {
+    "n_requested": 10,
+    "n_finished": 10,
+    "missing": [],
+    "duplicated": [],
+    "foreign": [],
+    "pass": true
+   },
+   "times": {
+    "n": 10,
+    "sum_s": 881.8390226364136,
+    "mean_s": 88.18390226364136,
+    "mean_s_without_first": 88.92027457555135,
+    "max_s": 165.5012547969818
+   },
+   "audio": {
+    "n_client_queries": 104,
+    "n_server_rows": 104,
+    "n_problems": 0,
+    "problems": [],
+    "pass": true
+   },
+   "queries": {
+    "per_episode": {
+     "0098_839977_50": 20,
+     "0499_840794_121": 10,
+     "0568_840948_191": 9,
+     "0606_841171_449": 9,
+     "0314_840535_165": 7,
+     "0715_841551_313": 15,
+     "0258_840819_100": 12,
+     "0329_840484_326": 11,
+     "0378_840225_366": 5,
+     "0285_840765_285": 6
+    },
+    "episodes_without_query": []
+   },
+   "per_query_s": {
+    "t_window_s": {
+     "mean": 0.006416546368899827,
+     "max": 0.01035687979310751
+    },
+    "t_encode_call_s": {
+     "mean": 0.0888672404241963,
+     "max": 0.871832950040698
+    },
+    "t_request_s": {
+     "mean": 5.762385571850105,
+     "max": 21.831006648018956
+    }
+   }
+  },
+  "Z": {
+   "finished": {
+    "n_requested": 10,
+    "n_finished": 10,
+    "missing": [],
+    "duplicated": [],
+    "foreign": [],
+    "pass": true
+   },
+   "times": {
+    "n": 10,
+    "sum_s": 1192.1606307029724,
+    "mean_s": 119.21606307029724,
+    "mean_s_without_first": 120.39707067277696,
+    "max_s": 307.1894111633301
+   },
+   "audio": {
+    "n_client_queries": 125,
+    "n_server_rows": 125,
+    "n_problems": 0,
+    "problems": [],
+    "pass": true
+   },
+   "queries": {
+    "per_episode": {
+     "0098_839977_50": 10,
+     "0499_840794_121": 12,
+     "0568_840948_191": 9,
+     "0606_841171_449": 10,
+     "0314_840535_165": 9,
+     "0715_841551_313": 21,
+     "0258_840819_100": 34,
+     "0329_840484_326": 11,
+     "0378_840225_366": 4,
+     "0285_840765_285": 5
+    },
+    "episodes_without_query": []
+   },
+   "per_query_s": {
+    "t_window_s": {
+     "mean": 0.0074572453126311306,
+     "max": 0.022382565774023533
+    },
+    "t_encode_call_s": {
+     "mean": 0.08519759587198496,
+     "max": 0.42941836174577475
+    },
+    "t_request_s": {
+     "mean": 6.795601426042617,
+     "max": 24.201578438282013
+    }
+   }
+  }
+ },
+ "comparisons": {
+  "Z0_vs_R": {
+   "labels": [
+    "R",
+    "Z0"
+   ],
+   "n_compared": 10,
+   "n_missing": 0,
+   "n_per_field": {
+    "success": 0,
+    "spl": 0,
+    "oracle_success": 0,
+    "distance_to_goal": 0,
+    "path_length": 0,
+    "stop": 0
+   },
+   "n_missing_field": 0,
+   "n_success_differs": 0,
+   "n_any_differs": 0,
+   "success_a": 5,
+   "success_b": 5,
+   "episodes": [
+    {
+     "id": "0098_839977_50",
+     "fields_differ": [],
+     "fields_missing": [],
+     "success_differs": false,
+     "values": {}
+    },
+    {
+     "id": "0499_840794_121",
+     "fields_differ": [],
+     "fields_missing": [],
+     "success_differs": false,
+     "values": {}
+    },
+    {
+     "id": "0568_840948_191",
+     "fields_differ": [],
+     "fields_missing": [],
+     "success_differs": false,
+     "values": {}
+    },
+    {
+     "id": "0606_841171_449",
+     "fields_differ": [],
+     "fields_missing": [],
+     "success_differs": false,
+     "values": {}
+    },
+    {
+     "id": "0314_840535_165",
+     "fields_differ": [],
+     "fields_missing": [],
+     "success_differs": false,
+     "values": {}
+    },
+    {
+     "id": "0715_841551_313",
+     "fields_differ": [],
+     "fields_missing": [],
+     "success_differs": false,
+     "values": {}
+    },
+    {
+     "id": "0258_840819_100",
+     "fields_differ": [],
+     "fields_missing": [],
+     "success_differs": false,
+     "values": {}
+    },
+    {
+     "id": "0329_840484_326",
+     "fields_differ": [],
+     "fields_missing": [],
+     "success_differs": false,
+     "values": {}
+    },
+    {
+     "id": "0378_840225_366",
+     "fields_differ": [],
+     "fields_missing": [],
+     "success_differs": false,
+     "values": {}
+    },
+    {
+     "id": "0285_840765_285",
+     "fields_differ": [],
+     "fields_missing": [],
+     "success_differs": false,
+     "values": {}
+    }
+   ]
+  },
+  "Z_vs_R": {
+   "labels": [
+    "R",
+    "Z"
+   ],
+   "n_compared": 10,
+   "n_missing": 0,
+   "n_per_field": {
+    "success": 1,
+    "spl": 2,
+    "oracle_success": 1,
+    "distance_to_goal": 9,
+    "path_length": 10,
+    "stop": 2
+   },
+   "n_missing_field": 0,
+   "n_success_differs": 1,
+   "n_any_differs": 10,
+   "success_a": 5,
+   "success_b": 6,
+   "episodes": [
+    {
+     "id": "0098_839977_50",
+     "fields_differ": [
+      "distance_to_goal",
+      "path_length"
+     ],
+     "fields_missing": [],
+     "success_differs": false,
+     "values": {
+      "distance_to_goal": {
+       "R": 10.298848076641736,
+       "Z": 10.444844435225734
+      },
+      "path_length": {
+       "R": 7.2116576144471765,
+       "Z": 1.5462829545140266
+      }
+     }
+    },
+    {
+     "id": "0499_840794_121",
+     "fields_differ": [
+      "success",
+      "spl",
+      "oracle_success",
+      "distance_to_goal",
+      "path_length",
+      "stop"
+     ],
+     "fields_missing": [],
+     "success_differs": true,
+     "values": {
+      "success": {
+       "R": 0.0,
+       "Z": 1.0
+      },
+      "spl": {
+       "R": 0.0,
+       "Z": 1.0
+      },
+      "oracle_success": {
+       "R": 0.0,
+       "Z": 1.0
+      },
+      "distance_to_goal": {
+       "R": 8.761548025186432,
+       "Z": 1.7218680932273993
+      },
+      "path_length": {
+       "R": 9.363025970757008,
+       "Z": 10.946168458205648
+      },
+      "stop": {
+       "R": "chunk_low_translation",
+       "Z": "action_near_zero"
+      }
+     }
+    },
+    {
+     "id": "0568_840948_191",
+     "fields_differ": [
+      "distance_to_goal",
+      "path_length"
+     ],
+     "fields_missing": [],
+     "success_differs": false,
+     "values": {
+      "distance_to_goal": {
+       "R": 0.3935490722613345,
+       "Z": 0.42292663315589235
+      },
+      "path_length": {
+       "R": 9.857220895588398,
+       "Z": 9.769961066544056
+      }
+     }
+    },
+    {
+     "id": "0606_841171_449",
+     "fields_differ": [
+      "distance_to_goal",
+      "path_length"
+     ],
+     "fields_missing": [],
+     "success_differs": false,
+     "values": {
+      "distance_to_goal": {
+       "R": 2.0300677290801756,
+       "Z": 1.7277622057072644
+      },
+      "path_length": {
+       "R": 7.14779981225729,
+       "Z": 8.017040029168129
+      }
+     }
+    },
+    {
+     "id": "0314_840535_165",
+     "fields_differ": [
+      "distance_to_goal",
+      "path_length",
+      "stop"
+     ],
+     "fields_missing": [],
+     "success_differs": false,
+     "values": {
+      "distance_to_goal": {
+       "R": 4.468197315643735,
+       "Z": 5.040353597269063
+      },
+      "path_length": {
+       "R": 7.054195994511247,
+       "Z": 6.828059550840408
+      },
+      "stop": {
+       "R": "chunk_low_translation",
+       "Z": "action_near_zero"
+      }
+     }
+    },
+    {
+     "id": "0715_841551_313",
+     "fields_differ": [
+      "distance_to_goal",
+      "path_length"
+     ],
+     "fields_missing": [],
+     "success_differs": false,
+     "values": {
+      "distance_to_goal": {
+       "R": 10.267036530951728,
+       "Z": 4.814812672841679
+      },
+      "path_length": {
+       "R": 5.071007801219821,
+       "Z": 12.766888931393623
+      }
+     }
+    },
+    {
+     "id": "0258_840819_100",
+     "fields_differ": [
+      "distance_to_goal",
+      "path_length"
+     ],
+     "fields_missing": [],
+     "success_differs": false,
+     "values": {
+      "distance_to_goal": {
+       "R": 13.159322428803137,
+       "Z": 10.970855362916605
+      },
+      "path_length": {
+       "R": 4.22902244143188,
+       "Z": 18.111741757020354
+      }
+     }
+    },
+    {
+     "id": "0329_840484_326",
+     "fields_differ": [
+      "path_length"
+     ],
+     "fields_missing": [],
+     "success_differs": false,
+     "values": {
+      "path_length": {
+       "R": 11.985516600427218,
+       "Z": 11.963473512092605
+      }
+     }
+    },
+    {
+     "id": "0378_840225_366",
+     "fields_differ": [
+      "spl",
+      "distance_to_goal",
+      "path_length"
+     ],
+     "fields_missing": [],
+     "success_differs": false,
+     "values": {
+      "spl": {
+       "R": 0.9500217437744141,
+       "Z": 1.0
+      },
+      "distance_to_goal": {
+       "R": 0.5212423797688995,
+       "Z": 1.284331903158297
+      },
+      "path_length": {
+       "R": 3.726212941110134,
+       "Z": 2.2037728056311607
+      }
+     }
+    },
+    {
+     "id": "0285_840765_285",
+     "fields_differ": [
+      "distance_to_goal",
+      "path_length"
+     ],
+     "fields_missing": [],
+     "success_differs": false,
+     "values": {
+      "distance_to_goal": {
+       "R": 0.6522207772882904,
+       "Z": 0.9532457514213482
+      },
+      "path_length": {
+       "R": 4.7183530110633,
+       "Z": 4.38469321501907
+      }
+     }
+    }
+   ]
+  }
+ },
+ "written_utc": "2026-12-06T23:04:42Z",
+ "rule_status": "PROPOSED (amendment 2026-12-06); reported, not a verdict, until confirmed",
+ "proposed_rule": {
+  "outcome": "pass",
+  "why": "Z0 equals R on every episode and field"
+ },
+ "plumbing_pass": true
+}
