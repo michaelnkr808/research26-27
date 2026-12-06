@@ -1,0 +1,18 @@
+{
+ "check": "field_by_field",
+ "n_ids": 686,
+ "missing_exported": [],
+ "n_compared": 200,
+ "ignored_fields": [
+  "render_s",
+  "reset_s",
+  "video"
+ ],
+ "key_sets_identical_required": true,
+ "differ": {},
+ "passed": true,
+ "note": "Deviation from RUN-stopd.md (lead's go, option (a), 2026-12-06): the strict check (whole-file sha256, poses_check_strict.json) failed on all 200 overlapping files only because each pose file also records the export's own timings (render_s, reset_s: seconds spent loading and rendering on that machine) and the path of the export's video (video: a folder on that machine). These three fields are ignored; every other field, the poses included, must be identical, and each file's key set must be identical.",
+ "strict_check_passed": false,
+ "strict_check_n_differ": 200,
+ "written_utc": "2026-12-06T04:26:09Z"
+}

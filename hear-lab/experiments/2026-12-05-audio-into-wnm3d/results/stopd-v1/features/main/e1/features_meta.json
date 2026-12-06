@@ -1,0 +1,49 @@
+{
+ "draw": "main",
+ "what": "e1",
+ "inputs": [
+  "two_ear",
+  "swapped",
+  "one_channel"
+ ],
+ "gain_db": -13.395361248929643,
+ "n_episodes": 648,
+ "n_windows": 25228,
+ "argv": [
+  "stopd_audio.py",
+  "features",
+  "--run",
+  "/workspace/stopd/out/stopd-v1",
+  "--draw",
+  "main",
+  "--what",
+  "e1",
+  "--e1-model-dir",
+  "/workspace/stopd/model",
+  "--device",
+  "cuda"
+ ],
+ "repo_commit": "7687eb46a9e21ed9c61e18f7ce835ec0df6183d5",
+ "failed": {},
+ "device": "cuda",
+ "e1": {
+  "load": {
+   "shards_read": [
+    "model-00001-of-00007.safetensors",
+    "model-00007-of-00007.safetensors"
+   ],
+   "n_keys": 590,
+   "shard_sha256_checked": true,
+   "not_loaded_top_modules": [
+    "decoder"
+   ]
+  },
+  "index_sha256": "7ce2cd17fcaf63adab193a9df04e0afd68c3c217ea5824736b02c66115fbee76"
+ },
+ "frames_per_bin": 25,
+ "gpu": "NVIDIA A100-SXM4-40GB",
+ "timing_s": {
+  "wall": 4409.712071802467,
+  "per_window_input": 0.05826478610806071
+ }
+}

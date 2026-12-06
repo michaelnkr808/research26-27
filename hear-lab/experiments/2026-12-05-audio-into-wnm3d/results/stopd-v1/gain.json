@@ -1,0 +1,14 @@
+{
+ "gain_db": -13.395361248929643,
+ "percentile": 99.0,
+ "level_at_percentile_dbfs": -6.604638751070357,
+ "target_dbfs": -20.0,
+ "n_windows": 25228,
+ "n_silent": 0,
+ "min_dbfs": -134.71909559416628,
+ "median_dbfs": -45.26507076179836,
+ "max_dbfs": -2.6112561651365866,
+ "from": "windows/main/windows.jsonl",
+ "rule": "S3-6: 99th percentile of the windows' two-ear RMS at -20 dBFS",
+ "written_utc": "2026-12-06T05:42:20Z"
+}

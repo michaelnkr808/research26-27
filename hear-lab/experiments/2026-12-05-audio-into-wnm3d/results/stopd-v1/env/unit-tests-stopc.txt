@@ -1,0 +1,43 @@
+............................................
+----------------------------------------------------------------------
+Ran 44 tests in 0.250s
+
+OK
+[init-run] wrote /tmp/tmp23d6vha0/stopc-v1/.gitignore
+[select] 2 episodes with a counted occluded step among the first 3 ids (target 5, cap 3); reached target: False; failed skipped: 0
+[crosshost paths] this host vs stop C, 1x: 1 episodes, 3 steps, identical False; occluded: side agrees 1 of 2, |ILD diff| median 0.0, max 0.0; line of sight: side agrees 1 of 1, |ILD diff| max 0.0; unit right/wrong/no cue: draw 1 {'right': 2, 'wrong': 0, 'no_cue': 0}, draw 2 {'right': 1, 'wrong': 1, 'no_cue': 0}
+[crosshost paths] occluded side agreement, this host vs stop C: 0.5; Step 2's host vs stop C: 568 of 1169 (0.486); clips bit-identical 0 of 0
+[crosshost r1] this host vs stop C, 1x: 1 files, |ILD diff| median 0.5000 dB, max 0.5000 dB, equal to 4 decimals 0; lateral 1: median |ILD| 2.0 and 2.5, same sign 1; audio bit-identical 0 of 0
+[arm A paths] a-w1 vs a-w21: 1 episodes, 3 steps, identical True; occluded: side agrees 2 of 2, |ILD diff| median 0.0, max 0.0; line of sight: side agrees 1 of 1, |ILD diff| max 0.0; unit right/wrong/no cue: draw 1 {'right': 2, 'wrong': 0, 'no_cue': 0}, draw 2 {'right': 2, 'wrong': 0, 'no_cue': 0}
+[arm A paths] a-w12 vs a-w21: 1 episodes, 3 steps, identical True; occluded: side agrees 2 of 2, |ILD diff| median 0.0, max 0.0; line of sight: side agrees 1 of 1, |ILD diff| max 0.0; unit right/wrong/no cue: draw 1 {'right': 2, 'wrong': 0, 'no_cue': 0}, draw 2 {'right': 2, 'wrong': 0, 'no_cue': 0}
+[arm A paths] a-w30 vs a-w21: 1 episodes, 3 steps, identical True; occluded: side agrees 2 of 2, |ILD diff| median 0.0, max 0.0; line of sight: side agrees 1 of 1, |ILD diff| max 0.0; unit right/wrong/no cue: draw 1 {'right': 2, 'wrong': 0, 'no_cue': 0}, draw 2 {'right': 2, 'wrong': 0, 'no_cue': 0}
+[arm A paths] a-w21rev vs a-w21: 1 episodes, 3 steps, identical True; occluded: side agrees 2 of 2, |ILD diff| median 0.0, max 0.0; line of sight: side agrees 1 of 1, |ILD diff| max 0.0; unit right/wrong/no cue: draw 1 {'right': 2, 'wrong': 0, 'no_cue': 0}, draw 2 {'right': 2, 'wrong': 0, 'no_cue': 0}
+[arm B paths] 1x, draw 1 vs draw 2: 1 episodes, 3 steps, identical True; occluded: side agrees 2 of 2, |ILD diff| median 0.0, max 0.0; line of sight: side agrees 1 of 1, |ILD diff| max 0.0; unit right/wrong/no cue: draw 1 {'right': 2, 'wrong': 0, 'no_cue': 0}, draw 2 {'right': 2, 'wrong': 0, 'no_cue': 0}
+[arm B paths] 4x, draw 1 vs draw 2: 1 episodes, 3 steps, identical True; occluded: side agrees 2 of 2, |ILD diff| median 0.0, max 0.0; line of sight: side agrees 1 of 1, |ILD diff| max 0.0; unit right/wrong/no cue: draw 1 {'right': 2, 'wrong': 0, 'no_cue': 0}, draw 2 {'right': 2, 'wrong': 0, 'no_cue': 0}
+[arm B paths] 16x, draw 1 vs draw 2: 1 episodes, 3 steps, identical True; occluded: side agrees 2 of 2, |ILD diff| median 0.0, max 0.0; line of sight: side agrees 1 of 1, |ILD diff| max 0.0; unit right/wrong/no cue: draw 1 {'right': 2, 'wrong': 0, 'no_cue': 0}, draw 2 {'right': 2, 'wrong': 0, 'no_cue': 0}
+[arm B paths] more rays close the gap between two draws: no_second_draw
+[arm B r1] more rays close the gap between two draws: no_second_draw
+[arm B] second draw obtained (the two draws differ in their audio): {'paths': False, 'r1': False}; S3-9 released by this test: False
+[arm B paths] agreement at 1x: no_second_draw (at or below 0.6: as low as across hosts; at or above 0.9: high at 500 rays)
+[arm B r1] |ILD| difference at 1x: no_second_draw (at or above 0.5 dB: as large as across hosts; at or below 0.1 dB: small)
+[done] /tmp/tmpg6d96i_2/summary.json
+[arm A paths] a-w1 vs a-w21: 1 episodes, 3 steps, identical True; occluded: side agrees 2 of 2, |ILD diff| median 0.0, max 0.0; line of sight: side agrees 1 of 1, |ILD diff| max 0.0; unit right/wrong/no cue: draw 1 {'right': 1, 'wrong': 0, 'no_cue': 1}, draw 2 {'right': 1, 'wrong': 0, 'no_cue': 1}
+[arm A paths] a-w12 vs a-w21: 1 episodes, 3 steps, identical True; occluded: side agrees 2 of 2, |ILD diff| median 0.0, max 0.0; line of sight: side agrees 1 of 1, |ILD diff| max 0.0; unit right/wrong/no cue: draw 1 {'right': 1, 'wrong': 0, 'no_cue': 1}, draw 2 {'right': 1, 'wrong': 0, 'no_cue': 1}
+[arm A paths] a-w30 vs a-w21: 1 episodes, 3 steps, identical True; occluded: side agrees 2 of 2, |ILD diff| median 0.0, max 0.0; line of sight: side agrees 1 of 1, |ILD diff| max 0.0; unit right/wrong/no cue: draw 1 {'right': 1, 'wrong': 0, 'no_cue': 1}, draw 2 {'right': 1, 'wrong': 0, 'no_cue': 1}
+[arm A paths] a-w21rev vs a-w21: 1 episodes, 3 steps, identical True; occluded: side agrees 2 of 2, |ILD diff| median 0.0, max 0.0; line of sight: side agrees 1 of 1, |ILD diff| max 0.0; unit right/wrong/no cue: draw 1 {'right': 1, 'wrong': 0, 'no_cue': 1}, draw 2 {'right': 1, 'wrong': 0, 'no_cue': 1}
+[arm B paths] 1x, draw 1 vs draw 2: 1 episodes, 3 steps, identical False; occluded: side agrees 0 of 2, |ILD diff| median 0.0, max 0.0; line of sight: side agrees 1 of 1, |ILD diff| max 0.0; unit right/wrong/no cue: draw 1 {'right': 1, 'wrong': 0, 'no_cue': 1}, draw 2 {'right': 1, 'wrong': 1, 'no_cue': 0}
+[arm B paths] 4x, draw 1 vs draw 2: 1 episodes, 3 steps, identical False; occluded: side agrees 1 of 2, |ILD diff| median 0.0, max 0.0; line of sight: side agrees 1 of 1, |ILD diff| max 0.0; unit right/wrong/no cue: draw 1 {'right': 1, 'wrong': 0, 'no_cue': 1}, draw 2 {'right': 0, 'wrong': 1, 'no_cue': 1}
+[arm B paths] 16x, draw 1 vs draw 2: 1 episodes, 3 steps, identical True; occluded: side agrees 2 of 2, |ILD diff| median 0.0, max 0.0; line of sight: side agrees 1 of 1, |ILD diff| max 0.0; unit right/wrong/no cue: draw 1 {'right': 1, 'wrong': 0, 'no_cue': 1}, draw 2 {'right': 1, 'wrong': 0, 'no_cue': 1}
+[arm A r1] a-w1 vs a-w21: 1 files, |ILD diff| median 0.0000 dB, max 0.0000 dB, equal to 4 decimals 1; lateral 1: median |ILD| 2.0 and 2.0, same sign 1; audio bit-identical 1 of 1
+[arm A r1] a-w12 vs a-w21: 1 files, |ILD diff| median 0.0000 dB, max 0.0000 dB, equal to 4 decimals 1; lateral 1: median |ILD| 2.0 and 2.0, same sign 1; audio bit-identical 1 of 1
+[arm A r1] a-w30 vs a-w21: 1 files, |ILD diff| median 0.0000 dB, max 0.0000 dB, equal to 4 decimals 1; lateral 1: median |ILD| 2.0 and 2.0, same sign 1; audio bit-identical 1 of 1
+[arm A r1] a-w21rev vs a-w21: 1 files, |ILD diff| median 0.0000 dB, max 0.0000 dB, equal to 4 decimals 1; lateral 1: median |ILD| 2.0 and 2.0, same sign 1; audio bit-identical 1 of 1
+[arm B r1] 1x, draw 1 vs draw 2: 1 files, |ILD diff| median 2.0000 dB, max 2.0000 dB, equal to 4 decimals 0; lateral 1: median |ILD| 2.0 and 4.0, same sign 1
+[arm B r1] 4x, draw 1 vs draw 2: 1 files, |ILD diff| median 1.0000 dB, max 1.0000 dB, equal to 4 decimals 0; lateral 1: median |ILD| 2.0 and 3.0, same sign 1
+[arm B r1] 16x, draw 1 vs draw 2: 1 files, |ILD diff| median 0.2000 dB, max 0.2000 dB, equal to 4 decimals 0; lateral 1: median |ILD| 2.0 and 2.2, same sign 1
+[arm B paths] more rays close the gap between two draws: closes
+[arm B r1] more rays close the gap between two draws: closes
+[arm B] second draw obtained (the two draws differ in their audio): {'paths': True, 'r1': True}; S3-9 released by this test: False
+[arm B paths] agreement at 1x: as_low_as_across_hosts (at or below 0.6: as low as across hosts; at or above 0.9: high at 500 rays)
+[arm B r1] |ILD| difference at 1x: as_large_as_across_hosts (at or above 0.5 dB: as large as across hosts; at or below 0.1 dB: small)
+[done] /tmp/tmp02b_u5ql/summary.json

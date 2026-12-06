@@ -1,0 +1,28 @@
+# Stop D run outputs (Step 3, config-stopd.yaml). Everything is ignored except the files listed below; folders are
+# un-ignored so git can reach them. Written by src/stopd_audio.py init-run. Do not force-add anything.
+*
+!*/
+!.gitignore
+!manifest.sha256
+!env/*.txt
+!env/*.sha256
+!host_check.json
+!poses_check.json
+!export/export_meta.json
+!gain.json
+!split.json
+!summary.json
+!render_failures_*.json
+!paths/*/run_config.json
+!paths/*/episode_records.jsonl
+!paths/*/timing.json
+!paths/*/preflight.json
+!hostcheck/run_config.json
+!hostcheck/episode_records.jsonl
+!hostcheck/timing.json
+!windows/*/clip_check.json
+!windows/*/clips_meta.json
+!features/*/*/features_meta.json
+# NOT listed (local only): paths/*/episodes/ (per-step records, box-derived values), paths/*/clips/ and windows/*/clips/
+# (rendered audio), windows/*/windows.jsonl (per-step values), features/*/*/*.npz (per-window features),
+# predictions.jsonl, poses (export/poses/), logs.
