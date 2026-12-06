@@ -1,0 +1,12 @@
+{
+  "files": [
+    "model.safetensors"
+  ],
+  "bytes_on_disk": 1232260920,
+  "parameters": 616083456,
+  "by_group": {
+    "lora": 188743680,
+    "audio_cross_attention": 415506432,
+    "audio_projector": 11833344
+  }
+}

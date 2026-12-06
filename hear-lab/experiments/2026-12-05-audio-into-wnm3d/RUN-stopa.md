@@ -186,9 +186,10 @@ init, `recalled`, so it would not reliably end anything; the Mac is at the termi
     SA=/workspace/sa; O=$(cat $SA/run_dir); STOP_AT=$(cat $SA/stop_at)
     X=$SA/repo/hear-lab/experiments/2026-12-05-audio-into-wnm3d; S2=$SA/repo/hear-lab/experiments/2026-11-26-step2-audio-check
     set -Eeuo pipefail
-    # on any failure: drop the token, write the manifest of what exists (so section 8's copy-off and --check work),
+    # on any failure: drop the token (setup only: an env block that fails leaves it for the blocks still downloading;
+    # setup's own trap removes it once they end), write the manifest of what exists (so section 8's copy-off and --check work),
     # then the marker the timer watches (it stops the machine 45 minutes later; the hard stop stays STOP_AT)
-    trap 'rc=$?; echo "$(date -u +%FT%TZ) $BLOCK FAILED (exit $rc) at line $LINENO: $BASH_COMMAND" | tee -a $O/steps.log; rm -f /dev/shm/hft; python3 $S2/src/make_manifest.py $O || true; touch $O/${KIND}_FAILED' ERR
+    trap 'rc=$?; echo "$(date -u +%FT%TZ) $BLOCK FAILED (exit $rc) at line $LINENO: $BASH_COMMAND" | tee -a $O/steps.log; if [ "$BLOCK" = setup ]; then rm -f /dev/shm/hft; fi; python3 $S2/src/make_manifest.py $O || true; touch $O/${KIND}_FAILED' ERR
     step() { echo "$(date -u +%FT%TZ) $BLOCK $*" | tee -a $O/steps.log; }
     EOF
 
@@ -268,7 +269,7 @@ there, its paths, with these changes from its LOG):
   the count). Then the episode list must be stop A's:
 
       cd $X/src && python stopa_audio.py order --meta /workspace/WNM-3D/data/interiorgs_lerobot_stopa/meta --out $O/order_check.txt
-      grep -q 9828f7e984997d6a1e5cdd6da988e48c6f825cc326b9c38712c42d26bb33fca9 $O/order_check.txt   # config audio.order_sha256
+      sha256sum $O/order_check.txt | grep -q '^9828f7e984997d6a1e5cdd6da988e48c6f825cc326b9c38712c42d26bb33fca9 '   # config audio.order_sha256 (the command prints the hash; it does not write it into the file)
 
 **4c, block `env_step2`** (GN0, Step 2's audio environment, RLR, HRTF and the scenes; Step 2 RUN steps 3a to 3e, its
 paths), with two changes: the constraints file for `bae` (`torch==2.4.0`, `torchvision==0.19.0`, `torchaudio==2.4.0`)
@@ -277,7 +278,17 @@ cover all 46):
 
     cut -d_ -f1,2 $X/src/stopa_episode_order.txt | sort -u > /workspace/step2/scenes.txt; wc -l < /workspace/step2/scenes.txt
 
-The 3d download loop reads the token from `/dev/shm/hft` as written.
+The 3d download loop reads the token from `/dev/shm/hft`, with the file names right after the repo name (`bae`'s `hf`,
+huggingface_hub 0.36.2, rejects them after the options; Step 2's several `--include` values are not used, since noise-v1
+found huggingface_hub 2.6.0 takes only the first):
+
+    for s in $(cat /workspace/step2/scenes.txt); do
+      HF_TOKEN="$(cat /dev/shm/hft)" hf download spatialverse/InteriorGS "$s/3dgs_compressed.ply" "$s/labels.json" "$s/structure.json" \
+        "$s/occupancy.json" "$s/occupancy.png" --repo-type dataset --revision 334dfeea4e0241033b4e5de97c01bc7c9c080530 \
+        --local-dir data/scene_datasets/InteriorGS
+    done
+
+Before 3e's route A test, `mkdir -p /workspace/step2/routea-test-out` (the test writes there and does not create it).
 
 **4d, block `env_ec`** (the `midasheng` environment and E1; encoder check RUN 2d, its first two bullets and its paths:
 the scored run's step 3a, the bring-up's steps 3b and 3c, `check_pins.py` ends in "pins OK"), with the constraints
@@ -437,7 +448,7 @@ them each run only if `stopa_measure.py budget` says their budget plus the 30-mi
     step "7e overfit (item 5)"
     N=$(python -c "import json; r=[x for x in json.load(open('$O/fits.json'))['runs'] if x['run']=='timed$B'][0]; print(int(1800 // r['timed_median_s']))")
     bash $SA/trial.sh overfit $B $N STOPA_ONLY_EPISODES=$X/src/stopa_overfit_episodes.txt STOPA_TIME_CAP_MIN=30
-    $M losses $W --trained $O/runs/overfit --episodes stopa_overfit_episodes.txt --per-episode 8 --overfit-outcome --out $O/overfit_losses
+    $M losses $W --trained $O/runs/overfit --episodes $X/src/stopa_overfit_episodes.txt --per-episode 8 --overfit-outcome --out $O/overfit_losses
     touch $O/DECISIVE_DONE; step "decisive steps done"
 
     step "optional steps, in order, each behind the time guard"
@@ -531,3 +542,7 @@ total; the credit before and after) and the `LOG.md` entry (machine, price, hour
 it, every result, and which optional steps the guard skipped): the experiment lead's. `instance.json` stays on the Mac
 and is never committed. What is committed is the lead's call after a scan (`fits.json`, `zeroinit.json`,
 `adapter.json`, the loss summaries, `steps.log`; never scene-derived audio, poses or tokens).
+
+## Known from stopa-v1 (2026-12-05; LOG 2026-12-06 stopa-v1)
+
+Fixed in the text above after the run: the 4a order check now compares the file's sha256 (`stopa_audio.py order` prints the hash and does not write it into the file); `common.sh`'s trap drops the token only in the `setup` block (a failing env block's trap had deleted it while another block was still downloading); 4c gives the InteriorGS loop with the file names right after the repo name, and the `mkdir` for the route A test's output folder; 7e passes the overfit episode list by absolute path (the losses command changes into the WNM-3D folder before it reads the list). Not fixed (another experiment's code, and not used by stop A): the encoder check's `test_store_merge_dedupe` failed 4 of 5 times on stopa-v1's overlay filesystem, which stamps files to about 1 ms, so the test's two quick writes tie. `--check` in section 8 also prints "differs" for the files written after the manifest (`steps.log` and the last block's log) and "not listed" for `WORK_DONE` and the Mac's `instance.json`; these are expected. The quote's cap counted the hourly rate only: stopa-v1's 92.9 GB of downloads at 0.039 USD/GB (3.63 USD) put the bill over it, so a quote reads the offer's download price too.
