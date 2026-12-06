@@ -367,3 +367,5 @@ all ok
 - **Ledger:** 16 rows (one per shard pod; queue = created to container start, from the saved pod JSON).
 - **Job kept** until the lead confirms the recount, then deleted.
 - **Still running:** pair training (step 13,700 of 21,696 at about 19:50Z, 0 restarts). Event watcher (scratchpad `afm-watch.sh`) relaunched.
+- **Lead recount matched** (vis-planning, 20:42Z, its own parse of the 16 pod logs): 30,090 records, 30,090 unique keys, 0 duplicates; 10,030 per pass, the same episode set in all three passes and the same as none-s0; one config, one checkpoint (/mnt/runs/runs/afm-c-radiov4-s0), one subset_id 91072e5da8499c99; 16 pod JSONs Succeeded, exit 0. Y_41 6,294/10,030 = 62.752, Y_42 6,219 = 62.004, Y_43 6,180 = 61.615, Y = 62.124. The lead's reading (zones and case) is recorded in the LIBERO-Plus reading entry, by PR.
+- Job stacking-encoders-afm-lp-c-radiov4-s0 deleted 20:43Z after the lead's recount. No LIBERO-Plus Job of this experiment remains.
