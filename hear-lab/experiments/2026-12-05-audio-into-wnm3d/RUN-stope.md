@@ -270,6 +270,21 @@ Then on the Mac (free): the reading again, with R against Step 1's outcomes on t
     cd <REPO>/$E && /opt/homebrew/bin/python3.11 <SCRATCH>/stope-code/$E/src/stope_analyze.py report --run results/stope-v1 \
       --step1-outcomes <REPO>/$S1/results/main/runs/main/rung1_episodes.jsonl
 
+**For the write-up** (the lead's `LOG.md` entry; PLAN amendment 2026-12-06, item 3, rules 2 and 3):
+- For every episode, which of the six fields (success, SPL, oracle success, distance to goal, path length, stop reason)
+  differ, Z against R and Z0 against R, with both values: `report` prints one line per episode (`[Z_vs_R] <id>:
+  differs in ...` or `same in all 6 fields`) and a count per field, and `summary.json` holds the same under
+  `comparisons.<X>_vs_R.episodes[].fields_differ` and `.values`, and `n_per_field`.
+- The size of the first query's action difference between Z and R is **not reported**: the server rows
+  (`stope_server_queries.jsonl`) log the audio's hashes, the indices and the time, not the returned actions, and no code
+  was added for it.
+- Rule 3's count, read as: the first estimate of how often a numerically negligible change (the bf16 LoRA path at
+  step 0, stop A's zero-init amendment) flips a closed-loop outcome. S3-13's paired comparisons for M1 and M2 rely on
+  outcomes repeating, so this count feeds how M1 and M2 are read.
+- If rule 2 fails with R2 equal to R, option (e) of the amendment (R and R2 with the render and encoder services
+  running idle beside them) gets quoted before any conclusion about the audio path: until then the difference may come
+  from the services sharing the GPU rather than from the audio path.
+
 ## 6. What gets committed
 
 The run's allow list (`init-run`'s `.gitignore`): `manifest.sha256`, `summary.json`, `picked.json`, `host_check.json`,

@@ -255,13 +255,30 @@ def compare_outcomes(a: Sequence[Mapping], b: Sequence[Mapping], ids: Sequence[s
             continue
         n_both += 1
         diff = [f for f in fields if not _same(A[i].get(f), B[i].get(f))]
-        rows.append({"id": i, "fields_differ": diff, "success_differs": "success" in diff})
+        rows.append({"id": i, "fields_differ": diff, "success_differs": "success" in diff,
+                     "values": {f: [A[i].get(f), B[i].get(f)] for f in diff}})
     return {"n_compared": n_both, "n_missing": len(ids) - n_both,
+            "n_per_field": {f: sum(1 for r in rows if f in r.get("fields_differ", ())) for f in fields},
             "n_success_differs": sum(1 for r in rows if r.get("success_differs")),
             "n_any_differs": sum(1 for r in rows if r.get("fields_differ")),
             "success_a": sum(int(A[i].get("success") or 0) for i in ids if i in A),
             "success_b": sum(int(B[i].get("success") or 0) for i in ids if i in B),
             "episodes": rows}
+
+
+def episode_lines(name: str, cmp: Mapping, fields: Sequence[str] = OUTCOME_FIELDS) -> list:
+    """One printed line per episode of a comparison: which of the six fields differ (a = the first run, b = the
+    second), or "same", or which run lacks it. Reported, no bar (PLAN amendment 2026-12-06, item 3)."""
+    out = []
+    for r in cmp["episodes"]:
+        if "missing_in" in r:
+            out.append(f"[{name}] {r['id']}: missing in {r['missing_in']}")
+        elif not r["fields_differ"]:
+            out.append(f"[{name}] {r['id']}: same in all {len(fields)} fields")
+        else:
+            vals = "; ".join(f"{f} {r['values'][f][0]!r} -> {r['values'][f][1]!r}" for f in r["fields_differ"])
+            out.append(f"[{name}] {r['id']}: differs in {', '.join(r['fields_differ'])} ({vals})")
+    return out
 
 
 def proposed_rule(z0_vs_r: Mapping, r2_vs_r: Optional[Mapping]) -> dict:

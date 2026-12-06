@@ -211,6 +211,9 @@ def cmd_report(a, cfg) -> int:
         print(line)
     for k, c in summ["comparisons"].items():
         print(f"[{k}] episodes differing: success {c['n_success_differs']}, any field {c['n_any_differs']} of {c['n_compared']}")
+        print(f"[{k}] per field: " + ", ".join(f"{f} {n}" for f, n in c["n_per_field"].items()))
+        for line in L.episode_lines(k, c):          # every episode: which of the six fields differ (summary.json too)
+            print(line)
     if "proposed_rule" in summ:
         print(f"[proposed rule] {summ['proposed_rule']['outcome']}: {summ['proposed_rule']['why']}")
     print(f"[plumbing] {'pass' if summ['plumbing_pass'] else 'FAIL'}")
