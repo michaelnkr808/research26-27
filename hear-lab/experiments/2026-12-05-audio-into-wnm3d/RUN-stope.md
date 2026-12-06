@@ -344,7 +344,7 @@ Fixed in the text and code above after the run, one line each per departure:
 - 3: `config-stope.yaml` `upstream.files_sha256` now holds the pinned files' hashes as checked out on the machine; six
   values had been taken from copies that had lost their final newline.
 - 4: the host check runs with `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` at 1 (the render refuses
-  otherwise, `stopc_paths.py` lines 48 and 244); on that command only, so the servers keep Step 1's environment.
+  otherwise, `stopc_paths.py` lines 48 and 242 to 244); on that command only, so the servers keep Step 1's environment.
 - 5: `stope_run.sh` line 55 puts `--config` before `check-config` (a top-level option of `stope_analyze.py`); a test
   runs the line's own arguments.
 - 6, 6b: `stope_run.sh`'s cleanup signals each started process's whole tree (collected before any signal; TERM, then

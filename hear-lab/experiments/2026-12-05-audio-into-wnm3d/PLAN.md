@@ -701,7 +701,7 @@ time. Setup's last lines were run by hand. Fix: `config-stope.yaml` holds the ma
 
 **(4) Thread caps on the host check** (option 1, about 21:36Z; `deviation/departure4.txt`). Run attempt 1 (21:32:56Z)
 stopped at its first step: the render refuses unless OMP, OPENBLAS and MKL_NUM_THREADS are all 1
-(`stopc_paths.py` lines 48 and 244), and section 4 set only OMP_NUM_THREADS. Nothing was rendered. The three caps were
+(`stopc_paths.py` lines 48 and 242 to 244), and section 4 set only OMP_NUM_THREADS. Nothing was rendered. The three caps were
 put on the host-check command only (stop D exported all three); attempt 1's files went to
 `deviation/attempt1-hostcheck/`. The render service was already capped (`stope_run.sh` line 133); planning's condition
 recorded each server's and render service's environment (`env/proc-env-*.txt`). Fix: `RUN-stope.md` section 4.

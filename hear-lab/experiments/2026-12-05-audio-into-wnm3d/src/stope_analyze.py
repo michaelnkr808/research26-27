@@ -7,7 +7,8 @@ outcome check"). Values: ../config-stope.yaml; how to run: ../RUN-stope.md. Stan
   stope_analyze.py pick --checked J --out IDS                the first n candidates whose scene builds (exit 6 if not n)
   stope_analyze.py check-config --ids IDS                    refusals before a pass (stope_run.sh calls it)
   stope_analyze.py end-record --variant-dir V --launch-id L --client-exit N
-  stope_analyze.py report --run RUN [--step1-outcomes F]     the checks and the comparisons -> RUN/summary.json
+  stope_analyze.py report --run RUN [--step1-outcomes F] [--summary-out P]
+                                                             the checks and the comparisons -> RUN/summary.json (or P)
   stope_analyze.py estimate                                  RUN-stope.md "Time" from config timing (low and high)
 """
 from __future__ import annotations

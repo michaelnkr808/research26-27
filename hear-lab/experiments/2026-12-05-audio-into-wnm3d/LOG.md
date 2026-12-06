@@ -296,7 +296,7 @@ and stop E wait for their own quotes and the owner's yes.
 ## 2026-12-06 [agent, hear-experiment] (stop E run, stope-v1; rules 1 to 5 as printed, read only by the pre-written rule)
 
 **What ran:** `RUN-stope.md` at commit 83429fb (the owner's yes to the stop E check, experiment window 19:53Z, and to
-the Poland offer). Vast.ai instance 64455537 (offer 53645770, Poland): A100 SXM4 80 GB, AMD EPYC 7532, 32 cores, 200 GB
+the Poland offer). Vast.ai instance 64455537 (offer 53645770, Poland): A100 SXM4 80 GB, AMD EPYC 7532 and 32 cores per the offer, 200 GB
 disk, 1.27 USD/h billed (invoice: GPU 1.173 + disk 0.096), STOP_AT 2026-12-07T01:56:05Z (5.5 h after create). The
 on-machine timer was armed first. Raw outputs are in the main checkout's `results/stope-v1/` (local, 226 files,
 42.7 MB by the manifest's byte sizes). Committed: the run's allow list (`results/stope-v1/.gitignore`), including
@@ -332,10 +332,11 @@ these counts.
   field 0 (0 in each of the six fields). So R2 was not needed.
 - **Rule 3, Z against R (reported, no bar):** differing: success 1, any field 10. Per field: success 1, spl 2,
   oracle_success 1, distance_to_goal 9, path_length 10, stop 2. The success that differs is 0499_840794_121 (R 0, Z 1).
-  This count is the first estimate of the flip rate: how often stop A's change at step 0 (LoRA with B = 0 and the
-  zero-init audio modules, whose difference stop A traced to the bf16 LoRA path) turns an episode's success over before
-  any training; 1 of 10 episodes, on one load each.
-- **Rule 4, R against Step 1 on the same ids (reported, no bar):** differing: success 2, any field 10. Per field:
+  This count is the first estimate of the flip rate (one load of R and one of Z, not repeated). The cause, as stop A
+  named it: the bf16 LoRA path.
+- **Rule 4, R against Step 1 on the same ids (reported, no bar):** (source: the Mac's reading,
+  `results/stope-v1-logs/report-mac-step1.txt` and `summary-with-step1.json`, local; the committed `summary.json` is
+  the machine's and has no Step 1 comparison) differing: success 2, any field 10. Per field:
   success 2, spl 4, oracle_success 2, distance_to_goal 8, path_length 10, stop 2. The two successes that differ are
   0098_839977_50 and 0499_840794_121 (Step 1 1, R 0).
 - Successes on the 10 ids (counted on the Mac from each pass's `rung1_episodes.jsonl` and Step 1's; not a rule item):

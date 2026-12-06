@@ -125,13 +125,13 @@ cleanup() {
     for p in "$CLIENT_PID" "$SERVER_PID" "$RENDER_PID" "$ENCODER_PID"; do [[ -n "$p" ]] && tree="$tree $(descendants "$p")"; done
     tree="$(echo $tree)"
     [[ -n "$tree" ]] && kill -TERM $tree 2>/dev/null || true
-    for p in "$CLIENT_PID" "$SERVER_PID" "$RENDER_PID" "$ENCODER_PID"; do [[ -n "$p" ]] && wait "$p" 2>/dev/null || true; done
-    for i in $(seq 1 30); do
+    for i in $(seq 1 30); do     # before any wait, so a process that ignores TERM cannot hold the cleanup up
         alive=""; for p in $tree; do kill -0 "$p" 2>/dev/null && alive="$alive $p"; done
         [[ -z "$alive" ]] && break
         sleep 1
     done
     if [[ -n "$alive" ]]; then echo "[stope $VARIANT] still alive after TERM and 30 s, KILL:$alive"; kill -KILL $alive 2>/dev/null || true; fi
+    for p in "$CLIENT_PID" "$SERVER_PID" "$RENDER_PID" "$ENCODER_PID"; do [[ -n "$p" ]] && wait "$p" 2>/dev/null || true; done
     kill "$SMI_PID" 2>/dev/null || true
     rm -f "$KEY"
     echo "[stope $VARIANT] launch $LAUNCH_ID ended with exit $rc" | tee -a "$LAUNCH_DIR/stope_run.log"
