@@ -174,6 +174,8 @@ Other differences from RUN:
 
 On the machine, no token file was left (both paths absent).
 
+**Over the cap:** stop A went over the owner's cap: 8.19 USD invoiced against "under about 7 USD". The quote and STOP_AT counted only the hourly rate, and the downloads cost 3.63 USD (92.9 GB at 0.039 USD/GB). From now on, quotes add the download charge.
+
 **Cost** (`vastai show invoices-v1 --charges`, read 2026-12-06 00:54Z; invoices may not be final): stop A **8.187 USD**, made up of:
 - GPU 3.270 (3.032 h at 1.079 USD/h);
 - disk 1.271 (3.051 h at 0.417 USD/h);
