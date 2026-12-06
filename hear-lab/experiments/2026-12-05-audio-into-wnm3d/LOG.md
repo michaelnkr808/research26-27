@@ -102,3 +102,88 @@ For comparison, Step 2's batch (one host, other machine): 383 / 190 / 596 over a
 - Threshold-free differences, median |draw 1 - draw 2| on disagreeing against agreeing steps: the estimate's lag 0.136 against 0.000 ms (1x), 0.068 against 0.000 (4x), 0.249 against 0.000 (16x); the window level difference 9.04 against 1.13 dB, 12.97 against 1.24, 14.60 against 0.82; the broadband level difference of each step's 0.1 s clip segment (render_audio.py line 221, crossfaded joins) 5.03 against 1.87 dB, 6.02 against 1.84, 2.90 against 1.28. Two fifths to three fifths of the "agreeing" occluded steps are no cue in both draws (381 of 648 at 1x, 308 of 720 at 4x, 416 of 715 at 16x), so agreement there is largely agreement on finding no side.
 
 **Next:** the owner: the held stop rule and S3-9 in the light of this test (what the note leaves to the owner when the gap does not close).
+
+## 2026-12-06 [agent, hear-experiment] (stop A run, stopa-v1; measurements as printed; zero-init FAIL as printed, then the owner's decision)
+
+**What ran:** `RUN-stopa.md` at commit 269afaa (PR #167). Owner's yes "merge 167 and texas is ok", relayed by the experiment lead; the quote's cap was under about 7 USD. Vast.ai instance 64301280, offer 59284717 (Texas US): A100 SXM4 80 GB, driver 610.57.04, 32 effective cores (the host shows 256 threads and 1007 GB RAM), image `nvidia/cuda:12.8.1-cudnn-runtime-ubuntu22.04`, 300 GB disk. Billed rate 1.495 USD/h (dph_total with the 300 GB disk). **STOP_AT was cut to 4.6 h after start** (1796523951, 02:25:51Z) instead of RUN's 5 h. With the disk, the rate was 1.495 USD/h, and 4.6 h of it is about 6.9 USD, under the cap; this counted the rate only (see Cost). Inputs: route A check 2's 48 renders (md5 list matched on the machine) and Step 2's telephone.wav (sha256 matched). Raw outputs are in the main checkout's `results/stopa-v1/` (local). Committed: `results/stopa-v1/manifest.sha256`, the only file the results allow list admits. Rentals: `../../compute/vastai-rentals.csv`, three rows: this one and stop D's two failed launches.
+
+**Timings (UTC, `verified` from steps.log and the lead's times):**
+- Created 21:49:51; timer armed 21:53:11.
+- Setup 21:56:18 to 22:20:27, including the fixes below; audio poses, render and T1 features 22:08:28 to 22:20:27.
+- Dry run and zero-init 22:20:27 to 22:24:48 (model build 144 s).
+- 7c fits 22:29:22 to 22:35:00; 7d timed run 22:35:00 to 23:01:52.
+- Zero-init diagnostic 23:01:53 to 23:11:46.
+- 7e overfit 23:11:46 to 00:00:33 (80 steps in 30:15, then its losses).
+- Follow-up diagnostic 00:00:33 to 00:08:22; optional steps 00:08:22 to 00:48:45, none skipped by the guard; WORK_DONE 00:48:52.
+- Copy-off and check by about 00:51:53; destroyed by the lead 00:52:30 (3.044 h).
+- RUN's "Time" said about 3.5 h for the decisive part and about 4.7 h for all; the work took about 3.0 h from create (to WORK_DONE).
+
+**Measurements, as printed** (`results/stopa-v1/fits.json`, `adapter.json`, `fits.txt`; `verified`):
+- **Peak GPU memory** (max allocated / max reserved, GiB), by batch, with the median step:
+  - batch 12: 63.37 / 75.64; 22.48 s (fit12, 3 steps), **22.225 s** (timed12, 50 timed steps after 10 warm-up; min 22.18, max 22.79; 0.540 samples/s; GPU utilisation median 100 %, mean 97.6 %).
+  - batch 8: 53.36 / 69.30; 15.42 s (3 steps).
+  - batch 4: 43.35 / 54.83; 8.31 s.
+  - batch 2: 39.09 / 45.98; 4.95 s.
+  - batch 1: 39.08 / 42.19; **3.044 s** (timed1, 50 timed steps; 0.329 samples/s; GPU utilisation median 51 %).
+  - Every batch FITS, so the training batch is 12.
+- **Steps per USD** at the billed 1.495 USD/h (`computed`): about 108 at batch 12 (162 steps/h, about 1,300 samples per USD); about 791 at batch 1.
+- **48 GB reading** (`computed` from the peaks, against a 48 GB card's about 48 GiB, `recalled`):
+  - batch 12 and batch 8 do not fit (allocated above 48 GiB).
+  - batch 4 is under it allocated (43.35) but over it reserved (54.83): borderline.
+  - batch 2 fits by both (39.09 / 45.98).
+- **Sizes:** 616,083,456 trainable parameters, as planned (LoRA 188,743,680 on 240 modules; audio cross-attention 415,506,432 in blocks 0, 3, ..., 27, 29; projector 11,833,344). The saved file `model.safetensors` is **1,232,260,920 bytes**: the trainer saves in bf16, half the planned 2.5 GB float32 figure.
+- **7e overfit** (item 5; 8 episodes of `src/stopa_overfit_episodes.txt`, batch 12, 80 steps, 8 samples per episode and condition), action loss mean over episodes: intact 0.0022245, ears exchanged 0.0022278, audio off 0.0024831. Printed: "intact below exchanged: training may be asked for" (mean intact minus exchanged −3.27e-6; intact lower on 5 of 8 episodes). **The margin is tiny**: the plan gives no numeric margin and none is added. Audio off is higher than intact on 8 of 8 episodes (`computed` from losses_summary.json).
+- **Item 6, seen side only** (optional step released_losses): the released model's step-0 action loss on the 46 train_seen episodes, 4 samples each: mean 0.0522, median 0.0488, range 0.0047 to 0.1163. The development-episode side was not measured in this run.
+
+**Zero-init (item 1): FAIL, as printed** (`zeroinit/zeroinit.json`): "released repeat bit-identical False" (only the release's own timing metric moved; the losses and the action block repeat exactly, so the allowed difference was 0). The loss differed by 1.3e-4, action_loss by 3.6e-5 and dynamics_loss by 1.7e-4. In the first action block, action_pred differed by at most 0.0195 and video_pred by at most 0.0703. live audio True, live LoRA True, restored False. The run stopped there, as RUN says. The experiment lead's call: the measurements went on from 7c, with the zero-init check left recorded as FAIL.
+
+**Diagnosis** (`zeroinit/diag.json`, `zeroinit/diag_followup.json`, local; `src/stopa_diag.py`, `src/stopa_diag_followup.py`, run on the leads' requests between 7d and 7e and between 7e and the optional steps):
+- **Audio modules alone:** bit-identical to the released model, with audio and without an audio context.
+- **LoRA alone:** the same difference as the full change. The first difference is at block 0's norm_q / norm_k (about 0.04), while the q, k and v outputs are equal in value; the DiT's 997 tensors are bit-equal after add_lora_to_model and our cast back (same dtype, strides and offset).
+- **LoRA disabled:** the same numbers as LoRA on.
+- **Likely cause** (`speculative`, from the code): peft 0.5.0's `result.to(previous_dtype)` returns float32 under the release's bf16 autocast, so WanRMSNorm skips one bf16 rounding.
+- **DiT in float32** with autocast off around its forward: released and LoRA only give identical losses (action_loss 7.5e-9 apart, the others 0).
+- **bf16 action-block difference:** 0.54 % and 0.95 % of the block's max for action_pred on the two builds, 1.3 % for video_pred.
+- **Limit:** no float32 action-block comparison (the release's torch.compile hit its recompile limit in the inference path).
+- **Decision:** the owner's "1. yes" (planning window, 2026-12-06 00:51Z, relayed by the planning lead) accepts zero-init on the condition that the write-up's review confirms these numbers. PLAN amendment "2026-12-06: stop A zero-init check: the owner's decision". It is a design decision only: no training is approved, and stop E needs its own quote and yes.
+
+**Setup checks (`verified`):** WNM-3D 7fe2d5f; the pins as RUN 4a (`env/wnm-pins.txt`); `pip check` clean; the download checksums OK and VGGT-Omega 4,576,706,117 bytes; conversion 46 episodes, its order matching `audio.order_sha256`; the encoder's model "pins OK"; RLR library and HRTF hashes OK. Unit tests on the machine:
+- stop A's: OK;
+- Step 2's: OK;
+- route A test_local: OK after the mkdir below;
+- encoder check features: 26 passed, 7 skipped (RUN 4d: E2's tests skip without its code), and 1 failed (below).
+
+**Deviations and RUN gaps (`verified`; gaps 1 to 5 fixed in RUN-stopa.md in this commit, 6 listed there as known):**
+1. 4a's order check grepped `order_check.txt` for the hash, which `stopa_audio.py order` only prints. I checked with `sha256sum` instead: 9828f7e9..., matching, and the file is byte-identical to `src/stopa_episode_order.txt`.
+2. `common.sh`'s trap deleted the shared token when env_ec failed, while env_step2 still needed it. I re-sent the token from the Mac twice; it was deleted after the downloads, and the check is clean.
+3. The route A test_local needs `mkdir -p /workspace/step2/routea-test-out`.
+4. In the bae environment, `hf` (huggingface_hub 0.36.2) rejects file names after the options. I put them right after the repo name, one call per scene.
+5. 7e's `losses --episodes stopa_overfit_episodes.txt` failed, because the harness changes into the WNM-3D folder before reading the list. I reran it with the absolute path; the marker is kept as `RUN_FAILED.overfit_losses_path` and the empty first output as `overfit_losses.failed_path`.
+6. The encoder check's `test_store_merge_dedupe` failed 4 of 5 times. The overlay filesystem stamps files to about 1 ms, so the test's two quick writes tie. Stop A does not use that code, so I went on.
+
+Other differences from RUN:
+- The md5 list lived in the scratchpad, not /tmp.
+- The apt packages were installed once before the three blocks.
+- After the failures I resumed with new scripts that carry the same header and trap: `setup_resume.sh`, `env_step2_resume.sh`, `measure_resume.sh` (7c on), `diag.sh`, `watch7e.sh`, `measure_cont.sh`, `measure_optional.sh`. Each failure marker was moved aside so the timer would not stop the machine (`RUN_FAILED.zeroinit`, `RUN_FAILED.overfit_losses_path`).
+- The local `--check` ran `make_manifest.py` from the worker's checkout at the same commit.
+
+**Copy-off check** (on the Mac, `--check`, `verified`): 189 "missing", all excluded files (mp4, clips, brirs.npy, weights). The other lines:
+- "differs blocks/measure_optional.log" and "differs steps.log" (written after the manifest);
+- "not listed WORK_DONE" (touched after the manifest);
+- "not listed instance.json" (the Mac's).
+
+On the machine, no token file was left (both paths absent).
+
+**Cost** (`vastai show invoices-v1 --charges`, read 2026-12-06 00:54Z; invoices may not be final): stop A **8.187 USD**, made up of:
+- GPU 3.270 (3.032 h at 1.079 USD/h);
+- disk 1.271 (3.051 h at 0.417 USD/h);
+- download **3.629** (92.9 GB at 0.039 USD/GB);
+- upload 0.017.
+
+That is **over the 7 USD cap by about 1.2 USD**. The cap and STOP_AT counted the hourly rate only (3.044 h x 1.495 = 4.55 USD); the download price, about 15 times the 2.67 USD per TB in section 8's quote, was not read. Stop D's two failed launches, both destroyed by the lead:
+- 64307517 (Slovenia, never started, "No such container"): 0.012 USD;
+- 64309931 (California, the host could not reach console.vast.ai over HTTPS, so the on-machine stop could not work; nothing uploaded): 0.117 USD.
+
+Credit 223.59289 at 21:49Z before stop A's create and 215.30879 at 00:52Z after its destroy: **8.2841 USD for all three** (the invoices sum to 8.316).
+
+**Next:** the write-up review checks the zero-init numbers (the owner's condition). Training and stop E wait for their own quotes and the owner's yes. A training quote reads the offer's download price, and the batch (12 on 80 GB; 2, or 4 if borderline is accepted, on 48 GB) comes from the peaks above.
