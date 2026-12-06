@@ -243,22 +243,29 @@ def _same(a, b) -> bool:
 
 
 def compare_outcomes(a: Sequence[Mapping], b: Sequence[Mapping], ids: Sequence[str],
-                     fields: Sequence[str] = OUTCOME_FIELDS) -> dict:
+                     fields: Sequence[str] = OUTCOME_FIELDS, labels: Sequence[str] = ("a", "b")) -> dict:
     """Episodes of 'ids' whose outcome differs between two runs: in success alone, and in any of the fields Step 1's
-    repeatability check used (success, SPL, oracle success, distance to goal, path length, stop reason; exact)."""
+    repeatability check used (success, SPL, oracle success, distance to goal, path length, stop reason; exact).
+    'labels' name the two runs (a first, b second; e.g. ("R", "Z")) in the rows and printed lines. A field that is
+    None or absent in both runs is not "same": it is listed under fields_missing and counted (n_missing_field), and
+    the episode is not reported as agreeing. A field None in one run only differs. The rule (proposed_rule) reads
+    n_missing and n_any_differs only, as before."""
+    la, lb = labels
     A = {e["id"]: e for e in a}
     B = {e["id"]: e for e in b}
     rows, n_both = [], 0
     for i in ids:
         if i not in A or i not in B:
-            rows.append({"id": i, "missing_in": "a" if i not in A else "b"})
+            rows.append({"id": i, "missing_in": la if i not in A else lb})
             continue
         n_both += 1
-        diff = [f for f in fields if not _same(A[i].get(f), B[i].get(f))]
-        rows.append({"id": i, "fields_differ": diff, "success_differs": "success" in diff,
-                     "values": {f: [A[i].get(f), B[i].get(f)] for f in diff}})
-    return {"n_compared": n_both, "n_missing": len(ids) - n_both,
+        missing = [f for f in fields if A[i].get(f) is None and B[i].get(f) is None]
+        diff = [f for f in fields if f not in missing and not _same(A[i].get(f), B[i].get(f))]
+        rows.append({"id": i, "fields_differ": diff, "fields_missing": missing, "success_differs": "success" in diff,
+                     "values": {f: {la: A[i].get(f), lb: B[i].get(f)} for f in diff}})
+    return {"labels": [la, lb], "n_compared": n_both, "n_missing": len(ids) - n_both,
             "n_per_field": {f: sum(1 for r in rows if f in r.get("fields_differ", ())) for f in fields},
+            "n_missing_field": sum(1 for r in rows if r.get("fields_missing")),
             "n_success_differs": sum(1 for r in rows if r.get("success_differs")),
             "n_any_differs": sum(1 for r in rows if r.get("fields_differ")),
             "success_a": sum(int(A[i].get("success") or 0) for i in ids if i in A),
@@ -266,18 +273,32 @@ def compare_outcomes(a: Sequence[Mapping], b: Sequence[Mapping], ids: Sequence[s
             "episodes": rows}
 
 
+def comparison_header(name: str, cmp: Mapping) -> str:
+    la, lb = cmp["labels"]
+    return (f"[{name}] {lb} against {la}: compared {cmp['n_compared']}, missing episodes {cmp['n_missing']}, "
+            f"episodes with a field absent in both {cmp['n_missing_field']}; differing: success "
+            f"{cmp['n_success_differs']}, any field {cmp['n_any_differs']}")
+
+
 def episode_lines(name: str, cmp: Mapping, fields: Sequence[str] = OUTCOME_FIELDS) -> list:
-    """One printed line per episode of a comparison: which of the six fields differ (a = the first run, b = the
-    second), or "same", or which run lacks it. Reported, no bar (PLAN amendment 2026-12-06, item 3)."""
+    """One printed line per episode of a comparison, the values labelled by run (e.g. "R=1.0 Z=0.0"): which of the
+    six fields differ, which are absent in both runs (missing_field), or "same", or which run lacks the episode
+    ("missing in R" = no complete outcome in run R). Reported, no bar (PLAN amendment 2026-12-06, item 3)."""
+    la, lb = cmp["labels"]
     out = []
     for r in cmp["episodes"]:
         if "missing_in" in r:
-            out.append(f"[{name}] {r['id']}: missing in {r['missing_in']}")
-        elif not r["fields_differ"]:
-            out.append(f"[{name}] {r['id']}: same in all {len(fields)} fields")
-        else:
-            vals = "; ".join(f"{f} {r['values'][f][0]!r} -> {r['values'][f][1]!r}" for f in r["fields_differ"])
-            out.append(f"[{name}] {r['id']}: differs in {', '.join(r['fields_differ'])} ({vals})")
+            out.append(f"[{name}] {r['id']}: missing in {r['missing_in']} (no complete outcome in that run)")
+            continue
+        parts = []
+        if r["fields_differ"]:
+            vals = "; ".join(f"{f} {la}={r['values'][f][la]!r} {lb}={r['values'][f][lb]!r}" for f in r["fields_differ"])
+            parts.append(f"differs in {', '.join(r['fields_differ'])} ({vals})")
+        if r["fields_missing"]:
+            parts.append(f"missing_field {', '.join(r['fields_missing'])} (absent in both {la} and {lb})")
+        if not parts:
+            parts.append(f"same in all {len(fields)} fields")
+        out.append(f"[{name}] {r['id']}: " + "; ".join(parts))
     return out
 
 

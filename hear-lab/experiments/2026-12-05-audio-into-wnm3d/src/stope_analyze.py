@@ -194,10 +194,10 @@ def cmd_report(a, cfg) -> int:
     if "R" in outs:
         for v in ("Z0", "Z", "R2"):
             if v in outs:
-                summ["comparisons"][f"{v}_vs_R"] = L.compare_outcomes(outs["R"], outs[v], ids)
+                summ["comparisons"][f"{v}_vs_R"] = L.compare_outcomes(outs["R"], outs[v], ids, labels=("R", v))
         if a.step1_outcomes:
             s1 = read_jsonl(a.step1_outcomes)
-            summ["comparisons"]["R_vs_step1"] = L.compare_outcomes(s1, outs["R"], ids)
+            summ["comparisons"]["R_vs_step1"] = L.compare_outcomes(s1, outs["R"], ids, labels=("Step1", "R"))
     if "Z0_vs_R" in summ["comparisons"]:
         summ["proposed_rule"] = L.proposed_rule(summ["comparisons"]["Z0_vs_R"], summ["comparisons"].get("R2_vs_R"))
     plumbing = all(summ["variants"][v]["finished"]["pass"] and summ["variants"][v]["audio"]["pass"]
@@ -210,7 +210,7 @@ def cmd_report(a, cfg) -> int:
             line += f"; queries {b['audio']['n_client_queries']}, audio problems {b['audio']['n_problems']}"
         print(line)
     for k, c in summ["comparisons"].items():
-        print(f"[{k}] episodes differing: success {c['n_success_differs']}, any field {c['n_any_differs']} of {c['n_compared']}")
+        print(L.comparison_header(k, c))
         print(f"[{k}] per field: " + ", ".join(f"{f} {n}" for f, n in c["n_per_field"].items()))
         for line in L.episode_lines(k, c):          # every episode: which of the six fields differ (summary.json too)
             print(line)

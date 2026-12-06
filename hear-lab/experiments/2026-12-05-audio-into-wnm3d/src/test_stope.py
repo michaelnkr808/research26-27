@@ -281,19 +281,61 @@ class Checks(unittest.TestCase):
         d = L.compare_outcomes(r, z, ids)
         self.assertEqual((d["n_any_differs"], d["n_success_differs"]), (1, 0))
         self.assertEqual(d["episodes"][0]["fields_differ"], ["path_length"])
-        self.assertEqual(d["episodes"][0]["values"], {"path_length": [3.0, 3.0000001]})
+        self.assertEqual(d["episodes"][0]["values"], {"path_length": {"a": 3.0, "b": 3.0000001}})
         self.assertEqual(d["n_per_field"]["path_length"], 1)
         self.assertEqual(sum(d["n_per_field"].values()), 1)
-        lines = L.episode_lines("Z_vs_R", d)
+        dl = L.compare_outcomes(r, z, ids, labels=("R", "Z"))
+        lines = L.episode_lines("Z_vs_R", dl)
         self.assertEqual(len(lines), 2)
-        self.assertIn("a: differs in path_length (path_length 3.0 -> 3.0000001)", lines[0])
+        self.assertIn("a: differs in path_length (path_length R=3.0 Z=3.0000001)", lines[0])
         self.assertIn("b: same in all 6 fields", lines[1])
-        self.assertIn("missing in b", L.episode_lines("x", L.compare_outcomes(r, z[:1], ids))[1])
+        self.assertIn("Z against R", L.comparison_header("Z_vs_R", dl))
+        miss = L.compare_outcomes(r, z[:1], ids, labels=("R", "Z"))
+        self.assertIn("missing in Z", L.episode_lines("x", miss)[1])
+        self.assertIn("missing episodes 1", L.comparison_header("x", miss))
+        self.assertEqual(L.compare_outcomes(z[:1], r, ids, labels=("R", "Z"))["episodes"][1]["missing_in"], "R")
+
         self.assertEqual(L.proposed_rule(same, None)["outcome"], "pass")
         self.assertEqual(L.proposed_rule(d, None)["outcome"], "R2 needed")
         self.assertEqual(L.proposed_rule(d, same)["outcome"], "fail")
         self.assertEqual(L.proposed_rule(d, d)["outcome"], "void")
         self.assertEqual(L.proposed_rule(L.compare_outcomes(r, z[:1], ids), None)["outcome"], "incomplete")
+
+    def test_outcomes_string_multi_nan_none(self):
+        ids = ["a"]
+        base = {"id": "a", "success": 1.0, "spl": 0.5, "oracle_success": 1.0, "distance_to_goal": 1.0,
+                "path_length": 3.0, "stop": "chunk_low_translation"}
+        # a stop-reason string differs
+        z = dict(base, stop="action_near_zero")
+        d = L.compare_outcomes([base], [z], ids, labels=("R", "Z"))
+        self.assertEqual((d["n_any_differs"], d["episodes"][0]["fields_differ"]), (1, ["stop"]))
+        self.assertIn("stop R='chunk_low_translation' Z='action_near_zero'", L.episode_lines("Z_vs_R", d)[0])
+        # several fields differ
+        z = dict(base, success=0.0, spl=0.0, distance_to_goal=2.5)
+        d = L.compare_outcomes([base], [z], ids, labels=("R", "Z"))
+        self.assertEqual(d["episodes"][0]["fields_differ"], ["success", "spl", "distance_to_goal"])
+        self.assertEqual((d["n_success_differs"], d["n_any_differs"]), (1, 1))
+        self.assertEqual([d["n_per_field"][f] for f in L.OUTCOME_FIELDS], [1, 1, 0, 1, 0, 0])
+        self.assertIn("differs in success, spl, distance_to_goal (success R=1.0 Z=0.0; spl R=0.5 Z=0.0; "
+                      "distance_to_goal R=1.0 Z=2.5)", L.episode_lines("Z_vs_R", d)[0])
+        # NaN: equal when NaN in both, differs when NaN in one
+        n = dict(base, spl=float("nan"))
+        self.assertEqual(L.compare_outcomes([n], [dict(n)], ids)["n_any_differs"], 0)
+        d = L.compare_outcomes([base], [n], ids, labels=("R", "Z"))
+        self.assertEqual(d["episodes"][0]["fields_differ"], ["spl"])
+        # None or absent in both: missing_field, not "same", and not a difference (the rule is unchanged)
+        a1 = dict(base, stop=None)
+        b1 = {k: v for k, v in base.items() if k != "stop"}
+        d = L.compare_outcomes([a1], [b1], ids, labels=("R", "Z"))
+        self.assertEqual(d["episodes"][0]["fields_missing"], ["stop"])
+        self.assertEqual((d["n_missing_field"], d["n_any_differs"]), (1, 0))
+        line = L.episode_lines("Z_vs_R", d)[0]
+        self.assertIn("missing_field stop (absent in both R and Z)", line)
+        self.assertNotIn("same in all", line)
+        self.assertIn("field absent in both 1", L.comparison_header("Z_vs_R", d))
+        # None in one run only differs
+        d = L.compare_outcomes([a1], [base], ids)
+        self.assertEqual((d["episodes"][0]["fields_differ"], d["n_missing_field"]), (["stop"], 0))
 
     def test_pick(self):
         rows = [{"episode_id": "a", "ok": True}, {"episode_id": "b", "ok": False, "error": "RuntimeError('ear clipping failed')"},

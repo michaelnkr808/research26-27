@@ -271,13 +271,22 @@ Then on the Mac (free): the reading again, with R against Step 1's outcomes on t
       --step1-outcomes <REPO>/$S1/results/main/runs/main/rung1_episodes.jsonl
 
 **For the write-up** (the lead's `LOG.md` entry; PLAN amendment 2026-12-06, item 3, rules 2 and 3):
-- For every episode, which of the six fields (success, SPL, oracle success, distance to goal, path length, stop reason)
-  differ, Z against R and Z0 against R, with both values: `report` prints one line per episode (`[Z_vs_R] <id>:
-  differs in ...` or `same in all 6 fields`) and a count per field, and `summary.json` holds the same under
-  `comparisons.<X>_vs_R.episodes[].fields_differ` and `.values`, and `n_per_field`.
-- The size of the first query's action difference between Z and R is **not reported**: the server rows
-  (`stope_server_queries.jsonl`) log the audio's hashes, the indices and the time, not the returned actions, and no code
-  was added for it.
+- For every comparison `report` writes (Z0_vs_R, Z_vs_R, R2_vs_R when R2 ran, and R_vs_step1 when
+  `--step1-outcomes` is given): a header with the episodes compared, the missing episodes (`n_missing`), the
+  episodes with a field absent in both runs (`n_missing_field`) and the differing counts; a count per field; and one
+  line per episode, which of the six fields (success, SPL, oracle success, distance to goal, path length, stop reason)
+  differ, with both values labelled by run (`[Z_vs_R] <id>: differs in success (success R=1.0 Z=0.0)`), or `same in all
+  6 fields`. The sides: in `<X>_vs_R` the first run is R and the second X; in `R_vs_step1` the first is Step1 and
+  the second R. `missing in R` means run R has no complete outcome for that episode (likewise for the other label).
+  A field that is None or absent in both runs is printed as `missing_field <field> (absent in both ...)` and counted,
+  never as "same"; it does not change the rule's counts. `summary.json` holds the same under
+  `comparisons.<name>.labels`, `.episodes[].fields_differ`, `.fields_missing`, `.values` (keyed by label),
+  `.n_per_field` and `.n_missing_field`.
+- The size of the first query's action difference between Z and R is **not reported**, and no code was added for it:
+  the server's one row per forward is built in `src/stope_server.py` lines 141 to 144 (session, query and frame
+  index, sha256 sent and received, present, consumed, head time, variant, time) and written at line 145, while the
+  returned actions (`out`, line 138) are only passed back (line 148), never logged. The client rows hold no actions
+  either (`src/stope_client.py` lines 161 to 166 build them, line 175 writes them).
 - Rule 3's count, read as: the first estimate of how often a numerically negligible change (the bf16 LoRA path at
   step 0, stop A's zero-init amendment) flips a closed-loop outcome. S3-13's paired comparisons for M1 and M2 rely on
   outcomes repeating, so this count feeds how M1 and M2 are read.
