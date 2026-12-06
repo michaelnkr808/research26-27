@@ -99,7 +99,7 @@ timing:                               # what RUN-stope.md "Time" and stope_lib.e
 rental:
   machine: "A100 SXM or PCIe 80 GB, >= 32 cores, >= 64 GB RAM, 200 GB disk, CUDA 12.9 driver"
   disk_gb: 200
-  quote_usd: pending                  # the lead's quote (dph at 200 GB disk + downloads x internet_down_cost_per_tb)
+  quote_usd: 8.8                      # owner "yes poland" 2026-12-06 20:2xZ: offer 53645770 (Poland, A100 SXM4 80 GB, EPYC 7532, 32 cores), 1.27 USD/h billed at 200 GB x 5.5 h + about 135 GB x 13.65 USD/TB (about 1.84); expected about 4.4 to 6.5; the lead's quote (dph at 200 GB disk + downloads x internet_down_cost_per_tb)
   stop_after_create_h: 5.5            # proposed 5.5 (1.5 x the 3.7 h high estimate)
   end_grace_min: 20
   run_name: stope-v1
