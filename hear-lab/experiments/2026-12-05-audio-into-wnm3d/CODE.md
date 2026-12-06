@@ -217,3 +217,49 @@ Reused, not copied: `stopc_paths.py` and `stopc_noise.py` (renders, the 1 mm lif
   command line and `REPO_COMMIT`; `predictions.jsonl` (local). `report` refuses to overwrite, and writes no
   `summary.json` from SYNTHETIC features.
 - `env/`, `manifest.sha256` (committed), `steps.log` (local).
+
+## Stop E, the closed-loop run with audio (PLAN section 6 "Stop E"; amendment "2026-12-06: stop E build and outcome check", PROPOSED)
+
+Values: `config-stope.yaml`; how to run: `RUN-stope.md`. No WNM-3D, GN0 or GN-Bench file is edited: two start-up hooks
+(`sitecustomize`, stop A's pattern, generalised in `stope_importhook.py`) wrap the released calls at the pinned commits
+(their files' sha256 in `config-stope.yaml` `upstream`). Step 1's server and client settings are used unchanged
+(Step 1's `build_commands.py` with Step 1's `config.yaml`), and Step 1's episode filter and timer
+(`rung1_hook/rung1_filter.py`) are attached first in every pass.
+
+| Process (environment) | File | What it does |
+|---|---|---|
+| GN0 client (bae) | `stope_client_hook/sitecustomize.py` -> `stope_client.py` | wraps `GN_Bench.Env.reset` (keeps the env; wraps the simulator's `render_camera_gsplat` to keep the eye and target the renderer gets, as Step 2's `export_poses.py`), `RemoteNavAgent.reset/act/make_stall_recovery_action` (one frame per recorded image: pose to the render service), `RemoteNavClient.request` ("infer" only: window -> encoder -> tokens added under `stope.*` keys) |
+| render service (step2audio) | `stope_audio_service.py serve` | per episode Step 2's scene set-up (`render_audio.render_episode` lines 164 to 191, restated: it reads a whole pose file); per frame 1 (start) or 3 sub-steps, one RLR simulate each; `stope_lib.ClosedLoopClip` (= stop A's `preroll_clip`, tested); the 10.08 s window ending after the frame's last sub-step |
+| encoder service (midasheng) | `stope_audio_service.py serve-encoder` | the fixed gain (S3-6), `features.make_input` of the condition's input, `E1Runner` T1, `bin_frames` to (10, 768) |
+| WNM-3D server (wnm_3d) | `stope_server_hook/sitecustomize.py` -> `stope_server.py` | wraps `WNM3DModel.post_initialize` (stop A's change before the bf16 cast: Z0 audio modules only, Z LoRA + audio + freeze), `openpi_client.msgpack_numpy.unpackb` (pops the `stope.*` keys, re-hashes the tokens) and the action head's `lazy_joint_video_action` (outside stop A's wrapper: injects `stopa_audio_tokens` (1, 10, 768) and `stopa_audio_present`; refuses a forward without audio) |
+| launcher | `stope_run.sh` | one variant: audio services (Z0, Z), server, client, Step 1's banner checks and end record |
+| bookkeeping | `stope_analyze.py` | `init-run`, `pick` (first 10 candidates whose scene builds), `check-config`, `end-record`, `report`, `estimate` |
+| pure rules | `stope_lib.py`, `stope_ipc.py` | the clock, the clip, hashes, the wire keys, the checks, the proposed rule, the time estimate; the localhost link (key file mode 600) |
+| tests | `test_stope.py` | Mac |
+
+**The closed-loop audio clock** (`stope_lib` docstring): frame 0 = sub-step 0 at the start pose, after the pre-roll
+(101 copies of its response); frame j >= 1 = sub-steps 3j - 2 to 3j, all at frame j's pose; the window of the query at
+frame j ends after sub-step 3j, which is stop A's `window_end_sample(3j, ..., frame_step_end)`: the training window of
+converted frame j. In training the two sub-steps before are heard at the reference path's in-between poses; in closed
+loop there is none, so they are heard at frame j's pose (ours). The start offset is Step 2's
+`default_rng(seed + order position)`, the order position being the id's place in the run's `ids.txt`.
+
+**Per-query proof that the audio arrived:** the client hashes the tokens it sends (`stope_lib.array_sha256`: shape
+and float32 bytes) and writes one row per query (`stope_client_queries.jsonl`: episode, query index, frame index, agent
+step index, video and audio frames since the last query, window and token sha256, times); the server re-hashes what it
+decoded and writes one row per forward (`stope_server_queries.jsonl`: session, query and frame index, sha256 sent and
+received, consumed by stop A's branch). `stope_lib.join_queries` requires one server row per client query with equal
+hashes, consumed, the frame index equal to the agent's step index, and as many audio frames as video frames since
+the last query.
+
+### Run folder `results/stope-v1/` (main checkout)
+- `host_check.json` (committed), `hostcheck/`: stop D's host check (`stopd_audio.py hostcheck`), first.
+- `scenes_checked.json` (local), `ids.txt` (local), `picked.json` (committed): the 10 ids and the skipped ones.
+- `runs/<R|Z0|Z|R2>/`: `gn0/log/<id>.json` (GN0's outcomes; local), `rung1_episodes.jsonl` (Step 1's per-episode
+  line with wall time; committed), `run_meta.jsonl` (committed), `launch_*/` (`server.log`, `client.log`,
+  `render.log`, `encoder.log` local; `gpu.csv`, `configs.sha256`, `src.sha256`, `hook_status.json` committed),
+  and for Z0 and Z `stope_client_queries.jsonl`, `stope_client_frames.jsonl` (poses; local, InteriorGS-derived),
+  `stope_client_episodes.jsonl`, `stope_server_queries.jsonl`, `stope_render_frames.jsonl` (local),
+  `stope_server_install.json` (committed).
+- `summary.json` (committed): per variant finished, times, the audio join; the comparisons Z0, Z, R2 against R and R
+  against Step 1; the PROPOSED rule's outcome. `env/`, `manifest.sha256` (committed).
