@@ -1604,3 +1604,40 @@ Covers the local afternoon of 2026-12-04 to the night of 2026-12-05. Numbers are
 **Next:** stop D's reading when it reports (copy-off, destroy, write-up pull request, review), then the lead's call on what the out-of-sight reading means; stop E's quote with its pre-written rule; the money cap with the training quote; the addendum to the presentations specialist; the PI questions on Thursday 2026-12-10.
 
 **Open questions:** as in the sixth entry of 2026-12-05, less the zero-init tolerance; added: what stop E's outcome check may compare, given that the released model itself is not bit-stable across loads.
+
+## 2026-12-06 [agent, lead, planning] (second entry: stop D ran, its out-of-sight reading is "partly, above guessing"; the references say the renders carry the side; stop E in preparation)
+**Times are UTC.** Figures are from PR #179 at 0ef3024 (the experiment specialist's write-up of `stopd-v1`: its `README.md`, `LOG.md`, PLAN amendment and the fact-check review comment, read by planning) and from the specialist's reports; planning ran nothing. PR #179 is **open**, so nothing here is on main yet beyond this entry.
+
+**Goal:** see stop D through, keep its departures inside the plan or with the lead, and prepare the reading for the lead.
+
+**The lead's words:** in the experiment window (its reports): "merge 177 and slovenia ok" (stop D rented as Vast 64335810); "a" at 05:37Z (episode 0273_840788_1768 left out for a scene-geometry failure before any audio); before sleeping, "just complete stop E as long as its not super expensive".
+
+**Planning's calls during the run:**
+- **Pose check done field by field** (planning's word to the experiment specialist, about 04:26Z, told to the lead): the merged check compared whole pose files by sha256, and the files hold per-machine timing and a video path. Conditions set: every other field exact, key sets equal, all 200 shared ids, the output and the patched check saved, named as a departure, the fix by pull request. Planning judged it a fix inside the plan (the check's purpose, identical poses, is kept; no measure or reading rule changes). Result in #179: 200 compared, 0 differ.
+- **The geometry failure went to the lead**, because it changes a pre-written exclusion rule; planning and the specialist recommended (a). The amendment is for this run only and for that one id and error text.
+- **Stop E:** build on, no hold for stop D's review; the lead's words are taken as a go to prepare, not a rental yes (the specialist's reading, planning agrees). Its PR, its outcome-check rule and its quote each still need the lead's word.
+
+**Found (as written in #179; its reviewer found no wrong reading, interval or label):**
+- 648 of 686 ids rendered and read; 37 left out for ear clipping (majority side 15 left, 22 right), 1 for scene geometry (right). Cost 3.141 USD by the invoice read; credit 212.12 USD; no instance exists (destroyed 07:32Z).
+- **Line of sight: T1's newest one-second bin passes section 6's bars** (left/right 0.930 [0.908, 0.949], ears exchanged flips 0.926, one-channel 0.505). By the plan, training may be planned. The 10-bin mean fails its bar (lower bound 0.787).
+- **Out of sight, the headline** (T1, probe (b), newest bin, balanced accuracy, 12,454 steps in 82 scenes): **0.579 [0.546, 0.609], "partly, above guessing"**; the upper bound is 0.009 above the 0.60 cut of "does not (weakly above guessing)"; not relabelled. One-channel control 0.485, so the reading is not void. Probe (a) and the 10-bin means: 0.575 to 0.588, same label.
+- **Beside it, on the same steps:** the level-and-phase reference `ref/ild_ipd` 0.738 to 0.759 ("carries" in three of four forms); the level-only reference `ref/ild` 0.538 to 0.572; Step 2's first-wavefront cue 0.525 [0.456, 0.592], an interval that contains 0.50.
+- Two draws (a 1 mm listener lift): T1 gives the same side on 0.694 of occluded steps, the first-wavefront cue on 0.509 (descriptive).
+- Level after the shared gain: median -27.5 dBFS on line-of-sight windows, -74.4 on occluded ones.
+- Other departures in #179: step 7 re-run with a higher open-file limit (no output kept from the crashed attempt); one scene file re-fetched; one setup log lost.
+
+**Planning's reading (`speculative` where marked), for the lead:**
+- By the plan's own split ("a T1 fail with the references passing is the encoder's on these paths"), the out-of-sight weakness is first the encoder's, not the renders': a hand-crafted level-and-phase feature read by the same probe gets the side right about three times in four where T1 gets 0.58.
+- **Correction of what planning told the lead earlier** (5 December, fifth entry, and in chat on 6 December before reading #179): that the simulated sound has almost no stable left/right cue behind obstacles. That rested on the first-wavefront estimate, which is the unreliable thing (0.525 here). Over a whole second the two-ear signal does carry the side.
+- T1 lands where the level-only reference lands. That fits "the spatial branch reads level, not phase" (`speculative`: untested; the literature specialist is asked what the branch takes as input).
+- **Limit:** all probes are linear. A model's cross-attention is not, so "T1 does not carry it linearly" is not "a trained model cannot get it from T1". Also untested: whether the low level of occluded windows (about 47 dB below line-of-sight ones) is what hurts T1.
+
+**Asked of the literature specialist (2026-12-06 07:47Z):** what MiDashengLM-Spatial's spatial branch takes as input (phase or level); precedent for feeding hand-crafted binaural cues beside or in place of a pretrained encoder (navigation agents, localization and detection, spatial audio language models) with ablations; any measurement of a pretrained spatial encoder under occlusion against such cues.
+
+**Proposed to the lead, not answered (the lead was asleep):** "merge 179" in the experiment window (planning's recommendation); then, before any training quote, a free post hoc check on the Mac with the kept features (a small non-linear probe on T1 on the out-of-sight steps, same folds, its rule written first, by pull request), and the choice between training with T1 alone and adding the level-and-phase features as a second audio input (a change of the Step 3 recipe; ours unless the reading finds precedent).
+
+**PR:** #179 open (reviewed; waits for the lead's "merge 179" in the experiment window). This entry and the `PLAN.md` status: direct.
+
+**Next:** the lead's "merge 179"; the lead's answer on the free probe check; the literature note; stop E's PR, rule and quote; then the choice of audio input and the money cap with the training quote; the addendum (stops A and D) to the presentations specialist once #179 is merged; the PI questions on Thursday 2026-12-10, now with this finding.
+
+**Open questions:** does T1 hold the side non-linearly on out-of-sight steps; would a per-window level change T1's read-out there; whether the level-and-phase features go into the model; S3-9 and the held render test with a higher indirect ambisonic order (less pressing now that the whole-second cue is there); what stop E's outcome check may compare.
