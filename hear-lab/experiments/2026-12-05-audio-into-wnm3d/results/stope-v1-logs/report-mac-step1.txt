@@ -1,0 +1,41 @@
+[R] finished 10 of 10
+[Z0] finished 10 of 10; queries 104, audio problems 0
+[Z] finished 10 of 10; queries 125, audio problems 0
+[Z0_vs_R] Z0 against R: compared 10, missing episodes 0, episodes with a field absent in both 0; differing: success 0, any field 0
+[Z0_vs_R] per field: success 0, spl 0, oracle_success 0, distance_to_goal 0, path_length 0, stop 0
+[Z0_vs_R] 0098_839977_50: same in all 6 fields
+[Z0_vs_R] 0499_840794_121: same in all 6 fields
+[Z0_vs_R] 0568_840948_191: same in all 6 fields
+[Z0_vs_R] 0606_841171_449: same in all 6 fields
+[Z0_vs_R] 0314_840535_165: same in all 6 fields
+[Z0_vs_R] 0715_841551_313: same in all 6 fields
+[Z0_vs_R] 0258_840819_100: same in all 6 fields
+[Z0_vs_R] 0329_840484_326: same in all 6 fields
+[Z0_vs_R] 0378_840225_366: same in all 6 fields
+[Z0_vs_R] 0285_840765_285: same in all 6 fields
+[Z_vs_R] Z against R: compared 10, missing episodes 0, episodes with a field absent in both 0; differing: success 1, any field 10
+[Z_vs_R] per field: success 1, spl 2, oracle_success 1, distance_to_goal 9, path_length 10, stop 2
+[Z_vs_R] 0098_839977_50: differs in distance_to_goal, path_length (distance_to_goal R=10.298848076641736 Z=10.444844435225734; path_length R=7.2116576144471765 Z=1.5462829545140266)
+[Z_vs_R] 0499_840794_121: differs in success, spl, oracle_success, distance_to_goal, path_length, stop (success R=0.0 Z=1.0; spl R=0.0 Z=1.0; oracle_success R=0.0 Z=1.0; distance_to_goal R=8.761548025186432 Z=1.7218680932273993; path_length R=9.363025970757008 Z=10.946168458205648; stop R='chunk_low_translation' Z='action_near_zero')
+[Z_vs_R] 0568_840948_191: differs in distance_to_goal, path_length (distance_to_goal R=0.3935490722613345 Z=0.42292663315589235; path_length R=9.857220895588398 Z=9.769961066544056)
+[Z_vs_R] 0606_841171_449: differs in distance_to_goal, path_length (distance_to_goal R=2.0300677290801756 Z=1.7277622057072644; path_length R=7.14779981225729 Z=8.017040029168129)
+[Z_vs_R] 0314_840535_165: differs in distance_to_goal, path_length, stop (distance_to_goal R=4.468197315643735 Z=5.040353597269063; path_length R=7.054195994511247 Z=6.828059550840408; stop R='chunk_low_translation' Z='action_near_zero')
+[Z_vs_R] 0715_841551_313: differs in distance_to_goal, path_length (distance_to_goal R=10.267036530951728 Z=4.814812672841679; path_length R=5.071007801219821 Z=12.766888931393623)
+[Z_vs_R] 0258_840819_100: differs in distance_to_goal, path_length (distance_to_goal R=13.159322428803137 Z=10.970855362916605; path_length R=4.22902244143188 Z=18.111741757020354)
+[Z_vs_R] 0329_840484_326: differs in path_length (path_length R=11.985516600427218 Z=11.963473512092605)
+[Z_vs_R] 0378_840225_366: differs in spl, distance_to_goal, path_length (spl R=0.9500217437744141 Z=1.0; distance_to_goal R=0.5212423797688995 Z=1.284331903158297; path_length R=3.726212941110134 Z=2.2037728056311607)
+[Z_vs_R] 0285_840765_285: differs in distance_to_goal, path_length (distance_to_goal R=0.6522207772882904 Z=0.9532457514213482; path_length R=4.7183530110633 Z=4.38469321501907)
+[R_vs_step1] R against Step1: compared 10, missing episodes 0, episodes with a field absent in both 0; differing: success 2, any field 10
+[R_vs_step1] per field: success 2, spl 4, oracle_success 2, distance_to_goal 8, path_length 10, stop 2
+[R_vs_step1] 0098_839977_50: differs in success, spl, oracle_success, distance_to_goal, path_length, stop (success Step1=1.0 R=0.0; spl Step1=1.0 R=0.0; oracle_success Step1=1.0 R=0.0; distance_to_goal Step1=1.5724146299177146 R=10.298848076641736; path_length Step1=11.324877675622702 R=7.2116576144471765; stop Step1='chunk_low_translation' R='distance_to_goal_unchanged')
+[R_vs_step1] 0499_840794_121: differs in success, spl, oracle_success, distance_to_goal, path_length (success Step1=1.0 R=0.0; spl Step1=1.0 R=0.0; oracle_success Step1=1.0 R=0.0; distance_to_goal Step1=1.74270574229709 R=8.761548025186432; path_length Step1=10.940822813659906 R=9.363025970757008)
+[R_vs_step1] 0568_840948_191: differs in distance_to_goal, path_length (distance_to_goal Step1=0.6030722587339339 R=0.3935490722613345; path_length Step1=9.610055856406689 R=9.857220895588398)
+[R_vs_step1] 0606_841171_449: differs in spl, distance_to_goal, path_length (spl Step1=0.942241370677948 R=1.0; distance_to_goal Step1=1.935332939896834 R=2.0300677290801756; path_length Step1=8.674778874963522 R=7.14779981225729)
+[R_vs_step1] 0314_840535_165: differs in distance_to_goal, path_length (distance_to_goal Step1=4.338785856816843 R=4.468197315643735; path_length Step1=7.3285345253534615 R=7.054195994511247)
+[R_vs_step1] 0715_841551_313: differs in distance_to_goal, path_length (distance_to_goal Step1=6.699142011389012 R=10.267036530951728; path_length Step1=6.415513150393963 R=5.071007801219821)
+[R_vs_step1] 0258_840819_100: differs in path_length (path_length Step1=4.224417446181178 R=4.22902244143188)
+[R_vs_step1] 0329_840484_326: differs in path_length (path_length Step1=11.971788828610443 R=11.985516600427218)
+[R_vs_step1] 0378_840225_366: differs in spl, distance_to_goal, path_length (spl Step1=1.0 R=0.9500217437744141; distance_to_goal Step1=0.34181169288505986 R=0.5212423797688995; path_length Step1=3.024630956351757 R=3.726212941110134)
+[R_vs_step1] 0285_840765_285: differs in distance_to_goal, path_length, stop (distance_to_goal Step1=0.5225029436195403 R=0.6522207772882904; path_length Step1=4.932636428769911 R=4.7183530110633; stop Step1='chunk_low_translation' R='action_near_zero')
+[proposed rule] pass: Z0 equals R on every episode and field
+[plumbing] pass

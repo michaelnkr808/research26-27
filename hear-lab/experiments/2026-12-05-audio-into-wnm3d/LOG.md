@@ -300,7 +300,9 @@ the Poland offer). Vast.ai instance 64455537 (offer 53645770, Poland): A100 SXM4
 disk, 1.27 USD/h billed (invoice: GPU 1.173 + disk 0.096), STOP_AT 2026-12-07T01:56:05Z (5.5 h after create). The
 on-machine timer was armed first. Raw outputs are in the main checkout's `results/stope-v1/` (local, 226 files,
 42.7 MB by the manifest's byte sizes). Committed: the run's allow list (`results/stope-v1/.gitignore`), including
-`manifest.sha256` and `summary.json`. Logs are in `results/stope-v1-logs/` (local). Rentals:
+`manifest.sha256` and `summary.json`. Logs are in `results/stope-v1-logs/` (local, except rule 4's two source files, committed). The
+three small files of the stopped attempts under `deviation/attempt1-hostcheck/` and `deviation/attempt2/` are committed
+with the allow list. Rentals:
 `../../compute/vastai-rentals.csv`. Seven departures (1 to 6b), each approved by the experiment lead before the run went
 on, are in the PLAN amendment "2026-12-06: stop E run departures"; none changes a pass, a setting or the rule.
 
@@ -335,8 +337,8 @@ these counts.
   This count is the first estimate of the flip rate (one load of R and one of Z, not repeated). The cause, as stop A
   named it: the bf16 LoRA path.
 - **Rule 4, R against Step 1 on the same ids (reported, no bar):** (source: the Mac's reading,
-  `results/stope-v1-logs/report-mac-step1.txt` and `summary-with-step1.json`, local; the committed `summary.json` is
-  the machine's and has no Step 1 comparison) differing: success 2, any field 10. Per field:
+  committed as `results/stope-v1-logs/report-mac-step1.txt` and `results/stope-v1-logs/summary-with-step1.json`; the
+  run's `summary.json` is the machine's and has no Step 1 comparison) differing: success 2, any field 10. Per field:
   success 2, spl 4, oracle_success 2, distance_to_goal 8, path_length 10, stop 2. The two successes that differ are
   0098_839977_50 and 0499_840794_121 (Step 1 1, R 0).
 - Successes on the 10 ids (counted on the Mac from each pass's `rung1_episodes.jsonl` and Step 1's; not a rule item):
