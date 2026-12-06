@@ -347,3 +347,12 @@ all ok
 - **Lead recount matched** (vis-planning, 21:17Z, its own parse of the 16 pod logs, not `lp_count.py`): 30,090 records, 30,090 unique keys, 0 duplicates; 10,030 per evaluation seed, the same 10,030 episodes in each; shards 10 x 1,881 + 6 x 1,880; Y_41 5,233/10,030 = 52.173, Y_42 5,732 = 57.149, Y_43 5,565 = 55.484, Y = 54.935 (SD 2.532); Y - 50.831 = +4.104 (PLAN Baseline line; no zone or case, encoders not complete).
 - Job stacking-encoders-afm-lp-none-s0 deleted 21:17Z after the lead's recount.
 - **Still running:** dinov3-s0 15/16, c-radiov4-s0 9/16 (0 failed), pair training (step 3,800 of 21,696 at 20:24Z). Event watcher (scratchpad `afm-watch.sh`, the user's ask 09:52Z) relaunched after each event.
+
+## 2026-12-06T02:05Z [agent, vis-experiment] LIBERO-Plus dinov3-s0 complete (16/16) and counted; to the lead for the recount
+
+- **Job (verified, kubectl):** stacking-encoders-afm-lp-dinov3-s0 16/16 succeeded at 02:02Z (last shard pod finished 01:58:33Z), 0 failed pods, no rerun. Every shard pod exit 0, `[errors] no .errors.jsonl` in all 16. Pin `=== MODEL dc682eb3...` in every pod (the clean passes' dinov3 pin).
+- **Logs:** all 16 pod logs and pod JSON in `results/lp/dinov3-s0/` in the main checkout (untracked; /usr/bin/grep for hf_ tokens and PRIVATE KEY: none).
+- **Count (this session, scratchpad `lp_count.py`; each records body's sha256 and line count equal to its `=== FILE` line):** 30,090 records, 30,090 unique (suite, episode_id, eval_seed) keys, every shard 1,880 or 1,881, all config dinov3 / train_seed 0. Per evaluation seed: 41: 10,030 records, 0 missing, 5,855 successes, Y_41 = 58.375; 42: 10,030, 0 missing, 5,980, Y_42 = 59.621; 43: 10,030, 0 missing, 6,032, Y_43 = 60.140. Mean of the three = 59.379. Coverage: 0 missing in every pass, available. No zone or case read here; the recount and any reading are the lead's.
+- **Ledger:** 16 rows (one per shard pod; queue = created to container start, from the saved pod JSON).
+- **Job kept** until the lead confirms the recount, then deleted.
+- **Still running:** c-radiov4-s0 10/16 (0 failed; parallel 2, left as is on the user's word "we can just wait", 2026-12-05), pair training (step 5,900 of 21,696 at 01:35Z).
