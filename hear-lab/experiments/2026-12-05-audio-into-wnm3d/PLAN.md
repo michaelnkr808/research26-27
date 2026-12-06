@@ -587,9 +587,10 @@ So 648 of the 686 ids were rendered and read. That is 37 ear-clipping leave-outs
 RUN-stopd.md section 6b expected (`computed`).
 
 **(5) The reading re-run with a higher open-file limit** (accepted by the experiment lead, 2026-12-06 07:32Z, as an
-environment fix with no method change). Step 7 first stopped at 06:59:48Z with `OSError: [Errno 24] Too many open
-files` in `stopd_analyze.load_draw`, which runs before anything of the reading is written: `report-console.log` was 0 bytes and no
-`summary.json` existed. A first re-run (07:00:58Z) used the wrong environment and failed at `import torch`, also
+environment fix with no method change). Step 7 started at 06:59:48Z and stopped at about 07:00:05Z (the `RUN_FAILED` marker's stamp) with `OSError: [Errno 24] Too many open
+files` in `stopd_analyze.load_draw`, which runs before anything of the reading is written (the traceback in `results/stopd-v1-logs/run-resume2.log`;
+`cmd_report` writes only after `report()` returns). On the machine at 07:00:41Z, `report-console.log` was 0 bytes and no
+`summary.json` existed (seen by `ls`, not saved; the re-run overwrote that log). A first re-run (07:00:58Z) used the wrong environment and failed at `import torch`, also
 before any write (log kept as `deviation/run-resume3-wrong-env.log`). The reading was then run at 07:01:31Z with
 `ulimit -n 65536` and the code unchanged. Every step-7 output comes from that run: `summary.json` says
 `written_utc` 07:05:49Z, and `split.json`, `predictions.jsonl` and `report-console.log` are stamped 07:05:49Z to

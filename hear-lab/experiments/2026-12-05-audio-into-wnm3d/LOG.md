@@ -194,9 +194,9 @@ Credit 223.59289 at 21:49Z before stop A's create and 215.30879 at 00:52Z after 
 ## 2026-12-06 [agent, hear-experiment] (stop D run, stopd-v1; readings as printed, by the labels written before the run)
 
 **What ran:** `RUN-stopd.md` at commit 7687eb4 (PR #176). Owner's yes relayed by the experiment lead. Vast.ai instance
-64335810 (Slovenia): A100 SXM4 40 GB, 32 effective cores (31 workers), 129 GB RAM, 200 GB disk, image
+64335810 (Slovenia): A100 SXM4 40 GB, 32 effective cores (31 workers) and 129 GB RAM by the rental's spec (the saved env files show the host: 256 threads), 200 GB disk, image
 `nvidia/cuda:12.4.1-devel-ubuntu22.04`, 0.704 USD/h, STOP_AT 2026-12-06T14:35:04Z (11.5 h after create). The on-machine
-timer was armed first. Raw outputs are in the main checkout's `results/stopd-v1/` (local, 8.0 GB, 4,797 files). Committed:
+timer was armed first. Raw outputs are in the main checkout's `results/stopd-v1/` (local, 8.47 GB (7.9 GiB) by the manifest's byte sizes, 4,797 files). Committed:
 the run's allow list (`results/stopd-v1/.gitignore`; RUN-stopd.md section 6), including `manifest.sha256` and
 `summary.json`. Logs are in `results/stopd-v1-logs/` (local). Rentals: `../../compute/vastai-rentals.csv`. Three departures
 (the field-by-field pose check, the exclusion of 0273_840788_1768, the reading's open-file limit) are in the PLAN
@@ -213,7 +213,7 @@ amendment "2026-12-06: stop D run departures".
 - Gain 05:42:20: -13.395 dB (`gain.json`). References 05:42:21 to 05:45:26 (177 s main, 8 s second draw).
 - E1 05:45:26 to 06:59:48: 25,228 windows x 3 inputs in 4,410 s, plus 484 x 1 in 50 s. The GPU was at 100 % a few
   minutes in.
-- Reading: stopped at 06:59:48 on the open-file limit. Re-run 07:01:31 to 07:05:51 (departure 5). WORK_DONE 07:05:51.
+- Reading: started 06:59:48, stopped on the open-file limit at about 07:00:05 (the `RUN_FAILED` marker's stamp). Re-run 07:01:31 to 07:05:51 (departure 5). WORK_DONE 07:05:51.
 - Copy-off 07:06 to 07:28. Destroyed by the lead at 07:32 (4.449 h from create).
 - RUN section 7 said about 4.8 to 8.3 h from create. The work took about 4.0 h, including the 1.1 h hold for the owner's
   decision; E1 took 1.2 h against 2.2 to 4.3 h estimated.
