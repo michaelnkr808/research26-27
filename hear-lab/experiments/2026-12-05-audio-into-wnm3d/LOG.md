@@ -139,13 +139,14 @@ For comparison, Step 2's batch (one host, other machine): 383 / 190 / 596 over a
 
 **Diagnosis** (`zeroinit/diag.json`, `zeroinit/diag_followup.json`, local; `src/stopa_diag.py`, `src/stopa_diag_followup.py`, run on the leads' requests between 7d and 7e and between 7e and the optional steps):
 - **Audio modules alone:** bit-identical to the released model, with audio and without an audio context.
-- **LoRA alone:** the same difference as the full change. The first difference is at block 0's norm_q / norm_k (about 0.04), while the q, k and v outputs are equal in value; the DiT's 997 tensors are bit-equal after add_lora_to_model and our cast back (same dtype, strides and offset).
+- **LoRA alone:** the same difference as the full change within one build (caveat below). The first difference is at block 0's norm_q / norm_k (about 0.04), while the q, k and v outputs are equal in value; all 997 parameter and buffer tensors of `P.core_model(head)` (the action head's CausalWanModel: the DiT blocks and the modules it holds, such as the state encoder) are bit-equal after add_lora_to_model and our cast back (same dtype, strides and offset).
 - **LoRA disabled:** the same numbers as LoRA on.
 - **Likely cause** (`speculative`, from the code): peft 0.5.0's `result.to(previous_dtype)` returns float32 under the release's bf16 autocast, so WanRMSNorm skips one bf16 rounding.
-- **DiT in float32** with autocast off around its forward: released and LoRA only give identical losses (action_loss 7.5e-9 apart, the others 0).
+- **DiT in float32** with autocast off around its forward: released and LoRA only give identical losses (action_loss 7.5e-9 apart, the others 0). The first diagnostic's own float32 attempt (the whole model in float32) failed at once ("RuntimeError: Input type (float) and bias type (c10::BFloat16)", the release's VAE kept in bf16; `diag.json`), hence the follow-up's autocast-off DiT.
+- **Run-to-run spread (caveat; no conclusion changes):** every comparison is within one model build (same samples, 0863_841785_212 step 14 and 0863_841785_190 step 9, and seed 1234). Between separate loads, the released model's own bf16 loss shifts: 0.282867 (the first diagnostic's two builds), 0.285114 (follow-up, part b) and 0.290006 (follow-up, part c); action_loss 0.102455, 0.102856, 0.103261. So the LoRA wrapper's gap varies by run, about tenfold in action loss: 3.6e-5 (the check), 3.35e-4 (first diagnostic) and 2.16e-4 (follow-up); action_pred max 0.0195, 0.0176 and 0.0313. "LoRA alone gives the same difference as the full change" holds within the first diagnostic's build (`diag.json`: lora_only, both, both without audio context and both restored equal to the last digit), not against the check's own figures. The load-to-load shift of the released model (about 7e-3 in loss) is much bigger than the wrapper's gap.
 - **bf16 action-block difference:** 0.54 % and 0.95 % of the block's max for action_pred on the two builds, 1.3 % for video_pred.
 - **Limit:** no float32 action-block comparison (the release's torch.compile hit its recompile limit in the inference path).
-- **Decision:** the owner's "1. yes" (planning window, 2026-12-06 00:51Z, relayed by the planning lead) accepts zero-init on the condition that the write-up's review confirms these numbers. PLAN amendment "2026-12-06: stop A zero-init check: the owner's decision". It is a design decision only: no training is approved, and stop E needs its own quote and yes.
+- **Decision:** the owner's "1. yes" (planning window, 2026-12-06 00:51Z, relayed by the planning lead, hear-planning; the wording of the reading of "equal" and of the limit in the PLAN amendment is the leads', passed on by the experiment lead, not the owner's own words) accepts zero-init on the condition that the write-up's review confirms these numbers. PLAN amendment "2026-12-06: stop A zero-init check: the owner's decision". It is a design decision only: no training is approved, and stop E needs its own quote and yes. `zeroinit.json`, `diag.json` and `diag_followup.json` stay local (they hold episode ids); `results/stopa-v1/manifest.sha256`, committed, pins their sha256.
 
 **Setup checks (`verified`):** WNM-3D 7fe2d5f; the pins as RUN 4a (`env/wnm-pins.txt`); `pip check` clean; the download checksums OK and VGGT-Omega 4,576,706,117 bytes; conversion 46 episodes, its order matching `audio.order_sha256`; the encoder's model "pins OK"; RLR library and HRTF hashes OK. Unit tests on the machine:
 - stop A's: OK;
@@ -174,11 +175,11 @@ Other differences from RUN:
 
 On the machine, no token file was left (both paths absent).
 
-**Over the cap:** stop A went over the owner's cap: 8.19 USD invoiced against "under about 7 USD". The quote and STOP_AT counted only the hourly rate, and the downloads cost 3.63 USD (92.9 GB at 0.039 USD/GB). From now on, quotes add the download charge.
+**Over the cap:** stop A went over the owner's cap: 8.20 USD invoiced (read 01:03Z) against "under about 7 USD". The quote and STOP_AT counted only the hourly rate, and the downloads cost 3.63 USD (92.9 GB at 0.039 USD/GB). From now on, quotes add the download charge.
 
-**Cost** (`vastai show invoices-v1 --charges`, read 2026-12-06 00:54Z; invoices may not be final): stop A **8.187 USD**, made up of:
-- GPU 3.270 (3.032 h at 1.079 USD/h);
-- disk 1.271 (3.051 h at 0.417 USD/h);
+**Cost** (`vastai show invoices-v1 --charges`, read 2026-12-06 01:03Z; it moved from 8.187 at 00:54Z, so invoices may not be final): stop A **8.202 USD**, made up of:
+- GPU 3.281 (3.042 h at 1.079 USD/h);
+- disk 1.275 (3.061 h at 0.417 USD/h);
 - download **3.629** (92.9 GB at 0.039 USD/GB);
 - upload 0.017.
 
@@ -186,6 +187,6 @@ That is **over the 7 USD cap by about 1.2 USD**. The cap and STOP_AT counted the
 - 64307517 (Slovenia, never started, "No such container"): 0.012 USD;
 - 64309931 (California, the host could not reach console.vast.ai over HTTPS, so the on-machine stop could not work; nothing uploaded): 0.117 USD.
 
-Credit 223.59289 at 21:49Z before stop A's create and 215.30879 at 00:52Z after its destroy: **8.2841 USD for all three** (the invoices sum to 8.316).
+Credit 223.59289 at 21:49Z before stop A's create and 215.30879 at 00:52Z after its destroy: **8.2841 USD for all three** (the invoices sum to 8.331 at 01:03Z).
 
 **Next:** the write-up review checks the zero-init numbers (the owner's condition). Training and stop E wait for their own quotes and the owner's yes. A training quote reads the offer's download price, and the batch (12 on 80 GB; 2, or 4 if borderline is accepted, on 48 GB) comes from the peaks above.
