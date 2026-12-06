@@ -290,24 +290,38 @@ class AudioCommands(unittest.TestCase):
     def test_poses_check(self):
         cfg = sa.load_cfg()
         ids = sa.draw_ids(cfg, "main")
+
+        def pose(e, machine, t):
+            return json.dumps({"episode_id": e, "frames": [[0.0, 1.5, 0.25]], "render_s": t, "reset_s": 2 * t,
+                               "video": f"/workspace/{machine}/videos/{e}.mp4"})
         with tempfile.TemporaryDirectory() as d:
             exp, up, run = Path(d) / "exp" / "poses", Path(d) / "up" / "poses", Path(d) / "run"
             for p in (exp, up, run):
                 p.mkdir(parents=True)
             for e in ids:
-                (exp / f"{e}.json").write_text(e, encoding="utf-8")
+                (exp / f"{e}.json").write_text(pose(e, "stopd", 0.5), encoding="utf-8")
             for e in ids[:200]:
-                (up / f"{e}.json").write_text(e, encoding="utf-8")
+                (up / f"{e}.json").write_text(pose(e, "stopc", 0.7), encoding="utf-8")   # timings and video path differ
             A = type("A", (), {"run": run, "exported": exp.parent, "uploaded": up.parent})()
             self.assertEqual(sa.cmd_poses_check(A, cfg), 0)
+            r = json.loads((run / "poses_check.json").read_text())
+            self.assertEqual(r["files_differing_per_field"], {"render_s": 200, "reset_s": 200, "video": 200})
             with self.assertRaises(SystemExit):                     # never overwritten
                 sa.cmd_poses_check(A, cfg)
             (run / "poses_check.json").unlink()
-            (up / f"{ids[5]}.json").write_text("other", encoding="utf-8")
+            x = json.loads(pose(ids[5], "stopc", 0.7))
+            x["frames"][0][2] = 0.2500001                            # no tolerance
+            (up / f"{ids[5]}.json").write_text(json.dumps(x), encoding="utf-8")
             self.assertEqual(sa.cmd_poses_check(A, cfg), 5)
-            self.assertEqual(json.loads((run / "poses_check.json").read_text())["differ"], [ids[5]])
+            self.assertEqual(json.loads((run / "poses_check.json").read_text())["differ"],
+                             {ids[5]: {"key_sets_differ": [], "fields_differ": ["frames"]}})
             (run / "poses_check.json").unlink()
-            (up / f"{ids[5]}.json").write_text(ids[5], encoding="utf-8")
+            x = json.loads(pose(ids[5], "stopc", 0.7))
+            x["extra"] = 1                                           # key sets must be equal
+            (up / f"{ids[5]}.json").write_text(json.dumps(x), encoding="utf-8")
+            self.assertEqual(sa.cmd_poses_check(A, cfg), 5)
+            (run / "poses_check.json").unlink()
+            (up / f"{ids[5]}.json").write_text(pose(ids[5], "stopc", 0.7), encoding="utf-8")
             (exp / f"{ids[-1]}.json").unlink()
             self.assertEqual(sa.cmd_poses_check(A, cfg), 5)
 

@@ -1,0 +1,11 @@
+{
+  "wall_s_all_episodes": 3.3503441847860813,
+  "workers": 31,
+  "n_done": 1,
+  "failed": {},
+  "preflight_s": 1.013098455965519,
+  "finished_utc": "2026-12-06T03:43:00Z",
+  "per_episode_total_s": {
+    "0710_841546_440": 3.120166201144457
+  }
+}

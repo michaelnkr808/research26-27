@@ -1,0 +1,39 @@
+{
+ "draw": "draw2",
+ "what": "ref",
+ "inputs": [
+  "two_ear"
+ ],
+ "gain_db": -13.395361248929643,
+ "n_episodes": 12,
+ "n_windows": 484,
+ "argv": [
+  "stopd_audio.py",
+  "features",
+  "--run",
+  "/workspace/stopd/out/stopd-v1",
+  "--draw",
+  "draw2",
+  "--what",
+  "ref",
+  "--workers",
+  "31"
+ ],
+ "repo_commit": "7687eb46a9e21ed9c61e18f7ce835ec0df6183d5",
+ "failed": {},
+ "workers": 31,
+ "ref": {
+  "sample_rate_hz": 16000,
+  "n_fft": 512,
+  "hop": 160,
+  "n_mels": 64,
+  "taps": [
+   "ild_ipd",
+   "ild"
+  ]
+ },
+ "timing_s": {
+  "wall": 7.5570538602769375,
+  "per_window_input": 0.015613747645200285
+ }
+}

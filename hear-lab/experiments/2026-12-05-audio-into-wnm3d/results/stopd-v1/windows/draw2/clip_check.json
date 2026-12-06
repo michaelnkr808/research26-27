@@ -1,0 +1,103 @@
+{
+ "n_checked": 12,
+ "all_within_tol": true,
+ "n_bit_identical": 11,
+ "checks": [
+  {
+   "episode_id": "0754_840890_138",
+   "shape_equal": true,
+   "max_abs_diff": 0.0,
+   "peak": 3.3615150451660156,
+   "bit_identical": true,
+   "within_tol": true
+  },
+  {
+   "episode_id": "0180_840102_232",
+   "shape_equal": true,
+   "max_abs_diff": 1.262177448353619e-29,
+   "peak": 0.02593560516834259,
+   "bit_identical": false,
+   "within_tol": true
+  },
+  {
+   "episode_id": "0168_840093_498",
+   "shape_equal": true,
+   "max_abs_diff": 0.0,
+   "peak": 0.0251153651624918,
+   "bit_identical": true,
+   "within_tol": true
+  },
+  {
+   "episode_id": "0168_840093_53",
+   "shape_equal": true,
+   "max_abs_diff": 0.0,
+   "peak": 0.00010812814434757456,
+   "bit_identical": true,
+   "within_tol": true
+  },
+  {
+   "episode_id": "0358_840577_406",
+   "shape_equal": true,
+   "max_abs_diff": 0.0,
+   "peak": 4.19627046585083,
+   "bit_identical": true,
+   "within_tol": true
+  },
+  {
+   "episode_id": "0198_840131_34",
+   "shape_equal": true,
+   "max_abs_diff": 0.0,
+   "peak": 3.555797815322876,
+   "bit_identical": true,
+   "within_tol": true
+  },
+  {
+   "episode_id": "0710_841546_440",
+   "shape_equal": true,
+   "max_abs_diff": 0.0,
+   "peak": 0.008858457207679749,
+   "bit_identical": true,
+   "within_tol": true
+  },
+  {
+   "episode_id": "0575_840970_111",
+   "shape_equal": true,
+   "max_abs_diff": 0.0,
+   "peak": 4.206963539123535,
+   "bit_identical": true,
+   "within_tol": true
+  },
+  {
+   "episode_id": "0561_840937_153",
+   "shape_equal": true,
+   "max_abs_diff": 0.0,
+   "peak": 0.11948936432600021,
+   "bit_identical": true,
+   "within_tol": true
+  },
+  {
+   "episode_id": "0682_841506_233",
+   "shape_equal": true,
+   "max_abs_diff": 0.0,
+   "peak": 2.588984489440918,
+   "bit_identical": true,
+   "within_tol": true
+  },
+  {
+   "episode_id": "0280_840772_165",
+   "shape_equal": true,
+   "max_abs_diff": 0.0,
+   "peak": 0.03144001215696335,
+   "bit_identical": true,
+   "within_tol": true
+  },
+  {
+   "episode_id": "0284_840761_85",
+   "shape_equal": true,
+   "max_abs_diff": 0.0,
+   "peak": 0.0229329913854599,
+   "bit_identical": true,
+   "within_tol": true
+  }
+ ]
+}
