@@ -4,11 +4,13 @@
 # "passes disagree", the case, and the categories beside the stage 2 joint-mask values.
 # Usage: /opt/homebrew/bin/python3.11 -I analysis/lp_reading.py results   (results/ in the main checkout; gitignored)
 # Asserted per checkpoint: 16 pod logs, shards 0 to 15 once each; each records body's sha256 and line count equal to its "=== FILE" line;
-# "=== exit 0" and "[errors] no .errors.jsonl" in every log; one "=== MODEL" pin; 30,090 records, 30,090 unique (suite, episode_id, eval_seed)
+# "=== exit 0" and "[errors] no .errors.jsonl" in every log; one "=== MODEL" pin, equal to the clean-pass pin; 30,090 records, 30,090 unique (suite, episode_id, eval_seed)
 # keys; one (config, train_seed 0, checkpoint, subset_id); 10,030 records per evaluation seed; the same episode set in every pass and checkpoint.
 import json, glob, sys, re, collections, hashlib, statistics
 base = sys.argv[1]
 CFGS = ['none', 'dinov3', 'c-radiov4']; SEEDS = [41, 42, 43]
+# model.pt pins of the three checkpoints, the same as on the clean passes (this folder's LOG, 2026-12-04T10:14Z entry)
+PIN = {'none': '921a6402', 'dinov3': 'dc682eb3', 'c-radiov4': '04fb86cc'}
 Y = {}; Ypool = {}; cat = {}; suite = {}; pins = {}; epsets = {}
 for cfg in CFGS:
     fs = sorted(glob.glob(f'{base}/lp/{cfg}-s0/stacking-encoders-afm-lp-{cfg}-s0-*.log'))
@@ -28,6 +30,7 @@ for cfg in CFGS:
         recs += [json.loads(l) for l in lines]
     assert sorted(shards) == list(range(16)), (cfg, shards)
     assert len(p) == 1, (cfg, p); pins[cfg] = next(iter(p))[:8]
+    assert pins[cfg] == PIN[cfg], (cfg, pins[cfg], PIN[cfg])
     keys = {(r['suite'], r['episode_id'], r['eval_seed']) for r in recs}
     assert len(recs) == 30090 and len(keys) == 30090, cfg
     ident = {(r['benchmark'], r['config'], r['train_seed'], r['checkpoint'], r['subset_id']) for r in recs}
@@ -48,7 +51,8 @@ for cfg in CFGS:
     print('  by suite (pooled):', '; '.join(f'{k} {v[0]}/{v[1]} = {100*v[0]/v[1]:.3f}' for k, v in suite[cfg].items()))
 assert len(set(epsets.values())) == 1, 'episode sets differ between passes or checkpoints'
 print('episode set: the same 10,030 (suite, episode_id) in all 9 passes')
-# Stage 2 joint-mask, seed 0, three passes pooled (verified, stage 2 LOG.md lines 811, 956 and 918; recorded there, not recomputed here).
+# Stage 2 joint-mask, seed 0 (verified, stage 2 LOG.md; recorded there, not recomputed here): Y from lines 809 (none), 954 (dinov3), 916 (c-radiov4);
+# category rates, three passes pooled, from lines 811, 956 and 918.
 OLD_Y = {'none': 50.831, 'dinov3': 41.741, 'c-radiov4': 44.606}
 OLD_CAT = {
     'none': {'Objects Layout': 72.15, 'Language Instructions': 69.66, 'Light Conditions': 68.97, 'Robot Initial States': 57.16, 'Sensor Noise': 38.35, 'Camera Viewpoints': 26.16, 'Background Textures': 20.57},
