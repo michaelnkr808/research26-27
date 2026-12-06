@@ -549,3 +549,53 @@ Nothing else in the plan is changed by this amendment.
 **Limit** (stated with the decision): there is no float32 action-block comparison. The release's torch.compile hit its recompile limit in the inference path with the float32 DiT.
 
 This is a design decision only. It approves no training. Stop E needs its own quote and the owner's yes. Nothing else in the plan is changed by this note.
+
+### 2026-12-06: stop D run departures (stopd-v1; written after the run, before review; each approved as named)
+
+The run is `RUN-stopd.md` at commit 7687eb4 (PR #176) on Vast.ai instance 64335810, LOG 2026-12-06 stopd-v1. These
+three departures from the plan and the RUN are part of every stopd-v1 number:
+
+**(3) Pose check field by field** (the experiment lead's option (a), relayed 2026-12-06 before the resume at 04:26:47Z,
+with planning's conditions). The RUN's check compared the exported pose files with stop C's by sha256. All 200 shared files differed,
+and only in `render_s`, `reset_s` and `video` (wall-clock times and the video path, which differ on every machine). The
+run went on with a field-by-field check: identical key sets, every other field exact, no numeric tolerance, only those
+three fields ignored. Result `poses_check.json` (committed): 686 ids, 0 missing, 200 compared, 0 differ. The strict
+check's output (`poses_check_strict.json`) and the patched check are kept in `results/stopd-v1/` and its `deviation/`
+(local; in `manifest.sha256`). The code fix is on branch hear-lab-stopd-posescheck (aa9ff80, in this PR). On the Mac, the
+fixed check run against the copied export gives the same result.
+
+**(4) 0273_840788_1768 excluded for a scene-geometry failure before any audio** (the owner's choice "a", 2026-12-06
+05:37Z, relayed by the experiment lead). The main render failed on this one episode with
+`ValueError('too many values to unpack (expected 2)')` in `geometry.build_scene_mesh` → `assign_holes_to_walls`
+(`hear-lab/src/geometry.py` line 256, `p0, p1 = (... for p in w["location"])`). The scene mesh could not be built, so no
+audio was rendered for it. It is the only id of scene 0273_840788 among the 686. The failure rule (`episodes.allowed_failure_text`, ear clipping only) is
+amended **for this run only**, and narrowly. Beyond ear clipping, the one failure allowed is this id with exactly that
+error text. Any other failure, in the main draw or the second, still stops the run (`deviation/check_failures.py`; it
+ran after the main render and after the second draw and passed; the second draw had no failures). The record
+`deviation/excluded_episodes.json` (local, in the manifest) holds the traceback, reproduced on the machine, and the counts
+below. Excluded ids, by reason and by true side. The true side is computed per exported frame with Step 2's
+`source_direction` from the listener pose to the target box centre, the same as the render, with no mesh needed. Line
+of sight needs the mesh, so it is not given for these ids:
+
+| reason | episodes | majority side left / right | frames left / right |
+|---|---|---|---|
+| ear clipping (the planned rule) | 37 | 15 / 22 | 925 / 1,807 |
+| scene geometry (this amendment) | 1 | 0 / 1 | 0 / 23 |
+| all | 38 | 15 / 23 | 925 / 1,830 |
+
+So 648 of the 686 ids were rendered and read. That is 37 ear-clipping leave-outs (5.4 %), more than the 2 to 4 % that
+RUN-stopd.md section 6b expected (`computed`).
+
+**(5) The reading re-run with a higher open-file limit** (accepted by the experiment lead, 2026-12-06 07:32Z, as an
+environment fix with no method change). Step 7 first stopped at 06:59:48Z with `OSError: [Errno 24] Too many open
+files` in `stopd_analyze.load_draw`, which runs before anything of the reading is written: `report-console.log` was 0 bytes and no
+`summary.json` existed. A first re-run (07:00:58Z) used the wrong environment and failed at `import torch`, also
+before any write (log kept as `deviation/run-resume3-wrong-env.log`). The reading was then run at 07:01:31Z with
+`ulimit -n 65536` and the code unchanged. Every step-7 output comes from that run: `summary.json` says
+`written_utc` 07:05:49Z, and `split.json`, `predictions.jsonl` and `report-console.log` are stamped 07:05:49Z to
+07:05:50Z. The Mac's re-run of the reading gives the same labels and intervals.
+
+Operational notes, not departures from the method: one scene file (a `.ply` of scene 0754_840890) was missing after setup and was
+re-fetched by hand, and the console log of that setup resume was lost (wrong redirect order; `setup-resume.log` is empty).
+
+The reading rules, bars and labels are unchanged. Nothing else in the plan is changed by this amendment.

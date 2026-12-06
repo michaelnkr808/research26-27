@@ -1,0 +1,9 @@
+........................
+----------------------------------------------------------------------
+Ran 24 tests in 883.790s
+
+OK
+[inputs] 686 ids, 12 two-draw ids, 94 scenes, 200 pose files -> /tmp/tmp92n1qjv8/inputs; export on the machine: 686
+[poses check] 686 ids; missing 0; compared 200 with stop C's export, 0 differ
+[poses check] 686 ids; missing 0; compared 200 with stop C's export, 1 differ
+[poses check] 686 ids; missing 1; compared 200 with stop C's export, 0 differ
