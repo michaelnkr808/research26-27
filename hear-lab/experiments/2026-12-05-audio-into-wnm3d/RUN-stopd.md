@@ -34,7 +34,8 @@ manifest; the manifest is written after the last `steps.log` line; the copy-off 
 `--check` before destroy. **The host check is the first render step** (PLAN amendment, item 3): a host that does not
 reproduce Step 2 episode 0710_841546_440's `_two_ear.wav` (sha256 22670415...) is not used: the run stops with
 `HOST_MISMATCH` and `RUN_FAILED`, and the lead destroys the instance. An export that does not reproduce stop C's pose
-files where they overlap stops the run the same way (`EXPORT_MISMATCH`).
+files where they overlap stops the run the same way (`EXPORT_MISMATCH`): same key set and every field equal, except
+the export's own timings and video path (`render_s`, `reset_s`, `video`), which differ on every machine (stopd-v1).
 
 ## 0. On the Mac, before renting (free)
 

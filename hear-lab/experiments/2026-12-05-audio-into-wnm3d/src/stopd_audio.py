@@ -172,20 +172,46 @@ def cmd_inputs(a, cfg) -> int:
     return 0
 
 
+POSE_FIELDS_IGNORED = ("render_s", "reset_s", "video")   # the export's own timings and its video's path on that machine
+
+
+def compare_pose_files(a: dict, b: dict, ignored=POSE_FIELDS_IGNORED) -> dict:
+    """One exported pose file against stop C's: the key sets must be identical, and every field other than the ignored
+    ones must be equal exactly (no tolerance). The ignored fields are the export's own seconds spent (render_s,
+    reset_s) and its video's path (video), which differ on every machine (stopd-v1, 2026-12-06: all 200 overlapping
+    files differed in these three fields and in nothing else)."""
+    if set(a) != set(b):
+        return {"ok": False, "key_sets_differ": sorted(set(a) ^ set(b)), "fields_differ": []}
+    d = sorted(k for k in a if a[k] != b[k])
+    bad = [k for k in d if k not in ignored]
+    return {"ok": not bad, "key_sets_differ": [], "fields_differ": bad, "ignored_differ": [k for k in d if k in ignored]}
+
+
 def cmd_poses_check(a, cfg) -> int:
     """Machine, after the export (only when export_n > 0): every id of the main draw has an exported pose file, and every
     id with an uploaded pose (stop C's export, which the noise test rendered from and which reproduced Step 2's clips)
-    has a bit-identical exported one. Exit 5 on any difference (RUN-stopd.md stops the run: EXPORT_MISMATCH)."""
+    has an exported one with the same key set and the same value in every field except render_s, reset_s and video
+    (compare_pose_files; the first version compared whole files by sha256 and failed on those three fields only,
+    stopd-v1). Exit 5 on any other difference (RUN-stopd.md stops the run: EXPORT_MISMATCH)."""
+    from collections import Counter
     run = Path(a.run)
     ids = draw_ids(cfg, "main")
     exp, up = Path(a.exported) / "poses", Path(a.uploaded) / "poses"
     missing = [x for x in ids if not (exp / f"{x}.json").exists()]
-    over = [x for x in ids if (up / f"{x}.json").exists()]
-    diff = [x for x in over if (exp / f"{x}.json").exists() and sha256_file(exp / f"{x}.json") != sha256_file(up / f"{x}.json")]
-    res = {"n_ids": len(ids), "missing_exported": missing, "n_compared": len(over), "differ": diff,
-           "passed": not missing and not diff}
+    over = [x for x in ids if (up / f"{x}.json").exists() and (exp / f"{x}.json").exists()]
+    differ, per_field = {}, Counter()
+    for x in over:
+        r = compare_pose_files(json.loads((exp / f"{x}.json").read_text(encoding="utf-8")),
+                               json.loads((up / f"{x}.json").read_text(encoding="utf-8")))
+        per_field.update(r["fields_differ"] + r.get("ignored_differ", []))
+        if not r["ok"]:
+            differ[x] = {k: r[k] for k in ("key_sets_differ", "fields_differ")}
+    res = {"check": "field_by_field", "n_ids": len(ids), "missing_exported": missing, "n_compared": len(over),
+           "ignored_fields": list(POSE_FIELDS_IGNORED), "files_differing_per_field": dict(per_field), "differ": differ,
+           "passed": not missing and not differ}
     write_json(run / "poses_check.json", res)
-    print(f"[poses check] {len(ids)} ids; missing {len(missing)}; compared {len(over)} with stop C's export, {len(diff)} differ")
+    print(f"[poses check] {len(ids)} ids; missing {len(missing)}; compared {len(over)} with stop C's export field by field "
+          f"(ignored {', '.join(POSE_FIELDS_IGNORED)}), {len(differ)} differ")
     return 0 if res["passed"] else 5
 
 
