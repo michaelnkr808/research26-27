@@ -528,3 +528,23 @@ measured, taken as 2 to 5 MB/s); the 11.5 h stop still fits (1.4 times the upper
 expected at 0.9 to 1.35 USD/h, at most about 16 USD at the stop. Disk (200 GB) is unchanged.
 
 Nothing else in the plan is changed by this amendment.
+### 2026-12-06: stop A zero-init check: the owner's decision (the owner's "1. yes", planning window, 2026-12-06 00:51Z, relayed by the planning lead and the experiment lead)
+
+**What happened** (stopa-v1, `results/stopa-v1/zeroinit/`): stop A item 1 as written ("the loss and the first returned action block at step 0 equal the released model's") printed **FAIL**. It stays recorded as FAIL as printed. The released model run twice was bit-identical, so the allowed difference was 0. With stop A's change installed, the loss differed by 1.3e-4, action_loss by 3.6e-5 and dynamics_loss by 1.7e-4. In the first action block, action_pred differed by at most 0.0195 and video_pred by at most 0.0703. `restored_equal` was False. Items 2 to 5 ran after it, on the experiment lead's call.
+
+**Diagnosis** (`zeroinit/diag.json`, `zeroinit/diag_followup.json`; `src/stopa_diag.py`, `src/stopa_diag_followup.py`; same batch and seed as the check):
+- **Audio modules alone** (with audio, and installed without an audio context): bit-identical to the released model, in the losses and in the action block.
+- **LoRA alone:** the same difference as the full change. It first appears at block 0's q/k RMS norms. Their inputs (the q and k outputs) are equal in value, and the weights are bit-equal after add_lora_to_model and the cast back (997 tensors; same dtype, strides and offset).
+- **LoRA disabled** (disable_adapters set): the same numbers as LoRA on, so LoRA's own path adds nothing.
+- **Likely cause** (`speculative`: from the code, not a recorded dtype): peft 0.5.0's lora.Linear returns `result.to(previous_dtype)`. Under the release's bf16 autocast the projection input is float32, so the wrapped projections return float32 where nn.Linear returned bf16. WanRMSNorm (`type_as(x) * weight`) then skips one bf16 rounding.
+- **DiT in float32** (autocast off around its forward): released and LoRA only give identical losses (action_loss differs by 7.5e-9, the others by 0) and identical block-0 attention outputs.
+- **bf16 action-block difference from the LoRA wrapper:** 0.54 % and 0.95 % of the block's max abs value for action_pred on the two diagnostic builds, and 1.3 % for video_pred.
+
+**Decision.** Zero-init is **accepted**, on the condition that the write-up's review confirms these numbers. For stop A item 1, "equal" is read as:
+1. bit-identical with the audio modules alone;
+2. identical losses with the DiT in float32 and autocast off;
+3. the bf16 difference from the LoRA wrapper reported with its cause.
+
+**Limit** (stated with the decision): there is no float32 action-block comparison. The release's torch.compile hit its recompile limit in the inference path with the float32 DiT.
+
+This is a design decision only. It approves no training. Stop E needs its own quote and the owner's yes. Nothing else in the plan is changed by this note.
