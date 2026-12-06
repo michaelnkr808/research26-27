@@ -1,0 +1,18 @@
+# Stop E run outputs (config-stope.yaml). Everything is ignored except the files listed below; folders are
+# un-ignored so git can reach them. Written by src/stope_analyze.py init-run. Do not force-add anything.
+*
+!*/
+!.gitignore
+!manifest.sha256
+!summary.json
+!picked.json
+!host_check.json
+!env/*.txt
+!env/*.sha256
+!runs/*/run_meta.jsonl
+!runs/*/rung1_episodes.jsonl
+!runs/*/stope_server_install.json
+!runs/*/launch_*/gpu.csv
+!runs/*/launch_*/configs.sha256
+!runs/*/launch_*/src.sha256
+!runs/*/launch_*/hook_status.json

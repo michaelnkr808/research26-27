@@ -1,0 +1,28 @@
+pid 15739 seen 2026-12-06T21:41:34Z pass R
+cmdline: bash scripts/inference/wnm_3d_server.sh --model-path checkpoints/wnm_3d_stage3_release --cuda-devices 0 --num-replicas 1 --base-port 8000 --num-inference-steps 16 --enable-dit-cache --enable-cfg --cfg-scale 5.0 --disable-torch-compile 
+  OMP_NUM_THREADS (unset)
+  OPENBLAS_NUM_THREADS (unset)
+  MKL_NUM_THREADS (unset)
+  STOPE_VARIANT (unset)
+
+pid 15758 seen 2026-12-06T21:41:34Z pass R
+cmdline: bash scripts/inference/wnm_3d_server.sh --model-path checkpoints/wnm_3d_stage3_release --cuda-devices 0 --num-replicas 1 --base-port 8000 --num-inference-steps 16 --enable-dit-cache --enable-cfg --cfg-scale 5.0 --disable-torch-compile 
+  OMP_NUM_THREADS (unset)
+  OPENBLAS_NUM_THREADS (unset)
+  MKL_NUM_THREADS (unset)
+  STOPE_VARIANT (unset)
+
+pid 15760 seen 2026-12-06T21:41:34Z pass R
+cmdline: /workspace/miniforge3/envs/wnm_3d/bin/python /workspace/miniforge3/envs/wnm_3d/bin/torchrun --standalone --nproc_per_node=1 /workspace/WNM-3D/scripts/inference/wnm_3d_server.py --model-path checkpoints/wnm_3d_stage3_release --host 127.0.0.1 --port 8000 --max-message-size-bytes 67108864 --index 0 --num-inference-steps 16 --cfg-scale 5.0 --enable-dit-cache --enable-cfg --history-sampling uniform --history-long-range-anchors 8 
+  OMP_NUM_THREADS (unset)
+  OPENBLAS_NUM_THREADS (unset)
+  MKL_NUM_THREADS (unset)
+  STOPE_VARIANT (unset)
+
+pid 15892 seen 2026-12-06T21:41:37Z pass R
+cmdline: /workspace/miniforge3/envs/wnm_3d/bin/python -u /workspace/WNM-3D/scripts/inference/wnm_3d_server.py --model-path checkpoints/wnm_3d_stage3_release --host 127.0.0.1 --port 8000 --max-message-size-bytes 67108864 --index 0 --num-inference-steps 16 --cfg-scale 5.0 --enable-dit-cache --enable-cfg --history-sampling uniform --history-long-range-anchors 8 
+  OMP_NUM_THREADS (unset)
+  OPENBLAS_NUM_THREADS (unset)
+  MKL_NUM_THREADS (unset)
+  STOPE_VARIANT (unset)
+

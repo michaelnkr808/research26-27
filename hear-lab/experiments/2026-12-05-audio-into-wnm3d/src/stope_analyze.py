@@ -203,7 +203,11 @@ def cmd_report(a, cfg) -> int:
     plumbing = all(summ["variants"][v]["finished"]["pass"] and summ["variants"][v]["audio"]["pass"]
                    for v in ("Z0", "Z") if v in summ["variants"])
     summ["plumbing_pass"] = bool(plumbing and all(v in summ["variants"] for v in ("Z0", "Z")))
-    (run / "summary.json").write_text(json.dumps(summ, indent=1, default=float), encoding="utf-8")
+    # The run's own summary.json is written on the machine and listed in its manifest; a reading again elsewhere (the
+    # Mac, with --step1-outcomes) writes beside it with --summary-out (stope-v1: the Mac re-report rewrote summary.json
+    # and the manifest check failed until the machine's copy was put back).
+    out_path = Path(a.summary_out) if a.summary_out else run / "summary.json"
+    out_path.write_text(json.dumps(summ, indent=1, default=float), encoding="utf-8")
     for v, b in summ["variants"].items():
         line = f"[{v}] finished {b['finished']['n_finished']} of {b['finished']['n_requested']}"
         if "audio" in b:
@@ -250,6 +254,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("report")
     p.add_argument("--run", type=Path, required=True)
     p.add_argument("--step1-outcomes", type=Path, default=None)
+    p.add_argument("--summary-out", type=Path, default=None, help="default: <run>/summary.json")
     p = sub.add_parser("estimate")
     p.add_argument("--out", type=Path, default=None)
     a = ap.parse_args(argv)

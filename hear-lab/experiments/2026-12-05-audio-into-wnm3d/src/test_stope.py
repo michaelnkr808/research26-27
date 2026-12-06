@@ -47,6 +47,17 @@ def test_source(n=SR, seed=0):
     return np.random.default_rng(seed).standard_normal(n) * 0.1
 
 
+def pending_config() -> Path:
+    """A temporary copy of config-stope.yaml with plan_confirmed: pending (the refusal tests; the committed one is confirmed)."""
+    import re
+    text = (EXP / "config-stope.yaml").read_text(encoding="utf-8")
+    new, n = re.subn(r"^plan_confirmed:.*$", "plan_confirmed: pending", text, count=1, flags=re.M)
+    assert n == 1
+    p = Path(tempfile.mkdtemp()) / "config-stope-pending.yaml"
+    p.write_text(new, encoding="utf-8")
+    return p
+
+
 def fake_ir(key, length=300):
     """A deterministic two-channel response per pose (test double for RLR's get_ir)."""
     seed = int(hashlib.sha256(np.asarray(key, dtype=np.float64).tobytes()).hexdigest()[:8], 16)
@@ -493,15 +504,38 @@ class Hooks(unittest.TestCase):
         self.assertEqual(r.returncode, 97, r.stderr)
 
     def test_server_hook(self):
+        pend = pending_config()
         self.assertEqual(self.run_py("stope_server_hook", {}).returncode, 0)                  # torchrun parent: inert
         self.assertEqual(self.run_py("stope_server_hook", {"LOCAL_RANK": "0"}).returncode, 3)
         r = self.run_py("stope_server_hook", {"LOCAL_RANK": "0", "STOPE_CONFIG": str(EXP / "config-stope.yaml"),
                                               "WORLD_SIZE": "2"})
         self.assertEqual(r.returncode, 3)
-        r = self.run_py("stope_server_hook", {"LOCAL_RANK": "0", "STOPE_CONFIG": str(EXP / "config-stope.yaml"),
+        r = self.run_py("stope_server_hook", {"LOCAL_RANK": "0", "STOPE_CONFIG": str(pend),
                                               "STOPE_VARIANT": "Z0", "STOPE_RUN_DIR": tempfile.mkdtemp()})
-        self.assertEqual(r.returncode, 3)                    # the committed config is not confirmed yet: refused
+        self.assertEqual(r.returncode, 3)                    # a config whose plan_confirmed is pending: refused
         self.assertIn("not confirmed", r.stderr)
+
+    def test_run_sh_cleanup_tree(self):
+        # stope-v1 departure 6: stope_run.sh's cleanup signals each started process's whole tree, so a server whose
+        # workers sit in their own process group (torchrun) does not outlive the pass
+        src = (HERE / "stope_run.sh").read_text(encoding="utf-8")
+        fn = src[src.index("descendants() {"): src.index("\ncleanup() {")]
+        self.assertIn('tree="$tree $(descendants "$p")"', src)
+        self.assertIn("kill -TERM $tree", src)
+        script = fn + """
+bash -c 'sleep 30 & (set -m; sleep 30 & wait) & wait' &
+P=$!
+sleep 1
+T="$(descendants $P)"
+echo "$T"
+kill -TERM $T 2>/dev/null
+sleep 1
+for p in $T; do kill -0 $p 2>/dev/null && echo "ALIVE $p" >&2; done
+"""
+        r = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60)
+        pids = r.stdout.split()
+        self.assertGreaterEqual(len(pids), 4, r.stdout + r.stderr)  # the bash, its sleep, the subshell, its sleep
+        self.assertNotIn("ALIVE", r.stderr)
 
     def test_import_hook(self):
         import stope_importhook as ih
@@ -534,9 +568,37 @@ class Config(unittest.TestCase):
         self.assertEqual(CFG["host_check"], sd["host_check"])
 
     def test_pending_refused(self):
-        with self.assertRaises(SystemExit):
-            AN.load_config()
-        self.assertIn("gain_db", AN.load_config(allow_pending=True)["audio"])
+        pend = pending_config()                    # a temporary copy with plan_confirmed: pending (stope-v1 departure 1:
+        with self.assertRaises(SystemExit):        # the committed config is confirmed, so the test must not use it)
+            AN.load_config(pend)
+        self.assertIn("gain_db", AN.load_config(pend, allow_pending=True)["audio"])
+        self.assertIn("gain_db", AN.load_config()["audio"])        # the committed, confirmed config is accepted
+
+    def test_report_summary_out(self):
+        # stope-v1: the Mac reading again writes beside the run folder, never over the machine's summary.json
+        run = Path(tempfile.mkdtemp())
+        (run / "ids.txt").write_text("\n".join(f"id{i}" for i in range(3)) + "\n", encoding="utf-8")
+        (run / "runs" / "R").mkdir(parents=True)
+        out = Path(tempfile.mkdtemp()) / "summary-with-step1.json"
+        self.assertEqual(AN.main(["report", "--run", str(run), "--summary-out", str(out)]), 0)
+        self.assertTrue(out.exists())
+        self.assertFalse((run / "summary.json").exists())
+        self.assertEqual(AN.main(["report", "--run", str(run)]), 0)
+        self.assertTrue((run / "summary.json").exists())
+
+    def test_run_sh_check_config_argv(self):
+        # stope-v1 departure 5: stope_run.sh's check-config call must parse (--config belongs before the subcommand)
+        import re
+        import shlex
+        line = next(x for x in (HERE / "stope_run.sh").read_text(encoding="utf-8").splitlines()
+                    if "stope_analyze.py" in x and "check-config" in x)
+        ids = Path(tempfile.mkdtemp()) / "ids.txt"
+        ids.write_text("\n".join(f"id{i}" for i in range(int(CFG["episodes"]["n"]))) + "\n", encoding="utf-8")
+        argv = shlex.split(re.split(r"\s\|\|\s", line)[0])
+        argv = [{"$SRC_DIR/stope_analyze.py": "x", "$CONFIG": str(EXP / "config-stope.yaml"), "$IDS": str(ids)}.get(t, t)
+                for t in argv]
+        self.assertEqual(argv[:2], ["$PY", "x"])
+        self.assertEqual(AN.main(argv[2:]), 0)
 
     def test_variants(self):
         self.assertEqual(CFG["variants"]["order"], ["R", "Z0", "Z"])

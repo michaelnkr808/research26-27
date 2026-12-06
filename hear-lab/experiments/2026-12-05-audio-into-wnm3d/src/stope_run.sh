@@ -52,7 +52,7 @@ fi
 [[ "$(uname -s)" == "Linux" ]] || die "run mode needs the rented Linux machine"
 
 # The stop E config: confirmed, nothing pending, Step 1's config at its committed sha256, the ids file as picked.
-"$PY" "$SRC_DIR/stope_analyze.py" check-config --config "$CONFIG" --ids "$IDS" || die "config-stope.yaml refused (see above)"
+"$PY" "$SRC_DIR/stope_analyze.py" --config "$CONFIG" check-config --ids "$IDS" || die "config-stope.yaml refused (see above)"
 
 read_nul_array() {   # as Step 1's run_eval.sh (bash 3.2 compatible)
     local __name="$1"; shift
@@ -105,11 +105,33 @@ SMI_PID=$!
 
 SERVER_PID=""; CLIENT_PID=""; RENDER_PID=""; ENCODER_PID=""
 KEY="/dev/shm/stope-key-$LAUNCH_ID"
+descendants() {   # the pid and all its descendants, by parent pid (bash 3.2 compatible; tested in test_stope.py)
+    local all="$1" new="$1" kids p
+    while [[ -n "$new" ]]; do
+        kids=""
+        for p in $new; do kids="$kids $(ps -eo pid=,ppid= | awk -v p="$p" '$2 == p {print $1}')"; done
+        new="$(echo $kids)"
+        [[ -n "$new" ]] && all="$all $new"
+    done
+    echo $all
+}
 cleanup() {
     local rc=$?
     trap - EXIT INT TERM
-    for p in "$CLIENT_PID" "$SERVER_PID" "$RENDER_PID" "$ENCODER_PID"; do [[ -n "$p" ]] && kill -TERM "$p" 2>/dev/null || true; done
+    # Each started process with its whole tree, collected before any signal: in stope-v1 a TERM to the server's bash
+    # wrapper alone left torchrun and the server worker (own process group) running and holding port 8000 and the GPU
+    # after the pass (PLAN amendment "2026-12-06: stop E run departures", departure 6).
+    local tree="" alive="" p i
+    for p in "$CLIENT_PID" "$SERVER_PID" "$RENDER_PID" "$ENCODER_PID"; do [[ -n "$p" ]] && tree="$tree $(descendants "$p")"; done
+    tree="$(echo $tree)"
+    [[ -n "$tree" ]] && kill -TERM $tree 2>/dev/null || true
     for p in "$CLIENT_PID" "$SERVER_PID" "$RENDER_PID" "$ENCODER_PID"; do [[ -n "$p" ]] && wait "$p" 2>/dev/null || true; done
+    for i in $(seq 1 30); do
+        alive=""; for p in $tree; do kill -0 "$p" 2>/dev/null && alive="$alive $p"; done
+        [[ -z "$alive" ]] && break
+        sleep 1
+    done
+    if [[ -n "$alive" ]]; then echo "[stope $VARIANT] still alive after TERM and 30 s, KILL:$alive"; kill -KILL $alive 2>/dev/null || true; fi
     kill "$SMI_PID" 2>/dev/null || true
     rm -f "$KEY"
     echo "[stope $VARIANT] launch $LAUNCH_ID ended with exit $rc" | tee -a "$LAUNCH_DIR/stope_run.log"

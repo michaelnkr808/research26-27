@@ -670,3 +670,68 @@ that only the audio path differs from Z0: not recommended by default (more launc
 without it), but it would remove the second cause named in item 3's rule 2; (f) a host with an AMD EPYC CPU, recommended
 (stop D's host check passed on an EPYC 7713, stop C's Intel host did not reproduce the reference render; the check runs
 after setup, so a failing host costs about 1 h).
+
+
+### 2026-12-06: stop E run departures (stope-v1; written after the run, before review; each approved as named)
+
+The run is `RUN-stope.md` at commit 83429fb on Vast.ai instance 64455537 (offer 53645770, Poland), LOG 2026-12-06
+stope-v1. Each departure was approved by the experiment lead before the run went on (planning's conditions are in each
+note). None changes a pass, a server or client setting, the episodes, or the rule of the amendment above; each is part
+of every stope-v1 number. Notes, scripts and diffs: `results/stope-v1/deviation/` (local, in `manifest.sha256`).
+The causes are fixed in the write-up PR (`RUN-stope.md`, "Known from stope-v1").
+
+**(1) Setup's stop E unit-test line** (option 2, about 20:33Z; `deviation/unit-test-line.txt`). PR #182 confirmed
+`config-stope.yaml`, and two tests still asserted the unconfirmed state: `test_stope.Config.test_pending_refused`
+("SystemExit not raised", line 537) and `test_stope.Hooks.test_server_hook` (rc "0 != 3", line 503). The setup gate
+accepted exactly these two failures at those lines, in 28 tests, and every other test passing. Fix: both tests use a
+temporary copy of the config with `plan_confirmed: pending`.
+
+**(2) Conda under `set -u`** (option 1, about 20:51Z; `deviation/departure2.txt`). Setup attempt 1 stopped at 20:45Z
+on `conda activate wnm_3d`: wnm_3d's `activate.d/~cuda-nvcc_activate.sh` line 41 reads the unset
+`NVCC_PREPEND_FLAGS`. An unbound-variable exit skips the ERR trap, so no SETUP_FAILED marker was written. Finished
+before the exit: Step 1's setup stages record, apt, conda, env-wnm and env-bae, `init-run` and the departure 1 note.
+The resume ran the remaining lines with each `conda activate` and `conda deactivate` between `set +u` and `set -u`.
+Fix: `RUN-stope.md` sections 3 and 4 use `cact` / `cdeact`, which do the same.
+
+**(3) The upstream-files check** (about 21:32Z; `deviation/departure3.txt`). Six of the nine
+`upstream.files_sha256` values differed from the files at the pins. Both checkouts were at the pinned commits (WNM-3D
+7fe2d5f9, GN0 c9277811) with a clean git status. The cause: the build worker hashed copies that had lost each file's
+final newline; sha256 of each copy plus a newline equals the machine's hash. No stop E code reads these values at run
+time. Setup's last lines were run by hand. Fix: `config-stope.yaml` holds the machine's hashes (`env/upstream.sha256`).
+
+**(4) Thread caps on the host check** (option 1, about 21:36Z; `deviation/departure4.txt`). Run attempt 1 (21:32:56Z)
+stopped at its first step: the render refuses unless OMP, OPENBLAS and MKL_NUM_THREADS are all 1
+(`stopc_paths.py` lines 48 and 244), and section 4 set only OMP_NUM_THREADS. Nothing was rendered. The three caps were
+put on the host-check command only (stop D exported all three); attempt 1's files went to
+`deviation/attempt1-hostcheck/`. The render service was already capped (`stope_run.sh` line 133); planning's condition
+recorded each server's and render service's environment (`env/proc-env-*.txt`). Fix: `RUN-stope.md` section 4.
+
+**(5) `stope_run.sh` line 55** (option 1, about 21:38Z; `deviation/departure5.txt`). Run attempt 2 passed the host
+check, the scene check and the pick, then stopped before R's server: `--config` is an option of `stope_analyze.py`'s
+top-level parser, not of `check-config`. The machine's copy put `--config` first. An argument check of every call in
+the run scripts found no other mismatch (`deviation/argcheck.txt`, 0 BAD). Planning's time gate ran before each server
+load (`deviation/timegate.py`). Attempt 2's files went to `deviation/attempt2/`, and the run started again from the
+host check (21:41:20Z). Fix: `stope_run.sh` line 55, with a test that runs the line's own arguments.
+
+**(6) R's server outlived its pass** (option 1, about 22:01Z; `deviation/departure6.txt`). After R (10 of 10, 21:57:09Z)
+`stope_run.sh`'s cleanup sent TERM to the server's bash wrapper only. torchrun and the server worker (their own process
+groups) kept port 8000 and about 31.5 GB of GPU memory, so Z0 refused at once. Step 1's `run_eval.sh` has the same
+cleanup. A between-pass check (`deviation/stopcheck-6.sh`) stopped the leftover processes and checked ports 8000,
+18601 and 18602 closed and the GPU at or below 100 MiB; `run-resume6.sh` kept R and ran Z0 from 22:03:22Z. Planning's
+condition: the listener's pid, start time and STOPE_VARIANT and the server's build lines for each pass
+(`env/listener-*.txt`, `env/build-*.txt`); R was confirmed a clean load (`deviation/r-clean-load.txt`).
+
+**(6b) The before-Z check stopped the run script** (option 1, about 22:38Z; `deviation/departure6b.txt`). Z0 finished
+(10 of 10, 22:21:47Z) and its server outlived the pass as R's had. The check of (6) sent TERM to the leftover server's
+process group, which `run-resume6.sh`, its watchers and the Z0 server shared, so all stopped by signal with no marker.
+The lead notes that its own instruction in (6) caused this. The check was changed to signal only the leftover
+processes' trees, never itself, its ancestors, the run scripts, the watchers or the timer, and tested with dummy
+processes; `run-resume6b.sh` kept R and Z0 and ran Z from 22:40:53Z. Z0's outcomes were read only by the report.
+
+Fix for (6) and (6b): `stope_run.sh`'s cleanup collects each started process's whole tree before any signal, sends
+TERM, and KILL after 30 s, so a pass ends with its server gone.
+
+Also, not a departure from the method: the Mac's reading again (`RUN-stope.md` section 5) rewrote `summary.json`, and
+the manifest check failed until the machine's copy was put back. Fix: `stope_analyze.py report --summary-out`.
+
+The rule, its items and their bars are unchanged. Nothing else in the plan is changed by this amendment.

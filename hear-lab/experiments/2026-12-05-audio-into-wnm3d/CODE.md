@@ -232,8 +232,8 @@ Values: `config-stope.yaml`; how to run: `RUN-stope.md`. No WNM-3D, GN0 or GN-Be
 | render service (step2audio) | `stope_audio_service.py serve` | per episode Step 2's scene set-up (`render_audio.render_episode` lines 164 to 191, restated: it reads a whole pose file); per frame 1 (start) or 3 sub-steps, one RLR simulate each; `stope_lib.ClosedLoopClip` (= stop A's `preroll_clip`, tested); the 10.08 s window ending after the frame's last sub-step |
 | encoder service (midasheng) | `stope_audio_service.py serve-encoder` | the fixed gain (S3-6), `features.make_input` of the condition's input, `E1Runner` T1, `bin_frames` to (10, 768) |
 | WNM-3D server (wnm_3d) | `stope_server_hook/sitecustomize.py` -> `stope_server.py` | wraps `WNM3DModel.post_initialize` (stop A's change before the bf16 cast: Z0 audio modules only, Z LoRA + audio + freeze), `openpi_client.msgpack_numpy.unpackb` (pops the `stope.*` keys, re-hashes the tokens) and the action head's `lazy_joint_video_action` (outside stop A's wrapper: injects `stopa_audio_tokens` (1, 10, 768) and `stopa_audio_present`; refuses a forward without audio) |
-| launcher | `stope_run.sh` | one variant: audio services (Z0, Z), server, client, Step 1's banner checks and end record |
-| bookkeeping | `stope_analyze.py` | `init-run`, `pick` (first 10 candidates whose scene builds), `check-config`, `end-record`, `report`, `estimate` |
+| launcher | `stope_run.sh` | one variant: audio services (Z0, Z), server, client, Step 1's banner checks and end record; on exit it stops each started process's whole tree (stope-v1: the server's torchrun outlived a TERM to its wrapper) |
+| bookkeeping | `stope_analyze.py` | `init-run`, `pick` (first 10 candidates whose scene builds), `check-config`, `end-record`, `report` (`--summary-out` for a reading again off the machine), `estimate` |
 | pure rules | `stope_lib.py`, `stope_ipc.py` | the clock, the clip, hashes, the wire keys, the checks, the proposed rule, the time estimate; the localhost link (key file mode 600) |
 | tests | `test_stope.py` | Mac |
 

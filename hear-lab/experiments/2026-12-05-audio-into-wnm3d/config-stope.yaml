@@ -29,16 +29,17 @@ step1:                                # every server and client setting comes fr
 upstream:                             # the pinned files the hooks wrap, read at these commits (sha256 of the files)
   wnm_3d_commit: 7fe2d5f93a8dc4e2a5a2ec6fe174746928ecdcbb
   gn0_commit: c92778118542bf1dd7d437855d06e0d822e8361d
-  files_sha256:
+  files_sha256:                       # the files at the pins, as checked out on stope-v1's machine (git clean; departure 3:
+                                      # six values were first taken from copies that had lost their final newline)
     WNM-3D/scripts/inference/wnm_3d_server.py: 4a8d4e085a74e63cb4e7fab24371c695ec035fa79456c81323640a262fd08583
-    WNM-3D/scripts/inference/wnm_3d_server.sh: 2b0c3956f4d96c99c9c1daa0451defb4a72830d01473e95a684df63033732546
-    WNM-3D/gammanav/vln/model/wnm_3d/inference_policy.py: 612b9f48c972b6c17bbf1633dfee2bf5e5a621857c0fac28e07c53ce5f18ec7f
-    WNM-3D/gammanav/vln/model/wnm_3d/model.py: 6395bd9214ec2f536d61b7a68618cff060b76ad2a43e5fef0c7d7263ae87531a
+    WNM-3D/scripts/inference/wnm_3d_server.sh: 150f291ededc064f95ee69890ad583d2b9b54a92a301f27e932605502e02b32f
+    WNM-3D/gammanav/vln/model/wnm_3d/inference_policy.py: fb5161841adcd5d43af74f19daffc60a04f0924c9575bf16f424c90e9a6cefbd
+    WNM-3D/gammanav/vln/model/wnm_3d/model.py: fe237c40b7bfe24abbc9ad4cb2f1379c4941e81aa7fcec82ba09d25cdbfca2b8
     WNM-3D/gammanav/vln/model/wnm_3d/action_head/wan_flow_matching_action_tf.py: c1b4bb50f654b64e8967028191e622c33b4376792fafcf744266dc0145cc9f7f
     GN0/gn0/agents/remote.py: 0ce2f2d466cb71d3abb54cfb45dd824f8f4caf519e241cddd804ea26ae3eda5d
-    GN0/gn0/evaluation/remote.py: 6fe72f4c5780a1430b88af921fe16fff7492f6f7159bdd8842e22acfa5748034
-    GN0/gn0/remote/client.py: 2d746eec12b5445f43f564a09c945cfcc5954d0a7c7af94f31ba2f5c5fb9c658
-    GN0/scripts/evaluation/eval_remote.sh: f96ff3b267199ffaff93b569a704b9657649b0bc1fa607c73853f23d7ce94d7f
+    GN0/gn0/evaluation/remote.py: 817d315db0ba127cf373e5fc6d664124956a41caf5a9d0c356acc7412f75feaf
+    GN0/gn0/remote/client.py: 02a56e1931f14a8d6d6223f8f7d17b3c9103c7fc3b7680ebbc0d99ea000bfef2
+    GN0/scripts/evaluation/eval_remote.sh: 9e0213b92108df2940e37cb5fc3fefc3e679eae6cd469d749de89b10aefaf1f0
 
 server:
   stopa_config: config-stopa.yaml     # stop A's change, as trained (11 audio blocks, LoRA rank 128 on 240 modules)
