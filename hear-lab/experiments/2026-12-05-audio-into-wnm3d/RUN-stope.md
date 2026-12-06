@@ -72,8 +72,15 @@ step2audio and midasheng environments about 10 GB), host reliability at least 0.
 higher** in `nvidia-smi` (Step 1's wnm_3d environment is torch 2.8.0 + cu129), image
 `nvidia/cuda:12.9.1-devel-ubuntu22.04` (Step 1's two rentals).
 
-**Downloads: about 120 to 135 GB** (`speculative`): stop A's setup metered 92.9 GB with the wnm_3d environment, the
-checkpoint, step2audio, midasheng and the E1 snapshot (`LOG.md` 2026-12-06, "Over the cap"), plus Step 1's 839
+**The host check depends on the CPU** (risk for the quote): stop D's host check passed on an AMD EPYC 7713
+(`results/stopd-v1/env/lscpu.txt`), while stop C's Intel host did not reproduce the reference render
+(`config-stopd.yaml` line 35). The check needs the step2audio environment and RLR, so it runs after setup: a host that fails it costs the boot,
+the upload and the whole setup (about 1 h) before it is found.
+Recommended: an offer whose `cpu_name` is an AMD EPYC, best the 7713; otherwise the quote names this risk (the setup
+hours lost if the host fails).
+
+**Downloads: about 120 to 135 GB** (`speculative`): stop A's whole rental was billed for 92.9 GB of downloads (its setup:
+the wnm_3d environment, the checkpoint, step2audio, midasheng and the E1 snapshot) (`LOG.md` 2026-12-06, "Over the cap"), plus Step 1's 839
 test_unseen scene folders (34 GB, `$S1/results/main/env/interiorgs_size.txt`) and the bae environment, less stop A's
 route A training data. Whether GN-Bench needs all 839 folders for 10 episodes is not known (Step 1's `setup.sh` requires
 them, and is kept unchanged). **Quote:** the billed hourly rate with 200 GB of disk from an offer search with
@@ -277,15 +284,18 @@ Measured, with the files: Step 1's main run on the 10 ids (H100 SXM, host 155837
 106 queries, at most 821 frames (`$S1/results/main/runs/main/rung1_episodes.jsonl` and the launch's `client.log`); the
 server's request time 3.42 s on average over the run's 13,368 requests (`server.log`), so about 67 s of the 429.7 s is
 the client and simulator. Stop D's renders: 0.068 s per RLR simulate and 0.0157 s of synthesis per 0.1 s step, 0.52 s of
-scene set-up per episode (`results/stopd-v1/paths/main/`); E1 0.058 s per window input batched on an A100 40 GB
-(stop D) and 0.21 s for a single file (the encoder check's main-v1). Server ready: 150 to 170 s (Step 1). Setup: stop
+scene set-up per episode (`results/stopd-v1/paths/main/`); E1 0.058 s per window input on an A100 40 GB
+(stop D's wall time over its 25,228 windows times 3 inputs, I/O included, `features/main/e1/features_meta.json`) and
+0.21 s per file in the encoder check's timed batch of 100 files (`../2026-12-03-encoder-check/LOG.md` line 81). Server ready: 150 to 170 s (Step 1). Setup: stop
 A's (wnm_3d, checkpoint, step2audio, midasheng, E1) took about 0.5 h; Step 1's checkpoint and scene downloads about
 0.5 h.
 
 Not measured, named: **the A100's forward time against the H100's** (taken as 1.5 to 3 times, an untested guess; the
 evaluation quote in PLAN section 8 is H100-based and does not transfer); the forward time with LoRA unmerged and the
 audio cross-attentions (Z), not timed in inference; episode lengths under Z0 and Z (equal to R's if the outcomes are);
-E1's load time.
+E1's load time; the simulator's start-up in each pass's first episode (Step 1's first episode of a launch took
+91.4 s against about 40 s typical; the 10 dev ids ran mid-launch there, so the estimate leaves out a minute or so per
+pass, inside the stop's margin).
 
 Per pass of the 10 episodes (`stope_analyze.py estimate`): R about 10 to 19 minutes; Z0 and Z each about 4 minutes more
 (about 2,400 RLR simulates, the pre-rolls, 106 E1 calls). **From create: about 2.0 to 3.7 h** (boot, timer and upload

@@ -581,7 +581,8 @@ Step 1's on those ids" would compare an A100 run with an H100 run: a difference 
 
 **3. The outcome check (replaces section 6's comparison with Step 1; PROPOSED).** In one rental, on the same 10 ids,
 each with its own server load and Step 1's settings unchanged: **R** the released model (no hook); **Z0** stop A's audio
-modules alone (zero-init output, no LoRA; stop A found this bit-identical to the release); **Z** stop A's whole change
+modules alone (zero-init output, no LoRA; stop A found this bit-identical to the release within one model build, line 536
+of the zero-init amendment, while the release itself shifts between loads, line 541); **Z** stop A's whole change
 at step 0 (LoRA rank 128 with B = 0 and the audio modules, frozen); **R2** a second load of the released model, only if
 Z0 differs from R. The rule, fixed before the run (`stope_lib.proposed_rule`, `stope_analyze.py report`):
 1. *Plumbing (pass or fail):* all 10 episodes finish in Z0 and in Z; for every query of both, exactly one server row
@@ -589,7 +590,9 @@ Z0 differs from R. The rule, fixed before the run (`stope_lib.proposed_rule`, `s
    step index, with as many audio frames as video frames since the last query.
 2. *Z0 equals R (pass or fail):* all 10 episodes identical in the six fields above (exact). If not, R2 runs. R2
    different from R: item 2 is void (this host does not repeat the released model across loads), reported, and the
-   lead decides. R2 equal to R: fail; the audio path changes the released computation; stop and tell the lead.
+   lead decides. R2 equal to R: fail; the audio path, or the render and encoder services sharing the GPU in Z0 only (R and R2 run
+   without them; whether that alone can change the outcomes is an untested guess), changes the released computation;
+   stop and tell the lead.
 3. *Z against R (reported, no bar):* the number of episodes whose success differs and whose any field differs, with
    the cause as stop A named it (the bf16 LoRA path). Alternative for the owner: a bar of at most 2 of 10 differing in
    success.
@@ -600,15 +603,19 @@ Z0 differs from R. The rule, fixed before the run (`stope_lib.proposed_rule`, `s
 **4. Episodes.** The first 10 of stop B's development ids (`results/stopb-v1/dev_set_ids.txt`, sha256 in the config)
 whose scene builds Step 2's mesh, among the first 20, in their order; an id dropped for Step 2's ear-clipping error is
 listed (`picked.json`); any other failure stops the run. Step 1's outcomes on the first 10 ids (`verified`,
-`rung1_episodes.jsonl`): 7 successes, 106 queries.
+`rung1_episodes.jsonl` for the outcomes, the launch's `client.log` for the queries): 7 successes, 106 queries.
 
 **5. Machine and time.** Its own rental (stop A's machine is gone): one A100 80 GB (40 GB does not fit: Step 1's server
 alone held 36,851 MiB at most on the H100, and Z adds 616 million parameters, and E1 shares the GPU), at least 32 cores,
 64 GB RAM, 200 GB disk, CUDA 12.9 driver. About 2.0 to 3.7 h from create (`speculative`, `RUN-stope.md` section 7; the
 A100's forward time against the H100's is an untested guess of 1.5 to 3 times); proposed stop 5.5 h; about 120 to 135 GB
-of downloads (stop A's metered 92.9 GB plus Step 1's 34 GB of test_unseen scenes), whose price goes into the quote.
+of downloads (`speculative`: stop A's rental was billed for 92.9 GB, plus Step 1's 34 GB of test_unseen scenes), whose price goes into the quote.
 
 **6. For the owner (each with the worker's recommendation):** (a) the rule of item 3, recommended as written, with no bar
 on Z; (b) the gain: stop D's `gain.json` once stop D is logged, recommended; (c) R2 only when needed, recommended (it
 costs one more server load and pass, about 0.2 to 0.4 h); (d) the A100 80 GB, recommended (the H100 would let R compare with Step 1 on
-the same GPU type, at a higher price).
+the same GPU type, at a higher price); (e) R and R2 with the render and encoder services running idle beside them, so
+that only the audio path differs from Z0: not recommended by default (more launcher code, and Z0 = R already passes
+without it), but it would remove the second cause named in item 3's rule 2; (f) a host with an AMD EPYC CPU, recommended
+(stop D's host check passed on an EPYC 7713, stop C's Intel host did not reproduce the reference render; the check runs
+after setup, so a failing host costs about 1 h).

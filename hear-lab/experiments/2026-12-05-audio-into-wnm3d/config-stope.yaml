@@ -16,7 +16,7 @@ episodes:
 variants:                             # one server launch each, in this order (RUN-stope.md section 6)
   order: [R, Z0, Z]                   # R2 only if Z0 differs from R (the PROPOSED rule)
   R:  {hooks: false, about: "the released model, Step 1's server and client exactly (Step 1's hook only)"}
-  Z0: {hooks: true, stopa: audio_only, about: "stop A's audio modules (zero-init output), no LoRA; stop A found it bit-identical to the release"}
+  Z0: {hooks: true, stopa: audio_only, about: "stop A's audio modules (zero-init output), no LoRA; stop A found it bit-identical to the release within one model build (PLAN line 536); across loads the release itself shifts (line 541)"}
   Z:  {hooks: true, stopa: full, about: "stop A's whole change at step 0: LoRA rank 128 (B = 0) and the audio modules, frozen"}
   R2: {hooks: false, about: "a second load of the released model, only to tell host noise from wiring"}
   condition: intact                   # S3-13's intact input (two_ear, present 1) on every query
@@ -85,7 +85,7 @@ timing:                               # what RUN-stope.md "Time" and stope_lib.e
     simulate_s_per_step: 0.068
     synth_s_per_step: 0.0157
     scene_setup_s_mean: 0.52
-  e1_s_per_window: [0.058, 0.21]      # stop D batch 16 per window (A100 40 GB); a single window (main-v1)
+  e1_s_per_window: [0.058, 0.21]      # stop D: wall time / (25,228 windows x 3 inputs), I/O included, A100 40 GB (features/main/e1/features_meta.json); encoder check timed batch 2g, 100 files, 0.21 s per file (encoder-check LOG.md line 81)
   a100_forward_factor: [1.5, 3.0]     # UNTESTED GUESS: the A100's forward time against Step 1's H100
   server_ready_s: [150, 300]          # Step 1 150 to 170 s; high end ours (stop A's install and bf16 cast on top)
   e1_load_s: [30, 120]                # UNTESTED GUESS
