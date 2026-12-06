@@ -2,7 +2,7 @@
 # "2026-12-06: stop E build and outcome check"). Read by src/stope_*.py; how to run: RUN-stope.md; code: CODE.md, "Stop E".
 # "ours" = an implementation choice the plan does not fix. Paths are relative to this experiment folder. A value
 # "pending" (or plan_confirmed without a date) refuses every machine command until the lead or the owner sets it.
-plan_confirmed: pending               # the date the owner confirms the stop E amendment (PROPOSED 2026-12-06)
+plan_confirmed: 2026-12-06            # owner: "yes to the stop e check", experiment window 2026-12-06 19:53Z; the date the owner confirms the stop E amendment (PROPOSED 2026-12-06)
 
 episodes:
   candidates_file: results/stopb-v1/dev_set_ids.txt   # stop B's development set (300 test_unseen ids, local, gitignored)
@@ -53,7 +53,7 @@ audio:                                # S3-4 to S3-7 as stop A and stop D; Step 
   encoder_check_config: ../2026-12-03-encoder-check/config.yaml
   encoder_check_config_sha256: e24819b001f4398281554592ff564579eea4f7a7daab0a0ff948d526e4f1f79a
   sample_rate_hz: 44100
-  gain_db: pending                    # S3-6's fixed gain from stop D (results/stopd-v1/gain.json: -13.395361248929643,
+  gain_db: -13.395361248929643        # S3-6's fixed gain from stop D (results/stopd-v1/gain.json: -13.395361248929643,
                                       # sha256 62d11597...e4e4, written 2026-12-06T05:42Z); set it here once stop D is
                                       # logged and merged. The encoder service refuses a gain file that differs.
   gain_file_sha256: 62d1159788cedb9e16fc53aaacbbd9cf71314aaf21faf3fd8d93820d20e1e4e4
@@ -99,7 +99,7 @@ timing:                               # what RUN-stope.md "Time" and stope_lib.e
 rental:
   machine: "A100 SXM or PCIe 80 GB, >= 32 cores, >= 64 GB RAM, 200 GB disk, CUDA 12.9 driver"
   disk_gb: 200
-  quote_usd: pending                  # the lead's quote (dph at 200 GB disk + downloads x internet_down_cost_per_tb)
-  stop_after_create_h: pending        # proposed 5.5 (1.5 x the 3.7 h high estimate)
+  quote_usd: 8.8                      # owner "yes poland" 2026-12-06 20:2xZ: offer 53645770 (Poland, A100 SXM4 80 GB, EPYC 7532, 32 cores), 1.27 USD/h billed at 200 GB x 5.5 h + about 135 GB x 13.65 USD/TB (about 1.84); expected about 4.4 to 6.5; the lead's quote (dph at 200 GB disk + downloads x internet_down_cost_per_tb)
+  stop_after_create_h: 5.5            # proposed 5.5 (1.5 x the 3.7 h high estimate)
   end_grace_min: 20
   run_name: stope-v1
