@@ -190,3 +190,105 @@ That is **over the 7 USD cap by about 1.2 USD**. The cap and STOP_AT counted the
 Credit 223.59289 at 21:49Z before stop A's create and 215.30879 at 00:52Z after its destroy: **8.2841 USD for all three** (the invoices sum to 8.331 at 01:03Z).
 
 **Next:** the write-up review checks the zero-init numbers (the owner's condition). Training and stop E wait for their own quotes and the owner's yes. A training quote reads the offer's download price, and the batch (12 on 80 GB; 2, or 4 if borderline is accepted, on 48 GB) comes from the peaks above.
+
+## 2026-12-06 [agent, hear-experiment] (stop D run, stopd-v1; readings as printed, by the labels written before the run)
+
+**What ran:** `RUN-stopd.md` at commit 7687eb4 (PR #176). Owner's yes relayed by the experiment lead. Vast.ai instance
+64335810 (Slovenia): A100 SXM4 40 GB, 32 effective cores (31 workers), 129 GB RAM, 200 GB disk, image
+`nvidia/cuda:12.4.1-devel-ubuntu22.04`, 0.704 USD/h, STOP_AT 2026-12-06T14:35:04Z (11.5 h after create). The on-machine
+timer was armed first. Raw outputs are in the main checkout's `results/stopd-v1/` (local, 8.0 GB, 4,797 files). Committed:
+the run's allow list (`results/stopd-v1/.gitignore`; RUN-stopd.md section 6), including `manifest.sha256` and
+`summary.json`. Logs are in `results/stopd-v1-logs/` (local). Rentals: `../../compute/vastai-rentals.csv`. Three departures
+(the field-by-field pose check, the exclusion of 0273_840788_1768, the reading's open-file limit) are in the PLAN
+amendment "2026-12-06: stop D run departures".
+
+**Timings (UTC, `verified` from steps.log and the run logs):**
+- Created 03:05:04. Setup about 03:09 to 03:42:29, including the re-fetch of one missing scene file.
+- Host check 03:42:55 to 03:43:01: passed (`host_check.json`, reference sha256 matched).
+- Pose export of 686 ids 03:43:01 to 04:24:36. The strict check failed, then the field-by-field check passed (departure 3).
+- Main render from 04:26:47: 648 episodes in 271 s on 31 workers. 38 failed: 37 ear clipping, plus 0273_840788_1768
+  (departure 4). The run held at 04:31; the owner chose "a" at 05:37 and the run resumed at 05:40:31.
+- Second draw 05:40:31 to 05:40:56 (12 episodes, no failures). Clips 05:40:56 to 05:42:20: main 648 episodes, 25,228
+  windows; second draw 484 windows. Step 2's clip matched within tolerance on 12 of 12 in each draw.
+- Gain 05:42:20: -13.395 dB (`gain.json`). References 05:42:21 to 05:45:26 (177 s main, 8 s second draw).
+- E1 05:45:26 to 06:59:48: 25,228 windows x 3 inputs in 4,410 s, plus 484 x 1 in 50 s. The GPU was at 100 % a few
+  minutes in.
+- Reading: stopped at 06:59:48 on the open-file limit. Re-run 07:01:31 to 07:05:51 (departure 5). WORK_DONE 07:05:51.
+- Copy-off 07:06 to 07:28. Destroyed by the lead at 07:32 (4.449 h from create).
+- RUN section 7 said about 4.8 to 8.3 h from create. The work took about 4.0 h, including the 1.1 h hold for the owner's
+  decision; E1 took 1.2 h against 2.2 to 4.3 h estimated.
+
+**Readings, as printed** (`summary.json`, `verified`; labels are the PLAN's, from "stop D size and reading" and "stop D keep
+and overlap"; intervals are the scene-clustered bootstrap 95 %, cross-fitted over 87 scenes in 2 folds):
+
+- **Line of sight (section 6 bars), T1 newest bin: passed.** 3,381 test steps in 75 scenes.
+  - Two-ear left/right 0.930 [0.908, 0.949]; lower bound 0.908 against the bar of at least 0.90; half-width 0.021.
+    Balanced: 0.930 [0.908, 0.949].
+  - Ears exchanged flips 0.926 (bar at least 0.90).
+  - One-channel 0.505 (bar at most 0.60).
+  - The 10-bin mean failed: lower bound 0.787, flips 0.853, one-channel 0.480. It is read as "renders_first".
+  - Section 6 outcome as printed: "pass: T1 binned per query carries the side on these paths; training may be planned".
+  - References: `ref/ild_ipd` newest passed (lower 0.902, flips 0.914, one-channel 0.517); `ref/ild` newest failed
+    (lower 0.821, flips 0.843).
+- **Occluded headline** (T1, probe (b), newest bin, balanced accuracy): **"partly, above guessing"**
+  (`partly_above_guessing`). Balanced 0.579 [0.546, 0.609], half-width 0.032, on 12,454 occluded test steps in 82
+  scenes; the majority-side share is 0.523. How close it is to the next label: the upper bound 0.609 is 0.009 above the
+  0.60 cut. At or below 0.60, with the lower bound above 0.50, the label would have been "does not (weakly above
+  guessing)". It is not relabelled.
+- **Void rule** (one-channel balanced accuracy, point estimate, at most 0.60): headline one-channel **0.485**, so the
+  rule holds and the reading is not void. Every occluded one-channel point is between 0.482 and 0.507.
+- **Beside the headline**, on the same 12,454 occluded steps (balanced; half-width; label):
+  - T1 newest, probe (a): 0.588 [0.552, 0.622]; 0.035; partly, above guessing.
+  - T1 10-bin mean, (b): 0.575 [0.542, 0.608]; 0.033; partly, above guessing.
+  - T1 10-bin mean, (a): 0.584 [0.547, 0.621]; 0.037; partly, above guessing.
+  - `ref/ild_ipd` newest: (b) 0.738 [0.691, 0.782], partly, above guessing; (a) 0.759 [0.717, 0.797], carries.
+  - `ref/ild_ipd` 10-bin mean: (b) 0.759 [0.718, 0.794], carries; (a) 0.757 [0.718, 0.793], carries.
+  - `ref/ild` newest: (b) 0.538 [0.506, 0.568], does not (weakly above guessing); (a) 0.571 [0.537, 0.603], partly,
+    above guessing.
+  - `ref/ild` 10-bin mean: (b) 0.563 [0.528, 0.595], does not (weakly above guessing); (a) 0.572 [0.540, 0.604],
+    partly, above guessing.
+  - First-wavefront baseline (Step 2's onset cue, no probe): right on 6,538 of 12,454, 0.525 [0.456, 0.592] (balanced
+    0.525 [0.456, 0.592]); no label applies.
+  - Ears exchanged on the headline: flips 0.567 [0.519, 0.616].
+- **Two draws** (the 12 batch episodes, the listener 1 mm higher in the second draw; 484 window pairs). On the Mac,
+  `twodraw-check`: all 12 two-ear clips of each draw are bit-identical to noise-v1's (`a-w21` and `b-x1-d2`). So
+  these two draws are the noise test's draws, rendered again on this host.
+  - noise-v1, over all 10 fps occluded steps: the first-wavefront side is kept on 648 of 1,169 (0.554).
+  - Here, on the kept windows' occluded lateral steps (n 338), it is kept on 0.509. T1 newest (a) gives the same side
+    on 0.694, T1 10-bin mean (a) on 0.573, T1 newest (b) on 0.663.
+  - With any occluded direction (n 393): first wavefront 0.547, T1 newest (a) 0.696.
+  - Line of sight (n 76): first wavefront 0.987, T1 newest (a) 0.991.
+  - Descriptive; no bar.
+- **Level** after the gain: median -58.7 dBFS over all windows, -27.5 on line of sight and -74.4 occluded. The 99th
+  percentile is -20.0 by construction.
+
+**Excluded ids** (PLAN amendment "stop D run departures", item 4; true side from the exported poses, no line of sight):
+37 ear clipping (majority side 15 left, 22 right; frames 925 left, 1,807 right) and 1 scene geometry (0273_840788_1768,
+right on all 23 frames).
+
+**Copy-off check** (on the Mac, `make_manifest.py --check`, `verified`): "manifest OK", after the Mac re-run's three
+`summary-mac*` files were moved to `results/stopd-v1-logs/`. On the machine, no token file was left (both paths absent).
+
+**Mac re-run of the reading** (`results/stopd-v1-logs/report-mac-console.log`): every printed number agrees with the
+machine's to 9 decimal places, and every label is the same (only the output path differs).
+
+**Deviations** (`verified`):
+- (1) One scene file was missing after setup and was re-fetched.
+- (2) The setup resume's console log was lost (`setup-resume.log` is empty).
+- (3) to (5) are in the PLAN amendment.
+- Resume scripts: `stopd-run-resume.sh` (from step 1), `stopd-run-resume2.sh` (from step 2, with the narrow failure
+  check) and `stopd-run-resume3.sh` (step 7 on). Each carries run.sh's header and trap and is kept in `deviation/`. Each
+  failure marker was moved there so the timer would not stop the machine (`RUN_FAILED.strict-pose-check`,
+  `RUN_FAILED.geometry-0273`, `RUN_FAILED.reading-open-files`, `RUN_FAILED.reading-wrong-env`).
+- `RUN-stopd.md` gains the `ulimit` line and a "Known from stopd-v1" section in this commit.
+
+**Cost** (the lead's invoice read): **3.141 USD**, made up of:
+- GPU 2.907 (4.361 h at 0.667 USD/h);
+- disk 0.165 (4.449 h at 0.037 USD/h);
+- download 0.057 (44.1 GB);
+- upload 0.012 (9.2 GB).
+
+Credit went from 215.26 to 212.12. That is under the quote: about 4.3 to 11.2 USD expected, at most about 16 at the stop.
+
+**Next:** the owner reads the headline. By the PLAN's rule, "partly, above guessing" means the owner decides. Training
+and stop E wait for their own quotes and the owner's yes.

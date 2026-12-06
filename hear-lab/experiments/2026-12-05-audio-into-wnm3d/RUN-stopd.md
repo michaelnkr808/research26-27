@@ -316,6 +316,7 @@ deleted `/dev/shm/hft`: the last line of 2b), rerun only the download lines (the
       rm -rf $R/windows/main/clips $R/windows/draw2/clips
     fi
     step "7 the reading"
+    ulimit -n 65536     # the reading opens every episode's e1 and ref .npz at once (stopd-v1: Errno 24 at the default 1024)
     OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 python stopd_analyze.py report --run $R | tee $R/report-console.log
     step "M environment"
     cp $E/config-stopd.yaml $R/env/config-stopd.yaml.txt
@@ -415,3 +416,16 @@ stop at 3.25 h, about 1.6 to 3.0 USD expected and at most about 4.4 USD at the s
 
 The timer stops the machine 20 minutes after the work ends, so the stop is a ceiling, not the expected bill; quoted from
 offers at rental time.
+
+
+## Known from stopd-v1 (2026-12-06; LOG 2026-12-06 stopd-v1; PLAN amendment "2026-12-06: stop D run departures")
+
+Fixed in the text above after the run: step 7 raises the open-file limit (`ulimit -n 65536`) before the reading. At the
+default 1024 the reading stopped with OSError Errno 24 in `load_draw`, before it wrote anything, because it holds every
+episode's e1 and ref `.npz` open at once (1,296 files at 648 episodes). The poses check compares field by field (branch
+hear-lab-stopd-posescheck, aa9ff80). Not fixed here: the failure rule is still `episodes.allowed_failure_text` alone, so a rerun of
+the same 686 ids stops again on 0273_840788_1768 (a scene-geometry ValueError in `geometry.assign_holes_to_walls`).
+stopd-v1 got past it with a narrow, run-only check (`deviation/check_failures.py`, local). Setup can come up one scene file short (stopd-v1: one `.ply` of the 470,
+re-fetched by hand). The Mac's `report --summary-name summary-mac.json` writes three files into `results/stopd-v1/`
+that are not in the manifest; move them to `results/stopd-v1-logs/` before `--check`. On the Mac, also raise the limit
+first (`ulimit -n 8192`).
