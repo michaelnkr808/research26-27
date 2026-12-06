@@ -358,3 +358,12 @@ all ok
 - **Lead recount matched** (vis-planning, 02:03Z, its own parse of the 16 pod logs): 30,090 records, 30,090 unique keys, 0 duplicates; 10,030 per pass, the same episode set in all three passes and the same as none-s0; one config, one checkpoint (/mnt/runs/runs/afm-dinov3-s0), one subset_id 91072e5da8499c99; 16 pod JSONs Succeeded, exit 0. Y_41 5,855/10,030 = 58.375, Y_42 5,980 = 59.621, Y_43 6,032 = 60.140, Y = 59.379. Zone (lead's reading, PLAN Amendment 2026-12-03): DL = 54.935 - 59.379 = -4.443, RL = 59.379 - 41.741 = +17.638 (edge 4.545), per-pass d_k -6.202 / -2.472 / -4.656: dinov3 "closes", no "passes disagree". No case named until c-radiov4 is complete and recounted.
 - Job stacking-encoders-afm-lp-dinov3-s0 deleted 02:03Z after the lead's recount.
 - **Still running:** c-radiov4-s0 10/16 (0 failed; parallel 2, left as is on the user's word "we can just wait", 2026-12-05), pair training (step 5,900 of 21,696 at 01:35Z).
+
+## 2026-12-06T20:45Z [agent, vis-experiment] LIBERO-Plus c-radiov4-s0 complete (16/16) and counted; to the lead for the recount
+
+- **Job (verified, kubectl):** stacking-encoders-afm-lp-c-radiov4-s0 16/16 succeeded (last shard pod finished 20:36:26Z, seen 20:41Z), 0 failed pods, no rerun. Every shard pod exit 0, `[errors] no .errors.jsonl` in all 16. Pin `=== MODEL 04fb86cc...` in every pod (the clean passes' c-radiov4 pin). Ran at parallel 2 throughout (left as is on the user's word, 2026-12-05).
+- **Logs:** all 16 pod logs and pod JSON in `results/lp/c-radiov4-s0/` in the main checkout (untracked; /usr/bin/grep for hf_ tokens and PRIVATE KEY: none). Shards saved as each pod finished (event watcher).
+- **Count (this session, scratchpad `lp_count.py`; each records body's sha256 and line count equal to its `=== FILE` line):** 30,090 records, 30,090 unique (suite, episode_id, eval_seed) keys, 0 duplicates, every shard 1,880 or 1,881, all config c-radiov4 / train_seed 0. Per evaluation seed: 41: 10,030 records, 0 missing, 6,294 successes, Y_41 = 62.752; 42: 10,030, 0 missing, 6,219, Y_42 = 62.004; 43: 10,030, 0 missing, 6,180, Y_43 = 61.615. Mean of the three = 62.124. Coverage: 0 missing in every pass, available. No zone or case read here; the recount and any reading are the lead's.
+- **Ledger:** 16 rows (one per shard pod; queue = created to container start, from the saved pod JSON).
+- **Job kept** until the lead confirms the recount, then deleted.
+- **Still running:** pair training (step 13,700 of 21,696 at about 19:50Z, 0 restarts). Event watcher (scratchpad `afm-watch.sh`) relaunched.
