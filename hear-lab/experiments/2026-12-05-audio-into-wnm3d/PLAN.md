@@ -601,7 +601,7 @@ re-fetched by hand, and the console log of that setup resume was lost (wrong red
 
 The reading rules, bars and labels are unchanged. Nothing else in the plan is changed by this amendment.
 
-### 2026-12-06: stop E build and outcome check (PROPOSED by the stop E build worker for the experiment lead and the owner; not confirmed; nothing rented or run)
+### 2026-12-06: stop E build and outcome check (proposed by the stop E build worker; CONFIRMED by the owner, "yes to the stop e check", experiment window 2026-12-06 19:53Z, with choices (a) to (f) as recommended; planning recommended yes)
 
 Written before anything of stop E runs. Code: `CODE.md` "Stop E"; values: `config-stope.yaml` (`plan_confirmed: pending`
 until the owner confirms); how to run: `RUN-stope.md`.
