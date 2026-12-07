@@ -899,3 +899,18 @@ Nothing else in the plan is changed by this amendment.
 **9. No resume after a crash** (hear-experiment's call; stated in the quote). The trainable weights are saved about every hour of training (`save.every_steps`), but no optimizer state, schedule position or sampler state is saved, and the release's trainer code is not on the Mac to show a resume correct. A crash during training means starting again from step 0, on its own yes.
 
 **Still the owner's, with the training quote:** the held-out share (item 3), the overfit episodes (item 6), `sampling.mode` (as they come, or visible and not-visible starts rebalanced), the number of steps and the money cap O1. Nothing in this note approves a rental.
+
+### 2026-12-07: training run values (the owner's words in the experiment window; written before the rental; nothing of training seen)
+
+**The owner's words, verbatim** (experiment window, 2026-12-07, about 21:15Z), to the five numbered asks (merge PR #186; the held-out share; the overfit re-check's episodes; rebalancing; the length and cap): "1. merge 186 2. yeah sure 20% is fine 3. yeah new ones is fine 4. yeah leave it as it comes 5. price seems fine". Item 5 named no length and was not taken as a yes to a rental. Asked again ("Should I rent now for the two-pass run? ... about 20 hours ... the machine stops itself at 22 hours ... at most about 29 USD"; "yes" = rent it, "one pass" = the shorter run), the owner's words: "yeah rent it".
+
+**Values set in one commit** (`config-train.yaml`):
+- `train.split: h20` (14 held-out scenes, 85 episodes; 377 trained, 13,168 windows).
+- `overfit.episodes_file: split` (item 6's option (a): the 8 ids drawn from the trained ids of h20).
+- `sampling.mode: as_they_come` (the trained ids are 203 visible and 174 not visible).
+- `train.max_steps: 2200` (hear-experiment's reading of "the two-pass run" for the chosen split: 2 x 13,168 / 12 = 2,195 steps, rounded up; the quote's round figure of 2,400 was written before the split was chosen; `speculative` that one pass of the release's sampler is the window count over the batch). At stop A's 22.225 s per step this is 13.6 h.
+- `machine.stop_hours: 22` (the quote's stop). The training guard needs the steps, M0's 120 min and the 30 min reserve before it: at stop A's step time training may start up to 5.9 h after create, at a step 10 % slower up to 4.5 h (about 3 h expected).
+
+**The quote** (read-only search 2026-12-07 21:16Z; account HEAR Lab, credit 207.40 USD, no instance): Vast.ai offer 53645770, one A100 SXM4 80 GB, 32 cores, 126 GB RAM, Poland, reliability 0.998 (stop E's host), 200 GB disk, 1.27 USD/h billed with the disk; download about 65 to 80 GB at 0.0133 USD/GB (`speculative`), about 1 USD; expected about 18.5 to 20 h; at most about 29 USD at the 22 h stop. If the offer is gone: the next A100 80 GB with at least 32 cores and reliability at least 0.99 at or under that price (the owner's standing rule of 2026-12-04), named to the owner.
+
+**Image (ours; RUN-train.md had no create line):** `nvidia/cuda:12.9.1-devel-ubuntu22.04`, the image stop E ran on this host (sshd came up; the wnm_3d environment ran). Both environments bring their own CUDA toolkit by conda.

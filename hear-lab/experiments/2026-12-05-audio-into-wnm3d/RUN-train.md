@@ -54,6 +54,16 @@ with the token (403: stop and tell the owner). Tokens never go into the repo or 
 the hourly price with the disk, the download price times "Download" below, and the hours from "Time"; those hours are
 `machine.stop_hours` (section 0).
 
+    vastai show user                                               # HEAR Lab; anything else or a 2FA prompt: stop
+    vastai create instance <offer> --image nvidia/cuda:12.9.1-devel-ubuntu22.04 --disk 200 --ssh --direct   # ours: stop E's image
+    CREATED=$(date +%s)
+    mkdir -p <MAIN>/$X/results/<RUN> && vastai show instance <id> --raw > <MAIN>/$X/results/<RUN>/instance.json   # never uploaded, never committed
+    vastai attach ssh <id> "$(cat ~/.ssh/id_ed25519.pub)"
+    vastai ssh-url <id>
+
+If the host never gets sshd or stays in loading for 10 minutes, the lead destroys it and takes the next offer under the
+owner's standing rule.
+
 ## 2. The stop timer first (before any other upload and before the token)
 
 The only thing on the machine before the stop is armed is the block scripts the timer runs (no data, no token).
