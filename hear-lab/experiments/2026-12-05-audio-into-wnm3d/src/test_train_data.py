@@ -185,12 +185,18 @@ class TestFiles(unittest.TestCase):
             self.assertEqual(lines[0].split("  ")[0], td.sha256_file(r / "a.txt"))
 
     def test_committed_stats_file_has_the_agreed_shape(self):
-        s = json.loads(td.STATS_PATH.read_text(encoding="utf-8"))
-        self.assertEqual((len(s["mean"]), len(s["std"])), (192, 192))
-        self.assertEqual(s["n_rows"], s["n_windows"] * 10)
-        for k in ("n_episodes", "train_ids_sha256", "source", "std_definition"):
-            self.assertIn(k, s)
-        self.assertTrue(all(np.isfinite(s["mean"])) and all(np.isfinite(s["std"])))
+        # one committed file per split (splitrun --stats-out); each must be the file its split's committed counts name
+        for name in ("h10", "h20"):
+            p = td.HERE / f"train_feature_stats_{name}.json"
+            s = json.loads(p.read_text(encoding="utf-8"))
+            self.assertEqual((len(s["mean"]), len(s["std"])), (192, 192))
+            self.assertEqual(s["n_rows"], s["n_windows"] * 10)
+            for k in ("n_episodes", "train_ids_sha256", "source", "std_definition"):
+                self.assertIn(k, s)
+            self.assertTrue(all(np.isfinite(s["mean"])) and all(np.isfinite(s["std"])))
+            c = json.loads((td.HERE.parent / "results" / f"train-split-v2-{name}" / "counts.json").read_text(encoding="utf-8"))
+            self.assertEqual(c["splitrun"]["stats"]["stats_file_sha256"], td.sha256_file(p))
+            self.assertEqual(c["splitrun"]["train_ids_sha256"], s["train_ids_sha256"])
 
 
 class TestSplitRunParts(unittest.TestCase):
