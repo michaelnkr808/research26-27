@@ -125,3 +125,6 @@ NO CASE: self-check on stage 2's joint-mask records: clean LIBERO not read, so t
 - **Ledger:** 4 rows (queue 0.00 to 0.55 h, run 1.23 to 1.41 h per pod, from the saved pod JSON).
 - **Job kept** until the lead confirms the recount, then deleted.
 - **Next:** the LIBERO-Plus Job (render in PR #187, parallel 8) and clean seeds 42 and 43 each need the user's go in this window.
+- **Lead recount matched** (vis-planning, 23:21Z, its own parse of the 4 pod logs and pod JSONs): 2,000 record lines, 2,000 unique keys, 500 per log and per suite, one config, one checkpoint folder, evaluation seed 41 only; pin 73fd18ce... and the "action_mask first_frame" line in all 4 logs; no .errors.jsonl; 4 pods Succeeded, exit 0. 1,856 of 2,000 = 92.80; suites 419 / 474 / 499 / 464. G1 passed.
+- **Same total as the dinov3 single's seed 41 pass, by coincidence (the lead's check, 23:21Z):** dinov3 under the mask also had 1,856 of 2,000 on evaluation seed 41 (mask LOG 2026-12-04T10:14Z table: 425 / 478 / 496 / 457). The per-suite counts differ and 170 of the 2,000 episodes have different outcomes, and the pins differ (73fd18ce against dc682eb3), so it is not the same model evaluated twice.
+- Job stacking-encoders-afm-clean-dinov3-c-radiov4-s0-e41 deleted 23:21Z after the lead's recount. No Job or pod of ours remains on Nautilus.
