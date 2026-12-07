@@ -14,6 +14,8 @@
   fits       (2, 3) one table from the trainer runs' check2_steps.jsonl and nvidia-smi logs.
   adapter    (4) size and contents of a run's saved weights (save_lora_only: trainable parameters only).
   budget     the guard before an optional step (RUN-stopa.md section 7): exit 0 run it, exit 1 skip it.
+  value, steps-for, poses-check, keys-check, zeroinit-rule, losses --pick even, budget with several steps and --plus-steps:
+             the training run's pieces (RUN-train.md; CODE.md "Training build: the run").
   preflight  the training build (config-train.yaml): every episode the run will sample, in the audio store (format 2),
              checked before training (rows equal the converted episode length, shapes, float32, finite values); no
              torch model needed, runs on the Mac too. Exit 0 all good, 2 a failure.
@@ -224,6 +226,178 @@ def overfit_outcome(summary: dict) -> dict:
             "outcome": "intact below exchanged: training may be asked for" if below
             else "intact not below exchanged: training is not asked for (the plan's rule)",
             "intact_below_exchanged": bool(below)}
+
+
+# ---------------------------------------------------------------- training run pieces (RUN-train.md; ours unless marked)
+def pick_even_indices(sample_step, wanted: set, per_episode: int, max_scan: int):
+    """M0's frames (RUN-train.md section 8; ours): for each wanted episode, per_episode kept frames evenly spaced over the
+    distinct steps the release's sampler reaches for it within max_scan indices (sample_step(i) -> (key, step), a pure
+    function of the index outside training, so the pick is reproducible). Positions round(linspace(0, n - 1, k)) over
+    the n distinct steps seen, sorted; each step's FIRST index is used. Refuses an episode with fewer than per_episode
+    distinct steps seen. Returns ({key: [indices in step order]}, {key: n distinct steps seen})."""
+    k = int(per_episode)
+    if k < 1:
+        raise ValueError("per_episode must be at least 1")
+    first = {e: {} for e in wanted}
+    for i in range(int(max_scan)):
+        key, step = sample_step(i)
+        d = first.get(key)
+        if d is not None and int(step) not in d:
+            d[int(step)] = i
+    picks, seen, short = {}, {}, {}
+    for e in sorted(first):
+        steps = sorted(first[e])
+        seen[e] = len(steps)
+        if len(steps) < k:
+            short[e] = len(steps)
+            continue
+        pos = np.round(np.linspace(0, len(steps) - 1, k)).astype(int)
+        picks[e] = [first[e][steps[p]] for p in pos]
+    if short:
+        raise RuntimeError(f"after {max_scan} indices some episodes have fewer than {k} distinct steps: {short}")
+    return picks, seen
+
+
+def config_value(cfg: dict, key: str):
+    """A dotted key of the config (a dict value is refused: only leaves are read by the block scripts)."""
+    d = cfg
+    for part in key.split("."):
+        if not isinstance(d, dict) or part not in d:
+            raise KeyError(f"no config key {key!r}")
+        d = d[part]
+    if isinstance(d, dict):
+        raise KeyError(f"{key!r} is a block, not a value")
+    return d
+
+
+def format_value(v) -> str:
+    """How the block scripts read a config value: booleans as true/false, lists joined by commas, None refused."""
+    if v is None:
+        raise ValueError("the value is null")
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (list, tuple)):
+        return ",".join(format_value(x) for x in v)
+    return str(v)
+
+
+def timed_median(fits: dict, run: str) -> float:
+    """The median seconds per timed step of one run of fits.json (stopa_measure fits)."""
+    rows = [r for r in fits.get("runs", []) if r.get("run") == run]
+    if len(rows) != 1 or rows[0].get("result") != "FITS" or not rows[0].get("timed_median_s"):
+        raise SystemExit(f"fits.json has no timed FITS row for {run!r}")
+    return float(rows[0]["timed_median_s"])
+
+
+def steps_within(minutes: float, median_s: float) -> int:
+    """How many steps of median_s seconds fit in minutes (stop A's overfit rule: int(cap // median))."""
+    if median_s <= 0:
+        raise ValueError("median_s must be positive")
+    return int(float(minutes) * 60.0 // float(median_s))
+
+
+POSE_KEPT_NOTE = ("stop D's field-by-field pose check (RUN-stopd.md 'Known from stopd-v1', stopd_audio.compare_pose_files): "
+                  "the same key set and the same value in every field except the export's own timings and video path")
+
+
+def poses_check(ids, exported_dir, kept_dir, compare) -> dict:
+    """Every id has an exported pose file (exported_dir/poses/<id>.json) and a kept one (kept_dir/<id>.json, stop D's
+    export copied flat), and compare(exported, kept) (stopd_audio.compare_pose_files) passes for each."""
+    exp, kept = Path(exported_dir) / "poses", Path(kept_dir)
+    missing_exported = [x for x in ids if not (exp / f"{x}.json").exists()]
+    missing_kept = [x for x in ids if not (kept / f"{x}.json").exists()]
+    differ, n = {}, 0
+    for x in ids:
+        if x in missing_exported or x in missing_kept:
+            continue
+        r = compare(json.loads((exp / f"{x}.json").read_text(encoding="utf-8")),
+                    json.loads((kept / f"{x}.json").read_text(encoding="utf-8")))
+        n += 1
+        if not r["ok"]:
+            differ[x] = {k: r.get(k) for k in ("key_sets_differ", "fields_differ")}
+    return {"check": "field_by_field", "rule": POSE_KEPT_NOTE, "n_ids": len(ids), "n_compared": n,
+            "missing_exported": missing_exported, "missing_kept": missing_kept, "differ": differ,
+            "passed": bool(ids) and not missing_exported and not missing_kept and not differ}
+
+
+ZEROINIT_AMENDED_RULE = (
+    "PLAN amendment '2026-12-06: stop A zero-init check: the owner's decision', 'equal' read as: (1) bit-identical with "
+    "the audio modules alone: the three losses and the first action block (action_pred, video_pred) with and without an "
+    "audio context (stopa_diag.py, bf16 build B); (2) identical losses with the DiT in float32 and autocast off "
+    "(stopa_diag_followup.py (c), released against LoRA only; 'identical' read as a relative difference of at most "
+    "--fp32-rel-tol on each loss: the lead's value, fixed before the run); (3) the bf16 difference of the whole change "
+    "reported (zeroinit.json), no bar. Also required (ours: stop A's dead-path guard): zeroinit.json's live audio and live "
+    "LoRA checks move the loss. A missing part (an error in a diagnostic, an action block not compared) fails the rule.")
+
+
+def _exact_losses(c: dict) -> tuple:
+    lo = c.get("losses") or {}
+    bad = [k for k in LOSS_KEYS if k not in lo or lo[k].get("abs_diff") != 0.0]
+    return not bad, bad
+
+
+def _exact_block(c: dict) -> tuple:
+    ab = c.get("action_block") or {}
+    bad = [k for k in ("action_pred", "video_pred")
+           if not isinstance(ab.get(k), dict) or "error" in ab[k] or ab[k].get("max_abs_diff") != 0.0]
+    return not bad, bad
+
+
+def zeroinit_amended(zi: dict, diag: dict, fu: dict, rel_tol: float) -> dict:
+    """The zero-init re-check as amended 2026-12-06 (ZEROINIT_AMENDED_RULE), from zeroinit.json, diag.json (bf16) and
+    diag_followup.json. Pure: the three dicts as those scripts write them."""
+    out = {"rule": ZEROINIT_AMENDED_RULE, "fp32_rel_tol": float(rel_tol)}
+    b16 = (diag or {}).get("bfloat16") or {}
+    p1, why1 = True, []
+    if "error" in b16:
+        p1, why1 = False, [f"stopa_diag error: {b16['error']}"]
+    for name in ("audio_only_with_audio", "audio_only_no_audio_context"):
+        c = b16.get(name)
+        if c is None:
+            p1 = False
+            why1.append(f"{name} missing")
+            continue
+        ok_l, bad_l = _exact_losses(c)
+        ok_b, bad_b = _exact_block(c)
+        if not (ok_l and ok_b):
+            p1 = False
+            why1.append(f"{name}: losses differ {bad_l}, action block differs or not compared {bad_b}")
+    out["part1_audio_only_bit_identical"] = {"pass": p1, "why": why1}
+    p2, why2, rels = True, [], {}
+    c = (fu or {}).get("c_lora_only_fp32")
+    if (fu or {}).get("c_error") or c is None:
+        p2 = False
+        why2.append(f"float32 comparison missing ({(fu or {}).get('c_error')})")
+    else:
+        for k in LOSS_KEYS:
+            v = (c.get("losses") or {}).get(k)
+            if v is None:
+                p2 = False
+                why2.append(f"{k} missing")
+                continue
+            rel = v.get("rel_diff")
+            if rel is None:
+                rel = 0.0 if v.get("abs_diff") == 0.0 else float("inf")
+            rels[k] = rel
+            if not rel <= float(rel_tol):
+                p2 = False
+                why2.append(f"{k} relative difference {rel} above {rel_tol}")
+    rep = ((fu or {}).get("c_released_fp32_repeat") or {}).get("losses") or {}
+    out["part2_fp32_losses"] = {"pass": p2, "why": why2, "rel_diff": rels,
+                                "released_fp32_repeat_abs_diff": {k: v.get("abs_diff") for k, v in rep.items()}}
+    lc = ((zi or {}).get("loss_compare") or {}).get("compare", {}).get("keys", {})
+    ac = ((zi or {}).get("action_block_compare") or {}).get("compare", {}).get("keys", {})
+    out["part3_bf16_whole_change_reported"] = {
+        "loss_max_abs_diff": {k: v.get("max_abs_diff") for k, v in lc.items() if k in LOSS_KEYS},
+        "action_block_max_abs_diff": {k: v.get("max_abs_diff") for k, v in ac.items()},
+        "action_block_error": (zi or {}).get("action_block_error"),
+        "cause": "PLAN amendment 2026-12-06 (stop A zero-init), 'Likely cause' (speculative, from the code): "
+                 "peft 0.5.0's lora.Linear returns float32 under the release's bf16 autocast, so WanRMSNorm skips "
+                 "one bf16 rounding"}
+    live = {"live_audio": bool((zi or {}).get("live_audio")), "live_lora": bool((zi or {}).get("live_lora"))}
+    out["live_checks"] = dict(live, **{"pass": all(live.values())})
+    out["pass"] = bool(p1 and p2 and out["live_checks"]["pass"])
+    return out
 
 
 def parse_smi_time(s: str) -> float:
@@ -519,8 +693,14 @@ def cmd_losses(a) -> int:
         meta = Path(a.wnm3d_root) / meta
     keys = [r["key"] for r in C.converted_episodes(meta / "meta")]
     wanted = set(keys) if not a.episodes else {x for x in Path(a.episodes).read_text().split() if x}
-    picks = pick_indices(lambda i: H.key_of(i), wanted, int(a.per_episode), int(a.max_scan))
-    rep = {"overrides": H.overrides, "episodes": sorted(wanted), "per_episode": int(a.per_episode)}
+    if a.pick == "even":
+        picks, seen = pick_even_indices(lambda i: H.key_of(i), wanted, int(a.per_episode), int(a.max_scan))
+    else:
+        picks, seen = pick_indices(lambda i: H.key_of(i), wanted, int(a.per_episode), int(a.max_scan)), None
+    rep = {"overrides": H.overrides, "episodes": sorted(wanted), "per_episode": int(a.per_episode), "pick": a.pick,
+           "max_scan": int(a.max_scan)}
+    if seen is not None:
+        rep["distinct_steps_seen"] = seen
     if a.trained and a.weights:
         raise SystemExit("give --trained or --weights, not both")
     if a.released:
@@ -551,6 +731,10 @@ def cmd_losses(a) -> int:
         print(json.dumps(rep["plan_overfit_outcome"]))
     C.write_json(Path(a.out) / "losses_summary.json", rep)
     print(json.dumps(rep["summary_action"].get("mean_over_episodes")), json.dumps(rep["summary_action"].get("contrast")))
+    if a.overfit_exit:
+        if not a.overfit_outcome:
+            raise SystemExit("--overfit-exit needs --overfit-outcome")
+        return 0 if rep["plan_overfit_outcome"]["intact_below_exchanged"] else 6
     return 0
 
 
@@ -578,15 +762,99 @@ def cmd_fits(a) -> int:
 
 
 def cmd_budget(a) -> int:
-    """Exit 0: run the optional step; exit 1: skip it (too close to the hard stop)."""
+    """Exit 0: run the step; exit 1: skip it (too close to the hard stop). Several --step budgets add up; with
+    --plus-steps N (the training run, RUN-train.md section 7) N steps at the timed median of --run in --fits are added."""
     scfg = C.load_config(a.config)
     sch = scfg["schedule"]
-    if a.step not in sch["budgets_min"]:
-        raise SystemExit(f"unknown step {a.step!r}; known: {sorted(sch['budgets_min'])}")
-    ok, left = enough_time(time.time(), a.stop_at, sch["budgets_min"][a.step], sch["reserve_min"])
-    print(f"{'RUN' if ok else 'SKIP'} {a.step}: {left:.0f} min to the stop, needs {sch['budgets_min'][a.step]} "
+    unknown = [s for s in a.step if s not in sch["budgets_min"]]
+    if unknown:
+        raise SystemExit(f"unknown step {unknown!r}; known: {sorted(sch['budgets_min'])}")
+    need = float(sum(sch["budgets_min"][s] for s in a.step))
+    extra = ""
+    if a.plus_steps:
+        if not (a.fits and a.run):
+            raise SystemExit("--plus-steps needs --fits and --run")
+        med = timed_median(json.loads(Path(a.fits).read_text(encoding="utf-8")), a.run)
+        need += int(a.plus_steps) * med / 60.0
+        extra = f" (with {a.plus_steps} steps at {med:.3f} s)"
+    name = "+".join(a.step)
+    ok, left = enough_time(time.time(), a.stop_at, need, sch["reserve_min"])
+    print(f"{'RUN' if ok else 'SKIP'} {name}: {left:.0f} min to the stop, needs {need:.0f}{extra} "
           f"+ reserve {sch['reserve_min']}")
     return 0 if ok else 1
+
+
+def cmd_value(a) -> int:
+    """One config value for the block scripts (RUN-train.md); load_config refuses any value left pending."""
+    scfg = C.load_config(a.config, allow_pending=a.allow_pending)
+    v = config_value(scfg, a.key)
+    if v == "pending":      # only reachable with --allow-pending (the dry walk; RUN-train.md section 0)
+        print("pending")
+        return 0
+    print(str(C.exp_path(v)) if a.path else format_value(v))
+    return 0
+
+
+def cmd_steps_for(a) -> int:
+    """How many steps of the --run's timed median fit in --minutes (the overfit re-check's step count)."""
+    print(steps_within(a.minutes, timed_median(json.loads(Path(a.fits).read_text(encoding="utf-8")), a.run)))
+    return 0
+
+
+def cmd_poses_check(a) -> int:
+    """RUN-train.md section 5c: the machine's export against stop D's kept pose files, field by field. Exit 5 on any
+    difference or missing file (the block then stops: EXPORT_MISMATCH)."""
+    C.add_path(C.HERE)
+    from stopd_audio import compare_pose_files
+    ids = [x for x in Path(a.ids).read_text(encoding="utf-8").split() if x]
+    res = poses_check(ids, a.exported, a.kept, compare_pose_files)
+    res["written_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    if Path(a.out).exists():
+        raise SystemExit(f"{a.out} exists; not overwritten")
+    C.write_json(Path(a.out), res)
+    print(f"[poses check] {res['n_ids']} ids; compared {res['n_compared']}; missing exported "
+          f"{len(res['missing_exported'])}, kept {len(res['missing_kept'])}; differ {len(res['differ'])}; "
+          f"passed {res['passed']}")
+    return 0 if res["passed"] else 5
+
+
+def keys_check(meta_dir, ids) -> dict:
+    """The converted dataset's episodes (WNM-3D's converter, meta/episodes.jsonl) against the id list: the same set,
+    each once."""
+    keys = [r["key"] for r in C.converted_episodes(meta_dir)]
+    want = set(ids)
+    dup = sorted({k for k in keys if keys.count(k) > 1})
+    return {"n_converted": len(keys), "n_ids": len(want), "missing": sorted(want - set(keys)),
+            "extra": sorted(set(keys) - want), "duplicates": dup,
+            "passed": set(keys) == want and not dup and len(keys) == len(want)}
+
+
+def cmd_keys_check(a) -> int:
+    """RUN-train.md section 5d: every id converted, none more. Exit 7 otherwise."""
+    ids = [x for x in Path(a.ids).read_text(encoding="utf-8").split() if x]
+    res = keys_check(Path(a.data_root) / "meta", ids)
+    C.write_json(Path(a.out), res)
+    print(f"[keys check] converted {res['n_converted']}, ids {res['n_ids']}, missing {len(res['missing'])}, extra "
+          f"{len(res['extra'])}, duplicates {len(res['duplicates'])}; passed {res['passed']}")
+    return 0 if res["passed"] else 7
+
+
+def cmd_zeroinit_rule(a) -> int:
+    """RUN-train.md section 6b: the zero-init re-check read by the rule as amended 2026-12-06. Exit 0 pass, 2 fail."""
+    try:
+        tol = float(a.fp32_rel_tol)
+    except ValueError:
+        raise SystemExit(f"--fp32-rel-tol {a.fp32_rel_tol!r} is not a number (the lead's value; still pending?)")
+    d = Path(a.zeroinit_dir)
+    rd = lambda n: json.loads((d / n).read_text(encoding="utf-8")) if (d / n).exists() else {}  # noqa: E731
+    res = zeroinit_amended(rd("zeroinit.json"), rd("diag.json"), rd("diag_followup.json"), tol)
+    C.write_json(Path(a.out), res)
+    print("[zero-init rule] " + ZEROINIT_AMENDED_RULE)
+    print(f"[zero-init rule] (1) audio only bit-identical {res['part1_audio_only_bit_identical']['pass']}; "
+          f"(2) float32 losses within {tol} {res['part2_fp32_losses']['pass']} {res['part2_fp32_losses']['rel_diff']}; "
+          f"live checks {res['live_checks']['pass']}; (3) bf16 whole change {res['part3_bf16_whole_change_reported']}")
+    print(f"[zero-init rule] {'PASS' if res['pass'] else 'FAIL'}")
+    return 0 if res["pass"] else 2
 
 
 def cmd_adapter(a) -> int:
@@ -648,7 +916,8 @@ def cmd_preflight(a) -> int:
     return 0 if rep["ok"] else 2
 
 
-def main(argv=None) -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """The command line (built apart from main so the training block test parses the block scripts' exact lines)."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -673,6 +942,11 @@ def main(argv=None) -> int:
     l.add_argument("--conditions", default=None,
                    help="default intact,swapped,off (plus feats_zeroed,t1_zeroed with audio.features)")
     l.add_argument("--overfit-outcome", action="store_true", help="item 5: also write the plan's overfit outcome")
+    l.add_argument("--overfit-exit", action="store_true",
+                   help="with --overfit-outcome: exit 6 unless the plan's outcome is 'intact below exchanged'")
+    l.add_argument("--pick", choices=("first", "even"), default="first",
+                   help="first: the first --per-episode indices per episode (stop A); even: --per-episode kept frames "
+                        "evenly spaced over the distinct steps seen within --max-scan (M0, RUN-train.md)")
     f = sub.add_parser("fits")
     f.add_argument("--config", default=None)
     f.add_argument("--runs-dir", required=True)
@@ -681,8 +955,34 @@ def main(argv=None) -> int:
     f.add_argument("runs", nargs="+", help="name:batch:warmup")
     g = sub.add_parser("budget")
     g.add_argument("--config", default=None)
-    g.add_argument("--step", required=True)
+    g.add_argument("--step", required=True, action="append", help="a schedule.budgets_min key (repeatable: summed)")
     g.add_argument("--stop-at", type=float, required=True, help="the hard stop, epoch seconds")
+    g.add_argument("--plus-steps", type=int, default=0, help="training steps added at --run's timed median")
+    g.add_argument("--fits", default=None, help="fits.json with --plus-steps")
+    g.add_argument("--run", default=None, help="the timed run's name in --fits")
+    v = sub.add_parser("value", help="print one config value (the block scripts' only way to read the config)")
+    v.add_argument("--config", default=None)
+    v.add_argument("--key", required=True, help="dotted, e.g. train.max_steps")
+    v.add_argument("--path", action="store_true", help="resolve as a path (relative to the experiment folder)")
+    v.add_argument("--allow-pending", action="store_true",
+                   help="the dry walk only: read the config although owner's values are pending (printed 'pending')")
+    s = sub.add_parser("steps-for", help="steps of --run's timed median that fit in --minutes")
+    s.add_argument("--fits", required=True)
+    s.add_argument("--run", required=True)
+    s.add_argument("--minutes", type=float, required=True)
+    pc = sub.add_parser("poses-check", help="the machine's pose export against stop D's kept pose files")
+    pc.add_argument("--ids", required=True, help="file of the ids exported")
+    pc.add_argument("--exported", required=True, help="export_poses.py --out (holds poses/)")
+    pc.add_argument("--kept", required=True, help="folder of stop D's kept pose files <id>.json")
+    pc.add_argument("--out", required=True, help="report json (not overwritten)")
+    kc = sub.add_parser("keys-check", help="the converted episodes against the id list")
+    kc.add_argument("--data-root", required=True, help="the converted dataset (holds meta/)")
+    kc.add_argument("--ids", required=True)
+    kc.add_argument("--out", required=True)
+    zr = sub.add_parser("zeroinit-rule", help="the zero-init re-check by the rule as amended 2026-12-06")
+    zr.add_argument("--zeroinit-dir", required=True, help="holds zeroinit.json, diag.json, diag_followup.json")
+    zr.add_argument("--fp32-rel-tol", required=True, help="the lead's tolerance for part (2)")
+    zr.add_argument("--out", required=True)
     d = sub.add_parser("adapter")
     d.add_argument("--run-dir", required=True)
     d.add_argument("--out", required=True)
@@ -692,11 +992,17 @@ def main(argv=None) -> int:
     q.add_argument("--data-root", action="append", required=True, help="a converted dataset (repeatable)")
     q.add_argument("--only", default=None, help="the overfit list (STOPA_ONLY_EPISODES of the run)")
     q.add_argument("--out", default=None, help="report json")
-    a = ap.parse_args(argv)
+    return ap
+
+
+def main(argv=None) -> int:
+    a = build_parser().parse_args(argv)
     if getattr(a, "out", None) and a.cmd in ("zeroinit", "losses"):
         Path(a.out).mkdir(parents=True, exist_ok=False)
     return {"zeroinit": cmd_zeroinit, "losses": cmd_losses, "fits": cmd_fits, "adapter": cmd_adapter,
-            "budget": cmd_budget, "preflight": cmd_preflight}[a.cmd](a)
+            "budget": cmd_budget, "preflight": cmd_preflight, "value": cmd_value, "steps-for": cmd_steps_for,
+            "poses-check": cmd_poses_check, "zeroinit-rule": cmd_zeroinit_rule,
+            "keys-check": cmd_keys_check}[a.cmd](a)
 
 
 if __name__ == "__main__":
