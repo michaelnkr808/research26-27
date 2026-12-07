@@ -9,9 +9,13 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import os
+import re
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import torch
@@ -21,18 +25,70 @@ import stopa_measure as M
 import stopa_patch as P
 import stopa_runtime as R
 import test_stopa as T
+import yaml
 
 FD, NT = 192, 10
 TRAIN_CONFIG = C.EXP / "config-train.yaml"
 
 
-def write_stats(d: Path, mean=None, std=None, name="stats.json") -> tuple:
+def write_stats(d: Path, mean=None, std=None, name="stats.json", extra=None) -> tuple:
     rng = np.random.default_rng(3)
     mean = rng.normal(0, 3, FD) if mean is None else np.asarray(mean, dtype=np.float64)
     std = rng.uniform(0.5, 8.0, FD) if std is None else np.asarray(std, dtype=np.float64)
     p = d / name
-    p.write_text(json.dumps({"mean": mean.tolist(), "std": std.tolist()}), encoding="utf-8")
+    p.write_text(json.dumps({"mean": mean.tolist(), "std": std.tolist(), **(extra or {})}), encoding="utf-8")
     return p, hashlib.sha256(p.read_bytes()).hexdigest(), mean, std
+
+
+# the owner's values in config-train.yaml (two-space keys, each once); pending_train_config puts them back to pending
+OWNER_KEYS = (("  mode:", "sampling.mode"), ("  max_steps:", "train.max_steps"), ("  split:", "train.split"),
+              ("  episodes_file:", "overfit.episodes_file"), ("  stop_hours:", "machine.stop_hours"))
+
+
+def train_config_text(**values) -> str:
+    """config-train.yaml's text with the owner's values set back to pending (test_stope's pending_config pattern, so
+    filling them in does not break these tests), then any of them given here (by key name) set."""
+    text = TRAIN_CONFIG.read_text(encoding="utf-8")
+    for prefix, dotted in OWNER_KEYS:
+        v = values.get(dotted.split(".")[-1], "pending")
+        text, n = re.subn(r"^(" + re.escape(prefix) + r"[ \t]*)\S+", lambda m: m.group(1) + str(v), text, count=1,
+                          flags=re.M)
+        assert n == 1, prefix
+    return text
+
+
+def pending_train_config(tmp: Path, **values) -> Path:
+    p = Path(tmp) / "config-train-pending.yaml"
+    p.write_text(train_config_text(**values), encoding="utf-8")
+    return p
+
+
+def make_split(root: Path, train, held, overfit=None, share=0.5, name="t") -> dict:
+    """A split folder as train_data.py splitrun writes it (id lists, counts.json, a stats file over the train ids)
+    and its entry for the config's splits table."""
+    d = Path(root) / f"split-{name}"
+    d.mkdir()
+    overfit = list(train[:1]) if overfit is None else list(overfit)
+    for fn, ids in (("train_ids.txt", train), ("heldout_ids.txt", held), ("overfit_ids.txt", overfit)):
+        (d / fn).write_text("".join(f"{x}\n" for x in ids), encoding="utf-8")
+    sha = {fn: C.sha256_file(d / fn) for fn in ("train_ids.txt", "heldout_ids.txt", "overfit_ids.txt")}
+    (d / "counts.json").write_text(json.dumps({"splitrun": {
+        "heldout_share": share, "train_ids_sha256": sha["train_ids.txt"],
+        "heldout_ids_sha256": sha["heldout_ids.txt"], "overfit_ids_sha256": sha["overfit_ids.txt"]}}))
+    stats, ssha, _, _ = write_stats(d, name="stats.json", extra={"train_ids_sha256": sha["train_ids.txt"]})
+    return {"heldout_share": share, "dir": str(d), "train_ids_sha256": sha["train_ids.txt"],
+            "heldout_ids_sha256": sha["heldout_ids.txt"], "overfit_ids_sha256": sha["overfit_ids.txt"],
+            "stats_file": str(stats), "stats_sha256": ssha, "m0_frames_per_episode": 2}
+
+
+def filled_config(root: Path, entry: dict, overfit="split") -> Path:
+    """config-train.yaml with the owner's values set and its splits table replaced by one made-up split "t"."""
+    cfg = yaml.safe_load(train_config_text(split="t", max_steps=10, mode="as_they_come", stop_hours=5,
+                                           episodes_file=overfit))
+    cfg["splits"] = {"t": entry}
+    p = Path(root) / "config-train-filled.yaml"
+    p.write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    return p
 
 
 def cfg_feat(stats_path: Path, sha: str, extras=False) -> dict:
@@ -357,37 +413,106 @@ class StoreFormat2(Base):
         with self.assertRaises(ValueError):
             P.store_format(c)
 
+    def test_heldout_guard_in_the_data_hook(self):
+        P.install_data_hook(self.Mix, P.AudioStore(self.audio, 2), 0.0, 0, heldout={"0001_1_9"})
+        mix = self.Mix(training=True)
+        self.assertIn(C.KEY_FEATS, mix[0])                              # trajectory 0: 0001_1_5, a train id
+        with self.assertRaises(RuntimeError):
+            mix[1]                                                      # trajectory 1: 0001_1_9, held out
+        mix.training = False
+        self.assertIn(C.KEY_FEATS, mix[1])                              # measurement (M0) reads held-out rows
+
     def test_preflight_command(self):
-        """stopa_measure.py preflight on a config with every value set: the train ids restrict what is checked."""
-        cfg = C.load_config(TRAIN_CONFIG, allow_pending=True)
-        cfg.pop("_path")
-        tr, ho = self.d / "train.txt", self.d / "held.txt"
-        tr.write_text("0001_1_5\n0001_1_9\n")
-        ho.write_text("0002_1_1\n")
-        cfg["train"].update(train_ids_file=str(tr), train_ids_sha256=C.sha256_file(tr), heldout_ids_file=str(ho),
-                            heldout_ids_sha256=C.sha256_file(ho), max_steps=10, heldout_share=0.10)
-        cfg["sampling"]["mode"] = "as_they_come"
-        cfg["overfit"]["episodes_file"] = str(tr)
-        cfg["audio"]["features"]["standardize"].update(stats_file=str(self.stats), stats_sha256=self.sha)
-        import yaml
-        cp = self.d / "c.yaml"
-        cp.write_text(yaml.safe_dump(cfg))
+        """stopa_measure.py preflight on a config whose train.split names a made-up split: the train ids restrict what
+        is checked; cmd_preflight's own held-out check refuses."""
+        entry = make_split(self.d, ["0001_1_5", "0001_1_9"], ["0002_1_1"])
+        cp = filled_config(self.d, entry)
         args = ["preflight", "--config", str(cp), "--audio-dir", str(self.audio), "--data-root", str(self.d / "ds")]
         self.assertEqual(M.main(args + ["--out", str(self.d / "pf.json")]), 0)
         self.assertEqual(json.loads((self.d / "pf.json").read_text())["n_episodes"], 2)
         self.write_ep(self.rows[1], n=2)
         self.assertEqual(M.main(args), 2)
         # an episode outside the train ids is not checked (not sampled)
-        tr.write_text("0001_1_5\n")
-        cfg["train"]["train_ids_sha256"] = C.sha256_file(tr)
-        cp.write_text(yaml.safe_dump(cfg))
-        self.assertEqual(M.main(args), 0)
-        # a held-out id in the train file is refused
-        ho.write_text("0001_1_5\n")
-        cfg["train"]["heldout_ids_sha256"] = C.sha256_file(ho)
-        cp.write_text(yaml.safe_dump(cfg))
+        entry2 = make_split(self.d, ["0001_1_5"], ["0002_1_1"], name="u")
+        cp2 = filled_config(self.d, entry2)
+        self.assertEqual(M.main(["preflight", "--config", str(cp2), "--audio-dir", str(self.audio),
+                                 "--data-root", str(self.d / "ds")]), 0)
+        # cmd_preflight's own check: a restriction that would sample a held-out id (only reachable if the
+        # restriction were wrong) stops the command
+        with mock.patch.object(R, "restriction", lambda cfg, only: ({"0001_1_5", "0001_1_9"}, {"0001_1_9"})):
+            with self.assertRaises(SystemExit) as cm:
+                M.main(args)
+        self.assertIn("held-out episodes would be sampled", str(cm.exception))
+
+    def _mixture(self, root):
+        class DS:
+            dataset_path = root / "ds"
+            trajectory_ids = np.array([0, 1])
+
+        class Mix:
+            def __init__(self, training=True):
+                self.training, self.epoch, self.datasets = training, 0, [DS()]
+                self._trajectory_sampling_weights = [np.array([0.5, 0.5])]
+
+            def sample_step(self, index):
+                return DS(), index % 2, index % 3
+
+            def __getitem__(self, index):
+                return {"state": np.zeros(2, np.float32)}
+        return types.SimpleNamespace(LeRobotMixtureDataset=Mix)
+
+    def _on_lerobot(self, cfg, env):
+        old = R._CFG
+        R._CFG = cfg
+        mod = self._mixture(self.d)
+        base = {k: v for k, v in os.environ.items() if k not in ("STOPA_ONLY_EPISODES", "OUTPUT_DIR", "STOPA_AUDIO_DIR")}
+        try:
+            with mock.patch.dict(os.environ, {**base, **env}, clear=True):
+                R.on_lerobot(mod)
+                return mod.LeRobotMixtureDataset, mod
+        finally:
+            R._CFG = old
+
+    def test_on_lerobot_restriction_preflight_and_guard(self):
+        """The training process's dataset hook with store format 2: the train ids only, the preflight of every
+        sampled episode in __init__, the held-out guard in __getitem__, and the overfit list's sha256."""
+        entry = make_split(self.d, ["0001_1_5"], ["0001_1_9"])
+        cfg = C.load_config(filled_config(self.d, entry))
+        out = self.d / "out"
+        env = {"STOPA_AUDIO_DIR": str(self.audio), "OUTPUT_DIR": str(out)}
+        Mix, _ = self._on_lerobot(cfg, env)
+        old = R._CFG
+        R._CFG = cfg
+        try:
+            with mock.patch.dict(os.environ, env):
+                mix = Mix()
+        finally:
+            R._CFG = old
+        np.testing.assert_allclose(mix._trajectory_sampling_weights[0], [1.0, 0.0])
+        pf = json.loads((out / "stopa_preflight.json").read_text())
+        self.assertTrue(pf["ok"])
+        self.assertEqual(pf["n_episodes"], 1)
+        self.assertEqual(json.loads((out / "stopa_sampling.json").read_text())[0]["n_heldout_named"], 1)
+        self.assertIn(C.KEY_FEATS, mix[0])
+        with self.assertRaises(RuntimeError):
+            mix[1]                                     # a held-out row drawn in training
+        # a bad join of a sampled episode stops the run in the dataset's __init__
+        self.write_ep(self.rows[0], n=3)
+        Mix2, _ = self._on_lerobot(cfg, env)
+        R._CFG = cfg
+        try:
+            with mock.patch.dict(os.environ, env):
+                with self.assertRaises(RuntimeError):
+                    Mix2()
+        finally:
+            R._CFG = old
+        self.write_ep(self.rows[0])
+        # the overfit list (overfit.episodes_file: split) must be the chosen split's overfit_ids.txt
+        self._on_lerobot(cfg, {**env, "STOPA_ONLY_EPISODES": str(Path(entry["dir"]) / "overfit_ids.txt")})
+        other = self.d / "other_overfit.txt"
+        other.write_text("0001_1_5\n\n")
         with self.assertRaises(SystemExit):
-            M.main(args)
+            self._on_lerobot(cfg, {**env, "STOPA_ONLY_EPISODES": str(other)})
 
 
 class RoundTrip(Base):
@@ -399,7 +524,8 @@ class RoundTrip(Base):
                 if p.requires_grad:
                     p.add_(torch.randn_like(p) * 0.05)
         f = self.d / "trainable.safetensors"
-        saved = P.save_trainable(m, f)
+        n_saved = R.save_trainable(m, f)                      # the training run's periodic saver
+        saved = {"n_tensors": n_saved}
         b = with_feats(T.batch(), feats())
         out_a = T.run(m, b)["loss"]
         m2 = self.model(seed=0)
@@ -429,6 +555,42 @@ class RoundTrip(Base):
         P.install(m3, T.cfg_small())
         with self.assertRaises(RuntimeError):
             P.load_trainable_strict(m3, f)
+        # the saved file names the S2 stats it was trained with; a model installed with other stats refuses it
+        self.assertEqual(rep["metadata"]["stopa_stats_sha256"], self.sha)
+        self.assertEqual(rep["metadata_check"], "stats sha256 equal")
+        p2, sha2, _, _ = write_stats(self.d, name="other.json", mean=np.zeros(FD), std=np.ones(FD))
+        m4 = self.model(seed=0)
+        P.install(m4, cfg_feat(p2, sha2))
+        with self.assertRaises(RuntimeError):
+            P.load_trainable_strict(m4, f)
+        # a file without our metadata (as the release's own final save) is accepted, with a note
+        save_file(sd, str(self.d / "plain.safetensors"), metadata={"format": "pt"})
+        rep_plain = P.load_trainable_strict(m4, self.d / "plain.safetensors")
+        self.assertIn("not checked", rep_plain["metadata_check"])
+        # the test stand-in writes the same metadata as the periodic saver
+        P.save_trainable(m, self.d / "standin.safetensors")
+        self.assertEqual(P.load_trainable_strict(m2, self.d / "standin.safetensors")["metadata"],
+                         P.trainable_metadata(m))
+
+
+class FirstInputs(Base):
+    def test_dtype_and_device_recorded(self):
+        m = self.model()
+        P.install(m, self.cfg)
+        self.assertIsNone(m.action_head.stopa_audio.first_inputs)
+        T.run(m, T.batch())                                    # no audio: nothing recorded
+        self.assertIsNone(m.action_head.stopa_audio.first_inputs)
+        b = with_feats(T.batch(), feats().to(torch.bfloat16))
+        T.run(m, b)
+        T.run(m, with_feats(T.batch(), feats()))              # only the first batch with audio is recorded
+        rec = R.audio_use_record(m.action_head)
+        self.assertEqual(rec["first_batch_inputs"], {"tokens": {"dtype": "torch.float32", "device": "cpu"},
+                                                     "feats": {"dtype": "torch.bfloat16", "device": "cpu"}})
+        self.assertEqual(rec["forwards_with_audio"], 2)
+        m2 = self.model()
+        P.install(m2, T.cfg_small())
+        T.run(m2, T.with_audio(T.batch()))
+        self.assertIsNone(R.audio_use_record(m2.action_head)["first_batch_inputs"]["feats"])
 
 
 class WithoutFeatures(Base):
@@ -458,14 +620,37 @@ class WithoutFeatures(Base):
 
 
 class Restriction(Base):
-    def files(self, train, held):
+    def files(self, train, held, share=0.25):
         tr, ho = self.d / "tr.txt", self.d / "ho.txt"
         tr.write_text("\n".join(train) + "\n")
         ho.write_text("\n".join(held) + "\n")
+        (self.d / "counts.json").write_text(json.dumps({"splitrun": {
+            "heldout_share": share, "train_ids_sha256": C.sha256_file(tr), "heldout_ids_sha256": C.sha256_file(ho)}}))
         cfg = copy.deepcopy(self.cfg)
-        cfg["train"] = {"train_ids_file": str(tr), "train_ids_sha256": C.sha256_file(tr),
+        cfg["train"] = {"heldout_share": share, "train_ids_file": str(tr), "train_ids_sha256": C.sha256_file(tr),
                         "heldout_ids_file": str(ho), "heldout_ids_sha256": C.sha256_file(ho)}
         return cfg
+
+    def test_counts_json_must_agree(self):
+        cfg = self.files(["a", "b"], ["h"])
+        self.assertEqual(C.train_heldout_ids(cfg), ({"a", "b"}, {"h"}))
+        for change in ({"heldout_share": 0.5}, {"train_ids_sha256": "0" * 64}, {"heldout_ids_sha256": "1" * 64}):
+            rec = json.loads((self.d / "counts.json").read_text())
+            rec["splitrun"].update(change)
+            (self.d / "counts.json").write_text(json.dumps(rec))
+            with self.assertRaises(SystemExit):
+                C.train_heldout_ids(cfg)
+            cfg = self.files(["a", "b"], ["h"])
+        (self.d / "counts.json").unlink()
+        with self.assertRaises(SystemExit):
+            C.train_heldout_ids(cfg)
+        cfg = self.files(["a", "b"], ["h"])
+        sub = self.d / "sub"
+        sub.mkdir()
+        (sub / "ho.txt").write_text("h\n")
+        cfg["train"]["heldout_ids_file"] = str(sub / "ho.txt")       # id lists in two folders
+        with self.assertRaises(SystemExit):
+            C.train_heldout_ids(cfg)
 
     def test_train_ids_only_never_heldout(self):
         cfg = self.files(["a", "b", "c"], ["h1", "h2"])
@@ -488,27 +673,124 @@ class Restriction(Base):
             R.restriction(bad, None)
 
 
-class ConfigTrain(unittest.TestCase):
-    def test_pending_values_and_schema(self):
-        cfg = C.load_config(TRAIN_CONFIG, allow_pending=True)
+class StatsCrossCheck(Base):
+    def test_stats_must_be_over_the_trained_ids(self):
+        p, sha, _, _ = write_stats(self.d, name="s.json", extra={"train_ids_sha256": "a" * 64})
+        cfg = cfg_feat(p, sha)
+        self.assertEqual(P.feature_stats(cfg)["train_ids_check"], "not checked: the config names no train ids")
+        cfg["train"] = {"train_ids_sha256": "a" * 64}
+        self.assertEqual(P.feature_stats(cfg)["train_ids_check"], "equal")
+        cfg["train"] = {"train_ids_sha256": "b" * 64}
+        with self.assertRaises(RuntimeError):
+            P.feature_stats(cfg)                              # stats of one split, ids of another
+        cfg = cfg_feat(self.stats, self.sha)                  # a stats file that names no train ids
+        cfg["train"] = {"train_ids_sha256": "a" * 64}
+        with self.assertRaises(RuntimeError):
+            P.feature_stats(cfg)
+
+    def test_committed_stats_match_their_splits(self):
+        cfg = C.load_config(pending_train_config(self.d), allow_pending=True)
+        for name, e in cfg["splits"].items():
+            path = C.exp_path(e["stats_file"])
+            self.assertEqual(C.sha256_file(path), e["stats_sha256"], name)
+            self.assertEqual(json.loads(path.read_text())["train_ids_sha256"], e["train_ids_sha256"], name)
+
+
+class SplitTable(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_pending_split_leaves_nothing_usable(self):
+        p = pending_train_config(self.d)
+        cfg = C.load_config(p, allow_pending=True)
         self.assertEqual(sorted(C.pending_values(cfg)),
-                         sorted(["sampling.mode", "train.max_steps", "train.heldout_share", "overfit.episodes_file"]))
-        # the committed S2 numbers are the file the config's hash names (the 10 % split's)
-        st = cfg["audio"]["features"]["standardize"]
-        self.assertEqual(C.sha256_file(C.EXP / st["stats_file"]), st["stats_sha256"])
+                         sorted(["sampling.mode", "train.max_steps", "train.split", "overfit.episodes_file",
+                                 "machine.stop_hours"]))     # train.split once for its eight values
         with self.assertRaises(SystemExit):
-            C.load_config(TRAIN_CONFIG)                     # refused on the machine until the lead fills them
+            C.load_config(p)
+        for k, _ in C.SPLIT_FIELDS + C.SPLIT_ID_FILES:
+            v = C._get(cfg, k)
+            self.assertIsInstance(v, C.Unresolved, k)
+            self.assertEqual(v, "pending", k)                 # reads as pending, never as from_split
+            with self.assertRaises(ValueError):
+                C.exp_path(v)
+            with self.assertRaises(ValueError):
+                float(v)
+        with self.assertRaises(SystemExit):
+            C.train_heldout_ids(cfg)
+        with self.assertRaises(RuntimeError):
+            P.feature_stats(cfg)
+        self.assertIn("train_ids_file: pending", yaml.safe_dump(cfg))
+        # overfit "split" while train.split is pending is unresolved too, and not listed twice
+        cfg2 = C.load_config(pending_train_config(self.d, episodes_file='"split"'), allow_pending=True)
+        self.assertIsInstance(cfg2["overfit"]["episodes_file"], C.Unresolved)
+        self.assertNotIn("overfit.episodes_file", C.pending_values(cfg2))
+
+    def test_committed_splits_resolve(self):
+        raw = yaml.safe_load(TRAIN_CONFIG.read_text(encoding="utf-8"))
+        self.assertEqual(sorted(raw["splits"]), ["h10", "h20"])
+        for name, e in raw["splits"].items():
+            cfg = C.load_config(pending_train_config(self.d, split=name, episodes_file='"split"'), allow_pending=True)
+            t, st = cfg["train"], cfg["audio"]["features"]["standardize"]
+            self.assertEqual(t["heldout_share"], e["heldout_share"])
+            self.assertEqual(t["train_ids_file"], f"{e['dir']}/train_ids.txt")
+            self.assertEqual(t["heldout_ids_file"], f"{e['dir']}/heldout_ids.txt")
+            self.assertEqual((t["train_ids_sha256"], t["heldout_ids_sha256"]),
+                             (e["train_ids_sha256"], e["heldout_ids_sha256"]))
+            self.assertEqual((st["stats_file"], st["stats_sha256"]), (e["stats_file"], e["stats_sha256"]))
+            self.assertEqual(cfg["m0"]["frames_per_episode"], e["m0_frames_per_episode"])
+            self.assertEqual(cfg["overfit"]["episodes_file"], f"{e['dir']}/overfit_ids.txt")
+            self.assertEqual(cfg["overfit"]["episodes_sha256"], e["overfit_ids_sha256"])
+            self.assertEqual(C.pending_values(cfg), ["sampling.mode", "train.max_steps", "machine.stop_hours"])
+            sr = C.check_split_counts(cfg)                    # the committed counts.json of that split agrees
+            self.assertEqual(sr["overfit_ids_sha256"], e["overfit_ids_sha256"])
+
+    def test_refusals_and_configs_without_splits(self):
+        with self.assertRaises(SystemExit):
+            C.load_config(pending_train_config(self.d, split="h15"), allow_pending=True)      # unknown split
+        cfg = yaml.safe_load(train_config_text(split="h10"))
+        cfg["train"]["train_ids_sha256"] = "0" * 64                                         # set by hand, differs
+        p = self.d / "hand.yaml"
+        p.write_text(yaml.safe_dump(cfg))
+        with self.assertRaises(SystemExit):
+            C.load_config(p, allow_pending=True)
+        cfg = yaml.safe_load(train_config_text(split="h10"))
+        cfg["train"]["train_ids_sha256"] = cfg["splits"]["h10"]["train_ids_sha256"]       # by hand, equal: kept
+        p.write_text(yaml.safe_dump(cfg))
+        C.load_config(p, allow_pending=True)
+        cfg = yaml.safe_load(train_config_text(split="h10"))
+        del cfg["splits"]                                                                   # from_split with no table
+        p.write_text(yaml.safe_dump(cfg))
+        with self.assertRaises(SystemExit):
+            C.load_config(p, allow_pending=True)
+        # config-stopa.yaml: no splits, loaded exactly as before
+        raw = yaml.safe_load(C.DEFAULT_CONFIG.read_text(encoding="utf-8"))
+        got = C.load_config()
+        self.assertEqual(got.pop("_path"), str(C.DEFAULT_CONFIG))
+        self.assertEqual(got, raw)
+
+
+class ConfigTrain(unittest.TestCase):
+    def test_schema(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        cfg = C.load_config(pending_train_config(Path(tmp.name), split="h10"), allow_pending=True)
         a = cfg["audio"]
         self.assertEqual(a["features"]["dim"], 192)
         self.assertEqual(a["features"]["n_tokens"], 10)
         self.assertIsNone(a["features"]["projector"]["hidden"])
-        self.assertEqual(a["features"]["standardize"]["stats_file"], "src/train_feature_stats.json")
+        self.assertEqual(a["features"]["standardize"]["stats_file"], cfg["splits"]["h10"]["stats_file"])
         self.assertEqual(a["features"]["standardize"]["min_std"], 1.0e-8)
         self.assertEqual(a["store"], {"dir": None, "format": 2})
         self.assertEqual(cfg["train"]["batch"], 12)
         self.assertEqual(P.store_format(cfg), 2)
+        # the committed file loads (whatever the owner has filled in) and keeps its splits table
+        C.load_config(TRAIN_CONFIG, allow_pending=True)
         # stop D's frozen gain, the same value and file hash as config-stope.yaml records
-        import yaml
         e = yaml.safe_load((C.EXP / "config-stope.yaml").read_text(encoding="utf-8"))["audio"]
         self.assertEqual(a["gain"]["gain_db"], e["gain_db"])
         self.assertEqual(a["gain"]["gain_file_sha256"], e["gain_file_sha256"])

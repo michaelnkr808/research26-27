@@ -129,10 +129,13 @@ def on_lerobot(module) -> None:
     if not audio_dir:
         raise RuntimeError("no audio store: STOPA_AUDIO_DIR is not set and the config has no audio.store.dir")
     store = P.AudioStore(audio_dir, fmt)
-    P.install_data_hook(cls, store, float(cfg["audio"]["drop_rate"]), int(cfg["audio"]["drop_seed"]))
     mode = cfg["sampling"]["mode"]
-    only_env = read_ids(os.environ["STOPA_ONLY_EPISODES"]) if os.environ.get("STOPA_ONLY_EPISODES") else None
+    only_path = os.environ.get("STOPA_ONLY_EPISODES")
+    if only_path:
+        C.check_overfit_file(cfg, only_path)       # the chosen split's overfit_ids.txt when overfit.episodes_file: split
+    only_env = read_ids(only_path) if only_path else None
     only, held = restriction(cfg, only_env)
+    P.install_data_hook(cls, store, float(cfg["audio"]["drop_rate"]), int(cfg["audio"]["drop_seed"]), heldout=held)
     vis = read_visibility(cfg["sampling"]["visibility_file"]) if mode == "rebalance_visibility" else None
     orig_init = cls.__init__
 
@@ -251,13 +254,15 @@ def trainable_state(model) -> dict:
 
 def save_trainable(model, path) -> int:
     """Writes the trainable state to path through a temporary file and a rename (a crash mid-write leaves no partial
-    file under the final name). Returns the number of tensors."""
+    file under the final name), with stopa_patch.trainable_metadata (the S2 stats sha256 and train.split, checked by
+    stopa_patch.load_trainable_strict). Returns the number of tensors."""
     from safetensors.torch import save_file
+    import stopa_patch as P
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     sd = trainable_state(model)
-    save_file(sd, str(tmp))
+    save_file(sd, str(tmp), metadata=P.trainable_metadata(model))
     os.replace(tmp, path)
     return len(sd)
 
@@ -298,6 +303,15 @@ def make_save_callback(model, every: int, keep: int, saver=save_trainable):
     return PeriodicSave()
 
 
+def audio_use_record(action_head) -> dict:
+    """stopa_audio_use.json: the counts, plus (PR #186 review) the dtype and device of the T1 tokens and the features
+    as they reached the first forward with audio (first_batch_inputs; None if no forward had audio)."""
+    b = action_head.stopa_audio
+    rec = dict(b.counts)
+    rec["first_batch_inputs"] = b.first_inputs
+    return rec
+
+
 def make_audio_use_callback(action_head):
     """Writes stopa_audio_use.json at the end: forwards with and without audio keys, and samples with the audio
     branch dropped (O8 (a)), counted by the action head wrapper."""
@@ -305,6 +319,6 @@ def make_audio_use_callback(action_head):
 
     class AudioUse(TrainerCallback):
         def on_train_end(self, args, state, control, **kw):
-            C.write_json(Path(args.output_dir) / "stopa_audio_use.json", dict(action_head.stopa_audio.counts))
+            C.write_json(Path(args.output_dir) / "stopa_audio_use.json", audio_use_record(action_head))
 
     return AudioUse()

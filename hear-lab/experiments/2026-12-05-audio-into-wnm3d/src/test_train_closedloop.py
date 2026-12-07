@@ -302,7 +302,8 @@ class ServerFeats(unittest.TestCase):
                 if hasattr(blk, "stopa_audio_attn"):
                     blk.stopa_audio_attn.to_out.weight.normal_(0, 0.1)
         f = self.tmp / "trained.safetensors"
-        P.save_trainable(m1, f)
+        import stopa_runtime as R
+        R.save_trainable(m1, f)                     # the training run's periodic saver (writes the S2 stats sha256)
         sha = C.sha256_file(f)
         item = L.pop_wire(TS.roundtrip(request(scale=20.0)))
         x = T.batch(B=1)
@@ -316,6 +317,7 @@ class ServerFeats(unittest.TestCase):
         want = act(m1.action_head, m1.action_head.lazy_joint_video_action)
         model, rt, head, inner = self.server("T", weights={"file": str(f), "sha256": sha}, seed=0)
         self.assertEqual(rt.report["install"]["trained_weights"]["sha256"], sha)
+        self.assertEqual(rt.report["install"]["trained_weights"]["metadata_check"], "stats sha256 equal")
         self.assertTrue(torch.equal(act(head, inner), want))
         self.assertFalse(any(p.requires_grad for p in model.parameters()))
         # the released computation differs once trained (so the equality above is not trivial)
