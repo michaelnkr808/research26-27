@@ -48,6 +48,10 @@ EXPECT_POOL = {"n": 510, "visible": 282, "not_visible": 228}      # stop B's cou
 STOPD_EXTRA_LEFT_OUT = "0273_840788_1768"     # deviation/excluded_episodes.json (stop D's 38th left-out id)
 HELDOUT_FRACTION = 0.10              # S3-14: "a seeded 10 % of its scenes"
 HELDOUT_SEED = 20261207              # fixed by the brief
+MIN_KEPT_FRAMES = 9                  # the release's converter drops a video with fewer than min_output_frames 9 frames at
+                                     # stride 3 (route A check 2: "matched=46 short_videos=2", ../2026-11-20-route-a-checks/
+                                     # LOG.md 2026-11-21 deviation 4; its two dropped renders have 22 frames = 8 kept, the
+                                     # shortest it kept 25 = 9 kept). An id below it cannot be in the converted dataset.
 N_BINS, N_FEATS = 10, 192
 MIN_STD = 1e-8                       # readout.Standardizer's guard value, reported only (the model applies it)
 # Ours: the tolerance the recheck asserts, 1e-4 absolute on every value. Why: the values are float32 (rounding step about
@@ -286,16 +290,20 @@ def cmd_pool(a) -> int:
     check_pool_counts(len(ids), len(vis), len(ids) - len(vis))
     left = stopd_left_out(stopd)
     ov = overlap_counts(ids, vis, left)
-    avail = []
+    nk = clips_n_kept(stopd)
+    avail, short = [], []
     for e in ids:
         e1, ref = feature_files(stopd, e)
         if e1.exists() and ref.exists():
-            avail.append(e)
+            (avail if nk[e] >= MIN_KEPT_FRAMES else short).append(e)
     run.mkdir(parents=True)
     write_ids(run / "pool_ids.txt", ids)
     write_ids(run / "available_ids.txt", avail)
     res = {"n_order": len(order), "pool": split_counts(ids, vis), "stop_b_expected": EXPECT_POOL, "overlap_with_stopd_left_out": ov,
            "available": split_counts(avail, vis), "n_pool_not_available": len(ids) - len(avail),
+           "with_features": len(avail) + len(short),
+           "too_short_for_converter": {**split_counts(short, vis), "min_kept_frames": MIN_KEPT_FRAMES,
+                                       "kept_frames": sorted(nk[e] for e in short)},
            "pool_ids_sha256": sha256_file(run / "pool_ids.txt"), "available_ids_sha256": sha256_file(run / "available_ids.txt"),
            "inputs_sha256": hashes}
     update_counts(run, "pool", res)

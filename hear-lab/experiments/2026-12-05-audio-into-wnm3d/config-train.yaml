@@ -50,12 +50,9 @@ audio:
     dim: 192                          # mel bands, binned to 10 like T1 (newest last); F2: its own projector of S3-3's form
     n_tokens: 10                      # the audio context is T1's 10 projected tokens, then these 10 (20 tokens)
     projector: {hidden: null}         # null = the backbone width (F2: 192 -> 3072 -> 3072, tanh GELU, own position embedding)
-    standardize:                      # S2: fixed per-value mean and std over the training pool's intact windows, applied
-      stats_file: src/train_feature_stats.json    # inside the model to the raw features ({"mean": [192], "std": [192]})
-      stats_sha256: c1320a9f7abe2fd0afccae65300c6e4d17b791b1180cacceafd757dd9e1b20ed   # the 10 % split's (train_data.py
-                                      # splitrun; over the TRAINED ids only, a stated departure, PLAN note 2026-12-07);
-                                      # the 20 % split's file is src/train_feature_stats_h20.json,
-                                      # d57e2cd44d940e42693075e801fc62645f6d61972e2afef2c857d75111e64362
+    standardize:                      # S2: fixed per-value mean and std, applied inside the model to the raw features
+      stats_file: from_split          # resolved by load_config from splits.<train.split> ({"mean": [192], "std": [192]},
+      stats_sha256: from_split        # over the TRAINED ids of that split only: a stated departure, PLAN note 2026-12-07)
       min_std: 1.0e-8                 # readout.Standardizer's guard (../2026-12-03-encoder-check/src/readout.py line 201)
   store:                              # one <episode_id>.npz per episode: tokens, tokens_swapped (n, 10, 768) and feats,
     dir: null                         # feats_swapped (n, 10, 192), float32, raw; dir given on the command line or by
@@ -77,15 +74,16 @@ train:                                # S3-18
   seed: 0
   batch: 12                           # stop A's training batch (README: batch 12 fit); F2's fit is re-checked (A4)
   max_steps: pending                  # the owner's, asked with the training quote
-  # The held-out share is OPEN for the owner (PLAN note 2026-12-07): 10 % of scenes as S3-14 (7 scenes, the values below)
-  # or 20 % (14 scenes: results/train-split-h20/, train 3a63d3deb7da5c97dc7b5b4dba132fa216730a8cdb623864ae0a69f64b239afa,
-  # held-out 43aeb84ee9fe2c73bd5f5911a5dec20ecd95726371835d46d425a87ca187b9bd, with src/train_feature_stats_h20.json above).
-  # The id lists are local (main checkout, uploaded with the store); their hashes are committed in counts.json.
-  heldout_share: pending              # 0.10 or 0.20; the four values below are the 10 % split's until it is set
-  train_ids_file: results/train-split-h10/train_ids.txt   # the run samples only these ids (stopa_runtime.restriction)
-  train_ids_sha256: b912148010e391254bea10a3234f30254cc492ebd5592b256856cacf5096eca8
-  heldout_ids_file: results/train-split-h10/heldout_ids.txt   # never sampled; an id in both files is refused
-  heldout_ids_sha256: 97bb71a4f4e80a886e3e4ed425ed30528a41557ff137df00be12bfe608b5edd2
+  split: pending                      # the OWNER's (PLAN note 2026-12-07, item 3): h10 or h20. load_config copies the
+                                      # chosen entry of "splits" below into the five from_split values here, the two
+                                      # under audio.features.standardize and m0.frames_per_episode, so ONE value picks
+                                      # the ids, the scaling numbers and M0's sample count together; while it is
+                                      # pending every machine command refuses.
+  heldout_share: from_split
+  train_ids_file: from_split          # the run samples only these ids (stopa_runtime.restriction)
+  train_ids_sha256: from_split
+  heldout_ids_file: from_split        # never sampled; an id in both files is refused
+  heldout_ids_sha256: from_split
   save_trainable_only: true           # base.py save_model with save_lora_only: parameters with requires_grad only
   threads: 8                          # ours: OMP/MKL/OPENBLAS/NUMEXPR/RAYON/OPENCV caps (the launcher's default is 1)
   dataloader_workers: 4               # the launcher's default
@@ -95,9 +93,10 @@ train:                                # S3-18
   timed_steps: 50
 
 overfit:                              # _standards/07 sanity check 1; A4: re-checked with the new input, its rule unchanged
-  episodes_file: pending              # the lead's: stop A's 8 (src/stopa_overfit_episodes.txt) are not among stop D's
-                                      # rendered ids (0 of 8 in results/stopd-v1/main_ids.txt), so the store has no
-                                      # features for them; the list must lie inside the train ids (restriction)
+  episodes_file: pending              # the OWNER's (PLAN note item 6): "split" = the chosen split's overfit_ids.txt (8 of
+                                      # its trained ids; load_config resolves the path and checks its sha256). Stop A's 8
+                                      # (src/stopa_overfit_episodes.txt) are not among stop D's rendered ids, so the
+                                      # store has no features for them; the list must lie inside the train ids
   # outcome: the plan's rule (intact action loss below ears exchanged; no margin), stopa_measure.overfit_outcome
   cap_minutes: 30
   per_episode_eval: 8                 # samples per episode for the intact / swapped / off losses after training
@@ -118,14 +117,15 @@ schedule:                             # ours (PR #167 review): RUN-stopa.md sect
     released_losses: 12               # budget + reserve_min no longer fit before the stop (RUN-stopa.md "Time")
     timed1: 20
     extra_fit: 10                     # per batch size
-    m0: 100                           # ours (RUN-train.md "Time", speculative): M0's losses on the held-out ids, about
-                                      # 1,760 forwards (44 x 8 or 89 x 4 samples x 5 conditions) at stop A's 2.7 s per
-                                      # forward past the model build (192 forwards in 11.1 min with the build) is about
-                                      # 82 min; the training guard (RUN-train.md section 7) needs this plus the training
-                                      # steps plus reserve_min before the stop
+    m0: 120                           # ours (RUN-train.md "Time", speculative): M0's losses on the held-out ids, about
+                                      # 1,760 forwards (44 x 8 samples x 5 conditions; 1,700 at 85 x 4) at stop A's 2.0
+                                      # to 3.5 s per forward (192 forwards in 11.1 min with the build) is 59 to 103 min,
+                                      # plus the build and the index scan (untimed); the training guard (RUN-train.md
+                                      # section 7) needs this plus the training steps plus reserve_min before the stop
 
 machine:
-  stop_hours: 5                       # PLAN section 8 quote: stop at 5 h by the on-machine end step
+  stop_hours: pending                 # from the training quote the owner says yes to (hours after create; the on-machine
+                                      # end step's hard stop)
   grace_after_done_min: 45            # ours: the end step stops the instance this long after the last step ends
   gpu_check_after_min: 5              # ours (hear-lab CLAUDE.md "a few minutes into any new kind of run"): the training
                                       # block reads the GPU use this long after the first logged step
@@ -138,9 +138,7 @@ save:                                 # ours (RUN-train.md section 7): the train
   keep_last: 2                        # older saves are deleted; the release's own final save (model.safetensors) stays
 
 m0:                                   # RUN-train.md section 8; PLAN S3-14 (the gate) and A5 (two conditions, report only)
-  frames_per_episode:                 # by train.heldout_share (m0.sh picks the one of the share): 8 at 0.10 (44 ids),
-    h10: 8                            # 4 at 0.20 (89 ids), so both cases are about 350 held-out samples
-    h20: 4
+  frames_per_episode: from_split      # 8 at 10 % (44 ids, 352 samples), 4 at 20 % (85 ids, 340 samples); PLAN note item 5
   noise_draws: 1                      # one noise draw and timestep per sample, the same for every condition (seed + index)
   conditions: [intact, swapped, "off", feats_zeroed, t1_zeroed]   # "off" quoted: bare, YAML reads it as false
   pick: even                          # ours: the kept frames evenly spaced over the distinct steps the release's sampler
@@ -150,3 +148,26 @@ m0:                                   # RUN-train.md section 8; PLAN S3-14 (the 
     resamples: 10000
     seed: 20261207
     level: 0.95
+
+# The two held-out splits built on the Mac (src/train_data.py splitrun on results/train-inputs-v2: the 462 pool ids with
+# kept features and at least 9 kept frames; counts and manifests committed under results/train-split-v2-*/, the id
+# lists local and uploaded with the store). train.split names one; nothing else in this file is edited to switch.
+splits:
+  h10:                                # S3-14 as written: 7 of 72 scenes held out (44 episodes); 418 trained
+    heldout_share: 0.10
+    dir: results/train-split-v2-h10
+    train_ids_sha256: eb73b3a166b91baa317a2963e1b341a7adf545fd9440a612b140a052f9981f61
+    heldout_ids_sha256: 97bb71a4f4e80a886e3e4ed425ed30528a41557ff137df00be12bfe608b5edd2
+    overfit_ids_sha256: b56f183adb9fdb02163ca56dfdfec972995689c7aa5ceb71943ba7d38fcff7a0
+    stats_file: src/train_feature_stats_h10.json
+    stats_sha256: a27849565709b1472944d73ceb70bdc4d218fc8f1e7c057fb3a1aefa034121d1
+    m0_frames_per_episode: 8
+  h20:                                # 14 of 72 scenes held out (85 episodes); 377 trained
+    heldout_share: 0.20
+    dir: results/train-split-v2-h20
+    train_ids_sha256: 8566951b8d836af1675213a664747d49bbc9c0f2f87709903855871e3cc21581
+    heldout_ids_sha256: b23448e15552e964334f03d85d8c7e2c8fa1c763db346413d48af9be98308c70
+    overfit_ids_sha256: 7a8a2d34d6eeeb5a93cde1484dc0a88508d8d28a68cc2f5264b4941b8685c4b7
+    stats_file: src/train_feature_stats_h20.json
+    stats_sha256: f97eee69b0acf8b4607dbbf1c1bc41caddfdb23558998504e6f07673864cb46b
+    m0_frames_per_episode: 4
