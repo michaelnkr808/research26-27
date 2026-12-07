@@ -14,9 +14,15 @@ process (LOCAL_RANK set) it waits for three WNM-3D modules to be imported and th
 Unlike check 2's hook, every failure here stops the run: a run that silently trains the released model would be timed
 as ours. Settings come from the environment (RUN-stopa.md sets them):
   STOPA_CONFIG       config-stopa.yaml (required)
-  STOPA_AUDIO_DIR    stopa_audio.py features output (required)
+  STOPA_AUDIO_DIR    stopa_audio.py features output (required; under the training config, audio.store.dir may give
+                     it instead, the environment winning)
   STOPA_ONLY_EPISODES  file of Step 2 ids; only these episodes are sampled (the overfit run)
   STOPA_TIME_CAP_MIN   minutes after the first step at which training stops and saves (the overfit run)
+
+The training build (config-train.yaml, amendment 2026-12-07): with train.train_ids_file set, the run samples only the
+train ids (checked against their sha256) and never a held-out id, by the overfit restriction's mechanism (reweight's
+'only'); an overfit list (STOPA_ONLY_EPISODES) must then lie inside the train ids. With store format 2, every episode
+the run will sample is checked (stopa_patch.preflight_store) in the dataset's __init__, before the first step.
 """
 from __future__ import annotations
 
@@ -81,6 +87,26 @@ def reweight(weights, keys, mode: str, visible: dict | None = None, only: set | 
     return w / w.sum()
 
 
+def restriction(cfg: dict, only_env: set | None):
+    """The set of episodes a run may sample (None: all), and the held-out ids it must never sample (None: none named).
+    Stop A's config: the overfit list or nothing, as before. With train.train_ids_file (ours, the training build): the
+    train ids; an overfit list given beside them must lie inside them (so no run can train on an id outside the train
+    file, and none on a held-out id)."""
+    train, held = C.train_heldout_ids(cfg)
+    if train is None:
+        return only_env, None
+    if only_env is not None:
+        outside = sorted(only_env - train)
+        if outside:
+            raise ValueError(f"{len(outside)} episodes of the overfit list are not train ids, e.g. {outside[:5]}")
+        return set(only_env), held
+    return set(train), held
+
+
+def sampled_keys(keys, weights) -> list:
+    return [k for k, w in zip(keys, weights) if w > 0]
+
+
 def read_ids(path) -> set:
     return {x for x in Path(path).read_text(encoding="utf-8").split() if x}
 
@@ -95,27 +121,52 @@ def on_lerobot(module) -> None:
     import stopa_patch as P
     cfg = config()
     cls = module.LeRobotMixtureDataset
-    store = P.AudioStore(os.environ["STOPA_AUDIO_DIR"])
+    fmt = P.store_format(cfg)
+    audio_dir = os.environ.get("STOPA_AUDIO_DIR") or ((cfg["audio"].get("store") or {}).get("dir"))
+    if not audio_dir:
+        raise RuntimeError("no audio store: STOPA_AUDIO_DIR is not set and the config has no audio.store.dir")
+    store = P.AudioStore(audio_dir, fmt)
     P.install_data_hook(cls, store, float(cfg["audio"]["drop_rate"]), int(cfg["audio"]["drop_seed"]))
     mode = cfg["sampling"]["mode"]
-    only = read_ids(os.environ["STOPA_ONLY_EPISODES"]) if os.environ.get("STOPA_ONLY_EPISODES") else None
+    only_env = read_ids(os.environ["STOPA_ONLY_EPISODES"]) if os.environ.get("STOPA_ONLY_EPISODES") else None
+    only, held = restriction(cfg, only_env)
     vis = read_visibility(cfg["sampling"]["visibility_file"]) if mode == "rebalance_visibility" else None
     orig_init = cls.__init__
 
     def __init__(self, *a, **k):
         orig_init(self, *a, **k)
-        report = []
+        report, to_check = [], {}
         for i, ds in enumerate(self.datasets):
             keys = episode_keys_of(ds)
             before = np.asarray(self._trajectory_sampling_weights[i], dtype=np.float64)
             after = reweight(before, keys, mode, vis, only)
             self._trajectory_sampling_weights[i] = after
+            sampled = sampled_keys(keys, after)
+            if held is not None and set(sampled) & held:
+                raise RuntimeError(f"held-out episodes would be sampled: {sorted(set(sampled) & held)[:5]}")
+            if fmt == 2:
+                lengths = {r["key"]: int(r["length"])
+                           for r in C.converted_episodes(Path(ds.dataset_path) / "meta")}
+                to_check.update({k_: lengths[k_] for k_ in sampled})
             report.append({"dataset": str(ds.dataset_path), "n_trajectories": len(keys),
-                           "n_sampled": int((after > 0).sum()), "mode": mode, "only": sorted(only) if only else None})
+                           "n_sampled": len(sampled), "mode": mode,
+                           "only": (sorted(only) if only_env is not None else len(only)) if only else None})
+            if held is not None:
+                report[-1]["n_heldout_named"] = len(held)
         _say(f"sampling: {report}")
         out = os.environ.get("OUTPUT_DIR")
         if out:
             C.write_json(Path(out) / "stopa_sampling.json", report)
+        if fmt == 2:
+            t0 = time.time()
+            pf = P.preflight_store(store, to_check, **P.store_shapes(cfg))
+            pf["seconds"] = time.time() - t0
+            if out:
+                C.write_json(Path(out) / "stopa_preflight.json", pf)
+            if not pf["ok"]:
+                raise RuntimeError(f"audio store preflight failed on {len(pf['failures'])} of {pf['n_episodes']} "
+                                   f"episodes, e.g. {pf['failures'][:3]}")
+            _say(f"preflight ok: {pf['n_episodes']} episodes, {pf['n_rows']} rows, {pf['seconds']:.1f} s")
 
     cls.__init__ = __init__
     _say(f"data hook installed on {cls.__name__} (drop rate {cfg['audio']['drop_rate']}, sampling {mode})")

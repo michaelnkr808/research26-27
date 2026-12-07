@@ -14,6 +14,14 @@
   fits       (2, 3) one table from the trainer runs' check2_steps.jsonl and nvidia-smi logs.
   adapter    (4) size and contents of a run's saved weights (save_lora_only: trainable parameters only).
   budget     the guard before an optional step (RUN-stopa.md section 7): exit 0 run it, exit 1 skip it.
+  preflight  the training build (config-train.yaml): every episode the run will sample, in the audio store (format 2),
+             checked before training (rows equal the converted episode length, shapes, float32, finite values); no
+             torch model needed, runs on the Mac too. Exit 0 all good, 2 a failure.
+
+With config-train.yaml (audio.features: the second stream, amendment 2026-12-07): the batches carry the raw features
+beside T1; "swapped" exchanges the ears of both streams; "off" is unchanged; losses adds A5's two report-only
+conditions, feats_zeroed (the feature projector's input zero after the standardisation, T1 intact) and t1_zeroed (T1
+tokens zero, features intact); --weights loads one saved trainable file strictly (stopa_patch.load_trainable_strict).
 
 Every command runs in the wnm_3d environment on the GPU machine, from this folder, with WNM-3D's root given.
 """
@@ -128,24 +136,53 @@ def pick_indices(sample_step, wanted: set, per_episode: int, max_scan: int) -> d
     raise RuntimeError(f"after {max_scan} indices some episodes have too few samples: {short}")
 
 
+# A5's report-only conditions (amendment 2026-12-07): out of distribution, never read against a bar
+REPORT_ONLY_CONDITIONS = ("feats_zeroed", "t1_zeroed")
+
+
 def condition_item(item: dict, cond: str) -> dict:
-    """The same sample under one audio condition: intact, swapped (ears exchanged before the encoder) or off (the
-    audio branch zeroed, as the 10 % drop does in training)."""
+    """The same sample under one audio condition: intact, swapped (ears exchanged before the encoder; with the
+    features, both streams from the exchanged window) or off (the audio branch zeroed, as the 10 % drop does in
+    training). With the features (config-train.yaml) also A5's feats_zeroed (the item as intact; the zero is set
+    after the standardisation, inside the model: see zero_feats_for) and t1_zeroed (T1 tokens zero, features intact)."""
     out = dict(item)
-    if cond == "intact":
+    has_feats = C.KEY_FEATS in item
+    if cond == "intact" or cond == "feats_zeroed":
+        if cond == "feats_zeroed" and not has_feats:
+            raise ValueError("feats_zeroed needs the features stream")
         out[C.KEY_PRESENT] = np.asarray(1.0, dtype=np.float32)
     elif cond == "swapped":
         out[C.KEY_TOKENS] = item[C.KEY_SWAPPED]
+        if has_feats:
+            out[C.KEY_FEATS] = item[C.KEY_FEATS_SWAPPED]
         out[C.KEY_PRESENT] = np.asarray(1.0, dtype=np.float32)
     elif cond == "off":
         out[C.KEY_PRESENT] = np.asarray(0.0, dtype=np.float32)
+    elif cond == "t1_zeroed":
+        if not has_feats:
+            raise ValueError("t1_zeroed needs the features stream")
+        out[C.KEY_TOKENS] = np.zeros_like(np.asarray(item[C.KEY_TOKENS]))
+        out[C.KEY_PRESENT] = np.asarray(1.0, dtype=np.float32)
     elif cond == "released":
-        for k in (C.KEY_TOKENS, C.KEY_SWAPPED, C.KEY_PRESENT):
+        for k in (C.KEY_TOKENS, C.KEY_SWAPPED, C.KEY_PRESENT, C.KEY_FEATS, C.KEY_FEATS_SWAPPED):
             out.pop(k, None)
         return out
     else:
         raise ValueError(cond)
     out.pop(C.KEY_SWAPPED, None)
+    out.pop(C.KEY_FEATS_SWAPPED, None)
+    return out
+
+
+def zero_feats_for(cond: str) -> bool:
+    """Whether the audio branch zeroes the standardised features for this condition (A5 (i) only)."""
+    return cond == "feats_zeroed"
+
+
+def default_conditions(scfg: dict) -> list:
+    out = ["intact", "swapped", "off"]
+    if (scfg.get("audio") or {}).get("features"):
+        out += list(REPORT_ONLY_CONDITIONS)
     return out
 
 
@@ -305,7 +342,8 @@ class Harness:
         self.model.train()                  # the trainer's mode (the loss is the training forward's)
         import stopa_patch as P
         from gammanav.vln.data.dataset import lerobot as LR
-        self.store = P.AudioStore(a.audio_dir) if a.audio_dir else None
+        audio_dir = a.audio_dir or ((self.scfg["audio"].get("store") or {}).get("dir"))
+        self.store = P.AudioStore(audio_dir, P.store_format(self.scfg)) if audio_dir else None
         if self.store is not None:
             P.install_data_hook(LR.LeRobotMixtureDataset, self.store, 0.0, 0, with_swapped=True)
         self.dataset = instantiate(self.cfg.train_dataset)
@@ -327,6 +365,20 @@ class Harness:
         with torch.no_grad():
             out = self.model(batch)
         return {k: v for k, v in out.items()}
+
+    def forward_cond(self, item: dict, cond: str, seed: int) -> dict:
+        """One sample under one condition (condition_item), with A5 (i)'s in-model zero set only for its forward."""
+        branch = getattr(self.model.action_head, "stopa_audio", None)
+        z = zero_feats_for(cond)
+        if z and (branch is None or getattr(branch, "feat_projector", None) is None):
+            raise RuntimeError(f"condition {cond} needs the feature projector (config audio.features)")
+        if branch is not None:
+            branch.zero_feats = z
+        try:
+            return self.forward([condition_item(item, cond)], seed)
+        finally:
+            if branch is not None:
+                branch.zero_feats = False
 
     def action_block(self, items: list, seed: int):
         """The first action block the release's inference path returns for this batch (state reset first)."""
@@ -370,6 +422,13 @@ class Harness:
             raise RuntimeError(f"unexpected keys {res.unexpected_keys[:5]}")
         self.model.to(device=self.device, dtype=self.dtype)
         return {"files": [f.name for f in files], "n_tensors": len(sd)}
+
+    def load_weights(self, path) -> dict:
+        """One saved trainable file into the installed model, strictly (stopa_patch.load_trainable_strict)."""
+        import stopa_patch as P
+        rep = P.load_trainable_strict(self.model, path)
+        self.model.to(device=self.device, dtype=self.dtype)
+        return rep
 
 
 def cmd_zeroinit(a) -> int:
@@ -421,6 +480,20 @@ def cmd_zeroinit(a) -> int:
     rep["live_lora"] = exceeds_noise(rel_out, H.forward(intact, seed), noise, factor)
     with torch.no_grad():
         wB.copy_(savedB)
+    if getattr(head.stopa_audio, "feat_projector", None) is not None:
+        # the training build (ours, recorded, not part of the pass rule): with a non-zero audio output projection,
+        # zeroing the standardised features must move the loss, so the feature path is wired to the attention
+        with torch.no_grad():
+            att.to_out.weight.copy_((torch.randn(saved.shape, generator=g) * 1e-2).to(saved))
+        try:
+            with_f = H.forward(intact, seed)
+            head.stopa_audio.zero_feats = True
+            without_f = H.forward(intact, seed)
+        finally:
+            head.stopa_audio.zero_feats = False
+            with torch.no_grad():
+                att.to_out.weight.copy_(saved)
+        rep["live_features_recorded_only"] = exceeds_noise(with_f, without_f, noise, factor)
     rep["restored_equal"] = within_noise(rel_out, H.forward(intact, seed), noise, factor)["pass"]
     ok = (loss_j["pass"] and rep["live_audio"] and rep["live_lora"] and rep["restored_equal"]
           and (rel_act is None or rep["action_block_compare"]["pass"]))
@@ -448,12 +521,16 @@ def cmd_losses(a) -> int:
     wanted = set(keys) if not a.episodes else {x for x in Path(a.episodes).read_text().split() if x}
     picks = pick_indices(lambda i: H.key_of(i), wanted, int(a.per_episode), int(a.max_scan))
     rep = {"overrides": H.overrides, "episodes": sorted(wanted), "per_episode": int(a.per_episode)}
+    if a.trained and a.weights:
+        raise SystemExit("give --trained or --weights, not both")
     if a.released:
         conds = ["released"]
     else:
         rep["trainable"] = H.install()
         rep["trained"] = H.load_trained(a.trained) if a.trained else None
-        conds = list(a.conditions.split(","))
+        rep["weights"] = H.load_weights(a.weights) if a.weights else None
+        conds = list(a.conditions.split(",")) if a.conditions else default_conditions(scfg)
+        rep["report_only_conditions"] = [c for c in conds if c in REPORT_ONLY_CONDITIONS]
     rows = []
     out_path = Path(a.out) / "losses.jsonl"
     with open(out_path, "w", encoding="utf-8") as fh:
@@ -462,7 +539,7 @@ def cmd_losses(a) -> int:
                 item = H.dataset[i]
                 _, step = H.key_of(i)
                 for c in conds:
-                    o = H.forward([condition_item(item, c)], seed + i)
+                    o = H.forward_cond(item, c, seed + i)
                     r = {"episode": ep, "index": i, "step": step, "condition": c,
                          **{k: float(_np(o[k])) for k in LOSS_KEYS}}
                     rows.append(r)
@@ -532,6 +609,45 @@ def cmd_adapter(a) -> int:
     return 0 if files else 1
 
 
+def cmd_preflight(a) -> int:
+    """Every episode the run will sample, checked in the audio store before training (see stopa_runtime.restriction:
+    the train ids of the config, or the overfit list given with --only, inside them)."""
+    import stopa_patch as P
+    import stopa_runtime as R
+    scfg = C.load_config(a.config)
+    audio_dir = a.audio_dir or ((scfg["audio"].get("store") or {}).get("dir"))
+    if not audio_dir:
+        raise SystemExit("no audio store: give --audio-dir or set audio.store.dir")
+    store = P.AudioStore(audio_dir, P.store_format(scfg))
+    only_env = R.read_ids(a.only) if a.only else None
+    only, held = R.restriction(scfg, only_env)
+    lengths, in_data = {}, set()
+    for root in a.data_root:
+        for r in C.converted_episodes(Path(root) / "meta"):
+            in_data.add(r["key"])
+            if r["key"] in lengths:
+                raise SystemExit(f"episode {r['key']} is in two data roots")
+            if only is None or r["key"] in only:
+                lengths[r["key"]] = int(r["length"])
+    if held is not None and set(lengths) & held:
+        raise SystemExit(f"held-out episodes would be sampled: {sorted(set(lengths) & held)[:5]}")
+    t0 = time.time()
+    rep = P.preflight_store(store, lengths, **P.store_shapes(scfg))
+    rep["seconds"] = time.time() - t0
+    rep["config"] = scfg["_path"]
+    rep["data_roots"] = list(a.data_root)
+    rep["restricted_to"] = None if only is None else len(only)
+    rep["restriction_ids_not_in_data"] = None if only is None else sorted(only - in_data)
+    if a.out:
+        C.write_json(Path(a.out), rep)
+    print(f"preflight {'OK' if rep['ok'] else 'FAILED'}: {rep['n_episodes']} episodes, {rep['n_rows']} rows, "
+          f"{len(rep['failures'])} failures, {rep['seconds']:.1f} s"
+          + ("" if only is None else f"; {len(rep['restriction_ids_not_in_data'])} restricted ids not in the data"))
+    for f_ in rep["failures"][:20]:
+        print("  FAIL", f_["episode"], f_["why"])
+    return 0 if rep["ok"] else 2
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -553,7 +669,9 @@ def main(argv=None) -> int:
     l.add_argument("--max-scan", type=int, default=200000)
     l.add_argument("--released", action="store_true", help="the released model only (item 6)")
     l.add_argument("--trained", default=None, help="a stop A run's output folder (its saved trainable weights)")
-    l.add_argument("--conditions", default="intact,swapped,off")
+    l.add_argument("--weights", default=None, help="one saved trainable safetensors file, loaded strictly")
+    l.add_argument("--conditions", default=None,
+                   help="default intact,swapped,off (plus feats_zeroed,t1_zeroed with audio.features)")
     l.add_argument("--overfit-outcome", action="store_true", help="item 5: also write the plan's overfit outcome")
     f = sub.add_parser("fits")
     f.add_argument("--config", default=None)
@@ -568,11 +686,17 @@ def main(argv=None) -> int:
     d = sub.add_parser("adapter")
     d.add_argument("--run-dir", required=True)
     d.add_argument("--out", required=True)
+    q = sub.add_parser("preflight")
+    q.add_argument("--config", default=None)
+    q.add_argument("--audio-dir", default=None, help="the audio store; default audio.store.dir of the config")
+    q.add_argument("--data-root", action="append", required=True, help="a converted dataset (repeatable)")
+    q.add_argument("--only", default=None, help="the overfit list (STOPA_ONLY_EPISODES of the run)")
+    q.add_argument("--out", default=None, help="report json")
     a = ap.parse_args(argv)
     if getattr(a, "out", None) and a.cmd in ("zeroinit", "losses"):
         Path(a.out).mkdir(parents=True, exist_ok=False)
     return {"zeroinit": cmd_zeroinit, "losses": cmd_losses, "fits": cmd_fits, "adapter": cmd_adapter,
-            "budget": cmd_budget}[a.cmd](a)
+            "budget": cmd_budget, "preflight": cmd_preflight}[a.cmd](a)
 
 
 if __name__ == "__main__":

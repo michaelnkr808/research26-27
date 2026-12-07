@@ -30,6 +30,11 @@ DEFAULT_CONFIG = EXP / "config-stopa.yaml"
 KEY_TOKENS = "stopa_audio_tokens"
 KEY_SWAPPED = "stopa_audio_tokens_swapped"
 KEY_PRESENT = "stopa_audio_present"
+# The training build's second audio stream (PLAN amendment 2026-12-07, A1 and A2: F2 with S2): stop D's hand-computed
+# level-and-phase features ref/ild_ipd, RAW (not standardised; the model standardises them, stopa_patch.FeatureProjector),
+# (B, 10, 192) per sample, and the same of the ears-exchanged window (measurement only).
+KEY_FEATS = "stopa_audio_feats"
+KEY_FEATS_SWAPPED = "stopa_audio_feats_swapped"
 
 
 def add_path(p: Path) -> None:
@@ -102,6 +107,41 @@ def converted_episodes(meta_dir) -> list:
     for r in rows:
         r["key"] = episode_key(r["scene"], r["trajectory"])
     return rows
+
+
+def exp_path(p) -> Path:
+    """A path from the config: absolute as given, else relative to the experiment folder."""
+    p = Path(p)
+    return p if p.is_absolute() else EXP / p
+
+
+def checked_ids(path, sha256: str, what: str) -> set:
+    """The ids of a file named in the config, refused unless its sha256 equals the config's (ours: the train and
+    held-out id files are written by another step, and the lead fills in their hashes)."""
+    if not isinstance(sha256, str) or sha256 == "pending" or len(sha256) != 64:
+        raise SystemExit(f"{what}: sha256 not set in the config ({sha256!r})")
+    got = sha256_file(exp_path(path))
+    if got != sha256:
+        raise SystemExit(f"{what}: {path} has sha256 {got}, the config says {sha256}")
+    return {x for x in exp_path(path).read_text(encoding="utf-8").split() if x}
+
+
+def train_heldout_ids(cfg: dict):
+    """(train ids, held-out ids) from config train.train_ids_file / heldout_ids_file, each checked against its sha256;
+    (None, None) when the config names no train-ids file (stop A's config). Refuses an id in both."""
+    t = cfg.get("train") or {}
+    if not t.get("train_ids_file"):
+        return None, None
+    train = checked_ids(t["train_ids_file"], t.get("train_ids_sha256"), "train ids")
+    if not t.get("heldout_ids_file"):
+        raise SystemExit("train.train_ids_file is set without train.heldout_ids_file")
+    held = checked_ids(t["heldout_ids_file"], t.get("heldout_ids_sha256"), "held-out ids")
+    both = sorted(train & held)
+    if both:
+        raise SystemExit(f"{len(both)} ids are both train and held-out, e.g. {both[:5]}")
+    if not train:
+        raise SystemExit("the train-ids file is empty")
+    return train, held
 
 
 def write_json(path, obj) -> None:

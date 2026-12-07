@@ -183,6 +183,72 @@ each block instance (`types.MethodType`); the class is untouched.
   loss, action_loss, dynamics_loss) and `losses_summary.json` (per-episode means, the intact minus exchanged contrast);
   `fits.json`; `adapter.json`.
 
+## Training build: the second input stream (PLAN amendment "2026-12-07: audio input and the M2 reading", Part A)
+
+Values: `config-train.yaml` (config-stopa.yaml's schema plus the keys below; config-stopa.yaml is unchanged and stop E
+still pins it). Tests: `src/test_train_model.py` on the Mac's made-up model of `test_stopa.py`. Nothing here was run on
+the real model or real data; the counts are arithmetic from the config.
+
+**What changes, only when the config has `audio.features`** (without it every function is stop A's, tested):
+
+- **Second projector (A2, F2):** `stopa_patch.FeatureProjector`, AudioProjector's form (192 to hidden to 3072, tanh
+  GELU, its own learned position embedding over 10 tokens), registered as `stopa_audio.feat_projector`, group
+  `audio_feature_projector`: (192 x 3072 + 3072) + (3072 x 3072 + 3072) + 10 x 3072 = 10,063,872 parameters; the
+  trainable total becomes 626,147,328 (`expected_trainable`, asserted in a test against `config-train.yaml`). Made last
+  in `install_audio` (ours), so every stop A module draws the same initial values as without it (tested).
+- **S2 inside the model:** float32 buffers `mean` and `std` (192,), read from `audio.features.standardize.stats_file`
+  (JSON `{"mean": [192 values], "std": [192 values]}`, the format is ours), refused unless its sha256 equals
+  `stats_sha256`; a std below `min_std` (1e-8) is set to 1 as `readout.Standardizer` does
+  (`../2026-12-03-encoder-check/src/readout.py` line 201). Applied as (x - mean) / std to the RAW features before the
+  MLP. The buffers are not saved (`persistent=False`) and are rebuilt from the config at every install; they stay
+  float32 when the model is cast to bf16 (restored from the file's float64 values, ours). The batch and the wire carry
+  the raw features.
+- **Audio context:** `cat([T1's 10 projected tokens, the features' 10 projected tokens], dim=1)`, 20 tokens, into the
+  unchanged `AudioCrossAttention`. `present` = 0 still zeroes the whole branch (both streams). Zero-initialisation
+  holds by construction (the output projection is zero): bit-identical to no audio at step 0 for any finite features,
+  ILD-sized values such as 60 included (tested on the made-up model; the real model's re-check is A4's, by
+  `stopa_measure.py zeroinit`).
+- **Refusals:** with features configured, a batch with T1 tokens but no features is an error whatever `require` says,
+  and features without tokens are an error; without features configured, a batch carrying features is refused (ours:
+  otherwise they would pass to the release unread).
+- **Batch keys** (`stopa_common`): `stopa_audio_feats` (B, 10, 192), and in measurement `stopa_audio_feats_swapped`.
+- **Store format 2** (`stopa_patch.AudioStore(root, fmt=2)`, `audio.store.format`): one `<episode_id>.npz` per episode
+  with float32 `tokens`, `tokens_swapped` (n, 10, 768) and `feats`, `feats_swapped` (n, 10, 192), one row per converted
+  frame; the data hook adds `stopa_audio_feats` (and the swapped pair with `with_swapped`). Format 2 goes with
+  `audio.features` and only with it (`store_format`). The store directory: `STOPA_AUDIO_DIR` (wins) or `audio.store.dir`
+  or `--audio-dir`. Writing the format-2 files (the join of stop D's kept arrays to the converted frames) is not here.
+- **Preflight** (`stopa_patch.preflight_store`): every episode the run will sample, before training: the file exists,
+  every array is there, float32, of shape (episode length, 10, 768 or 192), every value finite. Run as
+  `stopa_measure.py preflight --config config-train.yaml --audio-dir <store> --data-root <converted dataset> [--only
+  <overfit list>] [--out report.json]` (numpy only, runs on the Mac; exit 2 on a failure); and again inside the training
+  process, in the mixture dataset's `__init__` after the sampling weights are set (`stopa_runtime.on_lerobot`, writes
+  `stopa_preflight.json`, stops the run on a failure).
+- **Episode restriction** (`stopa_runtime.restriction`, the overfit restriction's `reweight(..., only)`): with
+  `train.train_ids_file` the run samples only the train ids and never a held-out id (`train.heldout_ids_file`); each
+  file is refused unless its sha256 equals the config's, and an id in both files is refused. The overfit list
+  (`STOPA_ONLY_EPISODES`, from `overfit.episodes_file`) must lie inside the train ids (ours). The sampled set is checked
+  against the held-out ids again after reweighting.
+- **Measurements** (`stopa_measure.py`): `zeroinit`, `fits` and `losses` take `--config config-train.yaml`; `fits`
+  expects the new total. `swapped` exchanges the ears of both streams (`stopa_audio_tokens_swapped` and
+  `stopa_audio_feats_swapped`); `off` is unchanged. `zeroinit` also records `live_features_recorded_only` (with a
+  non-zero output projection, zeroing the standardised features moves the loss; ours, recorded, not part of the pass
+  rule). `losses` adds A5's two report-only conditions (default with features): `feats_zeroed` (the feature
+  projector's input set to zero after the standardisation, i.e. the raw features at the training mean; T1 intact) and
+  `t1_zeroed` (T1 tokens zero, features intact); they are listed under `report_only_conditions` and read against no
+  bar; the overfit outcome still reads intact against swapped only. `--weights <file>` loads one saved trainable file
+  with `stopa_patch.load_trainable_strict`: every trainable parameter present with its shape, nothing else (the
+  standardisation buffers are not expected); it returns the counts by group and the file's sha256.
+
+**`config-train.yaml`, values left "pending"** (load_config refuses them on the machine): `audio.features.standardize.stats_sha256`
+(the stats are computed elsewhere), `train.max_steps` and `sampling.mode` (the owner's, asked with the training quote),
+`train.train_ids_sha256` and `train.heldout_ids_sha256` (the files `src/train_ids.txt` and `src/heldout_ids.txt` are
+written by another step; their names are ours), and `overfit.episodes_file`: stop A's 8 overfit episodes are not among
+stop D's rendered ids (0 of 8 in `results/stopd-v1/main_ids.txt`), so the store has no features for them and the list
+for the re-check is the lead's. The gain block records stop D's frozen gain (`gain_db` -13.395361248929643 and the
+sha256 of `results/stopd-v1/gain.json`, the same as `config-stope.yaml`); no code of this build reads it (the store's
+arrays were computed with it by stop D), and `stopa_audio.py features`, which reads stop A's provisional gain block,
+is not meant to run on this config. `train.batch` 12 is stop A's training batch; whether it still fits is A4's re-check.
+
 ## Stop D, the per-step check of T1 (PLAN section 6 "Stop D"; amendments 2026-12-05 "stop D design", "stop D choices", "stop D size and reading" and "stop D keep and overlap")
 
 Values: `config-stopd.yaml`. How to run: `RUN-stopd.md`. Tests: `python3.11 -m unittest test_stopd` (made-up inputs; no
