@@ -8,6 +8,14 @@ client, which sends each frame's listener pose and asks for the window at each q
         (the encoder check's midasheng environment: E1 per window, the fixed gain, the 10 bins)
   stope_audio_service.py check-scenes --ids F --scenes-root S --rlr-root R --out J
         (which candidate episodes' scenes build Step 2's mesh; the ear-clipping failure is a scene property)
+  stope_audio_service.py [--config config-eval.yaml] check-feats --ids-file F --stopd-run D --out J
+        (Mac, real kept data: the encoder service's feature path alone, without E1, on stop D's windows of the
+        first id of F, against stop D's kept ild_ipd arrays; PLAN amendment 2026-12-07 A4)
+
+With an evaluation config that has a features block (config-eval.yaml; CODE.md "Training build: closed loop with the
+second stream") the encoder service also returns stop D's raw level-and-phase features ref/ild_ipd of the same input,
+(10, 192) float32, computed by the functions stop D called (stopd_audio.ref_episode). Without that block (config-stope.yaml)
+everything is stop E's.
 
 Per episode, the scene set-up is Step 2's render_audio.render_episode lines 164 to 191 (scene files, the target's
 box centre as the source, the mesh without the target's box, one RLR context with Step 2's overrides, one binaural
@@ -26,12 +34,14 @@ import os
 import sys
 import time
 from pathlib import Path
+from typing import Optional
 
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
 EXPERIMENTS = HERE.parents[1]
 S2_SRC = EXPERIMENTS / "2026-11-26-step2-audio-check" / "src"
+X_SRC = EXPERIMENTS / "2026-12-03-encoder-check" / "src"
 SHARED = EXPERIMENTS.parent / "src"
 for _p in (str(HERE), str(S2_SRC), str(SHARED)):
     if _p not in sys.path:
@@ -265,14 +275,66 @@ def cmd_check_scenes(a) -> int:
     return 0
 
 
+def feature_settings(ecfg: dict, xcfg: dict, acfg: Optional[dict] = None) -> Optional[dict]:
+    """The second stream's settings, or None when the evaluation config has no features block (stop E's config).
+    The reference's values (sample_rate_hz, n_fft, hop, n_mels) are the encoder check's encoders.ref, read from its
+    sha-pinned config.yaml (xcfg), never restated; ref_rate_hz, bin_s and n_bins come from the features block (the
+    values of config-stopd.yaml). acfg (the stop A config's audio block, when given) must configure the same features:
+    both or neither, the same width and token count (ours: a refusal rather than a model fed a stream it was not
+    built for)."""
+    fc = ecfg.get("features")
+    if not fc:
+        if acfg is not None and acfg.get("features"):
+            raise SystemExit("REFUSED: the stop A config has audio.features, the evaluation config has no features block")
+        return None
+    if fc.get("tap") != "ild_ipd":
+        raise SystemExit(f"REFUSED: features.tap is {fc.get('tap')!r}; only stop D's ild_ipd is built")
+    ref = xcfg["encoders"]["ref"]
+    fs = {"tap": "ild_ipd", "ref": {k: int(ref[k]) for k in ("sample_rate_hz", "n_fft", "hop", "n_mels")},
+          "ref_rate_hz": float(fc["ref_rate_hz"]), "bin_s": float(fc["bin_s"]), "n_bins": int(fc["n_bins"]),
+          "dim": int(fc["dim"])}
+    if fs["ref_rate_hz"] != fs["ref"]["sample_rate_hz"] / fs["ref"]["hop"]:   # features.frame_rates' rule
+        raise SystemExit(f"REFUSED: features.ref_rate_hz {fs['ref_rate_hz']} is not the reference's "
+                         f"{fs['ref']['sample_rate_hz']} / {fs['ref']['hop']}")
+    if fs["dim"] != 3 * fs["ref"]["n_mels"]:
+        raise SystemExit(f"REFUSED: features.dim {fs['dim']} is not 3 x n_mels {fs['ref']['n_mels']} (ILD, cos, sin)")
+    if acfg is not None:
+        af = acfg.get("features")
+        if not af:
+            raise SystemExit("REFUSED: the evaluation config has a features block, the stop A config has no audio.features")
+        if int(af["dim"]) != fs["dim"] or int(af["n_tokens"]) != fs["n_bins"]:
+            raise SystemExit(f"REFUSED: features ({fs['n_bins']}, {fs['dim']}) differ from the stop A config's "
+                             f"({af['n_tokens']}, {af['dim']})")
+    return fs
+
+
+def ref_feats(x, sr: int, fs: dict) -> np.ndarray:
+    """Stop D's reference route on one input x (= make_input(window x gain, input)), the calls of
+    stopd_audio.ref_episode: features.ref_resample_16k to the reference's rate, features.ref_frames with encoders.ref,
+    tap ild_ipd, stopd_lib.bin_frames with round(ref_rate_hz x bin_s) frames per bin. The same functions, called, not
+    re-implemented. Float32 (n_bins, 192), raw (not standardised: the model standardises, stopa_patch.FeatureProjector)."""
+    import features as F
+    import stopd_lib as D
+    r = fs["ref"]
+    fpb = int(round(float(fs["ref_rate_hz"]) * float(fs["bin_s"])))
+    fr = F.ref_frames(F.ref_resample_16k(x, int(sr), int(r["sample_rate_hz"])), int(r["n_fft"]), int(r["hop"]),
+                      int(r["n_mels"]), int(r["sample_rate_hz"]))
+    out = D.bin_frames(fr[fs["tap"]], int(fs["n_bins"]), fpb).astype(np.float32)
+    if out.shape != (int(fs["n_bins"]), int(fs["dim"])):
+        raise RuntimeError(f"features of shape {out.shape}, expected ({fs['n_bins']}, {fs['dim']})")
+    return out
+
+
 class EncoderService:
     """E1 on one window: the fixed gain (S3-6), the encoder check's make_input for the condition's input, E1's T1
     taps (the encoder check's E1Runner, unchanged), S3-5's 10 bins (stop A's bin_frames). Runs in the encoder check's
-    midasheng environment."""
+    midasheng environment. With feature settings (feature_settings; config-eval.yaml) also stop D's raw ref/ild_ipd
+    of the SAME input x (so ears exchanged swaps both streams, A3), timed apart from E1 (t_ref_s)."""
 
-    def __init__(self, runner, gain_db: float, acfg: dict, sr: int):
+    def __init__(self, runner, gain_db: float, acfg: dict, sr: int, feats: Optional[dict] = None):
         self.runner, self.g, self.sr = runner, 10.0 ** (float(gain_db) / 20.0), int(sr)
         self.n_tokens, self.fpt, self.nt1 = int(acfg["n_tokens"]), int(acfg["frames_per_token"]), int(acfg["t1_frames"])
+        self.fs = feats
 
     def tokens(self, window, condition: str) -> dict:
         import features as F
@@ -284,8 +346,29 @@ class EncoderService:
         if o["t1"].shape[0] != self.nt1:
             raise RuntimeError(f"T1 has {o['t1'].shape[0]} frames, config says {self.nt1}")
         tok = A.bin_frames(o["t1"], self.n_tokens, self.fpt).astype(np.float32)
-        return {"tokens": tok, "present": float(present), "sha256": L.array_sha256(tok), "input": inp,
-                "window_sha256": L.array_sha256(w), "t_encode_s": time.perf_counter() - t0}
+        out = {"tokens": tok, "present": float(present), "sha256": L.array_sha256(tok), "input": inp,
+               "window_sha256": L.array_sha256(w), "t_encode_s": time.perf_counter() - t0}
+        if self.fs is not None:
+            out.update(self._feats(x))
+        return out
+
+    def _feats(self, x) -> dict:
+        t0 = time.perf_counter()
+        f = ref_feats(x, self.sr, self.fs)
+        return {"feats": f, "feats_sha256": L.array_sha256(f), "t_ref_s": time.perf_counter() - t0}
+
+    def feats_only(self, window, condition: str) -> dict:
+        """The feature path alone, without E1 (check-feats on the Mac): the same input rule and the same _feats as
+        tokens()."""
+        import features as F
+        if self.fs is None:
+            raise RuntimeError("no feature settings (the config has no features block)")
+        inp, present = L.condition_input(condition)
+        w = np.asarray(window, dtype=np.float32)
+        x = F.make_input(w * self.g, inp)
+        out = self._feats(x)
+        out.update({"input": inp, "present": float(present), "window_sha256": L.array_sha256(w)})
+        return out
 
 
 def cmd_serve_encoder(a) -> int:
@@ -306,20 +389,104 @@ def cmd_serve_encoder(a) -> int:
     gain = json.loads(Path(a.gain_file).read_text(encoding="utf-8"))
     if float(gain["gain_db"]) != float(ecfg["audio"]["gain_db"]):
         raise SystemExit(f"REFUSED: {a.gain_file} gain_db {gain['gain_db']} differs from config-stope.yaml")
-    runner = rf.E1Runner(yaml.safe_load(xp.read_text(encoding="utf-8")), Path(a.e1_model_dir), a.device)
-    svc = EncoderService(runner, float(gain["gain_db"]), acfg, int(ecfg["audio"]["sample_rate_hz"]))
+    xcfg = yaml.safe_load(xp.read_text(encoding="utf-8"))
+    fs = feature_settings(ecfg, xcfg, acfg)                     # None with config-stope.yaml (stop E)
+    runner = rf.E1Runner(xcfg, Path(a.e1_model_dir), a.device)
+    svc = EncoderService(runner, float(gain["gain_db"]), acfg, int(ecfg["audio"]["sample_rate_hz"]), feats=fs)
 
     def handler(op, args):
         if op == "tokens":
             with torch.inference_mode():
                 return svc.tokens(**args)
         if op == "hello":
-            return {"service": "encoder", "e1": runner.meta(), "gain_db": float(gain["gain_db"]), "pid": os.getpid(),
-                    "device": str(a.device)}
+            hello = {"service": "encoder", "e1": runner.meta(), "gain_db": float(gain["gain_db"]), "pid": os.getpid(),
+                     "device": str(a.device)}
+            if fs is not None:
+                hello["features"] = fs
+            return hello
         raise ValueError(f"unknown op {op!r}")
 
     ipc.serve(handler, a.port, ipc.read_authkey(a.authkey_file), say=lambda m: print(f"[stope encoder] {m}", flush=True),
               ready_file=a.ready_file)
+    return 0
+
+
+def cmd_check_feats(a) -> int:
+    """A4's check on real kept data, on the Mac (not a unit test): the windows of the first id of --ids-file, cut from
+    stop D's kept clip as stopd_audio.episode_windows cuts them (windows.jsonl's window_end_sample), each through the
+    encoder service's feature path alone (EncoderService.feats_only, no E1) for two_ear (intact) and swapped, against
+    stop D's kept ild_ipd__two_ear and ild_ipd__swapped rows. Writes one small JSON report (--out, never overwritten)."""
+    import platform
+    import scipy
+    import yaml
+    import stopa_common as SC
+    import stopd_audio as SD
+    if str(X_SRC) not in sys.path:
+        sys.path.insert(0, str(X_SRC))
+    cfg_path = a.config or (HERE.parent / "config-eval.yaml")
+    ecfg = load_config(cfg_path, allow_pending=True)
+    xp = (HERE.parent / ecfg["audio"]["encoder_check_config"]).resolve()
+    if s2.sha256_file(xp) != ecfg["audio"]["encoder_check_config_sha256"]:
+        raise SystemExit("REFUSED: the encoder check's config.yaml sha256 differs from the evaluation config")
+    fs = feature_settings(ecfg, yaml.safe_load(xp.read_text(encoding="utf-8")))
+    if fs is None:
+        raise SystemExit(f"REFUSED: {cfg_path} has no features block")
+    run = Path(a.stopd_run)
+    gp = run / "gain.json"
+    if s2.sha256_file(gp) != ecfg["audio"]["gain_file_sha256"]:
+        raise SystemExit(f"REFUSED: {gp} sha256 differs from audio.gain_file_sha256")
+    gain_db = float(json.loads(gp.read_text(encoding="utf-8"))["gain_db"])
+    if gain_db != float(ecfg["audio"]["gain_db"]):
+        raise SystemExit(f"REFUSED: {gp} gain_db {gain_db} differs from audio.gain_db")
+    dcfg_p = HERE.parent / "config-stopd.yaml"                 # stop D's window rule (audio.window_s), read only
+    cfgA = yaml.safe_load(dcfg_p.read_text(encoding="utf-8"))["audio"]
+    acfg = SC.load_config(HERE.parent / ecfg["server"]["stopa_config"], allow_pending=True)["audio"]
+    sr = int(ecfg["audio"]["sample_rate_hz"])
+    ids = [x for x in Path(a.ids_file).read_text(encoding="utf-8").split() if x]
+    eid = ids[0]
+    rows = [r for r in SC.read_jsonl(run / "windows" / "main" / "windows.jsonl") if r["episode_id"] == eid]
+    clip_p = run / "windows" / "main" / "clips" / f"{eid}.npy"
+    kept_p = run / "features" / "main" / "ref" / f"{eid}.npz"
+    if not rows:
+        raise SystemExit(f"{eid}: no rows in windows.jsonl")
+    wins = SD.episode_windows(np.load(clip_p), rows, cfgA, sr)
+    kept = np.load(kept_p)
+    svc = EncoderService(None, gain_db, acfg, sr, feats=fs)
+    per, t_call, t_ref = {}, [], []
+    for inp, cond in (("two_ear", "intact"), ("swapped", "swapped")):
+        want = kept[f"ild_ipd__{inp}"]
+        if want.shape != (len(wins), fs["n_bins"], fs["dim"]):
+            raise SystemExit(f"{kept_p}: ild_ipd__{inp} has shape {want.shape}, {len(wins)} windows")
+        diffs, n_eq = [], 0
+        for i, w in enumerate(wins):
+            t0 = time.perf_counter()
+            r = svc.feats_only(w, cond)
+            t_call.append(time.perf_counter() - t0)
+            t_ref.append(r["t_ref_s"])
+            diffs.append(float(np.abs(r["feats"].astype(np.float64) - want[i].astype(np.float64)).max()))
+            n_eq += bool(np.array_equal(r["feats"], want[i]))
+        per[inp] = {"n_windows": len(wins), "max_abs_diff": max(diffs), "n_bit_identical": n_eq}
+    rep = {"what": "PLAN amendment 2026-12-07 A4: the closed-loop encoder service's per-query features "
+                   "(stope_audio_service.EncoderService.feats_only, no E1) against stop D's kept ild_ipd",
+           "episode_id": eid, "ids_file": str(a.ids_file), "ids_file_sha256": s2.sha256_file(a.ids_file),
+           "clip_sha256": s2.sha256_file(clip_p), "kept_sha256": s2.sha256_file(kept_p),
+           "config": str(cfg_path), "config_sha256": s2.sha256_file(cfg_path),
+           "encoder_check_config_sha256": s2.sha256_file(xp), "config_stopd_sha256": s2.sha256_file(dcfg_p),
+           "gain_db": gain_db, "settings": fs, "per_input": per,
+           "max_abs_diff": max(p["max_abs_diff"] for p in per.values()),
+           "n_calls": len(t_call), "mean_s_per_call": float(np.mean(t_call)), "mean_t_ref_s": float(np.mean(t_ref)),
+           "timing_note": "Mac wall time per feats_only call (make_input, resample, ref_frames, bins, hash), one process",
+           "env": {"python": platform.python_version(), "numpy": np.__version__, "scipy": scipy.__version__,
+                   "machine": platform.machine(), "system": platform.system()},
+           "argv": sys.argv, "written_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    out = Path(a.out)
+    if out.exists():
+        raise SystemExit(f"{out} exists; results are never overwritten")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(rep, indent=1), encoding="utf-8")
+    print(f"[check-feats] {eid}: {len(wins)} windows x 2 inputs; largest |difference| {rep['max_abs_diff']!r} "
+          f"(two_ear {per['two_ear']['n_bit_identical']}, swapped {per['swapped']['n_bit_identical']} bit-identical); "
+          f"{rep['mean_s_per_call']:.4f} s per call -> {out}")
     return 0
 
 
@@ -357,8 +524,12 @@ def main(argv=None) -> int:
     p = sub.add_parser("check-scenes")
     for k in ("--ids", "--scenes-root", "--rlr-root", "--out"):
         p.add_argument(k, type=Path, required=True)
+    p = sub.add_parser("check-feats")
+    for k in ("--ids-file", "--stopd-run", "--out"):
+        p.add_argument(k, type=Path, required=True)
     a = ap.parse_args(argv)
-    return {"serve": cmd_serve, "serve-encoder": cmd_serve_encoder, "check-scenes": cmd_check_scenes}[a.cmd](a)
+    return {"serve": cmd_serve, "serve-encoder": cmd_serve_encoder, "check-scenes": cmd_check_scenes,
+            "check-feats": cmd_check_feats}[a.cmd](a)
 
 
 if __name__ == "__main__":

@@ -249,6 +249,61 @@ sha256 of `results/stopd-v1/gain.json`, the same as `config-stope.yaml`); no cod
 arrays were computed with it by stop D), and `stopa_audio.py features`, which reads stop A's provisional gain block,
 is not meant to run on this config. `train.batch` 12 is stop A's training batch; whether it still fits is A4's re-check.
 
+## Training build: closed loop with the second stream (PLAN amendment "2026-12-07: audio input and the M2 reading", A3 and A4, R-E)
+
+Values: `config-eval.yaml` (config-stope.yaml's schema; config-stope.yaml is stop E's record and unchanged). Tests:
+`src/test_train_closedloop.py` (Mac, made-up inputs, the real functions). Nothing here ran on the machine or with
+WNM-3D, E1 or RLR.
+
+**What changes, only when the evaluation config has a `features` block** (config-stope.yaml has none, and every path is
+then stop E's: `test_stope.py` passes unchanged):
+
+- **Encoder service** (`stope_audio_service.py serve-encoder`, midasheng environment, where stop D computed the
+  features): `EncoderService.tokens` also returns `feats`, stop D's raw `ref/ild_ipd` of the SAME input
+  `x = make_input(window x gain, input)` that T1 gets, so ears exchanged swaps both streams (A3) and audio off sends
+  both with present 0. `ref_feats` calls what `stopd_audio.ref_episode` called: `features.ref_resample_16k`,
+  `features.ref_frames` with the encoder check's `encoders.ref` (read from its sha-pinned config.yaml by
+  `feature_settings`, never restated), `stopd_lib.bin_frames` with round(`ref_rate_hz` x `bin_s`) = 100 frames per
+  bin; float32 (10, 192). Per query also `feats_sha256` and `t_ref_s` (the reference call alone; `t_encode_s` keeps
+  its stop E meaning, make_input and E1 and the bins). `feats_only` is the same path without E1 (used by
+  `check-feats`). `feature_settings` refuses: a features block without the stop A config's `audio.features` or the
+  reverse, a width or token count that differs from it, `ref_rate_hz` not equal to the reference's rate / hop
+  (`features.frame_rates`' rule), a tap other than `ild_ipd` (all ours).
+- **Wire** (`stope_lib`): `stope.audio_feats` and `stope.feats_sha256` beside stop E's five keys, both or neither (a
+  partial pair, or feature keys without the audio keys, is refused); `pop_wire` re-hashes them (`feats_sha_received`).
+- **Client** (`stope_client.Session(features=...)`, from the config's block): refuses an encoder reply whose features
+  do not match the configuration; sends them; each query row adds `feats_sha256` and `t_ref_s`.
+- **Server** (`stope_server`): with `audio.features` in the stop A config (`server.stopa_config`: config-train.yaml),
+  a request without features is refused, a request whose features hash differs from the one sent is refused at
+  once (ours; tokens keep stop E's behaviour, read by the join), and `inject` adds `stopa_common.KEY_FEATS`
+  (1, 10, 192) beside the tokens; stop A's branch refuses tokens without features too. Without `audio.features` a
+  request carrying features is refused. Server rows add `feats_sha_sent` and `feats_sha_received`.
+  `eval_weights` refuses a features block and a stop A config that disagree.
+- **Variants:** R (released, no hook), Z0 (`install_audio` only: with config-train.yaml the feature projector too; the
+  zero-initialised output keeps it equal to R, tested on the made-up model with ILD-sized features), Z (stop E's, kept,
+  not in config-eval's order), **T** (`stopa_patch.install`, then `stopa_patch.load_trainable_strict` on
+  `server.trained_weights.file`, refused unless the file's sha256 equals `server.trained_weights.sha256`, checked before
+  the load and on the load's report; then the release's bf16 cast and the freeze, as Z). Conditions as stop E's
+  (`stope_lib.CONDITIONS`: intact, swapped, off, one_channel).
+- **Join** (`stope_lib.join_queries(..., features=True)`, from `stope_analyze.py report` when the config has the block):
+  also the features hash, client = server sent = server received; without features a row with a features hash is a
+  problem (ours). `report` reads a `runs/T/` folder and judges plumbing on the audio variants of the config's order.
+- **Launcher:** `stope_run.sh --config FILE` (default config-stope.yaml) passes the file to the check, both services
+  (`stope_audio_service.py --config`), the server hook and the client hook; `--variant T` is an audio variant.
+
+**`config-eval.yaml`, values left "pending":** `plan_confirmed` (the evaluation run is not confirmed),
+`server.stopa_config_sha256` (config-train.yaml still holds pending values, so its final hash is not known),
+`server.trained_weights.file` and `.sha256`, and the rental block (the lead's quote). The episodes, clock, audio
+(stop D's gain and its file hash), host check and timing blocks are config-stope.yaml's, unchanged; the per-query
+features are not in `stope_lib.estimate` (ours).
+
+**A4's Mac check on real kept data** (not a unit test): `stope_audio_service.py --config config-eval.yaml check-feats
+--ids-file <train ids> --stopd-run results/stopd-v1 --out <json>` takes the first id, cuts its windows from stop D's
+kept clip with `stopd_audio.episode_windows` (windows.jsonl's `window_end_sample`), runs `feats_only` for two_ear and
+swapped, and compares with the kept `ild_ipd__two_ear` and `ild_ipd__swapped` rows (largest absolute difference,
+rows bit-identical, mean seconds per call). Run 2026-12-07 on the first id of `results/train-split-h10/train_ids.txt`
+(main checkout, `results/train-closedloop-check-v1/`).
+
 ## Stop D, the per-step check of T1 (PLAN section 6 "Stop D"; amendments 2026-12-05 "stop D design", "stop D choices", "stop D size and reading" and "stop D keep and overlap")
 
 Values: `config-stopd.yaml`. How to run: `RUN-stopd.md`. Tests: `python3.11 -m unittest test_stopd` (made-up inputs; no

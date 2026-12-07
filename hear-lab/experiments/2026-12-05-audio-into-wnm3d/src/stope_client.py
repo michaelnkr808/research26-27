@@ -13,7 +13,9 @@ What is wrapped (each only adds; the released call runs unchanged, with the same
   episode's start and pre-roll; later frames: three 0.1 s sub-steps each);
 - gn0.remote.client.RemoteNavClient.request: for an "infer" request only, the window of the current frame is taken
   from the render service, encoded by the encoder service, and the tokens are added to the request under stope.* keys
-  (stope_lib.wire_payload). One client row per query (stope_client_queries.jsonl).
+  (stope_lib.wire_payload). One client row per query (stope_client_queries.jsonl). With an evaluation config that has
+  a features block (config-eval.yaml), the encoder's raw ref/ild_ipd features of the same window go along with their
+  hash (stope.audio_feats, stope.feats_sha256) and the row records feats_sha256 and t_ref_s.
 Any failure raises, so the client stops; nothing is sent without audio once the hook is on.
 
 Environment (RUN-stope.md sets it): STOPE_CONFIG, STOPE_RUN_DIR (logs), STOPE_AUTHKEY, STOPE_RENDER_PORT,
@@ -67,8 +69,10 @@ class Session:
     """The bookkeeping of one client process. render and encoder are objects with call(op, **args) (ServiceClient on
     the machine; the Mac tests pass fakes)."""
 
-    def __init__(self, render, encoder, ids, condition: str, out_dir, cross_check_tol_m: float):
+    def __init__(self, render, encoder, ids, condition: str, out_dir, cross_check_tol_m: float,
+                 features: bool = False):
         self.render, self.encoder = render, encoder
+        self.features = bool(features)     # the evaluation config's features block: the second stream on every query
         self.ids = list(ids)
         self.condition = condition
         L.condition_input(condition)
@@ -154,9 +158,14 @@ class Session:
         t2 = time.perf_counter()
         if enc["window_sha256"] != w["sha256"]:
             raise RuntimeError("the encoder received another window than the render service sent")
-        wire = L.wire_payload(enc["tokens"], enc["present"], self.query, self.frame)
+        if self.features != ("feats" in enc):
+            raise RuntimeError(f"features configured {self.features}, the encoder sent features {'feats' in enc}")
+        wire = L.wire_payload(enc["tokens"], enc["present"], self.query, self.frame,
+                              feats=enc["feats"] if self.features else None)
         if wire[L.WIRE_SHA] != enc["sha256"]:
             raise RuntimeError("token hash changed between the encoder and the request")
+        if self.features and wire[L.WIRE_FEATS_SHA] != enc["feats_sha256"]:
+            raise RuntimeError("features hash changed between the encoder and the request")
         n_video = len(agent.frames_since_query)
         row = {"episode_id": self.eid, "query_index": self.query, "frame_index": self.frame,
                "step_idx": int(agent.step_idx), "frame_is_step": int(agent.step_idx) == self.frame,
@@ -164,6 +173,8 @@ class Session:
                "frames_match": n_video == self.since, "substep": w["substep"], "window_sha256": w["sha256"],
                "tokens_sha256": enc["sha256"], "condition": self.condition, "present": enc["present"],
                "t_window_s": t1 - t0, "t_encode_call_s": t2 - t1, "t_encode_s": enc["t_encode_s"]}
+        if self.features:
+            row.update({"feats_sha256": enc["feats_sha256"], "t_ref_s": enc["t_ref_s"]})
         return wire, row
 
     def close(self) -> None:
@@ -266,4 +277,4 @@ def session_from_env() -> Session:
     encoder = ipc.ServiceClient(int(os.environ["STOPE_ENCODER_PORT"]), key, wait)
     ids = [x for x in Path(os.environ["RUNG1_EPISODE_IDS"]).read_text(encoding="utf-8").split() if x]
     return Session(render, encoder, ids, os.environ.get("STOPE_CONDITION", "intact"), os.environ["STOPE_RUN_DIR"],
-                   float(cfg["client"]["pose_cross_check_tol_m"]))
+                   float(cfg["client"]["pose_cross_check_tol_m"]), features=bool(cfg.get("features")))

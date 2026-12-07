@@ -34,6 +34,12 @@ WIRE_SHA = "stope.tokens_sha256"
 WIRE_QUERY = "stope.query_index"
 WIRE_FRAME = "stope.frame_index"
 WIRE_KEYS = (WIRE_TOKENS, WIRE_PRESENT, WIRE_SHA, WIRE_QUERY, WIRE_FRAME)
+# The training build's second stream (PLAN amendment 2026-12-07, A1 and A3; CODE.md "Training build: closed loop with
+# the second stream"): stop D's raw ref/ild_ipd features of the same window, (10, 192), and their hash. Sent only when
+# the evaluation config has a features block; both or neither (ours). Stop E's requests carry neither.
+WIRE_FEATS = "stope.audio_feats"
+WIRE_FEATS_SHA = "stope.feats_sha256"
+WIRE_FEATS_KEYS = (WIRE_FEATS, WIRE_FEATS_SHA)
 
 # The inference conditions of S3-13 and the encoder input each uses (the encoder check's features.make_input names).
 CONDITIONS = {"intact": ("two_ear", 1.0), "swapped": ("swapped", 1.0), "off": ("two_ear", 0.0),
@@ -134,31 +140,53 @@ def array_sha256(x) -> str:
     return h.hexdigest()
 
 
-def wire_payload(tokens, present: float, query_index: int, frame_index: int) -> dict:
+def wire_payload(tokens, present: float, query_index: int, frame_index: int, feats=None) -> dict:
+    """The stope.* keys of one request. feats (the second stream, (n_tokens, 192)) is added with its hash only when
+    given; without it the payload is stop E's, key for key."""
     t = np.ascontiguousarray(np.asarray(tokens, dtype=np.float32))
     if t.ndim != 2:
         raise ValueError(f"tokens must be (n_tokens, dim), got {t.shape}")
-    return {WIRE_TOKENS: t, WIRE_PRESENT: np.asarray(float(present), dtype=np.float32),
-            WIRE_SHA: array_sha256(t), WIRE_QUERY: np.asarray(int(query_index), dtype=np.int64),
-            WIRE_FRAME: np.asarray(int(frame_index), dtype=np.int64)}
+    out = {WIRE_TOKENS: t, WIRE_PRESENT: np.asarray(float(present), dtype=np.float32),
+           WIRE_SHA: array_sha256(t), WIRE_QUERY: np.asarray(int(query_index), dtype=np.int64),
+           WIRE_FRAME: np.asarray(int(frame_index), dtype=np.int64)}
+    if feats is not None:
+        f = np.ascontiguousarray(np.asarray(feats, dtype=np.float32))
+        if f.ndim != 2:
+            raise ValueError(f"features must be (n_tokens, dim), got {f.shape}")
+        out[WIRE_FEATS] = f
+        out[WIRE_FEATS_SHA] = array_sha256(f)
+    return out
 
 
 def pop_wire(obs: dict) -> Optional[dict]:
     """Remove the audio keys from a decoded request (in place). None when the request carries no audio key; a request
     with some but not all keys is an error."""
     found = [k for k in WIRE_KEYS if k in obs]
+    found_f = [k for k in WIRE_FEATS_KEYS if k in obs]
     if not found:
+        if found_f:
+            raise ValueError(f"request carries feature keys without the audio keys: {found_f}")
         return None
     if len(found) != len(WIRE_KEYS):
         raise ValueError(f"request carries only some audio keys: {found}")
+    if found_f and len(found_f) != len(WIRE_FEATS_KEYS):
+        raise ValueError(f"request carries only some feature keys: {found_f}")
     out = {k: obs.pop(k) for k in WIRE_KEYS}
     sha = out[WIRE_SHA]
     if isinstance(sha, bytes):
         sha = sha.decode()
     tokens = np.array(out[WIRE_TOKENS], dtype=np.float32)        # a copy: msgpack's buffer is read-only
-    return {"tokens": tokens, "present": float(np.asarray(out[WIRE_PRESENT])), "sha_sent": str(sha),
+    item = {"tokens": tokens, "present": float(np.asarray(out[WIRE_PRESENT])), "sha_sent": str(sha),
             "sha_received": array_sha256(tokens), "query_index": int(np.asarray(out[WIRE_QUERY])),
             "frame_index": int(np.asarray(out[WIRE_FRAME]))}
+    if found_f:
+        fo = {k: obs.pop(k) for k in WIRE_FEATS_KEYS}
+        fsha = fo[WIRE_FEATS_SHA]
+        if isinstance(fsha, bytes):
+            fsha = fsha.decode()
+        feats = np.array(fo[WIRE_FEATS], dtype=np.float32)       # a copy, as the tokens
+        item.update({"feats": feats, "feats_sha_sent": str(fsha), "feats_sha_received": array_sha256(feats)})
+    return item
 
 
 # ============================================================================================ the episodes
@@ -180,11 +208,13 @@ def pick_episodes(checked: Sequence[Mapping], n: int, allowed_text: str) -> dict
 
 
 # ============================================================================================ the checks
-def join_queries(client_rows: Sequence[Mapping], server_rows: Sequence[Mapping]) -> dict:
+def join_queries(client_rows: Sequence[Mapping], server_rows: Sequence[Mapping], features: bool = False) -> dict:
     """Per-query check that the audio reached the server: every client query (episode, query index) has exactly one
     server row with the same hash, received intact (sha_sent == sha_received) and consumed by the model's forward;
     and the client's alignment checks held (frame index = the agent's step index; the frames the server got since the
-    last query = the audio frames rendered since it)."""
+    last query = the audio frames rendered since it). With features (the evaluation config has a features block) the
+    same for the second stream's hash (client feats_sha256 = server feats_sha_sent = feats_sha_received); without
+    them, a row carrying a features hash is a problem (ours: features nobody configured)."""
     srv: Dict[tuple, list] = {}
     for r in server_rows:
         srv.setdefault((r["session_id"], int(r["query_index"])), []).append(r)
@@ -209,6 +239,16 @@ def join_queries(client_rows: Sequence[Mapping], server_rows: Sequence[Mapping])
             problems.append({"query": list(key), "why": "frame index is not the agent's step index"})
         if not c.get("frames_match", False):
             problems.append({"query": list(key), "why": "audio frames since the last query differ from the video frames"})
+        if features:
+            if not c.get("feats_sha256") or not s.get("feats_sha_sent"):
+                problems.append({"query": list(key), "why": "features configured but no features hash"})
+            else:
+                if s.get("feats_sha_received") != s["feats_sha_sent"]:
+                    problems.append({"query": list(key), "why": "features changed on the wire"})
+                if s["feats_sha_sent"] != c["feats_sha256"]:
+                    problems.append({"query": list(key), "why": "server features hash differs from the client's"})
+        elif c.get("feats_sha256") or s.get("feats_sha_sent"):
+            problems.append({"query": list(key), "why": "features sent but not configured"})
     extra = [list(k) for k in srv]
     for k in extra:
         problems.append({"query": k, "why": "server row without a client query"})
