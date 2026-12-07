@@ -118,7 +118,35 @@ schedule:                             # ours (PR #167 review): RUN-stopa.md sect
     released_losses: 12               # budget + reserve_min no longer fit before the stop (RUN-stopa.md "Time")
     timed1: 20
     extra_fit: 10                     # per batch size
+    m0: 100                           # ours (RUN-train.md "Time", speculative): M0's losses on the held-out ids, about
+                                      # 1,760 forwards (44 x 8 or 89 x 4 samples x 5 conditions) at stop A's 2.7 s per
+                                      # forward past the model build (192 forwards in 11.1 min with the build) is about
+                                      # 82 min; the training guard (RUN-train.md section 7) needs this plus the training
+                                      # steps plus reserve_min before the stop
 
 machine:
   stop_hours: 5                       # PLAN section 8 quote: stop at 5 h by the on-machine end step
   grace_after_done_min: 45            # ours: the end step stops the instance this long after the last step ends
+  gpu_check_after_min: 5              # ours (hear-lab CLAUDE.md "a few minutes into any new kind of run"): the training
+                                      # block reads the GPU use this long after the first logged step
+  gpu_check_min_util: 50              # ours: the mean utilisation over the minute before the check must be at least
+                                      # this (stop A's timed run: mean 96.9 % at batch 12, fits.json); else RUN_FAILED
+
+save:                                 # ours (RUN-train.md section 7): the trainable weights during training
+  every_steps: 160                    # 160 x stop A's 22.225 s median at batch 12 (timed12) = 59 min, so a crash loses
+                                      # at most about an hour of training; stopa_runtime.make_save_callback
+  keep_last: 2                        # older saves are deleted; the release's own final save (model.safetensors) stays
+
+m0:                                   # RUN-train.md section 8; PLAN S3-14 (the gate) and A5 (two conditions, report only)
+  frames_per_episode:                 # by train.heldout_share (m0.sh picks the one of the share): 8 at 0.10 (44 ids),
+    h10: 8                            # 4 at 0.20 (89 ids), so both cases are about 350 held-out samples
+    h20: 4
+  noise_draws: 1                      # one noise draw and timestep per sample, the same for every condition (seed + index)
+  conditions: [intact, swapped, "off", feats_zeroed, t1_zeroed]   # "off" quoted: bare, YAML reads it as false
+  pick: even                          # ours: the kept frames evenly spaced over the distinct steps the release's sampler
+                                      # reaches for each held-out id within max_scan indices (stopa_measure.pick_even_indices)
+  max_scan: 200000                    # stopa_measure losses' default
+  bootstrap:                          # stop D's lr_block resampling over held-out scenes (train_m0.scene_bootstrap)
+    resamples: 10000
+    seed: 20261207
+    level: 0.95

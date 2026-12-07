@@ -18,6 +18,9 @@ as ours. Settings come from the environment (RUN-stopa.md sets them):
                      it instead, the environment winning)
   STOPA_ONLY_EPISODES  file of Step 2 ids; only these episodes are sampled (the overfit run)
   STOPA_TIME_CAP_MIN   minutes after the first step at which training stops and saves (the overfit run)
+  STOPA_SAVE_EVERY     the training run (RUN-train.md section 7, ours): every this many optimizer steps, the trainable
+                       weights (requires_grad parameters, as the release's save_lora_only) go to
+                       OUTPUT_DIR/stopa_saves/step-<N>.safetensors; STOPA_SAVE_KEEP (default 2) newest are kept
 
 The training build (config-train.yaml, amendment 2026-12-07): with train.train_ids_file set, the run samples only the
 train ids (checked against their sha256) and never a held-out id, by the overfit restriction's mechanism (reweight's
@@ -203,7 +206,11 @@ def on_base(module) -> None:
         cap = os.environ.get("STOPA_TIME_CAP_MIN")
         if cap:
             trainer.add_callback(make_time_cap_callback(float(cap) * 60.0))
-        _say("step logger attached; save_lora_only=%s; time cap %s min" % (trainer.base_cfg.save_lora_only, cap))
+        every = os.environ.get("STOPA_SAVE_EVERY")
+        if every:
+            trainer.add_callback(make_save_callback(trainer.model, int(every), int(os.environ.get("STOPA_SAVE_KEEP", "2"))))
+        _say("step logger attached; save_lora_only=%s; time cap %s min; save every %s steps"
+             % (trainer.base_cfg.save_lora_only, cap, every))
         return trainer
 
     cls.create_model = create_model
@@ -234,6 +241,61 @@ def make_time_cap_callback(cap_s: float, clock=time.time):
             return control
 
     return TimeCap()
+
+
+def trainable_state(model) -> dict:
+    """The parameters with requires_grad, by name, as CPU tensors (what base.py's save_model keeps with
+    save_lora_only, as create_trainer's note above says)."""
+    return {n: p.detach().to("cpu").contiguous() for n, p in model.named_parameters() if p.requires_grad}
+
+
+def save_trainable(model, path) -> int:
+    """Writes the trainable state to path through a temporary file and a rename (a crash mid-write leaves no partial
+    file under the final name). Returns the number of tensors."""
+    from safetensors.torch import save_file
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    sd = trainable_state(model)
+    save_file(sd, str(tmp))
+    os.replace(tmp, path)
+    return len(sd)
+
+
+def prune_saves(folder, keep: int) -> list:
+    """Deletes all but the keep newest step-<N>.safetensors (by N); returns the deleted names."""
+    saves = sorted(Path(folder).glob("step-*.safetensors"), key=lambda p: int(p.stem.split("-", 1)[1]))
+    gone = saves[:-keep] if keep > 0 else saves
+    for p in gone:
+        p.unlink()
+    return [p.name for p in gone]
+
+
+def make_save_callback(model, every: int, keep: int, saver=save_trainable):
+    """The training run's periodic save (ours, RUN-train.md section 7): at each optimizer step that is a multiple of
+    every, the trainable weights (bf16, as trained) go to <output_dir>/stopa_saves/step-<N>.safetensors and only the
+    keep newest stay; a line per save in stopa_saves/saves.jsonl. No optimizer state, scheduler position or RNG state is
+    saved (see RUN-train.md, "Restart")."""
+    from transformers import TrainerCallback
+    if every < 1 or keep < 1:
+        raise ValueError("every and keep must be at least 1")
+
+    class PeriodicSave(TrainerCallback):
+        def on_step_end(self, args, state, control, **kw):
+            step = int(state.global_step)
+            if step > 0 and step % every == 0:
+                folder = Path(args.output_dir) / "stopa_saves"
+                t0 = time.time()
+                n = saver(model, folder / f"step-{step}.safetensors")
+                gone = prune_saves(folder, keep)
+                rec = {"step": step, "n_tensors": n, "seconds": time.time() - t0, "deleted": gone,
+                       "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+                with open(folder / "saves.jsonl", "a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(rec) + "\n")
+                _say(f"saved trainable weights at step {step} ({n} tensors)")
+            return control
+
+    return PeriodicSave()
 
 
 def make_audio_use_callback(action_head):
