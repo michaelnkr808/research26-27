@@ -1,5 +1,5 @@
 #!/bin/bash
-# Section 5: the pose export with videos for the 482 ids, the field-by-field check against stop D's kept poses, WNM-3D's
+# Section 5: the pose export with videos for the $N_IDS ids (462), the field-by-field check against stop D's kept poses, WNM-3D's
 # converter, the converted ids, then the audio store's preflight. Any failure: RUN_FAILED (EXPORT_MISMATCH beside it
 # when the poses differ).
 BLOCK=data KIND=RUN; source "$(dirname "${BASH_SOURCE[0]}")/common.sh"

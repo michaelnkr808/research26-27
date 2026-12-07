@@ -36,7 +36,7 @@ import stopb_lib as sb  # noqa: E402
 
 MAIN_E = Path("/Users/michaelr808/Desktop/research/research26-27/hear-lab/experiments/2026-12-05-audio-into-wnm3d")
 MAIN_X = MAIN_E.parent
-DEFAULT_RUN = MAIN_E / "results" / "train-inputs-v1"
+DEFAULT_RUN = MAIN_E / "results" / "train-inputs-v2"
 DEFAULT_STOPD = MAIN_E / "results" / "stopd-v1"
 DEFAULT_STOPB = MAIN_E / "results" / "stopb-v1"
 DEFAULT_CHECK3 = MAIN_X / "2026-11-20-route-a-checks" / "results" / "2026-11-20-check3-rerun" / "check3_full"
@@ -343,7 +343,7 @@ def cmd_stats(a) -> int:
     stats = {"mean": mean.tolist(), "std": std.tolist(), "n_windows": n_win, "n_rows": n_rows, "n_episodes": len(train),
              "train_ids_sha256": sha256_file(run / "train_ids.txt"),
              "source": "ild_ipd__two_ear of results/stopd-v1/features/main/ref/<id>.npz (stop D's kept arrays, (n, 10, 192) float32), "
-                       "over the TRAIN ids of train-inputs-v1 only (ours: the held-out scenes are left out so that M0's inputs do not "
+                       "over the TRAIN ids of the run folder only (ours: the held-out scenes are left out so that M0's inputs do not "
                        "set the scaling), every window and each of its 10 bins; float64 accumulation, two passes",
              "std_definition": "population standard deviation (ddof 0, numpy's default), as readout.Standardizer.fit "
                                "(X.std(axis=0), encoder check readout.py lines 194 to 205); the raw value is stored, the guard "
@@ -515,7 +515,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--stopb", default=str(DEFAULT_STOPB))
     ap.add_argument("--check3-dir", default=str(DEFAULT_CHECK3))
     ap.add_argument("--step2-order", default=str(STEP2_ORDER))
-    ap.add_argument("--copy-to", default=str(EXP / "results" / "train-inputs-v1"))
+    ap.add_argument("--copy-to", default=str(EXP / "results" / "train-inputs-v2"))
     ap.add_argument("--atol", type=float, default=RECHECK_ATOL if RECHECK_ATOL is not None else float("inf"))
     ap.add_argument("--dry", action="store_true", help="recheck: print only, write nothing")
     ap.add_argument("--out", default=None, help="splitrun: the new split's run folder (main checkout results/)")
