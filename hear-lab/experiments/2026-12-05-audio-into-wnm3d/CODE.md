@@ -202,7 +202,12 @@ the real model or real data; the counts are arithmetic from the config.
   (`../2026-12-03-encoder-check/src/readout.py` line 201). Applied as (x - mean) / std to the RAW features before the
   MLP. The buffers are not saved (`persistent=False`) and are rebuilt from the config at every install; they stay
   float32 when the model is cast to bf16 (restored from the file's float64 values, ours). The batch and the wire carry
-  the raw features.
+  the raw features, float32 in the store, on the wire and in M0's Harness; in training they may reach the model
+  already rounded to bf16 (recalled, not checked: HF Trainer's `_prepare_input` under DeepSpeed), so the dtype and
+  device of the first batch's T1 tokens and features are written to `stopa_audio_use.json` (`first_batch_inputs`); the
+  standardisation itself is unchanged. `feature_stats` also refuses a stats file whose own `train_ids_sha256` differs
+  from the resolved `train.train_ids_sha256` (PR #186 review; a config naming no train ids, the Mac's small ones,
+  records "not checked").
 - **Audio context:** `cat([T1's 10 projected tokens, the features' 10 projected tokens], dim=1)`, 20 tokens, into the
   unchanged `AudioCrossAttention`. `present` = 0 still zeroes the whole branch (both streams). Zero-initialisation
   holds by construction (the output projection is zero): bit-identical to no audio at step 0 for any finite features,
@@ -227,7 +232,26 @@ the real model or real data; the counts are arithmetic from the config.
   `train.train_ids_file` the run samples only the train ids and never a held-out id (`train.heldout_ids_file`); each
   file is refused unless its sha256 equals the config's, and an id in both files is refused. The overfit list
   (`STOPA_ONLY_EPISODES`, from `overfit.episodes_file`) must lie inside the train ids (ours). The sampled set is checked
-  against the held-out ids again after reweighting.
+  against the held-out ids again after reweighting, and (PR #186 review) the data hook gets the held-out ids: a row of
+  one drawn while the dataset is in training mode is an error, whatever path the release's sampler took to it; outside
+  training mode (M0) they are served. `train_heldout_ids` also refuses unless the split folder's `counts.json`
+  (`splitrun`: `heldout_share`, `train_ids_sha256`, `heldout_ids_sha256`) agrees with the resolved values and both id
+  lists sit in that folder. With `overfit.episodes_file: split`, `STOPA_ONLY_EPISODES` must have the chosen split's
+  `overfit_ids_sha256` (`check_overfit_file`).
+- **One value picks the split** (`stopa_common.resolve_split`, in `load_config`): with a top-level `splits` table,
+  `train.split` names an entry and its values replace every `from_split` (`train.heldout_share`, the two id files as
+  `<dir>/train_ids.txt` and `<dir>/heldout_ids.txt` and their sha256, the stats file and its sha256,
+  `m0.frames_per_episode` from `m0_frames_per_episode`); `overfit.episodes_file: split` becomes `<dir>/overfit_ids.txt`
+  with `overfit.episodes_sha256` kept for the reader. An unknown name, a value set by hand that differs from the
+  split's, or a `from_split` with no table is refused. While `train.split` is pending those values become
+  `Unresolved` (ours): a string reading "pending", so every consumer that refuses "pending" refuses it, `exp_path`
+  refuses it, and `pending_values` lists `train.split` once for all of them. Configs without `splits` load as before.
+- **Saved trainable files** (`stopa_runtime.save_trainable`, the periodic saver, and `stopa_patch.save_trainable`, the
+  tests' stand-in): safetensors metadata `stopa_stats_sha256` (the S2 stats file the model was installed with) and
+  `stopa_train_split`. `load_trainable_strict` refuses a file whose `stopa_stats_sha256` differs from the installed
+  model's; a file without that entry (the release's own final save by `save_model`: the trainable parameters, whose
+  metadata we have not read on the Mac; recalled, `save_pretrained` writes only `{"format": "pt"}`) is accepted and the
+  report says the stats were not checked from the file (`metadata_check`).
 - **Measurements** (`stopa_measure.py`): `zeroinit`, `fits` and `losses` take `--config config-train.yaml`; `fits`
   expects the new total. `swapped` exchanges the ears of both streams (`stopa_audio_tokens_swapped` and
   `stopa_audio_feats_swapped`); `off` is unchanged. `zeroinit` also records `live_features_recorded_only` (with a
@@ -239,12 +263,11 @@ the real model or real data; the counts are arithmetic from the config.
   with `stopa_patch.load_trainable_strict`: every trainable parameter present with its shape, nothing else (the
   standardisation buffers are not expected); it returns the counts by group and the file's sha256.
 
-**`config-train.yaml`, values left "pending"** (load_config refuses them on the machine): `audio.features.standardize.stats_sha256`
-(the stats are computed elsewhere), `train.max_steps` and `sampling.mode` (the owner's, asked with the training quote),
-`train.train_ids_sha256` and `train.heldout_ids_sha256` (the files `src/train_ids.txt` and `src/heldout_ids.txt` are
-written by another step; their names are ours), and `overfit.episodes_file`: stop A's 8 overfit episodes are not among
-stop D's rendered ids (0 of 8 in `results/stopd-v1/main_ids.txt`), so the store has no features for them and the list
-for the re-check is the lead's. The gain block records stop D's frozen gain (`gain_db` -13.395361248929643 and the
+**`config-train.yaml`, the owner's values** (load_config refuses them while pending): `train.split` (h10 or h20, which
+fills the eight `from_split` values), `train.max_steps`, `sampling.mode`, `overfit.episodes_file` (pending, "split" or
+a path; stop A's 8 overfit episodes are not among stop D's rendered ids, so the store has no features for them) and
+`machine.stop_hours`. The tests that check the pending state use a temporary copy with these put back to pending
+(`test_train_model.pending_train_config`), so filling them in does not break the suite. The gain block records stop D's frozen gain (`gain_db` -13.395361248929643 and the
 sha256 of `results/stopd-v1/gain.json`, the same as `config-stope.yaml`); no code of this build reads it (the store's
 arrays were computed with it by stop D), and `stopa_audio.py features`, which reads stop A's provisional gain block,
 is not meant to run on this config. `train.batch` 12 is stop A's training batch; whether it still fits is A4's re-check.

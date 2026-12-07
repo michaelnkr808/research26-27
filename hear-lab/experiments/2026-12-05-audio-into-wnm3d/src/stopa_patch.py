@@ -97,7 +97,11 @@ class FeatureProjector(AudioProjector):
     applied to the RAW features before the MLP: (x - mean) / std per value. mean and std are non-trainable buffers,
     not saved (persistent=False) and rebuilt from the config's stats file at install. Ours: they are kept in float32
     whatever dtype the model is cast to (the release casts to bf16), restored from the float64 copies read from the
-    file; the standardisation is computed in float32, then cast to the MLP's dtype."""
+    file; the standardisation is computed in float32 from the features AS THEY ARRIVE, then cast to the MLP's dtype.
+    The raw features are float32 in the store, on the wire and in M0's Harness, but in training they may already be
+    rounded to bf16 before they get here (recalled, not checked against the release: HF Trainer's _prepare_input casts
+    floating inputs to the DeepSpeed dtype); the dtype and device of the first batch's inputs are recorded
+    (AudioBranch.first_inputs, written to stopa_audio_use.json) so the fact is on file. The arithmetic is unchanged."""
 
     def __init__(self, in_dim: int, dim: int, n_tokens: int, mean, std, hidden: Optional[int] = None):
         super().__init__(in_dim, dim, n_tokens, hidden)
@@ -143,11 +147,26 @@ def feature_stats(cfg: dict) -> dict:
     want = sc.get("stats_sha256")
     if not isinstance(want, str) or want == "pending" or len(want) != 64:
         raise RuntimeError(f"audio.features.standardize.stats_sha256 is not set ({want!r})")
-    path = C.exp_path(sc["stats_file"])
+    try:
+        path = C.exp_path(sc["stats_file"])
+    except ValueError as exc:
+        raise RuntimeError(str(exc)) from None
     got = C.sha256_file(path)
     if got != want:
         raise RuntimeError(f"{path}: sha256 {got}, the config says {want}")
     d = json.loads(path.read_text(encoding="utf-8"))
+    # PR #186 review: the stats must come from the ids the run trains on. A config that names train ids
+    # (config-train.yaml) must match the stats file's own train_ids_sha256; one that names none (the Mac tests' small
+    # configs) has nothing to compare and is noted as unchecked.
+    t = cfg.get("train") or {}
+    cfg_ids = t.get("train_ids_sha256") if "train_ids_sha256" in t else None
+    if cfg_ids is not None:
+        if d.get("train_ids_sha256") != cfg_ids:
+            raise RuntimeError(f"{path}: computed over train ids {d.get('train_ids_sha256')}, the config trains on "
+                               f"{cfg_ids} (stats and split disagree)")
+        ids_check = "equal"
+    else:
+        ids_check = "not checked: the config names no train ids"
     dim = int(fc["dim"])
     mean = np.asarray(d["mean"], dtype=np.float64)
     std = np.asarray(d["std"], dtype=np.float64)
@@ -157,7 +176,8 @@ def feature_stats(cfg: dict) -> dict:
         raise RuntimeError(f"{path}: non-finite statistics")
     min_std = float(sc["min_std"])
     guarded = np.where(std < min_std, 1.0, std)
-    return {"mean": mean, "std": guarded, "n_guarded": int((std < min_std).sum()), "file": str(path), "sha256": got}
+    return {"mean": mean, "std": guarded, "n_guarded": int((std < min_std).sum()), "file": str(path), "sha256": got,
+            "train_ids_sha256": d.get("train_ids_sha256"), "train_ids_check": ids_check}
 
 
 def features_configured(cfg: dict) -> bool:
@@ -265,6 +285,9 @@ class AudioBranch(nn.Module):
         self.ctx = AudioContext()
         self.require = False          # training: a batch without the audio keys is an error
         self.zero_feats = False       # A5 (i), measurement only: the feature projector's input zeroed after S2
+        self.first_inputs = None      # dtype and device of the first batch's T1 tokens and features (as they arrive)
+        self.feature_stats = None     # the stats file's record when audio.features is installed
+        self.train_split = None       # config train.split, written into saved trainable files
         self.counts = {"forwards_with_audio": 0, "forwards_without_audio": 0, "samples": 0, "samples_dropped": 0}
 
     def add_feature_projector(self, in_dim: int, dim: int, n_tokens: int, mean, std, hidden=None) -> None:
@@ -294,6 +317,10 @@ class AudioBranch(nn.Module):
             return "none"
         if fp is not None and feats is None:
             raise RuntimeError("a batch with stopa_audio_tokens but without stopa_audio_feats (features configured)")
+        if self.first_inputs is None:
+            self.first_inputs = {"tokens": {"dtype": str(tokens.dtype), "device": str(tokens.device)},
+                                 "feats": None if feats is None else {"dtype": str(feats.dtype),
+                                                                      "device": str(feats.device)}}
         w = self.projector.mlp[0].weight
         proj = self.projector(tokens.to(device=w.device, dtype=w.dtype))
         if fp is not None:
@@ -398,7 +425,8 @@ def install_audio(action_head, cfg: dict) -> AudioBranch:
         branch.add_feature_projector(int(fc["dim"]), dim, int(fc["n_tokens"]), st["mean"], st["std"],
                                      (fc.get("projector") or {}).get("hidden"))
         branch.feat_projector.to(device=ref.device, dtype=ref.dtype)
-        branch.feature_stats = {k: st[k] for k in ("file", "sha256", "n_guarded")}
+        branch.feature_stats = {k: st[k] for k in ("file", "sha256", "n_guarded", "train_ids_sha256", "train_ids_check")}
+        branch.train_split = (cfg.get("train") or {}).get("split")
     wrap_head(action_head, branch)
     return branch
 
@@ -654,21 +682,54 @@ def store_shapes(cfg: dict) -> dict:
     return out
 
 
+def audio_branch_of(model):
+    """The installed AudioBranch of a model (or of an action head), or None."""
+    for m in model.modules():
+        if isinstance(m, AudioBranch):
+            return m
+    return None
+
+
+def trainable_metadata(model) -> dict:
+    """The safetensors metadata of a saved trainable file (ours, PR #186 review): the sha256 of the S2 stats file the
+    model was installed with and config train.split, so a file cannot be loaded later with other scaling numbers.
+    Strings only (safetensors metadata); empty values when the model has no feature projector."""
+    b = audio_branch_of(model)
+    st = (b.feature_stats or {}) if b is not None else {}
+    split = b.train_split if b is not None else None
+    return {"stopa_stats_sha256": str(st.get("sha256") or ""), "stopa_train_split": str(split or "")}
+
+
 def save_trainable(model, path) -> dict:
     """The parameters with requires_grad, by their names in model.named_parameters(), into one safetensors file: what
-    the release's save_model with save_lora_only keeps (the Mac tests' stand-in for the trainer's save)."""
+    the release's save_model with save_lora_only keeps, plus trainable_metadata (the Mac tests' stand-in; the training
+    run's periodic saver is stopa_runtime.save_trainable, which writes the same metadata)."""
     from safetensors.torch import save_file
     sd = {n: p.detach().contiguous().cpu() for n, p in model.named_parameters() if p.requires_grad}
-    save_file(sd, str(path))
+    save_file(sd, str(path), metadata=trainable_metadata(model))
     return {"n_tensors": len(sd), "n_parameters": int(sum(t.numel() for t in sd.values()))}
 
 
 def load_trainable_strict(model, path) -> dict:
     """A saved trainable file into an installed model, strictly (ours): every trainable parameter of the model has a
     tensor of its shape in the file, and the file holds nothing else. Buffers (the feature standardisation) are not
-    expected: install rebuilds them from the config. Returns the counts and the file's sha256."""
+    expected: install rebuilds them from the config. The file's metadata (trainable_metadata) must name the same S2
+    stats sha256 as the installed model; a file without that entry (the release's own final save by save_model, whose
+    metadata we have not read; recalled: safetensors written by save_pretrained carry only {"format": "pt"}) is
+    accepted with a note in the report. Returns the counts, the metadata and the file's sha256."""
+    from safetensors import safe_open
     from safetensors.torch import load_file
     import stopa_common as C
+    with safe_open(str(path), "pt") as fh:
+        meta = dict(fh.metadata() or {})
+    have = trainable_metadata(model)
+    if "stopa_stats_sha256" in meta:
+        if meta["stopa_stats_sha256"] != have["stopa_stats_sha256"]:
+            raise RuntimeError(f"{path}: trained with S2 stats {meta['stopa_stats_sha256'] or 'none'}, the installed "
+                               f"model uses {have['stopa_stats_sha256'] or 'none'}")
+        meta_note = "stats sha256 equal"
+    else:
+        meta_note = "no stopa metadata (e.g. the release's own final save): stats sha256 not checked from the file"
     sd = load_file(str(path))
     params = {n: p for n, p in model.named_parameters() if p.requires_grad}
     missing = sorted(set(params) - set(sd))
@@ -687,13 +748,19 @@ def load_trainable_strict(model, path) -> dict:
         g = group_of(n)
         groups[g] = groups.get(g, 0) + t.numel()
     return {"file": str(path), "sha256": C.sha256_file(path), "n_tensors": len(sd),
-            "n_parameters": int(sum(t.numel() for t in sd.values())), "by_group": groups}
+            "n_parameters": int(sum(t.numel() for t in sd.values())), "by_group": groups,
+            "metadata": meta, "metadata_check": meta_note}
 
 
-def install_data_hook(mixture_cls, store: AudioStore, drop_rate: float, drop_seed: int, with_swapped: bool = False):
+def install_data_hook(mixture_cls, store: AudioStore, drop_rate: float, drop_seed: int, with_swapped: bool = False,
+                      heldout=None):
     """Wrap the mixture dataset's __getitem__ (class level, so data loader workers inherit it) to add the audio keys
     of the step the release sampled. sample_step is a pure function of (epoch, index, seed) in training and of the
-    index otherwise (lerobot.py 779 to 848), so calling it again returns the step the original __getitem__ used."""
+    index otherwise (lerobot.py 779 to 848), so calling it again returns the step the original __getitem__ used.
+    heldout (ours, PR #186 review): ids that must never be trained on; a row of one of them in training mode is an
+    error, whatever path the release's sampler took to it (the sampling weights are the first guard, this the second).
+    Outside training mode (M0's measurement on the held-out ids) they are served."""
+    heldout = frozenset(heldout) if heldout is not None else None
     if getattr(mixture_cls, "_stopa_hooked", False):
         raise RuntimeError("data hook already installed")
     orig = mixture_cls.__getitem__
@@ -701,6 +768,11 @@ def install_data_hook(mixture_cls, store: AudioStore, drop_rate: float, drop_see
     def __getitem__(self, index):
         out = orig(self, index)
         dataset, trajectory_id, step_index = self.sample_step(index)
+        training = bool(getattr(self, "training", False))
+        if heldout is not None and training:
+            key = store._keys_for(dataset)[int(trajectory_id)]["key"]
+            if key in heldout:
+                raise RuntimeError(f"a held-out episode was drawn in training: {key} (index {index})")
         tok = store.tokens(dataset, trajectory_id, step_index)
         out[KEY_TOKENS] = tok["intact"]
         if with_swapped:
@@ -709,7 +781,6 @@ def install_data_hook(mixture_cls, store: AudioStore, drop_rate: float, drop_see
             out[KEY_FEATS] = tok["feats"]
             if with_swapped:
                 out[KEY_FEATS_SWAPPED] = tok["feats_swapped"]
-        training = bool(getattr(self, "training", False))
         dropped = training and drop_audio(getattr(self, "epoch", 0), index, drop_seed, drop_rate)
         out[KEY_PRESENT] = np.asarray(0.0 if dropped else 1.0, dtype=np.float32)
         return out
