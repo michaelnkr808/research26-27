@@ -1,0 +1,23 @@
+#!/bin/bash
+# Section 4b to 4d (after setup, or after a download recovery): no token left, the resolved split on record, the
+# uploaded inputs against the committed manifests, the tests. Re-runnable.
+BLOCK=setup_check KIND=SETUP; source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+rm -f $HFT
+if ls $HF_TOKEN_FILES $HFT 2>/dev/null; then echo "TOKEN FILE PRESENT"; false; fi
+SPL=$(val train.split); SHARE=$(val train.heldout_share); H_TR=$(val train.train_ids_sha256); H_HO=$(val train.heldout_ids_sha256)
+H_OF=$(val overfit.episodes_sha256); H_ST=$(val audio.features.standardize.stats_sha256); FPE=$(val m0.frames_per_episode)
+step "4b the resolved split: train.split $SPL, held-out share $SHARE; train ids $H_TR; held-out ids $H_HO; overfit ids $H_OF; S2 stats $H_ST; M0 frames per id $FPE"
+step "4c the uploaded inputs (section 3b) against the committed manifests"
+until [ -f $TR/UPLOAD_DONE ]; do sleep 30; done
+SPLIT=$(dirname "$(val train.train_ids_file --path)")
+( cd $INPUTS && sha256sum -c --quiet manifest.sha256 ) > $O/env/inputs-check.txt 2>&1
+( cd $SPLIT && sha256sum -c --quiet manifest.sha256 ) > $O/env/split-check.txt 2>&1
+need_dir $KEPT
+( cd $KEPT && awk '$3 ~ /^export\/poses\// {print $1 "  " $3}' $X/results/stopd-v1/manifest.sha256 | sha256sum -c --quiet ) > $O/env/kept-poses-check.txt 2>&1
+count_files() { ls "$1" | wc -l | tr -d ' '; }
+[ "$(cap $N_IDS count_files $STORE)" = $N_IDS ]
+step "4d tests on the machine (real torch)"
+cact $MF wnm_3d
+( cd $X/src && python -m unittest test_stopa test_train_model test_train_m0 test_train_run ) > $O/env/unit-tests.txt 2>&1
+cdeact
+touch $O/SETUP_DONE; step "setup done"

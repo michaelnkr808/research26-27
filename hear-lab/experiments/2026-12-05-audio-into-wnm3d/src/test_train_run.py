@@ -1,4 +1,5 @@
-"""Tests of the training run's pieces in stopa_measure.py and stopa_runtime.py (RUN-train.md): value, steps-for,
+"""Tests of the training run's pieces in stopa_measure.py and stopa_runtime.py (RUN-train.md): value (on temporary
+configs, every owner value set or every one pending; never the committed file's current values), steps-for, ids-check,
 poses-check, keys-check, zeroinit-rule, losses --pick even, budget with several steps and --plus-steps, and the periodic
 save callback. Made-up inputs only. Run from this folder:
 /opt/homebrew/bin/python3.11 -m unittest test_train_run"""
@@ -18,6 +19,20 @@ import stopa_common as C
 import stopa_measure as M
 
 CFG = str(C.EXP / "config-train.yaml")
+
+
+def set_config(d, split="h20", **values) -> str:
+    """A temporary config-train.yaml with every owner value set (or the ones given; test_train_model's helper puts
+    the rest back to pending), so no test depends on what the committed file holds."""
+    from test_train_model import pending_train_config
+    full = {"split": split, "episodes_file": '"split"', "mode": "as_they_come", "max_steps": 1000, "stop_hours": 12}
+    full.update(values)
+    return str(pending_train_config(Path(d), **full))
+
+
+def pending_config(d) -> str:
+    from test_train_model import pending_train_config
+    return str(pending_train_config(Path(d)))
 
 
 def quiet(fn, *a):
@@ -40,28 +55,48 @@ class TestValue(unittest.TestCase):
             M.format_value(None)
 
     def test_value_refuses_pending_unless_allowed(self):
-        with self.assertRaises(SystemExit):     # the committed config still holds the owner's pending values
-            quiet(M.main, ["value", "--config", CFG, "--key", "train.batch"])
-        rc, out = quiet(M.main, ["value", "--config", CFG, "--key", "train.batch", "--allow-pending"])
-        self.assertEqual((rc, out.strip()), (0, "12"))
-        rc, out = quiet(M.main, ["value", "--config", CFG, "--key", "train.max_steps", "--allow-pending"])
-        self.assertEqual(out.strip(), "pending")
-        rc, out = quiet(M.main, ["value", "--config", CFG, "--key", "m0.conditions", "--allow-pending"])
-        self.assertEqual(out.strip(), "intact,swapped,off,feats_zeroed,t1_zeroed")
-        rc, out = quiet(M.main, ["value", "--config", CFG, "--key", "train.heldout_ids_file", "--path",
-                                 "--allow-pending"])
-        self.assertEqual(out.strip(), str(C.EXP / "results/train-split-h10/heldout_ids.txt"))
+        with tempfile.TemporaryDirectory() as d:
+            pend = pending_config(d)            # every owner value back to pending
+            with self.assertRaises(SystemExit):
+                quiet(M.main, ["value", "--config", pend, "--key", "train.batch"])
+            rc, out = quiet(M.main, ["value", "--config", pend, "--key", "train.batch", "--allow-pending"])
+            self.assertEqual((rc, out.strip()), (0, "12"))
+            for k in ("train.max_steps", "machine.stop_hours", "train.heldout_share", "m0.frames_per_episode"):
+                rc, out = quiet(M.main, ["value", "--config", pend, "--key", k, "--allow-pending"])
+                self.assertEqual(out.strip(), "pending", k)      # unset or unresolved values read "pending"
+            rc, out = quiet(M.main, ["value", "--config", pend, "--key", "train.heldout_ids_file", "--path",
+                                     "--allow-pending"])
+            self.assertEqual(out.strip(), "pending")
+            rc, out = quiet(M.main, ["value", "--config", pend, "--key", "m0.conditions", "--allow-pending"])
+            self.assertEqual(out.strip(), "intact,swapped,off,feats_zeroed,t1_zeroed")
+
+    def test_value_on_a_set_config(self):
+        with tempfile.TemporaryDirectory() as d:
+            for split, fpe, share in (("h10", "8", "0.1"), ("h20", "4", "0.2")):
+                cfg = set_config(d, split=split)
+                get = lambda *k: quiet(M.main, ["value", "--config", cfg, "--key", *k])[1].strip()  # noqa: E731
+                self.assertEqual(get("m0.frames_per_episode"), fpe)
+                self.assertEqual(get("train.heldout_share"), share)
+                self.assertEqual(get("train.heldout_ids_file", "--path"),
+                                 str(C.EXP / f"results/train-split-v2-{split}/heldout_ids.txt"))
+                self.assertEqual(get("overfit.episodes_file", "--path"),
+                                 str(C.EXP / f"results/train-split-v2-{split}/overfit_ids.txt"))
+                self.assertEqual(len(get("overfit.episodes_sha256")), 64)
+                self.assertEqual(get("machine.stop_hours"), "12")
+                self.assertEqual(get("train.max_steps"), "1000")
 
     def test_config_blocks(self):
-        cfg = C.load_config(CFG, allow_pending=True)
+        with tempfile.TemporaryDirectory() as d:
+            cfg = C.load_config(set_config(d, split="h10"))
         self.assertEqual(cfg["save"], {"every_steps": 160, "keep_last": 2})
         self.assertEqual(cfg["m0"]["bootstrap"], {"resamples": 10000, "seed": 20261207, "level": 0.95})
-        self.assertEqual(cfg["m0"]["frames_per_episode"], {"h10": 8, "h20": 4})
+        self.assertEqual(cfg["m0"]["frames_per_episode"], 8)
+        self.assertEqual(set(cfg["splits"]), {"h10", "h20"})
+        self.assertEqual({k: cfg["splits"][k]["m0_frames_per_episode"] for k in cfg["splits"]}, {"h10": 8, "h20": 4})
         self.assertTrue(all(isinstance(c, str) for c in cfg["m0"]["conditions"]))
         self.assertIn("m0", cfg["schedule"]["budgets_min"])
         # values set before this build are unchanged
         self.assertEqual((cfg["train"]["learning_rate"], cfg["train"]["seed"], cfg["train"]["batch"]), (1e-4, 0, 12))
-        self.assertEqual(cfg["machine"]["stop_hours"], 5)
 
 
 class TestTiming(unittest.TestCase):
@@ -80,26 +115,57 @@ class TestTiming(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "fits.json"
             f.write_text(json.dumps(self.FITS))
-            real = C.load_config
-            C.load_config = lambda path=None, allow_pending=False: real(CFG, allow_pending=True)
-            try:
-                now = time.time()
-                # m0 100 + reserve 30 + 100 steps at 22.225 s (37 min) = 167 min
-                rc, _ = quiet(M.main, ["budget", "--step", "m0", "--plus-steps", "100", "--fits", str(f), "--run",
-                                       "timed", "--stop-at", str(now + 170 * 60)])
-                self.assertEqual(rc, 0)
-                rc, _ = quiet(M.main, ["budget", "--step", "m0", "--plus-steps", "100", "--fits", str(f), "--run",
-                                       "timed", "--stop-at", str(now + 160 * 60)])
-                self.assertEqual(rc, 1)
-                rc, _ = quiet(M.main, ["budget", "--step", "m0", "--step", "timed1", "--stop-at", str(now + 149 * 60)])
-                self.assertEqual(rc, 1)     # 100 + 20 + 30 = 150
-                with self.assertRaises(SystemExit):
-                    quiet(M.main, ["budget", "--step", "m0", "--plus-steps", "5", "--stop-at", str(now)])
-                f2 = Path(d) / "steps.txt"
-                rc, out = quiet(M.main, ["steps-for", "--fits", str(f), "--run", "timed", "--minutes", "30"])
-                self.assertEqual(int(out.strip()), 80)
-            finally:
-                C.load_config = real
+            cfg = set_config(d)
+            sch = C.load_config(cfg)["schedule"]
+            m0, t1, res = sch["budgets_min"]["m0"], sch["budgets_min"]["timed1"], sch["reserve_min"]
+            need = m0 + res + 100 * 22.225 / 60          # m0 + reserve + 100 steps at 22.225 s
+            now = time.time()
+            b = ["budget", "--config", cfg, "--step", "m0"]
+            rc, _ = quiet(M.main, b + ["--plus-steps", "100", "--fits", str(f), "--run", "timed",
+                                       "--stop-at", str(now + (need + 3) * 60)])
+            self.assertEqual(rc, 0)
+            rc, _ = quiet(M.main, b + ["--plus-steps", "100", "--fits", str(f), "--run", "timed",
+                                       "--stop-at", str(now + (need - 3) * 60)])
+            self.assertEqual(rc, 1)
+            rc, _ = quiet(M.main, b + ["--step", "timed1", "--stop-at", str(now + (m0 + t1 + res - 1) * 60)])
+            self.assertEqual(rc, 1)
+            rc, _ = quiet(M.main, b + ["--step", "timed1", "--stop-at", str(now + (m0 + t1 + res + 1) * 60)])
+            self.assertEqual(rc, 0)
+            with self.assertRaises(SystemExit):
+                quiet(M.main, b + ["--plus-steps", "5", "--stop-at", str(now)])
+            rc, out = quiet(M.main, ["steps-for", "--fits", str(f), "--run", "timed", "--minutes", "30"])
+            self.assertEqual(int(out.strip()), 80)
+
+
+class TestIdsCheck(unittest.TestCase):
+    def test_ids_check(self):
+        with tempfile.TemporaryDirectory() as d:
+            ids = Path(d) / "ids.txt"
+            ids.write_text("a\nb\nc\n")
+            sha = C.sha256_file(ids)
+            out = Path(d) / "o.json"
+            counts = Path(d) / "counts.json"
+            for n, avail, rec_sha, want in ((3, 3, sha, 0), (3, 3, None, 0), (4, 3, sha, 8), (3, 4, sha, 8),
+                                            (3, 3, "0" * 64, 8)):
+                pool = {"available": {"episodes": avail}}
+                if rec_sha:
+                    pool["available_ids_sha256"] = rec_sha
+                counts.write_text(json.dumps({"pool": pool}))
+                rc, _ = quiet(M.main, ["ids-check", "--ids", str(ids), "--counts", str(counts), "--n", str(n),
+                                       "--out", str(out)])
+                self.assertEqual(rc, want, (n, avail, rec_sha))
+            ids.write_text("a\na\nc\n")
+            counts.write_text(json.dumps({"pool": {"available": {"episodes": 3}}}))
+            rc, _ = quiet(M.main, ["ids-check", "--ids", str(ids), "--counts", str(counts), "--n", "3", "--out",
+                                   str(out)])
+            self.assertEqual(rc, 8)
+
+    def test_committed_inputs_hold_462(self):
+        # the committed record behind vars.sh N_IDS (the id list itself is local; checked on the machine)
+        counts = json.loads((C.EXP / "results/train-inputs-v2/counts.json").read_text())
+        self.assertEqual(counts["pool"]["available"]["episodes"], 462)
+        vars_sh = (Path(__file__).parent / "train_blocks/vars.sh").read_text()
+        self.assertIn("N_IDS=462 ", vars_sh)
 
 
 class TestEvenPick(unittest.TestCase):

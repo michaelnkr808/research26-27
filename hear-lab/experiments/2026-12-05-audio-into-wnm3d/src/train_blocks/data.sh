@@ -3,11 +3,17 @@
 # converter, the converted ids, then the audio store's preflight. Any failure: RUN_FAILED (EXPORT_MISMATCH beside it
 # when the poses differ).
 BLOCK=data KIND=RUN; source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+step "5 the id count: N_IDS $N_IDS against the uploaded list and its counts.json"
+cact $MF wnm_3d
+python $X/src/stopa_measure.py ids-check --ids $INPUTS/available_ids.txt --counts $INPUTS/counts.json --n $N_IDS --out $O/ids_check.json
+cdeact
 step "5a pose export with videos of the $N_IDS ids (GN0, bae; Step 2's export_poses.py, stop D's command with our list)"
 cact $GMC bae
 need_dir $GN0
 cd $GN0
 python $S2/src/export_poses.py --step2-config $S2/config.yaml --order $INPUTS/available_ids.txt --n $N_IDS --out $EXPORT
+count_files() { ls "$1" | wc -l | tr -d ' '; }
+[ "$(cap $N_IDS count_files $EXPORT/poses)" = $N_IDS ] || { step "the export wrote $(count_files $EXPORT/poses) pose files, not $N_IDS"; false; }
 cdeact
 step "5b the exported poses against stop D's kept pose files, field by field"
 cact $MF wnm_3d

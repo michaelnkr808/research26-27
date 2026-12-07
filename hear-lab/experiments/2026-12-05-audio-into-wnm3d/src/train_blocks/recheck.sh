@@ -21,7 +21,7 @@ chk grep -q "interiorgs_data_root=data/$DATA_NAME" $O/dryrun.log
 cd $X/src
 
 step "6b zero-init. RULE (PLAN amendment 2026-12-06, stop A zero-init: the owner's decision): (1) bit-identical with the audio modules alone, losses and first action block; (2) identical losses with the DiT in float32 and autocast off, read as relative difference at most $ZI_FP32_REL_TOL; (3) the bf16 difference of the whole change reported; and the live audio and live LoRA checks"
-case "$ZI_FP32_REL_TOL" in pending|"") step "ZI_FP32_REL_TOL is still pending in vars.sh (the lead's value)"; false ;; esac
+case "$ZI_FP32_REL_TOL" in pending|"") step "ZI_FP32_REL_TOL is pending: refused (planning fixed it at 1e-6, vars.sh)"; false ;; esac
 zrc=0; $M zeroinit $W --out $O/zeroinit || zrc=$?
 step "stop A's original zero-init rule exit $zrc (0 pass, 2 differs, 4 action block not compared): recorded only, the amended rule decides"
 case $zrc in 0|2|4) ;; *) step "zero-init measurement failed, exit $zrc"; false ;; esac

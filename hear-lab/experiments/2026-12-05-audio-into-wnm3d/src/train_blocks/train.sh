@@ -3,6 +3,8 @@
 # ids (stopa_runtime.restriction), audio dropout audio.drop_rate; the trainable weights saved every save.every_steps
 # (stopa_runtime.make_save_callback; save.keep_last kept) and at the end (the release's model.safetensors).
 # GPU use checked machine.gpu_check_after_min minutes after the first logged step.
+# A crash during training cannot be resumed (PLAN note 2026-12-07 item 9): no optimizer, schedule or sampler state is
+# saved; a restart is from step 0 and needs its own yes.
 BLOCK=train KIND=RUN; source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 cact $MF wnm_3d
 cd $X/src

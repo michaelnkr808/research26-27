@@ -132,19 +132,13 @@ class TestReading(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "losses.jsonl"
             p.write_text("".join(json.dumps(r) + "\n" for r in rows_for(SAMPLES, action=act)), encoding="utf-8")
-            cfg = Path(__file__).resolve().parent.parent / "config-train.yaml"
-            import stopa_common as C
-            real = C.load_config
-
-            def lenient(path=None, allow_pending=False):
-                return real(path, allow_pending=True)
-            C.load_config = lenient     # the committed config still holds the owner's pending values
-            try:
-                self.assertEqual(T.main(["--losses", str(p), "--config", str(cfg), "--out", str(Path(d) / "m0.json")]), 0)
-                with self.assertRaises(SystemExit):     # never overwritten
-                    T.main(["--losses", str(p), "--config", str(cfg), "--out", str(Path(d) / "m0.json")])
-            finally:
-                C.load_config = real
+            # a temporary config with every owner value set (no dependence on the committed file's pending values)
+            from test_train_model import pending_train_config
+            cfg = pending_train_config(Path(d), split="h20", episodes_file='"split"', mode="as_they_come",
+                                       max_steps=1000, stop_hours=12)
+            self.assertEqual(T.main(["--losses", str(p), "--config", str(cfg), "--out", str(Path(d) / "m0.json")]), 0)
+            with self.assertRaises(SystemExit):     # never overwritten
+                T.main(["--losses", str(p), "--config", str(cfg), "--out", str(Path(d) / "m0.json")])
             res = json.loads((Path(d) / "m0.json").read_text(encoding="utf-8"))
             self.assertEqual(res["bootstrap"], {"resamples": 10000, "level": 0.95, "seed": 20261207})
             self.assertTrue(res["intact_minus_swapped"]["reading"].startswith("intact below"))

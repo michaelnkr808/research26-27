@@ -15,7 +15,9 @@ B=$REPO/hear-lab/experiments/2026-12-05-audio-into-wnm3d/src/train_blocks
 X=$REPO/hear-lab/experiments/2026-12-05-audio-into-wnm3d
 S2=$REPO/hear-lab/experiments/2026-11-26-step2-audio-check
 CFG=$X/config-train.yaml
-INPUTS=$X/results/train-inputs-v1              # the store and the id lists, uploaded into the archive's folder (section 3)
+# the dry walk may point at a temporary copy with the owner's values set (dry mode only; test_train_blocks.py)
+if [ "${TRAIN_DRY:-0}" = 1 ] && [ -n "${TRAIN_DRY_CFG:-}" ]; then CFG=$TRAIN_DRY_CFG; fi
+INPUTS=$X/results/train-inputs-v2              # the store and the id lists, uploaded into the archive's folder (section 3)
 STORE=$INPUTS/store
 KEPT=$TR/inputs/stopd                           # stop D's kept pose files: $KEPT/export/poses/<id>.json (section 3)
 EXPORT=$TR/export                               # this machine's pose export and videos (not copied off: InteriorGS-derived)
@@ -59,10 +61,12 @@ INTERIORGS_REV=334dfeea4e0241033b4e5de97c01bc7c9c080530
 SCENE_FILES="3dgs_compressed.ply labels.json structure.json occupancy.json occupancy.png"
 
 # --- the run
-N_IDS=482                                       # results/train-inputs-v1/available_ids.txt (counts.json "available")
+N_IDS=462                                       # results/train-inputs-v2/available_ids.txt; data.sh checks it against the
+                                                # uploaded list and counts.json ("available") before anything uses it
 TIMED_RUN=timed                                 # the timed run (at train.batch) whose median sets the overfit steps and the guard
-ZI_FP32_REL_TOL=pending                         # the LEAD's value for the zero-init rule's part (2), set before the run;
-                                                # stop A's float32 LoRA-only action_loss differed by 7.2e-8 relative
-# the dry walk may stand a placeholder in for the lead's value (dry mode only; the walk's own test checks the refusal)
+ZI_FP32_REL_TOL=1e-6                            # the zero-init rule's part (2): each loss's relative difference at most
+                                                # this. Planning's value, fixed before any run (PLAN note "2026-12-07:
+                                                # training build notes", item 8); never loosened on the machine
+# the dry walk may stand another value in (dry mode only; the walk's own test checks that "pending" is refused)
 if [ "${TRAIN_DRY:-0}" = 1 ] && [ -n "${TRAIN_DRY_ZI_TOL:-}" ]; then ZI_FP32_REL_TOL=$TRAIN_DRY_ZI_TOL; fi
 SMI_FIELDS=timestamp,utilization.gpu,memory.used,memory.total,power.draw

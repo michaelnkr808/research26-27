@@ -42,18 +42,12 @@ fi
 ext() { if [ "$DRY" = 1 ]; then dlog "$@"; else "$@"; fi; }
 # a check on a file the machine's commands write (dry: logged, passes)
 chk() { if [ "$DRY" = 1 ]; then dlog chk "$@"; else "$@"; fi; }
-# one config value (stopa_measure.py value, which refuses a pending value). Dry: the call is logged and the value read by
-# the Mac's python (TRAIN_DRY_PY) with --allow-pending; a value the owner has not set yet stands as given in
-# TRAIN_DRY_PENDING, else as the placeholder 1.
+# one config value (stopa_measure.py value, which refuses a value left pending). Dry: the call is logged and the value
+# read by the Mac's python (TRAIN_DRY_PY) from the same config (TRAIN_DRY_CFG: a copy with the owner's values set).
 val() {
   if [ "$DRY" = 1 ]; then
     dlog python $X/src/stopa_measure.py value --config $CFG --key "$@"
-    local v; v=$(${TRAIN_DRY_PY:?TRAIN_DRY_PY must name the Mac python in dry mode} $X/src/stopa_measure.py value --config $CFG --allow-pending --key "$@")
-    if [ "$v" = pending ]; then   # TRAIN_DRY_PENDING="key=value;key=value" stands in for the owner's values in the walk
-      v=$(printf '%s\n' "${TRAIN_DRY_PENDING:-}" | tr ';' '\n' | sed -n "s/^$1=//p" | head -1)
-      [ -n "$v" ] || v=1
-    fi
-    echo "$v"
+    ${TRAIN_DRY_PY:?TRAIN_DRY_PY must name the Mac python in dry mode} $X/src/stopa_measure.py value --config $CFG --key "$@"
   else
     $WPY $X/src/stopa_measure.py value --config $CFG --key "$@"
   fi
@@ -98,3 +92,7 @@ kill_tree() {     # TERM every process of the trees, 30 s, then KILL what is lef
 }
 cleanup() { local rc=$?; trap - EXIT; kill_tree $BGPIDS; exit $rc; }
 trap cleanup EXIT
+
+# dry walk only: TRAIN_DRY_DIE=<block> makes that block die the way stop E's did (an unbound variable under set -u,
+# which skips the ERR trap and writes no marker), so the test can check main.sh's RUN_FAILED fallback
+if [ "$DRY" = 1 ] && [ "${TRAIN_DRY_DIE:-}" = "$BLOCK" ]; then : "$TRAIN_DRY_UNBOUND_FOR_THE_TEST"; fi

@@ -14,7 +14,7 @@
   fits       (2, 3) one table from the trainer runs' check2_steps.jsonl and nvidia-smi logs.
   adapter    (4) size and contents of a run's saved weights (save_lora_only: trainable parameters only).
   budget     the guard before an optional step (RUN-stopa.md section 7): exit 0 run it, exit 1 skip it.
-  value, steps-for, poses-check, keys-check, zeroinit-rule, losses --pick even, budget with several steps and --plus-steps:
+  value, steps-for, ids-check, poses-check, keys-check, zeroinit-rule, losses --pick even, budget with several steps and --plus-steps:
              the training run's pieces (RUN-train.md; CODE.md "Training build: the run").
   preflight  the training build (config-train.yaml): every episode the run will sample, in the audio store (format 2),
              checked before training (rows equal the converted episode length, shapes, float32, finite values); no
@@ -693,12 +693,15 @@ def cmd_losses(a) -> int:
         meta = Path(a.wnm3d_root) / meta
     keys = [r["key"] for r in C.converted_episodes(meta / "meta")]
     wanted = set(keys) if not a.episodes else {x for x in Path(a.episodes).read_text().split() if x}
+    t_scan = time.time()
     if a.pick == "even":
         picks, seen = pick_even_indices(lambda i: H.key_of(i), wanted, int(a.per_episode), int(a.max_scan))
     else:
         picks, seen = pick_indices(lambda i: H.key_of(i), wanted, int(a.per_episode), int(a.max_scan)), None
+    t_scan = time.time() - t_scan
+    print(f"[losses] index scan ({a.pick}, up to {a.max_scan} indices): {t_scan:.1f} s")   # untimed before (RUN-train.md)
     rep = {"overrides": H.overrides, "episodes": sorted(wanted), "per_episode": int(a.per_episode), "pick": a.pick,
-           "max_scan": int(a.max_scan)}
+           "max_scan": int(a.max_scan), "index_scan_s": t_scan}
     if seen is not None:
         rep["distinct_steps_seen"] = seen
     if a.trained and a.weights:
@@ -788,7 +791,7 @@ def cmd_value(a) -> int:
     """One config value for the block scripts (RUN-train.md); load_config refuses any value left pending."""
     scfg = C.load_config(a.config, allow_pending=a.allow_pending)
     v = config_value(scfg, a.key)
-    if v == "pending":      # only reachable with --allow-pending (the dry walk; RUN-train.md section 0)
+    if v == "pending":      # an Unresolved value reads "pending" too; only reachable with --allow-pending (the dry walk; RUN-train.md section 0)
         print("pending")
         return 0
     print(str(C.exp_path(v)) if a.path else format_value(v))
@@ -827,6 +830,34 @@ def keys_check(meta_dir, ids) -> dict:
     return {"n_converted": len(keys), "n_ids": len(want), "missing": sorted(want - set(keys)),
             "extra": sorted(set(keys) - want), "duplicates": dup,
             "passed": set(keys) == want and not dup and len(keys) == len(want)}
+
+
+def ids_check(ids: list, counts: dict, n: int) -> dict:
+    """The id list against its own record (train_data.py's counts.json, pool block) and the run's expected count:
+    n distinct ids, the record's available count n, and the list's sha256 the record's (when the record holds it)."""
+    pool = (counts or {}).get("pool") or {}
+    rec_n = (pool.get("available") or {}).get("episodes")
+    out = {"n_expected": int(n), "n_ids": len(ids), "n_distinct": len(set(ids)), "counts_available": rec_n}
+    out["passed"] = len(ids) == len(set(ids)) == int(n) and rec_n == int(n)
+    return out
+
+
+def cmd_ids_check(a) -> int:
+    """RUN-train.md section 5 start: N_IDS (vars.sh) checked against the uploaded id list and counts.json rather than
+    trusted. Exit 8 on any difference."""
+    p = Path(a.ids)
+    ids = [x for x in p.read_text(encoding="utf-8").split() if x]
+    counts = json.loads(Path(a.counts).read_text(encoding="utf-8"))
+    res = ids_check(ids, counts, a.n)
+    want = ((counts.get("pool") or {}).get("available_ids_sha256"))
+    res["ids_sha256"] = C.sha256_file(p)
+    res["counts_ids_sha256"] = want
+    if want is not None and want != res["ids_sha256"]:
+        res["passed"] = False
+    C.write_json(Path(a.out), res)
+    print(f"[ids check] {res['n_ids']} ids ({res['n_distinct']} distinct), counts.json {res['counts_available']}, "
+          f"expected {a.n}, sha256 {'matches' if want == res['ids_sha256'] else 'differs or absent'}; passed {res['passed']}")
+    return 0 if res["passed"] else 8
 
 
 def cmd_keys_check(a) -> int:
@@ -975,6 +1006,11 @@ def build_parser() -> argparse.ArgumentParser:
     pc.add_argument("--exported", required=True, help="export_poses.py --out (holds poses/)")
     pc.add_argument("--kept", required=True, help="folder of stop D's kept pose files <id>.json")
     pc.add_argument("--out", required=True, help="report json (not overwritten)")
+    ic = sub.add_parser("ids-check", help="N_IDS against the id list and counts.json")
+    ic.add_argument("--ids", required=True)
+    ic.add_argument("--counts", required=True)
+    ic.add_argument("--n", type=int, required=True)
+    ic.add_argument("--out", required=True)
     kc = sub.add_parser("keys-check", help="the converted episodes against the id list")
     kc.add_argument("--data-root", required=True, help="the converted dataset (holds meta/)")
     kc.add_argument("--ids", required=True)
@@ -1002,7 +1038,7 @@ def main(argv=None) -> int:
     return {"zeroinit": cmd_zeroinit, "losses": cmd_losses, "fits": cmd_fits, "adapter": cmd_adapter,
             "budget": cmd_budget, "preflight": cmd_preflight, "value": cmd_value, "steps-for": cmd_steps_for,
             "poses-check": cmd_poses_check, "zeroinit-rule": cmd_zeroinit_rule,
-            "keys-check": cmd_keys_check}[a.cmd](a)
+            "keys-check": cmd_keys_check, "ids-check": cmd_ids_check}[a.cmd](a)
 
 
 if __name__ == "__main__":

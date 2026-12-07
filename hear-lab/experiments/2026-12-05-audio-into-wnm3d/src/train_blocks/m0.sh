@@ -6,12 +6,7 @@ BLOCK=m0 KIND=RUN; source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 cact $MF wnm_3d
 cd $X/src
 W="--config $CFG --wnm3d-root $WNM --dry-run-log $O/dryrun.log --audio-dir $STORE"
-SHARE=$(val train.heldout_share)
-case "$SHARE" in
-  0.1|0.10) FPE=$(val m0.frames_per_episode.h10) ;;
-  0.2|0.20) FPE=$(val m0.frames_per_episode.h20) ;;
-  *) step "train.heldout_share $SHARE has no m0.frames_per_episode"; false ;;
-esac
+FPE=$(val m0.frames_per_episode)          # the chosen split's (config "splits": 8 at h10, 4 at h20)
 CONDS=$(val m0.conditions); PICK=$(val m0.pick); MS=$(val m0.max_scan)
 HELD=$(val train.heldout_ids_file --path)
 [ "$(val m0.noise_draws)" = 1 ] || { step "m0.noise_draws other than 1 is not built (losses draws one noise per sample)"; false; }

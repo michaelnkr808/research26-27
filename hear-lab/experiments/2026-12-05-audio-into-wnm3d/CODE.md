@@ -412,25 +412,28 @@ the last query.
 
 | What | File | Where it runs |
 |---|---|---|
-| block scripts, one file each | `src/train_blocks/*.sh`: `vars.sh` (every path and fixed value), `common.sh` (header, trap, dry mode, conda helper, thread caps, tree-kill cleanup), `timer.sh` + `endstep.sh` (section 2), `main.sh` (the chain), `setup.sh`, `env_wnm.sh`, `env_gn0.sh` (4), `data.sh` (5), `recheck.sh`, `trial.sh`, `launch_env.sh` (6), `train.sh`, `gpu_check.sh` (7), `m0.sh` (8), `finish.sh` (9) | machine; Mac in dry mode |
-| config values for the blocks | `stopa_measure.py value` (refuses pending; `--allow-pending` only for the dry walk) | both |
+| block scripts, one file each | `src/train_blocks/*.sh`: `vars.sh` (every path and fixed value), `common.sh` (header, trap, dry mode, conda helper, thread caps, tree-kill cleanup), `timer.sh` + `endstep.sh` (section 2: the stop from the create time plus `machine.stop_hours`, refused while pending or past), `main.sh` (the chain; an optional start block; `RUN_FAILED` when a block fails without a marker), `setup.sh`, `env_wnm.sh`, `env_gn0.sh` (4, not re-runnable), `dl_wnm.sh`, `dl_gn0.sh` (their downloads, re-runnable: the 429 recovery), `setup_check.sh` (4b to 4d: the resolved split on record, the manifests, the tests), `data.sh` (5), `recheck.sh`, `trial.sh`, `launch_env.sh` (6), `train.sh`, `gpu_check.sh` (7), `m0.sh` (8), `finish.sh` (9) | machine; Mac in dry mode |
+| config values for the blocks | `stopa_measure.py value` (refuses pending; `--allow-pending` for the tests only, printing "pending" for unset or unresolved values) | both |
 | pose check against stop D's kept poses | `stopa_measure.py poses-check` (`stopd_audio.compare_pose_files`; exit 5) | machine (wnm_3d) |
+| `N_IDS` against the id list | `stopa_measure.py ids-check` (`ids_check`; the list's count and sha256 against its `counts.json`; exit 8) | machine |
 | converted ids against the list | `stopa_measure.py keys-check` (exit 7) | machine |
 | zero-init rule as amended 2026-12-06 | `stopa_measure.py zeroinit-rule` (`zeroinit_amended`, pure; exit 2) on `zeroinit.json`, `diag.json`, `diag_followup.json` | machine (pure part on the Mac) |
 | overfit steps, training guard | `stopa_measure.py steps-for`; `budget` with several `--step` and `--plus-steps --fits --run` | machine |
 | overfit outcome as an exit | `stopa_measure.py losses --overfit-outcome --overfit-exit` (exit 6 unless intact below exchanged) | machine |
-| M0 frames | `stopa_measure.py losses --pick even` (`pick_even_indices`) | machine |
+| M0 frames | `stopa_measure.py losses --pick even` (`pick_even_indices`; the index scan's seconds printed and saved as `index_scan_s`) | machine |
 | periodic trainable saves | `stopa_runtime.make_save_callback` (env `STOPA_SAVE_EVERY`, `STOPA_SAVE_KEEP`) | machine (trainer) |
 | M0 read-out | `train_m0.py` (pure functions; `--losses --config --out [--visibility]`) | machine, or the Mac on the copied rows |
-| tests | `test_train_m0.py`, `test_train_run.py` (Mac and machine), `test_train_blocks.py` (Mac: bash -n, dry walk, every python line through its script's argparse) | |
+| tests | `test_train_m0.py`, `test_train_run.py` (Mac and machine), `test_train_blocks.py` (Mac: bash -n, dry walk, every python line through its script's argparse, refusals, a silent block death, the start block and the 429 recovery). Every config they read is a temporary copy (`test_train_model.pending_train_config`: all owner values pending, or all set), never the committed file's current values | |
 
-**Dry mode** (`TRAIN_DRY=1`, `TRAIN_DRY_ROOT` a scratch folder, `TRAIN_DRY_PY` the Mac's python): `/workspace` becomes
+**Dry mode** (`TRAIN_DRY=1`, `TRAIN_DRY_ROOT` a scratch folder, `TRAIN_DRY_PY` the Mac's python, `TRAIN_DRY_CFG` the config to read): `/workspace` becomes
 the scratch folder and the repository is the one the scripts are in; conda, python, pip, hf, vastai, rsync,
 nvidia-smi, apt-get, wget, curl, git, sha256sum, nohup and the launcher (through `ext`) are logged to
 `<root>/tr/dry.log` (block, working folder, argv, tab-separated) and not run; checks on files the machine would write
-(`chk`) pass; captured outputs (`cap`) are the given placeholder; config values are the real ones, a pending one
-standing as given in `TRAIN_DRY_PENDING` (the test gives `train.heldout_share=0.10`) or else as 1; the lead's `ZI_FP32_REL_TOL` may be given as `TRAIN_DRY_ZI_TOL` (dry only; a walk without it must stop
-at the zero-init re-check). The converter's command line is not checked (the release's script is not on the Mac).
+(`chk`) pass; captured outputs (`cap`) are the given placeholder; config values are read by `stopa_measure.py value` from
+`TRAIN_DRY_CFG` (the test's temporary copy with the five owner values set: split h20, overfit "split", a sampling mode,
+`max_steps`, `stop_hours`), so a pending value is refused in the walk exactly as on the machine; `TRAIN_DRY_ZI_TOL`
+replaces `ZI_FP32_REL_TOL` (1e-6, planning's) only to test the refusal of "pending"; `TRAIN_DRY_DIE=<block>` makes that
+block die without its trap, to test `main.sh`'s `RUN_FAILED`. The converter's command line is not checked (the release's script is not on the Mac).
 
 **M0 rows and read-out** (`train_m0.analyse`): rows of `losses.jsonl` paired by (episode, index); a sample without every
 condition, or with one twice, is refused. Per sample intact minus swapped and intact minus off (action and dynamics
@@ -440,7 +443,7 @@ checks it equals `lr_block`'s plain interval on 0/1 values). Scene = the id with
 
 ### Run folder `results/<RUN>/` (main checkout)
 - `steps.log`, `blocks/*.log`, `env/` (pins, freezes, checks, `convert.log`, config copy), markers.
-- `poses_check.json`, `keys_check.json`, `preflight.json` (section 5).
+- `ids_check.json`, `poses_check.json`, `keys_check.json`, `preflight.json` (section 5).
 - `zeroinit/` (`zeroinit.json`, `diag.json`, `diag_followup.json`, `zeroinit_rule.json`), `fits.json`, `fits.txt`,
   `adapter.json`, `overfit_losses/`, `runs/<fit12|timed|overfit|train>.log` and `.nvidia-smi.csv` (section 6).
 - `train_guard.txt`, `gpu_check.txt`, `runs/train/` (`check2_steps.jsonl`, `stopa_sampling.json`,
