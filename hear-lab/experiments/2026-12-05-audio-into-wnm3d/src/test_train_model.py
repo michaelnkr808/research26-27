@@ -365,7 +365,7 @@ class StoreFormat2(Base):
         tr.write_text("0001_1_5\n0001_1_9\n")
         ho.write_text("0002_1_1\n")
         cfg["train"].update(train_ids_file=str(tr), train_ids_sha256=C.sha256_file(tr), heldout_ids_file=str(ho),
-                            heldout_ids_sha256=C.sha256_file(ho), max_steps=10)
+                            heldout_ids_sha256=C.sha256_file(ho), max_steps=10, heldout_share=0.10)
         cfg["sampling"]["mode"] = "as_they_come"
         cfg["overfit"]["episodes_file"] = str(tr)
         cfg["audio"]["features"]["standardize"].update(stats_file=str(self.stats), stats_sha256=self.sha)
@@ -492,8 +492,10 @@ class ConfigTrain(unittest.TestCase):
     def test_pending_values_and_schema(self):
         cfg = C.load_config(TRAIN_CONFIG, allow_pending=True)
         self.assertEqual(sorted(C.pending_values(cfg)),
-                         sorted(["audio.features.standardize.stats_sha256", "sampling.mode", "train.max_steps",
-                                 "train.train_ids_sha256", "train.heldout_ids_sha256", "overfit.episodes_file"]))
+                         sorted(["sampling.mode", "train.max_steps", "train.heldout_share", "overfit.episodes_file"]))
+        # the committed S2 numbers are the file the config's hash names (the 10 % split's)
+        st = cfg["audio"]["features"]["standardize"]
+        self.assertEqual(C.sha256_file(C.EXP / st["stats_file"]), st["stats_sha256"])
         with self.assertRaises(SystemExit):
             C.load_config(TRAIN_CONFIG)                     # refused on the machine until the lead fills them
         a = cfg["audio"]

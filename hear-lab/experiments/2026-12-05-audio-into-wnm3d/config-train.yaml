@@ -52,7 +52,10 @@ audio:
     projector: {hidden: null}         # null = the backbone width (F2: 192 -> 3072 -> 3072, tanh GELU, own position embedding)
     standardize:                      # S2: fixed per-value mean and std over the training pool's intact windows, applied
       stats_file: src/train_feature_stats.json    # inside the model to the raw features ({"mean": [192], "std": [192]})
-      stats_sha256: pending           # the lead fills it once the stats are computed (not in this build)
+      stats_sha256: c1320a9f7abe2fd0afccae65300c6e4d17b791b1180cacceafd757dd9e1b20ed   # the 10 % split's (train_data.py
+                                      # splitrun; over the TRAINED ids only, a stated departure, PLAN note 2026-12-07);
+                                      # the 20 % split's file is src/train_feature_stats_h20.json,
+                                      # d57e2cd44d940e42693075e801fc62645f6d61972e2afef2c857d75111e64362
       min_std: 1.0e-8                 # readout.Standardizer's guard (../2026-12-03-encoder-check/src/readout.py line 201)
   store:                              # one <episode_id>.npz per episode: tokens, tokens_swapped (n, 10, 768) and feats,
     dir: null                         # feats_swapped (n, 10, 192), float32, raw; dir given on the command line or by
@@ -74,10 +77,15 @@ train:                                # S3-18
   seed: 0
   batch: 12                           # stop A's training batch (README: batch 12 fit); F2's fit is re-checked (A4)
   max_steps: pending                  # the owner's, asked with the training quote
-  train_ids_file: src/train_ids.txt   # ours (name): the run samples only these ids (stopa_runtime.restriction);
-  train_ids_sha256: pending           # written by another step; the lead fills both hashes
-  heldout_ids_file: src/heldout_ids.txt   # never sampled; an id in both files is refused
-  heldout_ids_sha256: pending
+  # The held-out share is OPEN for the owner (PLAN note 2026-12-07): 10 % of scenes as S3-14 (7 scenes, the values below)
+  # or 20 % (14 scenes: results/train-split-h20/, train 3a63d3deb7da5c97dc7b5b4dba132fa216730a8cdb623864ae0a69f64b239afa,
+  # held-out 43aeb84ee9fe2c73bd5f5911a5dec20ecd95726371835d46d425a87ca187b9bd, with src/train_feature_stats_h20.json above).
+  # The id lists are local (main checkout, uploaded with the store); their hashes are committed in counts.json.
+  heldout_share: pending              # 0.10 or 0.20; the four values below are the 10 % split's until it is set
+  train_ids_file: results/train-split-h10/train_ids.txt   # the run samples only these ids (stopa_runtime.restriction)
+  train_ids_sha256: b912148010e391254bea10a3234f30254cc492ebd5592b256856cacf5096eca8
+  heldout_ids_file: results/train-split-h10/heldout_ids.txt   # never sampled; an id in both files is refused
+  heldout_ids_sha256: 97bb71a4f4e80a886e3e4ed425ed30528a41557ff137df00be12bfe608b5edd2
   save_trainable_only: true           # base.py save_model with save_lora_only: parameters with requires_grad only
   threads: 8                          # ours: OMP/MKL/OPENBLAS/NUMEXPR/RAYON/OPENCV caps (the launcher's default is 1)
   dataloader_workers: 4               # the launcher's default
