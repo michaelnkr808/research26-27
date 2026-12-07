@@ -138,6 +138,14 @@ def heldout_scenes(ids, fraction=HELDOUT_FRACTION, seed=HELDOUT_SEED) -> list:
     return sorted(str(s) for s in pick)
 
 
+def overfit_pick(train_ids, n=8, seed=HELDOUT_SEED) -> list:
+    """R-A's overfit episodes (ours; OPEN for the owner, PLAN note 2026-12-07): n of the TRAIN ids, positions
+    sorted(numpy.random.default_rng(seed).choice(len(train_ids), n, replace=False)), so in train order and never from
+    M0's held-out scenes."""
+    idx = sorted(int(i) for i in np.random.default_rng(seed).choice(len(train_ids), n, replace=False))
+    return [train_ids[i] for i in idx]
+
+
 def split_ids(ids, held_scenes):
     """(train, heldout) in the order of ids; held out by scene."""
     hs = set(held_scenes)
@@ -417,6 +425,66 @@ def cmd_recheck(a) -> int:
     return 0
 
 
+def cmd_splitrun(a) -> int:
+    """A split of the base run's available ids at another held-out share (the share is OPEN for the owner: 10 % as the
+    PLAN's S3-14 or 20 %), in its own run folder --out: train_ids.txt, heldout_ids.txt, overfit_ids.txt (local),
+    train_feature_stats.json (S2 over this split's train ids), counts.json and manifest.sha256 (committed copies via
+    --copy-to). The store is the base run's (it does not depend on the split). --stats-out is the committed stats file:
+    written if absent; if present it must hold exactly this split's numbers (the 10 % split re-derived)."""
+    run, out, stopd = Path(a.run), Path(a.out), Path(a.stopd)
+    refuse_existing(out)
+    share = float(a.heldout_share)
+    pool = read_ids(need(run, "pool_ids.txt"))
+    avail = read_ids(need(run, "available_ids.txt"))
+    vis = pool_visible(a, pool)
+    nk = clips_n_kept(stopd)
+    scenes = sorted({sb.scene_of(e) for e in avail})
+    held = heldout_scenes(avail, fraction=share)
+    train, held_ids = split_ids(avail, held)
+    over = overfit_pick(train)
+    loader = lambda e: np.load(feature_files(stopd, e)[1])["ild_ipd__two_ear"]   # noqa: E731
+    mean, std, n_win, n_rows = mean_std_two_pass(loader, train)
+    out.mkdir(parents=True)
+    write_ids(out / "train_ids.txt", train)
+    write_ids(out / "heldout_ids.txt", held_ids)
+    write_ids(out / "overfit_ids.txt", over)
+    stats = {"mean": mean.tolist(), "std": std.tolist(), "n_windows": n_win, "n_rows": n_rows, "n_episodes": len(train),
+             "train_ids_sha256": sha256_file(out / "train_ids.txt"), "heldout_share": share,
+             "source": "ild_ipd__two_ear of results/stopd-v1/features/main/ref/<id>.npz, over the TRAIN ids of this split only "
+                       "(the held-out scenes are left out so that M0's inputs do not set the scaling), every window and each "
+                       "of its 10 bins; float64 accumulation, two passes",
+             "std_definition": "population standard deviation (ddof 0), as readout.Standardizer.fit; the raw value is "
+                               "stored, the guard (std below 1e-8 set to 1) is applied by the model"}
+    sp = Path(a.stats_out)
+    if sp.exists():
+        old = json.loads(sp.read_text(encoding="utf-8"))
+        if old["mean"] != stats["mean"] or old["std"] != stats["std"] or old["train_ids_sha256"] != stats["train_ids_sha256"]:
+            raise SystemExit(f"REFUSED: {sp} exists and does not hold this split's numbers")
+        shutil.copyfile(sp, out / "train_feature_stats.json")
+    else:
+        write_json(sp, stats)
+        shutil.copyfile(sp, out / "train_feature_stats.json")
+    res = {"base_run": run.name, "base_available_ids_sha256": sha256_file(run / "available_ids.txt"),
+           "heldout_share": share, "n_scenes_available": len(scenes), "k_heldout_scenes": len(held), "seed": HELDOUT_SEED,
+           "rule": "k = floor(share * n_scenes + 0.5); numpy.random.default_rng(seed).choice(sorted scenes, k, replace=False)",
+           "train": {**split_counts(train, vis), "scenes": len(scenes) - len(held), "windows": sum(nk[e] for e in train)},
+           "heldout": {**split_counts(held_ids, vis), "scenes": len(held), "windows": sum(nk[e] for e in held_ids)},
+           "overfit": {"n": len(over), "scenes": len({sb.scene_of(e) for e in over}), **split_counts(over, vis),
+                       "rule": "sorted(numpy.random.default_rng(seed).choice(len(train_ids), 8, replace=False))"},
+           "stats": {"n_windows": n_win, "n_rows": n_rows, "summary": third_summary(mean, std),
+                     "stats_file": sp.name, "stats_file_sha256": sha256_file(sp)},
+           "train_ids_sha256": sha256_file(out / "train_ids.txt"), "heldout_ids_sha256": sha256_file(out / "heldout_ids.txt"),
+           "overfit_ids_sha256": sha256_file(out / "overfit_ids.txt")}
+    write_json(out / "counts.json", {"splitrun": res})
+    (out / "manifest.sha256").write_text(manifest_lines(out), encoding="utf-8")
+    dest = Path(a.copy_to)
+    dest.mkdir(parents=True, exist_ok=True)
+    for n in ("counts.json", "manifest.sha256"):
+        shutil.copyfile(out / n, dest / n)
+    print(json.dumps(res, indent=1))
+    return 0
+
+
 def cmd_finalize(a) -> int:
     run = Path(a.run)
     refuse_existing(run / "manifest.sha256")
@@ -433,7 +501,7 @@ def cmd_finalize(a) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("cmd", choices=["pool", "split", "stats", "store", "recheck", "finalize"])
+    ap.add_argument("cmd", choices=["pool", "split", "stats", "store", "recheck", "finalize", "splitrun"])
     ap.add_argument("--run", default=str(DEFAULT_RUN))
     ap.add_argument("--stopd", default=str(DEFAULT_STOPD))
     ap.add_argument("--stopb", default=str(DEFAULT_STOPB))
@@ -442,13 +510,16 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--copy-to", default=str(EXP / "results" / "train-inputs-v1"))
     ap.add_argument("--atol", type=float, default=RECHECK_ATOL if RECHECK_ATOL is not None else float("inf"))
     ap.add_argument("--dry", action="store_true", help="recheck: print only, write nothing")
+    ap.add_argument("--out", default=None, help="splitrun: the new split's run folder (main checkout results/)")
+    ap.add_argument("--heldout-share", type=float, default=HELDOUT_FRACTION, help="splitrun: share of scenes held out for M0")
+    ap.add_argument("--stats-out", default=str(STATS_PATH), help="splitrun: the committed stats file of this split")
     return ap
 
 
 def main(argv=None) -> int:
     a = build_parser().parse_args(argv)
     return {"pool": cmd_pool, "split": cmd_split, "stats": cmd_stats, "store": cmd_store, "recheck": cmd_recheck,
-            "finalize": cmd_finalize}[a.cmd](a)
+            "finalize": cmd_finalize, "splitrun": cmd_splitrun}[a.cmd](a)
 
 
 if __name__ == "__main__":

@@ -193,5 +193,23 @@ class TestFiles(unittest.TestCase):
         self.assertTrue(all(np.isfinite(s["mean"])) and all(np.isfinite(s["std"])))
 
 
+class TestSplitRunParts(unittest.TestCase):
+    def test_share_changes_k(self):
+        ids = [f"s{i:03d}_x_{j}" for i in range(72) for j in range(2)]
+        self.assertEqual(len(td.heldout_scenes(ids, fraction=0.10)), 7)
+        self.assertEqual(len(td.heldout_scenes(ids, fraction=0.20)), 14)
+
+    def test_overfit_pick_is_seeded_sorted_and_from_train(self):
+        train = [f"s{i:03d}_x_{i}" for i in range(50)]
+        a, b = td.overfit_pick(train), td.overfit_pick(train)
+        self.assertEqual(a, b)
+        self.assertEqual(len(a), 8)
+        self.assertEqual(len(set(a)), 8)
+        idx = [train.index(e) for e in a]
+        self.assertEqual(idx, sorted(idx))
+        want = sorted(int(i) for i in np.random.default_rng(td.HELDOUT_SEED).choice(50, 8, replace=False))
+        self.assertEqual(idx, want)
+
+
 if __name__ == "__main__":
     unittest.main()
