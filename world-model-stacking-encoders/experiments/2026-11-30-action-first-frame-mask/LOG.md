@@ -369,3 +369,40 @@ all ok
 - **Still running:** pair training (step 13,700 of 21,696 at about 19:50Z, 0 restarts). Event watcher (scratchpad `afm-watch.sh`) relaunched.
 - **Lead recount matched** (vis-planning, 20:42Z, its own parse of the 16 pod logs): 30,090 records, 30,090 unique keys, 0 duplicates; 10,030 per pass, the same episode set in all three passes and the same as none-s0; one config, one checkpoint (/mnt/runs/runs/afm-c-radiov4-s0), one subset_id 91072e5da8499c99; 16 pod JSONs Succeeded, exit 0. Y_41 6,294/10,030 = 62.752, Y_42 6,219 = 62.004, Y_43 6,180 = 61.615, Y = 62.124. The lead's reading (zones and case) is recorded in the LIBERO-Plus reading entry, by PR.
 - Job stacking-encoders-afm-lp-c-radiov4-s0 deleted 20:43Z after the lead's recount. No LIBERO-Plus Job of this experiment remains.
+
+## 2026-12-06T21:00Z [agent, vis-experiment] LIBERO-Plus reading: all three checkpoints complete and recounted; both encoders "closes", no "passes disagree"; case L1 (lead's reading)
+
+- **Lead's reading (vis-planning, 2026-12-06 20:42 UTC, all three checkpoints recounted from results/lp/<cfg>-s0/; PLAN Amendment 2026-12-03):** dinov3 "closes", c-radiov4 "closes", no "passes disagree"; clean validity gate passed and clean case 1 applied (2026-12-04T10:14Z entry, PR #146); no checkpoint "not available" on clean LIBERO or LIBERO-Plus: **case L1**. One training seed each, so a lead and not a finding; nothing goes into README key findings without the user's sign-off.
+- **Second, independent count (this session, `analysis/lp_reading.py` on the same raw pod logs, 48 in all; asserted per checkpoint: 16 pod logs, shards 0 to 15 once each, each records body's sha256 and line count equal to its `=== FILE` line, `=== exit 0` and no .errors.jsonl in every log, one `=== MODEL` pin equal to the checkpoint's clean-pass pin, 30,090 records and 30,090 unique (suite, episode_id, eval_seed) keys, one (libero_plus, config, train_seed 0, checkpoint, subset_id 91072e5da8499c99), 10,030 records per pass; and the same 10,030 (suite, episode_id) in all nine passes). Equal in every number to the lead's recount.**
+
+  | checkpoint | pin | pass 41 | pass 42 | pass 43 | missing per pass | Y | SD over passes |
+  |---|---|---|---|---|---|---|---|
+  | none | 921a6402 | 5,233 = 52.173 | 5,732 = 57.149 | 5,565 = 55.484 | 0 / 0 / 0 | 54.935 | 2.532 |
+  | dinov3 | dc682eb3 | 5,855 = 58.375 | 5,980 = 59.621 | 6,032 = 60.140 | 0 / 0 / 0 | 59.379 | 0.907 |
+  | c-radiov4 | 04fb86cc | 6,294 = 62.752 | 6,219 = 62.004 | 6,180 = 61.615 | 0 / 0 / 0 | 62.124 | 0.578 |
+
+  (successes of 10,030 = Y_k, in percentage points.) Coverage: 0 of 10,030 missing in every pass, so every checkpoint is available (1% line: 101 or more).
+- **Per suite (three passes pooled, successes / rollouts):** none: libero_10 3,038/7,557 = 40.201, libero_goal 3,826/7,773 = 49.222, libero_object 4,799/7,554 = 63.529, libero_spatial 4,867/7,206 = 67.541. dinov3: 3,537 = 46.804, 4,371 = 56.233, 5,156 = 68.255, 4,803 = 66.653. c-radiov4: 3,683 = 48.736, 4,302 = 55.345, 5,657 = 74.887, 5,051 = 70.094.
+- **Statistic and zones (PLAN Amendment 2026-12-03, unrounded rates):**
+  - Baseline line: Y(none) - 50.831 = +4.104 (no pass bar on LIBERO-Plus; the clean validity gate passed).
+  - dinov3: DL = 54.935 - 59.379 = -4.443 (at or below 2.0); RL = 59.379 - 41.741 = +17.638 (edge 4.545); d_k = -6.201 / -2.473 / -4.656, all three at or below 2.0, one band: **"closes"**, no "passes disagree".
+  - c-radiov4: DL = 54.935 - 62.124 = -7.188 (at or below 2.0); RL = 62.124 - 44.606 = +17.518 (edge 3.1125); d_k = -10.578 / -4.855 / -6.132, one band: **"closes"**, no "passes disagree".
+  - **Case L1, in the PLAN's words:** "The single-encoder deficit of this 8-layer model goes with the action part's access to the imagined future on both benchmarks (a lead, one training seed). The user decides whether the pairing question (DINOv3 + C-RADIOv4 against DINOv3 alone, stage 2 PLAN line 17) is retrained under the first-frame mask, as its own PLAN." That decision is already in flight: the pair is being retrained under the mask (experiment 2026-12-04-first-frame-mask-pair, started on clean case 1; training step 13,700 of 21,696 at about 19:50Z).
+- **Also reported, descriptive only (no bar, no decision made from them):**
+  - **Each encoder against none:** both encoders above none in Y and in every pass (dinov3 by 2.5 to 6.2 points per pass, c-radiov4 by 4.9 to 10.6; the negatives of d_k). Under the joint mask (stage 2 seed 0) both were below none (Y 41.741 and 44.606 against 50.831).
+  - **The seven perturbation categories** (three passes pooled, successes / rollouts; the stage 2 joint-mask value beside it, verified from stage 2 LOG.md lines 811 (none), 956 (dinov3) and 918 (c-radiov4), not recomputed; the rollout count per category is the same as stage 2's):
+
+    | category | rollouts | none new | none old | dinov3 new | dinov3 old | c-radiov4 new | c-radiov4 old |
+    |---|---|---|---|---|---|---|---|
+    | Background Textures | 3,228 | 1,155 = 35.78 | 20.57 | 2,062 = 63.88 | 31.94 | 1,579 = 48.92 | 33.21 |
+    | Camera Viewpoints | 4,797 | 1,503 = 31.33 | 26.16 | 1,400 = 29.18 | 21.64 | 2,401 = 50.05 | 24.54 |
+    | Language Instructions | 4,611 | 2,652 = 57.51 | 69.66 | 2,851 = 61.83 | 47.65 | 2,813 = 61.01 | 51.70 |
+    | Light Conditions | 3,426 | 2,680 = 78.23 | 68.97 | 2,959 = 86.37 | 62.78 | 2,903 = 84.73 | 59.55 |
+    | Objects Layout | 4,575 | 3,176 = 69.42 | 72.15 | 3,142 = 68.68 | 54.54 | 3,184 = 69.60 | 60.24 |
+    | Robot Initial States | 4,650 | 2,209 = 47.51 | 57.16 | 2,505 = 53.87 | 38.58 | 2,189 = 47.08 | 42.77 |
+    | Sensor Noise | 4,803 | 3,155 = 65.69 | 38.35 | 2,948 = 61.38 | 38.60 | 3,624 = 75.45 | 41.72 |
+
+    Under the new mask, dinov3 is above none on four categories (Background Textures, Language Instructions, Light Conditions, Robot Initial States) and below on three (Camera Viewpoints, Objects Layout, Sensor Noise); c-radiov4 is above none on six and below on Robot Initial States. Against the joint mask, every encoder category rose; none rose on four and fell on three (Language Instructions, Robot Initial States, Objects Layout).
+  - The spread across the three passes per checkpoint (SD in the table above) is evaluation-seed spread, not training-seed noise.
+- **Limits (PLAN "Limits" and Amendment 2026-12-03):** one training seed per configuration, and one none run carries both comparisons; the 2.0-point and half-gap edges are our own and uncalibrated; the 2.0 edge was carried over from clean LIBERO and is tight at LIBERO-Plus levels (every d_k here is below 0, so no pass sits near it); the decision to run LIBERO-Plus and this rule were made with the clean seed 41 pass of none and dinov3 seen; the design was chosen with stage 2's test outcomes known. Not the paper's model: as the PLAN says, no number here is compared with the paper's.
+- **Test-set use:** LIBERO-Plus outcomes of three checkpoints, three passes each, logged at submit (entries 2026-12-04) before any outcome was read; read only when each checkpoint's three passes were complete; nothing chosen from them.
