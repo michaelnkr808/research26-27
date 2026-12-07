@@ -324,7 +324,7 @@ features are not in `stope_lib.estimate` (ours).
 --ids-file <train ids> --stopd-run results/stopd-v1 --out <json>` takes the first id, cuts its windows from stop D's
 kept clip with `stopd_audio.episode_windows` (windows.jsonl's `window_end_sample`), runs `feats_only` for two_ear and
 swapped, and compares with the kept `ild_ipd__two_ear` and `ild_ipd__swapped` rows (largest absolute difference,
-rows bit-identical, mean seconds per call). Run 2026-12-07 on the first id of `results/train-split-h10/train_ids.txt`
+rows bit-identical, mean seconds per call). Run 2026-12-07 on the first id of `results/train-split-v2-h10/train_ids.txt`
 (main checkout, `results/train-closedloop-check-v1/`).
 
 ## Stop D, the per-step check of T1 (PLAN section 6 "Stop D"; amendments 2026-12-05 "stop D design", "stop D choices", "stop D size and reading" and "stop D keep and overlap")

@@ -113,7 +113,9 @@ with real torch (4d). Look from the Mac about 45 minutes in: `tail -5 $O/steps.l
 refuse an existing folder, `git clone` an existing target, `conda create` an existing environment). A failure in their
 install part (before the `dl_wnm` or `dl_gn0` lines in `steps.log`): copy off as section 9 and the lead destroys;
 a fresh machine is a new rental and needs its own yes. Re-runnable: `dl_wnm.sh`, `dl_gn0.sh` (`hf download` resumes and
-skips complete files; `dl_gn0` fetches only missing scene files), `setup_check.sh` and every later block.
+skips complete files; `dl_gn0` fetches only missing scene files) and `setup_check.sh`. `data` (its poses check refuses
+an existing report after the export), `recheck` and `train` (a trial refuses an existing run folder) are not: a failure
+there is copy off and destroy.
 
 **A Hugging Face 429 (or another download failure)** shows as `SETUP_FAILED` with the error in `blocks/dl_wnm.log` or
 `blocks/dl_gn0.log` (env_wnm's and env_gn0's logs hold their `dl_*` output). Within the grace
@@ -124,12 +126,14 @@ skips complete files; `dl_gn0` fetches only missing scene files), `setup_check.s
     ssh -p <port> root@<host> rm $O/SETUP_FAILED
     ssh -p <port> root@<host> "bash $B/dl_wnm.sh > $O/blocks/dl_wnm-retry.log 2>&1; ls $O/DL_WNM_DONE"   # only the failed one(s)
     ssh -p <port> root@<host> "bash $B/dl_gn0.sh > $O/blocks/dl_gn0-retry.log 2>&1; ls $O/DL_GN0_DONE"
-    ssh -p <port> root@<host> rm $O/COPYING
+    ssh -p <port> root@<host> 'rm -f /dev/shm/hft; ls /dev/shm/hft ~/.cache/huggingface/token'   # ALWAYS, also when a retry failed: both absent
+    ssh -p <port> root@<host> rm $O/COPYING                                     # ALWAYS: lets the timer run again
     ssh -p <port> root@<host> "nohup bash $B/main.sh setup_check > $O/blocks/main-2.log 2>&1 < /dev/null &"
 
 Wait a few minutes before the rerun if the 429 says so. `main.sh <block>` starts the chain at that block (one of
 `setup setup_check data recheck train m0 finish`) and refuses while any `*_FAILED` marker exists. `setup_check`
-deletes the token again. A second 429 on the same files: copy off and stop; the lead decides.
+deletes the token again. A second 429 on the same files: delete the token and `COPYING` (the two ALWAYS lines above), write
+`touch $O/SETUP_FAILED`, copy off and stop; the lead decides.
 
 ## 5. Data (block `data`)
 
