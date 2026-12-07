@@ -166,17 +166,17 @@ def outcomes(variant_dir: Path) -> list:
     return rows
 
 
-def variant_block(vdir: Path, ids: list, audio: bool) -> dict:
+def variant_block(vdir: Path, ids: list, audio: bool, features: bool = False) -> dict:
     ev = read_jsonl(vdir / "rung1_episodes.jsonl") if (vdir / "rung1_episodes.jsonl").exists() else []
     out = {"finished": L.episodes_finished(ev, ids), "times": L.episode_times(ev, ids)}
     if audio:
         cq = read_jsonl(vdir / "stope_client_queries.jsonl") if (vdir / "stope_client_queries.jsonl").exists() else []
         sq = read_jsonl(vdir / "stope_server_queries.jsonl") if (vdir / "stope_server_queries.jsonl").exists() else []
-        out["audio"] = L.join_queries(cq, sq)
+        out["audio"] = L.join_queries(cq, sq, features=features)
         out["queries"] = L.queries_per_episode(cq, ids)
         if cq:
             import numpy as np
-            for k in ("t_window_s", "t_encode_call_s", "t_request_s"):
+            for k in ("t_window_s", "t_encode_call_s", "t_request_s") + (("t_ref_s",) if features else ()):
                 vals = [float(r[k]) for r in cq if k in r]
                 out.setdefault("per_query_s", {})[k] = {"mean": float(np.mean(vals)), "max": float(np.max(vals))}
     return out
@@ -185,15 +185,16 @@ def variant_block(vdir: Path, ids: list, audio: bool) -> dict:
 def cmd_report(a, cfg) -> int:
     run = Path(a.run)
     ids = read_ids(run / "ids.txt")
-    present = {v: run / "runs" / v for v in ("R", "Z0", "Z", "R2") if (run / "runs" / v).exists()}
+    present = {v: run / "runs" / v for v in ("R", "Z0", "Z", "T", "R2") if (run / "runs" / v).exists()}
+    features = bool(cfg.get("features"))        # the evaluation config's second stream (config-eval.yaml)
     summ = {"ids": ids, "variants": {}, "comparisons": {}, "written_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "rule_status": "PROPOSED (amendment 2026-12-06); reported, not a verdict, until confirmed"}
     outs = {}
     for v, d in present.items():
-        summ["variants"][v] = variant_block(d, ids, v in ("Z0", "Z"))
+        summ["variants"][v] = variant_block(d, ids, v in ("Z0", "Z", "T"), features)
         outs[v] = outcomes(d)
     if "R" in outs:
-        for v in ("Z0", "Z", "R2"):
+        for v in ("Z0", "Z", "T", "R2"):
             if v in outs:
                 summ["comparisons"][f"{v}_vs_R"] = L.compare_outcomes(outs["R"], outs[v], ids, labels=("R", v))
         if a.step1_outcomes:
@@ -201,9 +202,11 @@ def cmd_report(a, cfg) -> int:
             summ["comparisons"]["R_vs_step1"] = L.compare_outcomes(s1, outs["R"], ids, labels=("Step1", "R"))
     if "Z0_vs_R" in summ["comparisons"]:
         summ["proposed_rule"] = L.proposed_rule(summ["comparisons"]["Z0_vs_R"], summ["comparisons"].get("R2_vs_R"))
+    # the audio variants the config's order lists (stop E: Z0 and Z; the evaluation config: Z0 and T)
+    want = [v for v in cfg["variants"]["order"] if v in ("Z0", "Z", "T")]
     plumbing = all(summ["variants"][v]["finished"]["pass"] and summ["variants"][v]["audio"]["pass"]
-                   for v in ("Z0", "Z") if v in summ["variants"])
-    summ["plumbing_pass"] = bool(plumbing and all(v in summ["variants"] for v in ("Z0", "Z")))
+                   for v in want if v in summ["variants"])
+    summ["plumbing_pass"] = bool(plumbing and all(v in summ["variants"] for v in want))
     # The run's own summary.json is written on the machine and listed in its manifest; a reading again elsewhere (the
     # Mac, with --step1-outcomes) writes beside it with --summary-out (stope-v1: the Mac re-report rewrote summary.json
     # and the manifest check failed until the machine's copy was put back).

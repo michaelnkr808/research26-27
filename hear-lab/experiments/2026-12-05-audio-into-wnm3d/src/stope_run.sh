@@ -4,8 +4,12 @@
 # with Step 1's config.yaml, unchanged); the differences are the hooks on PYTHONPATH and, for Z0 and Z, the two audio
 # services. Modelled on Step 1's run_eval.sh (its checks, banner lines, end record).
 #
-#   bash stope_run.sh --variant R|Z0|Z|R2 --run-root DIR --ids FILE --repo-commit SHA
-#                     [--scenes-root S --rlr-root R --hrtf H --sound W --e1-model-dir M --gain-file G]   (Z0, Z)
+#   bash stope_run.sh --variant R|Z0|Z|T|R2 --run-root DIR --ids FILE --repo-commit SHA [--config FILE]
+#                     [--scenes-root S --rlr-root R --hrtf H --sound W --e1-model-dir M --gain-file G]   (Z0, Z, T)
+#
+# --config: default config-stope.yaml (stop E, unchanged); config-eval.yaml for the training build's closed loop
+# (the second audio stream; T = the trained model, CODE.md "Training build: closed loop with the second stream").
+# The same file goes to the check, both audio services, the server hook and the client hook.
 #
 # Writes DIR/runs/<variant>/ (gn0/, rung1_episodes.jsonl, launch_*/{server,client,render,encoder}.log, run_meta.jsonl,
 # and for Z0 and Z the stope_* jsonl files). Refuses a variant folder that already exists (no resume: a stopped pass
@@ -19,7 +23,7 @@ SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EXP_DIR="$(cd "$SRC_DIR/.." && pwd)"
 S1_DIR="$(cd "$EXP_DIR/../2026-11-21-rung1-wnm3d-baseline" && pwd)"
 S1_CONFIG="$S1_DIR/config.yaml"
-CONFIG="$EXP_DIR/config-stope.yaml"
+CONFIG="$EXP_DIR/config-stope.yaml"     # --config overrides
 WNM3D_ROOT="${WNM3D_ROOT:-/workspace/WNM-3D}"
 GN0_ROOT="${GN0_ROOT:-/workspace/GN0}"
 CONDA_SH="${CONDA_SH:-/workspace/miniforge3/etc/profile.d/conda.sh}"
@@ -41,10 +45,12 @@ while [[ $# -gt 0 ]]; do
         --sound) SOUND="$2"; shift 2 ;;
         --e1-model-dir) E1DIR="$2"; shift 2 ;;
         --gain-file) GAIN="$2"; shift 2 ;;
+        --config) CONFIG="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
         *) die "unknown argument: $1" ;;
     esac
 done
-case "$VARIANT" in R|R2) AUDIO=0 ;; Z0|Z) AUDIO=1 ;; *) die "--variant must be R, Z0, Z or R2" ;; esac
+case "$VARIANT" in R|R2) AUDIO=0 ;; Z0|Z|T) AUDIO=1 ;; *) die "--variant must be R, Z0, Z, T or R2" ;; esac
+[[ -f "$CONFIG" ]] || die "config $CONFIG not found"
 [[ -n "$RUN_ROOT" && -f "$IDS" && -n "$REPO_COMMIT" ]] || die "--run-root, --ids (a file) and --repo-commit are required"
 if [[ "$AUDIO" == 1 ]]; then
     for v in SCENES RLR HRTF SOUND E1DIR GAIN; do [[ -n "${!v}" ]] || die "$v is required for $VARIANT"; done
@@ -153,7 +159,7 @@ if [[ "$AUDIO" == 1 ]]; then
         set +u; source "$CONDA_SH"; conda activate step2audio; set -u
         cd "$SRC_DIR"
         export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-        exec python stope_audio_service.py serve --port "$RPORT" --authkey-file "$KEY" --scenes-root "$SCENES" \
+        exec python stope_audio_service.py --config "$CONFIG" serve --port "$RPORT" --authkey-file "$KEY" --scenes-root "$SCENES" \
             --rlr-root "$RLR" --hrtf "$HRTF" --sound "$SOUND" --log "$VDIR/stope_render_frames.jsonl" \
             --ready-file "$LAUNCH_DIR/render.ready"
     ) > "$LAUNCH_DIR/render.log" 2>&1 &
@@ -163,7 +169,7 @@ if [[ "$AUDIO" == 1 ]]; then
         set +u; source "$CONDA_SH"; conda activate midasheng; set -u
         cd "$SRC_DIR"
         export OMP_NUM_THREADS=8 MKL_NUM_THREADS=8
-        exec python stope_audio_service.py serve-encoder --port "$EPORT" --authkey-file "$KEY" \
+        exec python stope_audio_service.py --config "$CONFIG" serve-encoder --port "$EPORT" --authkey-file "$KEY" \
             --e1-model-dir "$E1DIR" --gain-file "$GAIN" --device cuda --ready-file "$LAUNCH_DIR/encoder.ready"
     ) > "$LAUNCH_DIR/encoder.log" 2>&1 &
     ENCODER_PID=$!

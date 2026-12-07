@@ -1,0 +1,129 @@
+# The training build's closed loop with the second audio stream (PLAN.md amendment "2026-12-07: audio input and the M2
+# reading", A3 and A4, R-E; CODE.md "Training build: closed loop with the second stream"). config-stope.yaml's schema
+# (stop E's record, unchanged) with: server.stopa_config = config-train.yaml (stop A's change with audio.features, F2
+# with S2), a features block (stop D's raw ref/ild_ipd per query, (10, 192)), server.trained_weights for variant T, and
+# variants R, Z0, T. Read by src/stope_*.py with --config config-eval.yaml (stope_run.sh --config). "ours" = an
+# implementation choice the plan does not fix. Paths are relative to this experiment folder. A value "pending" (or
+# plan_confirmed without a date) refuses every machine command until the lead or the owner sets it.
+plan_confirmed: pending               # the lead sets the date the evaluation run (R-E) is confirmed; until then every
+                                      # machine command refuses this config
+
+episodes:
+  candidates_file: results/stopb-v1/dev_set_ids.txt   # stop B's development set (300 test_unseen ids, local, gitignored)
+  candidates_sha256: 1611d36c7b4f4ea2f6a7653616c932b3eff44a355074913f5a88c0c4210d57fb
+  n: 10                               # stop E's 10 development episodes (R-E (a): R and Z0 on them first); the evaluation
+                                      # episodes are the lead's (a later change of this block)
+  candidates_first_n: 20              # ours: the first 20 ids are checked; the first 10 whose scene mesh builds are run,
+                                      # in candidate order (stope_lib.pick_episodes); Step 2's ear-clipping failure is a
+                                      # scene property (stop D's allowed_failure_text); every skipped id is listed
+  allowed_failure_text: "ear clipping failed"
+
+variants:                             # one server launch each, in this order (RUN-stope.md section 6)
+  order: [R, Z0, T]                   # R2 only if Z0 differs from R (the PROPOSED rule); Z (step 0, LoRA on) stays
+                                      # available, not in the order (ours)
+  R:  {hooks: false, about: "the released model, Step 1's server and client exactly (Step 1's hook only)"}
+  Z0: {hooks: true, stopa: audio_only, about: "stop A's audio modules (zero-init output), no LoRA; with config-train.yaml the feature projector too, so Z0 with the features must still equal R (A4, R-E)"}
+  Z:  {hooks: true, stopa: full, about: "stop A's whole change at step 0: LoRA rank 128 (B = 0) and the audio modules, frozen"}
+  T:  {hooks: true, stopa: trained, about: "the trained model: stop A's whole change (config-train.yaml), then stopa_patch.load_trainable_strict on server.trained_weights.file, refused unless its sha256 equals server.trained_weights.sha256"}
+  R2: {hooks: false, about: "a second load of the released model, only to tell host noise from wiring"}
+  condition: intact                   # S3-13's conditions as stop E's (stope_lib.CONDITIONS: intact, swapped, off,
+                                      # one_channel); swapped exchanges the ears once before both streams (A3), off
+                                      # sends both streams with present 0
+
+step1:                                # every server and client setting comes from Step 1's config, unchanged
+  config: ../2026-11-21-rung1-wnm3d-baseline/config.yaml
+  config_sha256: f260a15d97bfd1da4bbc9bf1fbba2735a079ab609f3f62a656ad964cc86415ea
+  outcomes: ../2026-11-21-rung1-wnm3d-baseline/results/main/runs/main/rung1_episodes.jsonl   # local; R against Step 1
+
+upstream:                             # the pinned files the hooks wrap, read at these commits (sha256 of the files)
+  wnm_3d_commit: 7fe2d5f93a8dc4e2a5a2ec6fe174746928ecdcbb
+  gn0_commit: c92778118542bf1dd7d437855d06e0d822e8361d
+  files_sha256:                       # the files at the pins, as checked out on stope-v1's machine (git clean; departure 3:
+                                      # six values were first taken from copies that had lost their final newline)
+    WNM-3D/scripts/inference/wnm_3d_server.py: 4a8d4e085a74e63cb4e7fab24371c695ec035fa79456c81323640a262fd08583
+    WNM-3D/scripts/inference/wnm_3d_server.sh: 150f291ededc064f95ee69890ad583d2b9b54a92a301f27e932605502e02b32f
+    WNM-3D/gammanav/vln/model/wnm_3d/inference_policy.py: fb5161841adcd5d43af74f19daffc60a04f0924c9575bf16f424c90e9a6cefbd
+    WNM-3D/gammanav/vln/model/wnm_3d/model.py: fe237c40b7bfe24abbc9ad4cb2f1379c4941e81aa7fcec82ba09d25cdbfca2b8
+    WNM-3D/gammanav/vln/model/wnm_3d/action_head/wan_flow_matching_action_tf.py: c1b4bb50f654b64e8967028191e622c33b4376792fafcf744266dc0145cc9f7f
+    GN0/gn0/agents/remote.py: 0ce2f2d466cb71d3abb54cfb45dd824f8f4caf519e241cddd804ea26ae3eda5d
+    GN0/gn0/evaluation/remote.py: 817d315db0ba127cf373e5fc6d664124956a41caf5a9d0c356acc7412f75feaf
+    GN0/gn0/remote/client.py: 02a56e1931f14a8d6d6223f8f7d17b3c9103c7fc3b7680ebbc0d99ea000bfef2
+    GN0/scripts/evaluation/eval_remote.sh: 9e0213b92108df2940e37cb5fc3fefc3e679eae6cd469d749de89b10aefaf1f0
+
+server:
+  stopa_config: config-train.yaml     # the training build: stop A's change plus audio.features (F2 with S2)
+  stopa_config_sha256: pending        # config-train.yaml still holds pending values; set once it is final (the server
+                                      # refuses a config-train.yaml whose sha256 differs)
+  trained_weights:                    # variant T: the saved trainable file of the training run (save_trainable_only)
+    file: pending                     # absolute, or relative to this experiment folder
+    sha256: pending                   # stope_server.load_trained refuses a file whose sha256 differs
+
+features:                             # amendment 2026-12-07 A1: stop D's raw ref/ild_ipd per query, beside T1's tokens
+  tap: ild_ipd                        # [ILD | cos IPD | sin IPD] x 64 mel bands
+  ref_values: audio.encoder_check_config   # sample_rate_hz, n_fft, hop, n_mels are that sha-pinned file's encoders.ref,
+                                      # read by stope_audio_service.feature_settings, never restated here
+  ref_rate_hz: 100.0                  # as config-stopd.yaml features.ref_rate_hz (16 kHz / hop 160; checked)
+  bin_s: 1.0                          # as config-stopd.yaml audio.bin_s: round(100.0 x 1.0) = 100 frames per bin
+  n_bins: 10                          # as config-stopd.yaml audio.n_bins (S3-5, newest last); = audio.features.n_tokens
+  dim: 192                            # 3 x n_mels; = config-train.yaml audio.features.dim (checked)
+
+client:
+  pose_cross_check_tol_m: 1.0e-3      # Step 2's export_poses renderer check: renderer pose against the agent state
+
+audio:                                # S3-4 to S3-7 as stop A and stop D; Step 2's render settings unchanged
+  step2_config: ../2026-11-26-step2-audio-check/config.yaml
+  step2_config_sha256: 83aff221ae4652a06428ef5235f0167e34b3e404c9d7b32c1f91683519c5bc71
+  encoder_check_config: ../2026-12-03-encoder-check/config.yaml
+  encoder_check_config_sha256: e24819b001f4398281554592ff564579eea4f7a7daab0a0ff948d526e4f1f79a
+  sample_rate_hz: 44100
+  gain_db: -13.395361248929643        # S3-6's fixed gain from stop D (results/stopd-v1/gain.json: -13.395361248929643,
+                                      # sha256 62d11597...e4e4, written 2026-12-06T05:42Z); set it here once stop D is
+                                      # logged and merged. The encoder service refuses a gain file that differs.
+  gain_file_sha256: 62d1159788cedb9e16fc53aaacbbd9cf71314aaf21faf3fd8d93820d20e1e4e4
+
+clock:                                # the closed-loop audio clock (amendment item 1; stope_lib docstring)
+  video_fps: 10.0                     # Step 2's collector: one 0.1 s sub-step per 10 fps source frame
+  substeps_per_frame: 3               # one closed-loop action = one converted frame = 0.3 s (PLAN S3-7, line 249)
+  window_s: 10.08                     # S3-4
+  preroll_steps: 101                  # stop A's preroll_steps(10.08, 10)
+
+services:
+  render_port: 18601                  # ours: 127.0.0.1 only
+  encoder_port: 18602
+  connect_timeout_s: 900
+
+host_check:                           # as stop D (amendment item 3): Step 2's clip of this episode, rendered on the machine
+  episode: "0710_841546_440"
+  two_ear_sha256: 22670415f9cde669c82e16250f1ace664776319ad50bd25ae9b65b98729daa49
+
+timing:                               # stop E's figures, copied unchanged (stope_lib.estimate); the per-query features
+                                      # (about 0.07 s CPU, amendment A4, derived) are not in the estimate (ours)
+  step1:                              # Step 1 main run (H100 SXM, host 155837), the 10 ids above (recounted 2026-12-06)
+    n_episodes: 10
+    dev10_wall_s: 429.7               # sum of rung1_episodes.jsonl wall_s over the 10 ids
+    dev10_queries: 106                # client.log "[RemoteNav] step=" lines of the 10 ids
+    dev10_frames: 821                 # frames of the 10 ids, at most: sum of (last query step + kept actions + 1) over
+                                      # client.log (805 to 821)
+    forward_s: 3.42                   # server.log "Request time" mean over the main run's 13,368 requests (3.417)
+  stopd:                              # stop D's renders (results/stopd-v1/paths/main/timing.json, episode_records.jsonl)
+    simulate_s_per_step: 0.068
+    synth_s_per_step: 0.0157
+    scene_setup_s_mean: 0.52
+  e1_s_per_window: [0.058, 0.21]      # stop D: wall time / (25,228 windows x 3 inputs), I/O included, A100 40 GB (features/main/e1/features_meta.json); encoder check timed batch 2g, 100 files, 0.21 s per file (encoder-check LOG.md line 81)
+  a100_forward_factor: [1.5, 3.0]     # UNTESTED GUESS: the A100's forward time against Step 1's H100
+  server_ready_s: [150, 300]          # Step 1 150 to 170 s; high end ours (stop A's install and bf16 cast on top)
+  e1_load_s: [30, 120]                # UNTESTED GUESS
+  create_to_upload_h: [0.15, 0.25]
+  setup_h: [0.8, 1.2]                 # stop A's setup (wnm_3d, checkpoint, step2audio, midasheng, E1) took 0.5 h; plus
+                                      # Step 1's bae environment and the 839 test_unseen scene folders (34 GB; Step 1's
+                                      # checkpoint and scene downloads together took about 0.5 h); a Hub 429 adds 5.5 min a retry
+  host_check_h: [0.05, 0.1]
+  copy_off_h: [0.2, 0.3]
+
+rental:                               # the evaluation rental is the lead's quote (not set here)
+  machine: pending
+  disk_gb: pending
+  quote_usd: pending
+  stop_after_create_h: pending
+  end_grace_min: 20
+  run_name: pending

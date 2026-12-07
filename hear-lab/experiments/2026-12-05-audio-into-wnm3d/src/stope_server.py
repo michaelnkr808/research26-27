@@ -19,7 +19,16 @@ What is wrapped:
   refused (stopa_patch.require_audio), so no query runs silently without sound. One server row per forward
   (stope_server_queries.jsonl): session, query index, frame index, sha256 sent and received, consumed.
 
-Environment: STOPE_CONFIG, STOPE_VARIANT (Z0 or Z), STOPE_RUN_DIR.
+The training build (CODE.md "Training build: closed loop with the second stream"; PLAN amendment 2026-12-07, A3 and
+A4), only when the evaluation config has a features block (config-eval.yaml, whose server.stopa_config is
+config-train.yaml with audio.features): every request must carry the raw ref/ild_ipd features (stope.audio_feats) and
+their hash, which the server re-hashes (a mismatch is refused, ours) and injects as stopa_common.KEY_FEATS (1, 10, 192)
+beside the tokens; stop A's branch (stopa_patch.AudioBranch) refuses tokens without features. Variant T is the trained
+model: stop A's full change (stopa_patch.install), then stopa_patch.load_trainable_strict on the file the evaluation
+config names (server.trained_weights), refused unless its sha256 equals the config's. Without a features block (stop
+E's config-stope.yaml) every path is stop E's and a request carrying features is refused.
+
+Environment: STOPE_CONFIG, STOPE_VARIANT (Z0, Z or T), STOPE_RUN_DIR.
 """
 from __future__ import annotations
 
@@ -39,7 +48,7 @@ def _say(msg: str) -> None:
     sys.stderr.flush()
 
 
-VARIANTS = ("Z0", "Z")
+VARIANTS = ("Z0", "Z", "T")
 
 
 class Mailbox:
@@ -60,12 +69,36 @@ class Mailbox:
         return item, sess
 
 
-def install_variant(model, scfg: dict, variant: str) -> dict:
-    """Stop A's change on a loaded WNM3DModel (before post_initialize)."""
+def load_trained(model, weights: dict) -> dict:
+    """Variant T: the trained trainable file into the installed model, by stopa_patch.load_trainable_strict (every
+    trainable parameter with its shape, nothing else), refused unless the file's sha256 equals the evaluation config's
+    server.trained_weights.sha256 (checked before the load, and on the load's own report)."""
+    import stopa_common as SC
+    import stopa_patch as P
+    path, want = (weights or {}).get("file"), (weights or {}).get("sha256")
+    if not path or path == "pending" or not isinstance(want, str) or len(want) != 64:
+        raise RuntimeError(f"server.trained_weights is not set: {weights!r}")
+    got = SC.sha256_file(path)
+    if got != want:
+        raise RuntimeError(f"{path}: sha256 {got}, the evaluation config says {want}")
+    rep = P.load_trainable_strict(model, path)
+    if rep["sha256"] != want:
+        raise RuntimeError(f"{path}: loaded file has sha256 {rep['sha256']}, the evaluation config says {want}")
+    return rep
+
+
+def install_variant(model, scfg: dict, variant: str, weights: dict = None) -> dict:
+    """Stop A's change on a loaded WNM3DModel (before post_initialize). T also loads the trained weights (weights =
+    {"file", "sha256"}); Z0 and Z take none."""
     import stopa_patch as P
     head = model.action_head
+    if weights is not None and variant != "T":
+        raise ValueError(f"trained weights given for variant {variant}")
     if variant == "Z":
         rep = P.install(model, scfg)
+    elif variant == "T":
+        rep = P.install(model, scfg)                    # stop A's full change, then the trained values
+        rep["trained_weights"] = load_trained(model, weights)
     elif variant == "Z0":
         P.install_audio(head, scfg)
         rep = {"audio_blocks": [i for i, b in enumerate(P.core_model(head).blocks) if hasattr(b, "stopa_audio_attn")],
@@ -89,19 +122,27 @@ def after_post_initialize(model) -> dict:
     return {"dit_dtype": str(ref.dtype), "audio_and_lora_dtypes": dtypes}
 
 
-def inject(action_input, item: dict, device=None) -> None:
-    """Stop A's keys into the action input (one sample: tokens (1, n, d), present (1,))."""
+def inject(action_input, item: dict, device=None, features: bool = False) -> None:
+    """Stop A's keys into the action input (one sample: tokens (1, n, d), present (1,)); with features configured
+    also the raw features (1, 10, 192) under stopa_common.KEY_FEATS."""
     import torch
     import stopa_common as SC
-    if SC.KEY_TOKENS in action_input or SC.KEY_PRESENT in action_input:
+    if SC.KEY_TOKENS in action_input or SC.KEY_PRESENT in action_input or SC.KEY_FEATS in action_input:
         raise RuntimeError("the action input already holds stop A's keys")
+    if features and item.get("feats") is None:
+        raise RuntimeError("features configured, but the request's audio carries no features")
+    if not features and item.get("feats") is not None:
+        raise RuntimeError("the request's audio carries features, but none are configured")
     action_input[SC.KEY_TOKENS] = torch.as_tensor(item["tokens"][None], dtype=torch.float32, device=device)
     action_input[SC.KEY_PRESENT] = torch.as_tensor([item["present"]], dtype=torch.float32, device=device)
+    if features:
+        action_input[SC.KEY_FEATS] = torch.as_tensor(item["feats"][None], dtype=torch.float32, device=device)
 
 
 class Runtime:
-    def __init__(self, scfg: dict, variant: str, run_dir):
-        self.scfg, self.variant = scfg, variant
+    def __init__(self, scfg: dict, variant: str, run_dir, weights: dict = None):
+        self.scfg, self.variant, self.weights = scfg, variant, weights
+        self.features = bool((scfg.get("audio") or {}).get("features"))    # stopa_patch.features_configured
         self.box = Mailbox()
         self.out = Path(run_dir)
         self.out.mkdir(parents=True, exist_ok=True)
@@ -119,6 +160,12 @@ class Runtime:
         if obs.get("endpoint", "infer") in ("infer", "action", None):
             if item is None:
                 raise RuntimeError("an inference request without audio (stope keys missing)")
+            if self.features and "feats" not in item:
+                raise RuntimeError("an inference request without the features (features configured)")
+            if not self.features and "feats" in item:
+                raise RuntimeError("an inference request with features, but none are configured")
+            if "feats" in item and item["feats_sha_received"] != item["feats_sha_sent"]:
+                raise RuntimeError("the features changed on the wire (hash differs)")       # ours: refused at once
             sess = obs.get("session_id")
             if isinstance(sess, bytes):
                 sess = sess.decode()
@@ -133,7 +180,7 @@ class Runtime:
         if item is None:
             raise RuntimeError("a forward without the request's audio")
         before = dict(head.stopa_audio.counts)
-        inject(action_input, item, device=getattr(head, "_device", None))
+        inject(action_input, item, device=getattr(head, "_device", None), features=self.features)
         t0 = time.perf_counter()
         out = orig(backbone_output, action_input, *a, **k)
         after = head.stopa_audio.counts
@@ -142,6 +189,8 @@ class Runtime:
                "sha_sent": item["sha_sent"], "sha_received": item["sha_received"], "present": item["present"],
                "consumed": bool(consumed), "t_head_s": time.perf_counter() - t0, "variant": self.variant,
                "time_unix": time.time()}
+        if "feats" in item:
+            row.update({"feats_sha_sent": item["feats_sha_sent"], "feats_sha_received": item["feats_sha_received"]})
         self.log.write(json.dumps(row) + "\n")
         if not consumed:
             raise RuntimeError("stop A's branch did not take the audio")
@@ -156,7 +205,7 @@ def install(rt: Runtime):
         orig = cls.post_initialize
 
         def post_initialize(self):
-            rt.report["install"] = install_variant(self, rt.scfg, rt.variant)
+            rt.report["install"] = install_variant(self, rt.scfg, rt.variant, weights=rt.weights)
             out = orig(self)
             rt.report["after"] = after_post_initialize(self)
             head = self.action_head
@@ -199,4 +248,20 @@ def runtime_from_env() -> Runtime:
     scfg_path = p.parent / cfg["server"]["stopa_config"]
     if SC.sha256_file(scfg_path) != cfg["server"]["stopa_config_sha256"]:
         raise RuntimeError("config-stopa.yaml differs from the sha256 in config-stope.yaml")
-    return Runtime(SC.load_config(scfg_path), variant, os.environ["STOPE_RUN_DIR"])
+    scfg = SC.load_config(scfg_path)
+    return Runtime(scfg, variant, os.environ["STOPE_RUN_DIR"], weights=eval_weights(cfg, scfg, variant, p.parent))
+
+
+def eval_weights(cfg: dict, scfg: dict, variant: str, base: Path):
+    """The evaluation config's checks beyond stop E's (ours): its features block and the stop A config's
+    audio.features both present or both absent; for T the trained weights {file (absolute, or relative to the config's
+    folder), sha256}, None for the other variants."""
+    if bool(cfg.get("features")) != bool((scfg.get("audio") or {}).get("features")):
+        raise RuntimeError("the evaluation config's features block and the stop A config's audio.features disagree")
+    if variant != "T":
+        return None
+    tw = (cfg.get("server") or {}).get("trained_weights") or {}
+    f = tw.get("file")
+    if not f or f == "pending":
+        raise RuntimeError("variant T needs server.trained_weights.file")
+    return {"file": str(f if Path(f).is_absolute() else Path(base) / f), "sha256": tw.get("sha256")}

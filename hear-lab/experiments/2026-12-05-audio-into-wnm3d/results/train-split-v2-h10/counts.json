@@ -1,0 +1,63 @@
+{
+ "splitrun": {
+  "base_run": "train-inputs-v2",
+  "base_available_ids_sha256": "47bfa549492d453195be49ff1ba911c47fdd32a8e18f1b9e16076996b4e317c9",
+  "heldout_share": 0.1,
+  "n_scenes_available": 72,
+  "k_heldout_scenes": 7,
+  "seed": 20261207,
+  "rule": "k = floor(share * n_scenes + 0.5); numpy.random.default_rng(seed).choice(sorted scenes, k, replace=False)",
+  "train": {
+   "episodes": 418,
+   "visible": 230,
+   "not_visible": 188,
+   "scenes": 65,
+   "windows": 15261
+  },
+  "heldout": {
+   "episodes": 44,
+   "visible": 18,
+   "not_visible": 26,
+   "scenes": 7,
+   "windows": 1454
+  },
+  "overfit": {
+   "n": 8,
+   "scenes": 8,
+   "episodes": 8,
+   "visible": 2,
+   "not_visible": 6,
+   "rule": "sorted(numpy.random.default_rng(seed).choice(len(train_ids), 8, replace=False))"
+  },
+  "stats": {
+   "n_windows": 15261,
+   "n_rows": 152610,
+   "summary": {
+    "ild": {
+     "mean_min": -0.023860861647274807,
+     "mean_max": 0.22184630221173657,
+     "std_min": 0.31997719185504414,
+     "std_max": 2.9294203645582897
+    },
+    "cos": {
+     "mean_min": 0.07635308966716536,
+     "mean_max": 0.897171035835572,
+     "std_min": 0.09586134257572534,
+     "std_max": 0.35350848223362413
+    },
+    "sin": {
+     "mean_min": -0.027041456635528306,
+     "mean_max": 0.012352277168449092,
+     "std_min": 0.05885966734268665,
+     "std_max": 0.3070499132758318
+    },
+    "n_std_below_1e-8": 0
+   },
+   "stats_file": "train_feature_stats_h10.json",
+   "stats_file_sha256": "a27849565709b1472944d73ceb70bdc4d218fc8f1e7c057fb3a1aefa034121d1"
+  },
+  "train_ids_sha256": "eb73b3a166b91baa317a2963e1b341a7adf545fd9440a612b140a052f9981f61",
+  "heldout_ids_sha256": "97bb71a4f4e80a886e3e4ed425ed30528a41557ff137df00be12bfe608b5edd2",
+  "overfit_ids_sha256": "b56f183adb9fdb02163ca56dfdfec972995689c7aa5ceb71943ba7d38fcff7a0"
+ }
+}

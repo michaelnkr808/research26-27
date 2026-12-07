@@ -379,3 +379,27 @@ caps, the Mac's reading again, and a "Known from stope-v1" section). Tests on th
 Credit went from 212.12 to 207.43. The quote was 8.8 USD (about 4.4 to 6.5 expected).
 
 **Next:** rules 3 and 4 have no bar; the lead and the owner read them and decide what follows.
+
+## 2026-12-07 [agent, hear-experiment] (training build, Mac only; nothing rented, nothing trained)
+**Goal:** planning's direction of 2026-12-07 after PR #185 merged: the free Mac work for the first training run (F2 with S2 and its tests, the pool written out and its overlap with stop D's left-outs counted, S2's numbers, the loader change, the closed-loop client and server change), by reviewed pull request; a run sheet checked on the Mac; then the training quote with the money cap O1.
+
+**Did** (PR #186, branch `hear-lab-train-build`; four workers in their own worktrees, merged by the lead; `verified` unless marked):
+- **Model and loader** (`src/stopa_patch.py`, `stopa_common.py`, `stopa_runtime.py`, `stopa_measure.py`, `config-train.yaml`): the second stream (ten feature tokens through a second projector of T1's form, +10,063,872 parameters, 626,147,328 trainable; fixed standardisation inside the model), store format 2 with a preflight, the train-ids restriction and a held-out guard at the data hook, periodic saves with their metadata, a strict load, A5's two conditions. `train.split` (h10 or h20) picks the id lists, S2's numbers and M0's sample count together from a table.
+- **Inputs** (`src/train_data.py`; local in the main checkout, counts and manifests committed): pool 510; 28 of them among stop D's 38 left-outs; 482 with kept features; **20 of those under 9 kept frames, which the release's converter drops (found by the review), so 462 ids in 72 scenes** (`results/train-inputs-v2`: 462 files, 16,715 windows, 1,284,186,012 bytes, a bit-for-bit copy of stop D's kept arrays). Splits: 10 % = 7 scenes, 44 held-out and 418 trained episodes (15,261 windows); 20 % = 14 scenes, 85 and 377 (13,168 windows). S2's numbers per split over the trained ids only (`src/train_feature_stats_h10.json`, `_h20.json`).
+- **Closed loop** (`src/stope_*.py`, `config-eval.yaml`): the features computed per query in the encoder service with stop D's calls, carried with a hash, injected by the server; variant T loads trained weights by sha256.
+- **Run** (`RUN-train.md`, `src/train_blocks/`, `src/train_m0.py`): block scripts with a dry mode walked on the Mac, the stop timer from `machine.stop_hours`, R-A's re-checks first, M0's read-out.
+- **PLAN note** "2026-12-07: training build notes" (items 1 to 9).
+
+**Checks on the Mac:** the eight-module suite, 182 tests, OK (also with every owner value set, the re-check's run). Features recomputed on the Mac equal stop D's kept arrays exactly for 3 ids (`results/train-inputs-v2/recheck.json`); the closed-loop feature path gives the kept arrays bit for bit on 32 rows of one id (`results/train-closedloop-check-v1/`). The run sheet's Mac-side commands: the three input manifests check (`INPUTS-OK`), the `git archive` path list resolves (1,372 entries; 24 for the blocks alone), stop D's 686 kept pose files are present (49 MB).
+
+**Review** (PR #186, three fresh read-only reviewers, comments posted unedited): two must-fix items, both fixed (the 20 short ids; the share, id files and S2 stats not cross-checked), the should-fix items fixed, the re-check at 47820a9 found no must-fix.
+
+**Not checked (first met on the machine; each stops the run with a marker):** the converter's command line; a real `hf download` resume; `stopa_diag.py` and its follow-up with the second stream; the index scan's time; the timer on a live instance; that the names the trainer saves match the server model's (traced, not compared name by name). The per-query feature time on the Mac was 0.53 s per call against the 0.07 s the amendment derived; it is timed in R-E (a).
+
+**Decisions waiting** (the owner's): the held-out share (`train.split`; planning recommends 20 %), the overfit re-check's episodes (8 drawn from the trained ids, or stop A's 8 re-rendered), `sampling.mode`, `train.max_steps`, `machine.stop_hours` and the money cap O1. Planning's values, in the PLAN note: the zero-init float32 tolerance (1e-6 relative), M0's count as proposed.
+
+**Quote basis** (read-only search 2026-12-07 08:43Z, account HEAR Lab, credit 207.40 USD, no instance exists; prices move): A100 SXM4 80 GB, 32 cores, 126 GB RAM, 200 GB disk: Poland offer 53645770 (stop E's host, reliability 0.998) 1.27 USD/h with the disk, download 0.0133 USD/GB; United Arab Emirates 64305074 (0.998) 1.069 USD/h, 0.0026 USD/GB; Czechia 29019333 (0.994) 1.133 USD/h, 0.039 USD/GB. Hours (`speculative`, RUN-train.md "Time"): about 3 h before training, max_steps x 22.225 s, M0 budget 2 h, reserve 0.5 h. Download about 65 to 80 GB (`speculative`).
+
+**Cost:** 0 USD (nothing rented).
+
+**Next:** the owner's "merge 186" in the experiment window; the owner's answers and yes to the quote; then one commit setting the five values, the rental by RUN-train.md.
