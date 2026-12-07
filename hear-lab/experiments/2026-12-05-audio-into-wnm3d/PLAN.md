@@ -831,4 +831,35 @@ n    net pairs  share  d=0.05    d=0.075   d=0.1     d=0.15    smallest d with P
 
 **OPEN for the owner, from this amendment:** A2 (F1, F2 or F3, and S1 or S2; recommended F2 with S2); R-A (recommended (a), with its fail action); R-E (recommended (c) then (a)); A5's place (recommended (a), (b) only if O1 leaves room); the McNemar form (recommended exact two-sided); an episode without an outcome (recommended (b)); the M1 by M2 reading grid (planning's proposal); and, for the lead, whether intact against audio off gets Part B's two labels. Each rental still needs its own quote and the owner's yes in the experiment window.
 
+**The owner's answers (planning window, 2026-12-07, relayed by the planning lead).** Recorded after the OPEN items above were written; their text above is not rewritten. No model had been trained and nothing had been rented for this amendment when the owner answered.
+
+Planning's question, verbatim, as the owner saw it:
+
+> 1. **How the measurements enter the model:** ten extra tokens through their own adapter, shaped like the encoder's, with fixed rescaling.
+> 2. **Rechecks with the new input:** free Mac tests first, then the paid ones as the first steps of the training and evaluation rentals (roughly $3 in total, a rough guess). If one fails, the machine is copied off and destroyed.
+> 3. **"Which input did the work" tests:** the quick version only, unless the budget has room for the full one.
+> 4. **Audio-on versus audio-off:** gets the same "not settled" reading.
+> 5. **The statistical test:** fix the exact form now.
+> 6. **The two "not settled" sentences** from my last message.
+> 7. **New: an episode that crashes in one condition.** Rerun it first. If it still has no result, drop it from both conditions and report how many were dropped. The alternative is to refuse to read the success measure at all if even one episode is missing, which seems too strict.
+>
+> "Yes to all" works, or tell me which numbers you'd change.
+
+The two sentences item 6 refers to, verbatim, as the owner saw them: "First-turn measure passes, success measure not settled: 'the model turns toward the sound; whether that leads to more arrivals is not settled at 300 episodes.'" and "First-turn measure fails, success measure not settled: 'no sign at the first turn that the model uses the sound's direction; whether arrivals differ is not settled.' We would not say 'the model does not use the sound' in that case."
+
+Before answering, the owner had been told by planning that the combination of interaural level and phase beside a frozen pretrained encoder is ours and not from a paper, and that out of sight the features' newest-second side changes between two renders in over 40 % of steps (as relayed by the planning lead).
+
+**The owner's answer, verbatim:** "yes to all is fine".
+
+**The planning lead's reading of it, item by item** (the planning lead's reading, as relayed):
+1. A2: **F2 with S2**, confirmed.
+2. **R-A (a)** with its fail action, and **R-E (c) then (a)**, confirmed as the plan. This is **not** a rental approval: each rental still needs its own quote and the owner's yes in the experiment window.
+3. **A5 (a)**; (b) only if O1 leaves room, and then on its own yes.
+4. Intact against audio off, where O8 (a) gives it a bar, gets Part B's two labels ("not settled" and "no gain of 5 points"), confirmed.
+5. The McNemar form is the **exact two-sided** test, confirmed.
+6. The two "not settled" cells of the M1 by M2 grid, confirmed in this amendment's wording. The cells the owner was not shown, (M1 does not pass, M2 passes) and the mapping of the two "no gain of 5 points" cells onto outcomes 2 and 4, stay the planning lead's reading, not the owner's answer. Outcome 3's flagged ambiguity stays flagged, not decided.
+7. An episode without an outcome in one condition: **(b)**, resume first, else left out of both conditions, counted and listed, confirmed.
+
+**Status of the OPEN list above:** confirmed: A2 (F2 with S2), R-A (a) with its fail action, R-E (c) then (a), A5's place (a), the McNemar form (exact two-sided), an episode without an outcome ((b)), the two "not settled" cells of the reading grid, and intact against audio off getting Part B's labels. Still open: only outcome 3's wording and the money cap O1, which is asked with the training quote.
+
 Nothing else in the plan is changed by this amendment.
