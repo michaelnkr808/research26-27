@@ -1,4 +1,6 @@
-"""Unit tests for m2_power (exact arithmetic checks; no data)."""
+"""Unit tests for m2_power (exact arithmetic checks; no data). Run from src/:
+    /opt/homebrew/bin/python3.11 -m unittest test_m2_power
+"""
 import io
 import math
 import sys
