@@ -398,7 +398,7 @@ Credit went from 212.12 to 207.43. The quote was 8.8 USD (about 4.4 to 6.5 expec
 
 **Decisions waiting** (the owner's): the held-out share (`train.split`; planning recommends 20 %), the overfit re-check's episodes (8 drawn from the trained ids, or stop A's 8 re-rendered), `sampling.mode`, `train.max_steps`, `machine.stop_hours` and the money cap O1. Planning's values, in the PLAN note: the zero-init float32 tolerance (1e-6 relative), M0's count as proposed.
 
-**Quote basis** (read-only search 2026-12-07 08:43Z, account HEAD Lab, credit 207.40 USD, no instance exists; prices move): A100 SXM4 80 GB, 32 cores, 126 GB RAM, 200 GB disk: Poland offer 53645770 (stop E's host, reliability 0.998) 1.27 USD/h with the disk, download 0.0133 USD/GB; United Arab Emirates 64305074 (0.998) 1.069 USD/h, 0.0026 USD/GB; Czechia 29019333 (0.994) 1.133 USD/h, 0.039 USD/GB. Hours (`speculative`, RUN-train.md "Time"): about 3 h before training, max_steps x 22.225 s, M0 budget 2 h, reserve 0.5 h. Download about 65 to 80 GB (`speculative`).
+**Quote basis** (read-only search 2026-12-07 08:43Z, account HEAR Lab, credit 207.40 USD, no instance exists; prices move): A100 SXM4 80 GB, 32 cores, 126 GB RAM, 200 GB disk: Poland offer 53645770 (stop E's host, reliability 0.998) 1.27 USD/h with the disk, download 0.0133 USD/GB; United Arab Emirates 64305074 (0.998) 1.069 USD/h, 0.0026 USD/GB; Czechia 29019333 (0.994) 1.133 USD/h, 0.039 USD/GB. Hours (`speculative`, RUN-train.md "Time"): about 3 h before training, max_steps x 22.225 s, M0 budget 2 h, reserve 0.5 h. Download about 65 to 80 GB (`speculative`).
 
 **Cost:** 0 USD (nothing rented).
 
