@@ -13,7 +13,7 @@ python -m pip install --upgrade pip setuptools wheel
 python -m pip install torch==2.8.0 torchvision==0.23.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cu129
 printf '%s\n' $WNM_PINS > $TR/wnm-constraints.txt
 export PIP_CONSTRAINT=$TR/wnm-constraints.txt
-conda install -c "nvidia/label/cuda-12.9.0" -c nvidia -c conda-forge cuda-toolkit=12.9 -y
+cconda install -c "nvidia/label/cuda-12.9.0" -c nvidia -c conda-forge cuda-toolkit=12.9 -y
 git clone -q https://github.com/TeleHuman/WNM-3D.git $WNM
 need_dir $WNM
 cd $WNM && git checkout -q $WNM_COMMIT
