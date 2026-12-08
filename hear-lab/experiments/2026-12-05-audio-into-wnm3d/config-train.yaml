@@ -65,7 +65,7 @@ audio:
                                       # (arXiv 2512.14938 Sec. 5.1 and Table 3), full width; "all" = every block
 
 sampling:
-  mode: pending                       # the owner's, asked with the training quote: as_they_come or rebalance_visibility
+  mode: as_they_come                  # the owner's, 2026-12-07 ("yeah leave it as it comes"): as_they_come or rebalance_visibility
                                       # (needs visibility_file)
   visibility_file: null
 
@@ -73,8 +73,9 @@ train:                                # S3-18
   learning_rate: 1.0e-4
   seed: 0
   batch: 12                           # stop A's training batch (README: batch 12 fit); F2's fit is re-checked (A4)
-  max_steps: pending                  # the owner's, asked with the training quote
-  split: pending                      # the OWNER's (PLAN note 2026-12-07, item 3): h10 or h20. load_config copies the
+  max_steps: 2200                     # the owner's yes to the two-pass run, 2026-12-07: two passes over the 13,168 trained
+                                      # windows of h20 at batch 12 are 2,195 steps, rounded up (PLAN note 2026-12-07 run values)
+  split: h20                          # the OWNER's, 2026-12-07 ("yeah sure 20% is fine") (PLAN note 2026-12-07, item 3): h10 or h20. load_config copies the
                                       # chosen entry of "splits" below into the five from_split values here, the two
                                       # under audio.features.standardize and m0.frames_per_episode, so ONE value picks
                                       # the ids, the scaling numbers and M0's sample count together; while it is
@@ -93,7 +94,7 @@ train:                                # S3-18
   timed_steps: 50
 
 overfit:                              # _standards/07 sanity check 1; A4: re-checked with the new input, its rule unchanged
-  episodes_file: pending              # the OWNER's (PLAN note item 6): "split" = the chosen split's overfit_ids.txt (8 of
+  episodes_file: split                # the OWNER's, 2026-12-07 ("yeah new ones is fine") (PLAN note item 6): "split" = the chosen split's overfit_ids.txt (8 of
                                       # its trained ids; load_config resolves the path and checks its sha256). Stop A's 8
                                       # (src/stopa_overfit_episodes.txt) are not among stop D's rendered ids, so the
                                       # store has no features for them; the list must lie inside the train ids
@@ -124,7 +125,7 @@ schedule:                             # ours (PR #167 review): RUN-stopa.md sect
                                       # section 7) needs this plus the training steps plus reserve_min before the stop
 
 machine:
-  stop_hours: pending                 # from the training quote the owner says yes to (hours after create; the on-machine
+  stop_hours: 22                      # the quote the owner said yes to, 2026-12-07; was: from the training quote the owner says yes to (hours after create; the on-machine
                                       # end step's hard stop)
   grace_after_done_min: 45            # ours: the end step stops the instance this long after the last step ends
   gpu_check_after_min: 5              # ours (hear-lab CLAUDE.md "a few minutes into any new kind of run"): the training

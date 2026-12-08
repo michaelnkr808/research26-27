@@ -24,7 +24,11 @@ conda create -n bae python=3.10 -y
 cact $GMC bae
 export PIP_CONSTRAINT=$GW/constraints-bae.txt
 pip install torch==2.4.0 torchvision==0.19.0 torchaudio==2.4.0 --index-url https://download.pytorch.org/whl/cu124
-conda install -c "nvidia/label/cuda-12.4.0" -c nvidia -c conda-forge cuda-toolkit=12.4 -y
+# python and openssl are held at stop D's versions (results/stopd-v1/env/bae-conda-list.txt: python 3.10.22 hd9cb797_1,
+# openssl 3.6.5): on 2026-12-07 conda-forge offered openssl 4.1.1 and the solver replaced CPython by
+# python-3.10.8-0_native230_graalpy to take it, which has no ssl module (train-v1, first setup: pip could not download)
+cconda install -c "nvidia/label/cuda-12.4.0" -c nvidia -c conda-forge cuda-toolkit=12.4 "$BAE_CONDA_PYTHON" "$BAE_CONDA_OPENSSL" -y
+python -c "import sys, ssl, platform; assert platform.python_implementation() == 'CPython', platform.python_implementation(); print(sys.version.split()[0], ssl.OPENSSL_VERSION)" > $O/env/bae-python.txt
 pip install -e ./GN-Bench-Tools
 pip install -r requirements.txt
 pip install -e .

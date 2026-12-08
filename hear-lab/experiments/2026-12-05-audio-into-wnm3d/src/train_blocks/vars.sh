@@ -56,6 +56,8 @@ MINICONDA_SHA=e0b10e050e8928e2eb9aad2c522ee3b5d31d30048b8a9997663a8a460d538cef
 GN0_COMMIT=c92778118542bf1dd7d437855d06e0d822e8361d
 GNBT_COMMIT=0ce83677532591c582b0c8a2879ab431a1efff18
 BAE_PINS="torch==2.4.0+cu124 torchvision==0.19.0+cu124 torchaudio==2.4.0+cu124 numpy==2.2.6 gsplat==1.5.3+pt24cu124"
+BAE_CONDA_PYTHON="python=3.10.22=hd9cb797_1"      # stop D's and stop A's bae (their env/bae-conda-list.txt)
+BAE_CONDA_OPENSSL="openssl=3.6.5"
 PARQUET_SHA=dadaedec2255e8734fb87f8198f2eea7325c9a8353d0c06b676abfceed10259c
 INTERIORGS_REV=334dfeea4e0241033b4e5de97c01bc7c9c080530
 SCENE_FILES="3dgs_compressed.ply labels.json structure.json occupancy.json occupancy.png"

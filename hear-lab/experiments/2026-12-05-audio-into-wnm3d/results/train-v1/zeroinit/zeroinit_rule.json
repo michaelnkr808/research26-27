@@ -1,0 +1,41 @@
+{
+  "rule": "PLAN amendment '2026-12-06: stop A zero-init check: the owner's decision', 'equal' read as: (1) bit-identical with the audio modules alone: the three losses and the first action block (action_pred, video_pred) with and without an audio context (stopa_diag.py, bf16 build B); (2) identical losses with the DiT in float32 and autocast off (stopa_diag_followup.py (c), released against LoRA only; 'identical' read as a relative difference of at most --fp32-rel-tol on each loss: the lead's value, fixed before the run); (3) the bf16 difference of the whole change reported (zeroinit.json), no bar. Also required (ours: stop A's dead-path guard): zeroinit.json's live audio and live LoRA checks move the loss. A missing part (an error in a diagnostic, an action block not compared) fails the rule.",
+  "fp32_rel_tol": 1e-06,
+  "part1_audio_only_bit_identical": {
+    "pass": true,
+    "why": []
+  },
+  "part2_fp32_losses": {
+    "pass": true,
+    "why": [],
+    "rel_diff": {
+      "loss": 0.0,
+      "action_loss": 0.0,
+      "dynamics_loss": 0.0
+    },
+    "released_fp32_repeat_abs_diff": {
+      "loss": 0.0,
+      "action_loss": 0.0,
+      "dynamics_loss": 0.0
+    }
+  },
+  "part3_bf16_whole_change_reported": {
+    "loss_max_abs_diff": {
+      "action_loss": 4.5865774154663086e-05,
+      "dynamics_loss": 2.633035182952881e-05,
+      "loss": 1.952052116394043e-05
+    },
+    "action_block_max_abs_diff": {
+      "action_pred": 0.03125,
+      "video_pred": 0.0546875
+    },
+    "action_block_error": null,
+    "cause": "PLAN amendment 2026-12-06 (stop A zero-init), 'Likely cause' (speculative, from the code): peft 0.5.0's lora.Linear returns float32 under the release's bf16 autocast, so WanRMSNorm skips one bf16 rounding"
+  },
+  "live_checks": {
+    "live_audio": true,
+    "live_lora": true,
+    "pass": true
+  },
+  "pass": true
+}
