@@ -163,6 +163,19 @@ def read_rows(paths):
     return rows
 
 
+def rows_t_d(rows, t_d=None):
+    """One rate never mixes t_d values (experiments/2026-12-07-future-conditioning-diagnosis, PLAN Hand-off (v)).
+    rollout.py writes "t_d" into a record only when run with --t-d. t_d None: no row may carry a t_d (rows written
+    before the switch, or without --t-d). t_d given: every row must carry exactly that t_d. Returns rows unchanged;
+    raises ValueError naming the values found."""
+    found = sorted({r.get("t_d", None) for r in rows}, key=lambda v: (v is not None, v))
+    want = None if t_d is None else int(t_d)
+    if found and found != [want]:
+        raise ValueError(f"rows carry t_d values {found}; this analysis takes only t_d {want} "
+                         f"({'pass --t-d' if want is None else 'one t_d per call'}): one rate never mixes t_d values")
+    return rows
+
+
 def lp_table(rows, subset):
     """{(config, train_seed): {(suite, episode_id): successes over eval seeds 41, 42, 43 (0..3)}} for LIBERO-Plus rows.
     Every (config, seed) must cover exactly the subset's episodes, each under exactly the three eval seeds once (a
@@ -511,9 +524,14 @@ def main():
     s4.add_argument("--b-seed", type=int, default=SN_B_SEED)
     s4.add_argument("--partial", action="store_true", help="skip completeness failures (format check); no outcome")
     s4.add_argument("--json-out", default=None, help="machine-readable summary")
+    for s in (s2, s3, s4):
+        s.add_argument("--t-d", type=int, default=None, help="the t_d every row must carry (rollout.py --t-d); omitted: "
+                       "no row may carry one. Rows of different t_d are never pooled")
     args = p.parse_args()
 
     if args.cmd == "seednoise":
+        for d in (args.a_dir, args.b_dir):
+            rows_t_d(_sn_load(d)[1], args.t_d)
         r = seednoise(args.a_dir, args.b_dir, args.subset, args.config, args.a_seed, args.b_seed)
         if args.partial:
             r["outcome"] = None
@@ -539,7 +557,7 @@ def main():
         print(f"wrote {args.out}: {sub['n']} episodes, subset_id {sub['subset_id']}, {len(excl)} episodes excluded")
         return
     sub = load_subset(args.subset)
-    rows = read_rows(args.results)
+    rows = rows_t_d(read_rows(args.results), args.t_d)
     table = lp_table(rows, sub)
     if args.cmd == "sizing":
         z = sizing(table, sub, args.train_seed)

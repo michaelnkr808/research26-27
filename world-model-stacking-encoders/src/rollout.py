@@ -243,12 +243,15 @@ class GraphedInfer:
     on first use into one shared memory pool. Replay runs the captured kernels on the inputs copied into the graph's
     static tensors; profile_policy.py checks its actions against the eager path."""
 
-    def __init__(self, model):
+    def __init__(self, model, t_d=None):
         self.model, self.graphs, self.pool = model, {}, torch.cuda.graph_pool_handle()
+        self.t_d = t_d                      # PW.infer_actions(t_d=...); None = every step as before
 
     def _run(self, current, ctx, cmask, prop, lat, a):
         with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
-            return PW.infer_actions(self.model, current, ctx, cmask, prop, noise=(lat, a))
+            if self.t_d is None:
+                return PW.infer_actions(self.model, current, ctx, cmask, prop, noise=(lat, a))
+            return PW.infer_actions(self.model, current, ctx, cmask, prop, noise=(lat, a), t_d=self.t_d)
 
     def _capture(self, args):
         static = [x.clone() for x in args]
@@ -279,23 +282,28 @@ class GraphedInfer:
 class Policy:
     """A trained proxy checkpoint (proxy_wam.py model.pt) with its training normalization."""
 
-    def __init__(self, model, cfg, featurize, t5_dir, device, cuda_graph=False):
+    def __init__(self, model, cfg, featurize, t5_dir, device, cuda_graph=False, t_d=None):
         self.model, self.cfg, self.featurize, self.t5_dir, self.device = model.eval(), cfg, featurize, t5_dir, device
+        # t_d switch (experiments/2026-12-07-future-conditioning-diagnosis): None = every inference step as before;
+        # PW.check_t_d refuses t_d < K for a model whose stored mask is first_frame, here before any episode runs
+        self.t_d = PW.check_t_d(self.model, t_d)
         self.sources = cfg["sources"][1:]
         self.a_norm = PW.MinMax(cfg["action_norm"]["lo"], cfg["action_norm"]["hi"])
         self.s_norm = PW.MinMax(cfg["state_norm"]["lo"], cfg["state_norm"]["hi"])
         self.fstats = {s: (torch.tensor(m, device=device), torch.tensor(sd, device=device))
                        for s, (m, sd) in cfg["feature_stats"].items()}
         self.ctx, self.noise = {}, {}
-        self.graphed = GraphedInfer(self.model) if cuda_graph else None
+        self.graphed = GraphedInfer(self.model, self.t_d) if cuda_graph else None
 
     @classmethod
-    def load(cls, run_dir, t5_dir, vae_path, device, cuda_graph=False):
+    def load(cls, run_dir, t5_dir, vae_path, device, cuda_graph=False, t_d=None):
         ck = torch.load(Path(run_dir) / "model.pt", map_location="cpu", weights_only=False)
         cfg = ck["config"]
         model = PW.build_model(cfg["in_dim"], device, **cfg["model_kw"])
         model.load_state_dict(ck["model"])
-        return cls(model.to(device), cfg, Featurizer(cfg["sources"][1:], vae_path, device), t5_dir, device, cuda_graph)
+        PW.check_t_d(model, t_d)            # refuse before the featurizer loads its encoders
+        return cls(model.to(device), cfg, Featurizer(cfg["sources"][1:], vae_path, device), t5_dir, device, cuda_graph,
+                   t_d)
 
     def context(self, instruction):
         import t5_cache
@@ -331,7 +339,10 @@ class Policy:
         else:
             use_amp = torch.device(dev).type == "cuda"
             with torch.autocast(device_type=torch.device(dev).type, dtype=torch.bfloat16, enabled=use_amp):
-                a = PW.infer_actions(self.model, current, ctx, cmask, prop, noise=noise)
+                if self.t_d is None:
+                    a = PW.infer_actions(self.model, current, ctx, cmask, prop, noise=noise)
+                else:
+                    a = PW.infer_actions(self.model, current, ctx, cmask, prop, noise=noise, t_d=self.t_d)
         return to_exec(self.a_norm.inverse(a.float().cpu().numpy()))
 
 
@@ -548,18 +559,57 @@ def worker_main(conn, env_spec, mujoco_gl, timing_only=False):
 # Main process: job queue and batched inference
 # ---------------------------------------------------------------------------
 
-def record(job, res, config, train_seed, checkpoint):
+def record(job, res, config, train_seed, checkpoint, t_d=None):
+    """One JSON record. t_d (the --t-d switch) is written into the record only when it was given, so a run without
+    --t-d writes exactly the records it wrote before the switch."""
+    extra = {} if t_d is None else {"t_d": int(t_d)}
     if "success" not in res:        # timing-only result: no outcome field, so lp_eval cannot read or score the file
         assert job["benchmark"] in (lp_eval.LP, lp_eval.CLEAN), job["benchmark"]
         return {"benchmark": job["benchmark"], "suite": job["suite"], "episode_id": int(job["episode_id"]),
                 "category": job["category"], "config": config, "train_seed": int(train_seed),
                 "eval_seed": int(job["eval_seed"]), "checkpoint": str(checkpoint), "subset_id": job["subset_id"],
                 "timing_only": True, "steps": res["steps"], "instruction": res["instruction"],
-                "wall_s": res["wall_s"], "worker_peak_rss_mb": res.get("worker_peak_rss_mb")}
+                "wall_s": res["wall_s"], "worker_peak_rss_mb": res.get("worker_peak_rss_mb"), **extra}
     row = lp_eval.result_row(job["benchmark"], job["suite"], job["episode_id"], job["category"], config, train_seed,
                              job["eval_seed"], checkpoint, job["subset_id"], res["success"])
     return {**row, "steps": res["steps"], "instruction": res["instruction"], "wall_s": res["wall_s"],
-            "final_state": res["final_state"], "worker_peak_rss_mb": res.get("worker_peak_rss_mb")}
+            "final_state": res["final_state"], "worker_peak_rss_mb": res.get("worker_peak_rss_mb"), **extra}
+
+
+# Records folders the t_d runs must never write into (stage 2's and the first-frame mask experiment's).
+T_D_FORBIDDEN_DIRS = ("/rollouts/pairings/", "/rollouts/afm/", "/rollouts/baseline-clean-eval/")   # stage 2, the
+#   mask experiment, stage 1 (none's clean seed 41): every records folder a reused t_d = K cell of the future-conditioning
+#   diagnosis lives in, and the mask experiment's (test_t_d_records.py checks the list against the reused cells' Jobs)
+
+
+def check_t_d_out(out, t_d):
+    """With --t-d: the records file name carries "td<t_d>", the file is not in stage 2's or the mask experiment's
+    records folders, and an existing file holds only records of this t_d. Without --t-d: an existing file must hold
+    no record that carries a t_d (one rate never mixes t_d values). Raises SystemExit."""
+    out = Path(out)
+    if t_d is not None:
+        if not re.search(rf"(^|[^0-9a-z])td{int(t_d)}(?![0-9])", out.name):
+            raise SystemExit(f"--t-d {t_d}: the records file name {out.name} must carry 'td{int(t_d)}'")
+        bad = [d for d in T_D_FORBIDDEN_DIRS if d in str(out.resolve()) + "/" or d in str(out) + "/"]
+        if bad:
+            raise SystemExit(f"--t-d {t_d}: {out} is in a records folder of another experiment ({bad[0]})")
+    if out.exists():
+        for line in out.read_text().splitlines():
+            if line.strip():
+                got = json.loads(line).get("t_d")
+                if got != (None if t_d is None else int(t_d)):
+                    raise SystemExit(f"{out} holds a record with t_d {got}, this run has t_d {t_d}: one file, one t_d")
+
+
+def write_run_config(out, cfg):
+    """With --t-d: <out>.run-config.json, the run's settings (t_d among them), written once; a resume must have the same
+    settings (else SystemExit). The same JSON is printed on one 'RUN CONFIG' line for the pod log."""
+    p = Path(str(out) + ".run-config.json")
+    text = json.dumps(cfg, sort_keys=True)
+    if p.exists() and p.read_text() != text:
+        raise SystemExit(f"{p} holds other settings than this run's: use the same flags or a new --out")
+    p.write_text(text)
+    return p, text
 
 
 def done_keys(path, timing_only=None):
@@ -763,6 +813,11 @@ def main():
                     "replaces --subset and --clean")
     s2.add_argument("--monitor-s", type=float, default=600.0, help="log GPU, CPU and memory use every this many "
                     "seconds (0 = off)")
+    s2.add_argument("--t-d", type=int, default=None, help="denoising step after which the video input to the joint "
+                    "forward pass is held (proxy_wam.infer_actions t_d; 1..10). Omitted: every step as before and no "
+                    "t_d in the records. Given: written into every record and <out>.run-config.json; the --out name "
+                    "must carry 'td<t_d>'; refused for a first_frame-mask checkpoint when < 10 "
+                    "(experiments/2026-12-07-future-conditioning-diagnosis)")
     s2.add_argument("--out", required=True, help="JSONL, one writer per file")
     args = p.parse_args()
     t0 = time.time()
@@ -847,13 +902,29 @@ def main():
         all_jobs = make_jobs(sub, args.clean, clean, tuple(int(x) for x in args.eval_seeds.split(",")), args.clean_seed)
     jobs = order_jobs(all_jobs, args.order_seed)[i::n]
     check_resume(jobs, args.out, args.timing_only)      # before the model load: a mixed-mode file fails fast
+    check_t_d_out(args.out, args.t_d)
     torch.set_num_threads(args.torch_threads)
-    policy = Policy.load(args.run_dir, args.t5, args.vae_path, args.device, cuda_graph=args.cuda_graph)
+    if args.t_d is None:
+        policy = Policy.load(args.run_dir, args.t5, args.vae_path, args.device, cuda_graph=args.cuda_graph)
+    else:
+        policy = Policy.load(args.run_dir, args.t5, args.vae_path, args.device, cuda_graph=args.cuda_graph,
+                             t_d=args.t_d)
     cfg = policy.cfg
     log(f"checkpoint {args.run_dir}: config {cfg['config']} seed {cfg['seed']} commit {cfg['git_commit']}; "
         f"{len(jobs)} jobs in shard {i}/{n}, order seed {args.order_seed}; torch threads {args.torch_threads}, cuda graph {args.cuda_graph}, timing only {args.timing_only}")
     meta = {"config": cfg["config"], "train_seed": int(cfg["seed"]), "checkpoint": str(args.run_dir)}
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    if args.t_d is not None:
+        meta["t_d"] = int(args.t_d)
+        run_cfg = {"t_d": int(args.t_d), "infer_steps": PW.INFER_STEPS, "run_dir": str(args.run_dir),
+                   "config": cfg["config"], "train_seed": int(cfg["seed"]),
+                   "action_mask": cfg["model_kw"].get("action_mask", "all"), "subset": args.subset,
+                   "eval_seeds": args.eval_seeds, "clean": args.clean, "clean_seed": args.clean_seed,
+                   "order_seed": args.order_seed, "shard": args.shard, "cuda_graph": bool(args.cuda_graph),
+                   "timing_only": bool(args.timing_only), "lp_timing_shard": args.lp_timing_shard,
+                   "out": str(args.out)}
+        _, text = write_run_config(args.out, run_cfg)
+        log(f"RUN CONFIG {text}")
     n_rec, n_err = run_jobs(jobs, policy.act, args.envs, args.out, meta, log=log, gather_s=args.gather_s,
                             timing_only=args.timing_only, monitor_s=args.monitor_s)
     if n_err:

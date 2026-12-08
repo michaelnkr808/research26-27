@@ -1,0 +1,69 @@
+# Future-conditioning diagnosis: Job steps
+
+Written 2026-12-07 by a vis-experiment worker (PLAN "Hand-off"). Nothing here has been rendered for submission or submitted. **Every Job needs the user's go typed in the vis-experiment window, one go per Job** (PLAN "Compute"), and none is submitted before the STANDARDS override row of PR #190 is merged (PLAN "Seeds"). The 16-GPU gate and the 20-Job stop-and-ask count this experiment's Jobs with the first-frame pair's.
+
+## Pinned (for the planning lead to confirm)
+
+- **Base** (the code before the switch): `5468297f7ea74e7b93b8a8e071c8c9b6481d60ac`. Done check (i) compares against `src/proxy_wam.py` at this commit.
+- **Source commit** `$C`: the merge commit of this PR (it holds the switch in `src/proxy_wam.py`, `src/rollout.py`, `src/lp_eval.py`, and this folder's `future_quality.py` and `gpu_checks.py`). Filled at render with `--commit $C`.
+- **Image** `pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime`, env bundle `9182f8131559` (the stage 2 evaluation image and bundle, unchanged; the templates check the bundle key).
+- **Card** NVIDIA L4 for every Job (stage 2 PLAN line 115); `future_quality.py` refuses another card.
+- **Checkpoints, joint mask (Part A and Part B)**, sha256 from the stage 2 imagined-future Job header (verified there from the pods' `=== MODEL` lines):
+  - none `/mnt/proxy/runs/baseline-none-s0` `b25e63e61d6297d523eb75f9e334f179e5faac58c06aaa81da92d4ca3fcdc732`
+  - dinov3 `/mnt/runs/runs/pairings-dinov3-s0` `81356eb8c77e99cd5fb8bfe6264e3df57c849a5b28f0627a58e66d988d4d59fa`
+  - c-radiov4 `/mnt/runs/runs/pairings-c-radiov4-s0` `3a6ce690e34d1123fb9ff32d9b4519ed3cc52450ac5fc181c61ca24f9ed8adab`
+  - dinov3+c-radiov4 `/mnt/runs/runs/pairings-dinov3-c-radiov4-s0` `e88083e7cd4794c06840e17228ce9815f37e37d05ac7ad450f231d5ea718a70a`
+- **Checkpoints, first-frame mask (Part B only)**, sha256 from the mask experiment's rendered Jobs (`EXPECT_MODEL_SHA`, from its training pods' `=== MODEL` lines):
+  - none `/mnt/runs/runs/afm-none-s0` `921a640297d3661c5577492f91d7f4b0d7bcf9fd6e326819932a7686bcb3824a`
+  - dinov3 `/mnt/runs/runs/afm-dinov3-s0` `dc682eb3b36fdb0c6e73da05c6a3975d06af7006c7ed067596ac7af60c3f0474`
+  - c-radiov4 `/mnt/runs/runs/afm-c-radiov4-s0` `04fb86cc0ba0fd6e7cc42ac44333f8a40a92f582190f874063c2c914f3a91357`
+  - dinov3+c-radiov4 `/mnt/runs/runs/afm-dinov3-c-radiov4-s0` `73fd18cea8f0756a76ff3cd2062f7e3970b9f1385393f9b319f74ac3958aff54`
+- **Records** `/mnt/proxy/rollouts/fcd/<cfgk>-s0/td<T>/`: `lp-td<T>-shard<i>of16-try<N>.jsonl` and `clean-td<T>-e<k>-shard<i>of4-try<N>.jsonl`, each with `<file>.run-config.json`. Smoke: `/mnt/proxy/rollouts/fcd/<cfgk>-s0/smoke/`. `rollout.py` refuses `--t-d` into `rollouts/pairings/` or `rollouts/afm/`, a file name without `td<T>`, and a file holding another t_d.
+- **Part B output** `/mnt/proxy/future-quality/fcd-partb-<mode>-try<N>-<date>/result.json`.
+- **Batch size** Part B 8 (as the imagined-future test); rollouts 4 envs (the stage 2 and mask default).
+- **Jobs** (`jobs/render.py`; label `experiment=stacking-fcd`): `stacking-encoders-fcd-smoke-<cfgk>-s0-td1`, `stacking-encoders-fcd-partb-<mode>`, `stacking-encoders-fcd-lp-<cfgk>-s0-td1`, `stacking-encoders-fcd-clean-<cfgk>-s0-td<T>-e<k>`.
+- **ConfigMaps** (new, from `$C`): `stacking-encoders-fcd-eval-src` (the 11 evaluation keys), `stacking-encoders-fcd-smoke-src` (the 11, `gpu_checks.py`, and `proxy_wam_base.py` = `git show 5468297:world-model-stacking-encoders/src/proxy_wam.py`), `stacking-encoders-fcd-partb-src` (the imagined-future test's 9 keys, with `diagnosis/imagined_future_test.py` from `$C`, plus `future_quality.py`). Each key's sha256 is rendered into its manifest; the pod exits 19 on a difference.
+
+## Mac checks (before any render for submission)
+
+1. `/opt/homebrew/bin/python3.11 test_t_d_switch.py` (done checks (i) to (iv) on a tiny real FastWAMJoint; needs Fast-WAM 7faa711 installed, as `src/test_action_mask.py`), `test_t_d_records.py` ((v)), `test_future_quality.py` (Part B arithmetic, reading rule and the run path on fake checkpoints), `analysis/test_part_a_reading.py`; and the existing `src/test_action_mask.py`, `src/test_rollout.py`, `src/test_lp_eval.py`, `../2026-11-15-pretrained-start-pairings/diagnosis/test_imagined_future_test.py`. If (iii) prints a nonzero largest difference: stop, ask the planning lead (PLAN Hand-off (iii)).
+2. `python3.11 jobs/render.py derive` (every derivation's exact replacements still match the templates).
+3. Done check (vi), source part: the stage 2 evaluations' source commit (`SRC_GIT_COMMIT` in their pod logs) and `$C`, and `git diff <stage2> $C -- world-model-stacking-encoders/src/proxy_wam.py world-model-stacking-encoders/src/rollout.py`, pasted into `LOG.md`: the inference path differs only by the switch.
+
+## Smoke (one Job, the user's go)
+
+4. ConfigMap `stacking-encoders-fcd-smoke-src` from `$C` (server dry run first; every key read back against `git show`). `python3.11 jobs/render.py smoke dinov3 --commit $C` (an encoder checkpoint: the slower path). Log the submit.
+5. Read the pod log: every `(i)` line 0 (eager and CUDA graph, t_d None and 10, against the BASE loop); the `(i) held path graph vs eager` line (GraphedInfer(t_d) against eager infer_actions(t_d) for t_d 1, 5 and 8, beside the t_d None and t_d 10 figures of the same checkpoint and inputs in the same run; no pass bar fixed in advance, as `src/profile_policy.py` reports graph vs eager; non-finite fails; all the numbers go to the planning lead with the smoke report, and a held-path difference more than about ten times the t_d 10 one is a stop-and-ask to the lead before any evaluation Job: the lead's rule of 2026-12-08, the "ten times" its own choice with no source, gating a question and not a result); every `(iii)` line 0 with the control above 0, `GPU CHECKS OK`; the `(vi)` timing line; the `RUN CONFIG` line with `"t_d": 1`; 40 timing-only records each with `"t_d": 1`; `[gpu-summary]` for the rollout phase at or above 40% (otherwise raise `--envs` and say so before the evaluation Jobs, stage 1 rule). Ledger row, logs to `results/smoke/`, Job deleted.
+
+## Part B (one Job, the user's go; priority with item 1)
+
+6. ConfigMap `stacking-encoders-fcd-partb-src` from `$C`. Dry run first: `render.py partb --mode dryrun --commit $C`; read the done-check lines (stored mask per checkpoint as its row says, arm I vs `infer_actions` 0, clip list identical, no statistic). Then `render.py partb --commit $C`.
+   - Before the full Part B Job is asked for, read the dry run's `[gpu-summary]` lines (NRP's 40% GPU-use rule). Speculative: the eight checkpoint loads (stage 2's imagined-future full run spent 424 to 691 s per checkpoint load, its LOG line 1157) may dominate a short run, so a low dry-run average may not predict the full run; say which phase is low when asking for the full Job.
+7. Exit 4, or any `(viii)` relative difference above 1% in the `=== DONE CHECK (viii)` lines: stop-and-ask, read nothing further. Otherwise `result.json` (cut from the log, sha256 against its `=== FILE` line) to `results/partb/`; the `=== SUMMARY` case line is the PLAN's Part B case.
+
+## Part A evaluations (one Job per line, one go each, in the PLAN's order)
+
+8. ConfigMap `stacking-encoders-fcd-eval-src` from `$C`.
+9. LIBERO-Plus t_d 1: `render.py lp <cfg> --t-d 1 --parallel P --commit $C` for none, dinov3, c-radiov4 (wave 2: dinov3+c-radiov4).
+10. Clean: `render.py clean <cfg> <seed> --t-d T --parallel P --commit $C` for T = 1 (seeds 41, 42, 43) and T = 10 (seeds 42, 43); then T = 5 and 8 (seeds 41, 42, 43). `render.py` refuses any other (t_d, seed) cell.
+11. Each Job: coverage, logs to `results/lp/<cfgk>-td<T>/` and `results/clean/<cfgk>-td<T>-e<k>/` (the pod logs, which carry the records between `=== FILE` and `=== END` and the `RUN CONFIG` line), ledger row, delete.
+12. Reading, only when every required cell is complete: `/opt/homebrew/bin/python3.11 -I analysis/part_a_reading.py --results DIR --pins PINS.json`. What it reads from where:
+   - LIBERO-Plus at t_d = 1 (and the pair's): this experiment's 16 shard pod logs per checkpoint, copied to `DIR/lp/<cfgk>-td1/`.
+   - LIBERO-Plus at t_d = 10: not from DIR. Stage 2's three passes, read in place from `../2026-11-15-pretrained-start-pairings/results/lp/<cfgk>-s0/` (in git) by stage 2's own final-attempt selection, mirrored from that folder's `lp_final.py` (candidates: its pod logs and `volume/pairings-lp-*.log`; for none, the 16 logs at the top of `none-s0/`, which its `tally-lead-2026-11-22.txt` counted). The per-pass rates it recomputes must equal the stage 2 LOG's (line 993 for none, dinov3, c-radiov4; line 1044 for the pair), or it refuses. Checked on the Mac: all four reproduce the recorded rates.
+   - Clean at t_d = 1, 5, 8 and at t_d = 10 seeds 42 and 43: this experiment's 4 shard pod logs per pass, in `DIR/clean/<cfgk>-td<T>-e<k>/`.
+   - Clean at t_d = 10 seed 41: the existing pod logs, copied to `DIR/clean/<cfgk>-td10-e41/`: stage 2's for dinov3, c-radiov4 and the pair, stage 1's for none.
+   Records written before the switch carry no t_d field and their logs no `RUN CONFIG` line; the script accepts such records only in t_d = 10 cells.
+
+## Implementation readings (this PLAN does not spell them out; for the planning lead)
+
+1. Records carry `t_d` only when `--t-d` is given; without it every record and file is byte-for-byte as before (test_t_d_records.py against `rollout.py` at BASE).
+2. Stage 2's records count as t_d = 10.
+3. The run config is a sidecar `<out>.run-config.json` plus a `RUN CONFIG` line in the pod log; a resume with other settings is refused.
+4. The joint mask guard accepts a checkpoint whose `config.json` is missing or has no `action_mask` key (stage 2's may predate it); the sha256 pin fixes the checkpoint and `rollout.py` refuses t_d < 10 for a first_frame model at load.
+5. Part B computes e_VAE over all 600 clips (the PLAN statistic); done check (viii) recomputes the stored joint values over the imagined-future test's kept clips (a valid action step among the first 10), as that test computed them, and its 1% stop is applied to all seven stored values (the VAE ratios, the encoder MSEs and the true mean squares), not only the ratios.
+6. Part B's descriptive breakdowns (by clip window and suite) are ratios of the per-group e_VAE, without intervals.
+7. The smoke's rollout is 40 timing-only clean episodes (one per task, seed 41) on dinov3; the PLAN says "a short rollout smoke".
+9. The reused stage 2 LIBERO-Plus passes are read by a mirror of `lp_final.py` (it is a script, not importable); the Mac test runs `lp_final.py` itself on made-up logs with a failed try, an interrupted attempt and a duplicated final log, and checks the mirror picks the same bodies and counts. For none the candidate logs are the 16 at the top of `none-s0/` (lp_final.py's glob would not see its volume-style logs there); the same per-shard rule applies and the rates are checked against LOG line 993.
+10. The reader refuses a duplicated (suite, episode, eval seed) key in a reused pass; `lp_final.py` only counted duplicates. All four reused passes have none.
+11. The pair has no clean t_d 5 or 8 cells (PLAN Part A "Cells" item 4); `render.py` refuses them and `jobs/test_render.py` checks the accepted cells equal the PLAN's.
+8. Rollout caps use stage 2's per-config timing rates; a t_d = 1 pass that succeeds less runs longer (PLAN "Compute"), so a cap hit resumes on retry rather than being re-rendered.
