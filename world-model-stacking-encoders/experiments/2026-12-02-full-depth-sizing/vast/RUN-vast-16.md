@@ -258,4 +258,4 @@ Python `/opt/homebrew/bin/python3.11`. "Could not run here" says what would chec
 | 11 | `pretrained_sizing.py --help`, `full_depth_infer.py --help` (the new options' parsing) | could not run here: the same import error. Checks: row 10 |
 | 12 | fd16_measure.sh on a tiny model on CPU (TRAIN_EXTRA / INFER_EXTRA tiny-width arguments, SKIP_PREFLIGHT=1) | could not run here: needs Fast-WAM |
 | 13 | fd16_setup.sh, fd16_preflight.py on real files, the Wan download, the link test, every `vastai` and `kubectl` line | could not run here: they need the machine, the network or Nautilus, which this dry run may not touch; each has its pass line above |
-| 14 | the `git show $C:...` loops of section 6, at this branch's commit | see the commit message of the dry-run commit |
+| 14 | the section 6 loops (git show, shasum lists, tar) with C = 65e0267 (this branch), unpacked into a scratch folder and checked with `shasum -a 256 -c` | ran: 11 src and 6 helper files, every line OK (sha256sum -c on the machine reads the same list format) |
