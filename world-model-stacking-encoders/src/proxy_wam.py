@@ -450,12 +450,37 @@ def training_loss(model, bt, slices, draws=None):
 
 
 @torch.no_grad()
-def infer_actions(model, current, context, context_mask, proprio, steps=INFER_STEPS, seed=None, noise=None):
+def check_t_d(model, t_d, steps=INFER_STEPS):
+    """Validate the t_d switch (experiments/2026-12-07-future-conditioning-diagnosis, PLAN "The one change: t_d").
+    None (default) and steps mean every step runs as before. 1 <= t_d < steps holds the video input of step t_d for
+    the later steps; refused for a model whose stored mask is first_frame (its action rows never see the future video
+    tokens, so t_d would change nothing; PLAN Hand-off (iv)). Returns t_d (None stays None)."""
+    if t_d is None:
+        return None
+    if isinstance(t_d, bool) or int(t_d) != t_d or not 1 <= int(t_d) <= steps:
+        raise ValueError(f"t_d {t_d!r}: expected an integer in 1..{steps} (or None for {steps})")
+    t_d = int(t_d)
+    if t_d < steps and getattr(model, "action_mask", "all") == "first_frame":
+        raise ValueError(f"t_d {t_d} < {steps} refused: the model's stored action mask is first_frame (its action rows "
+                         f"see only the first latent frame, so holding the future video changes nothing)")
+    return t_d
+
+
+@torch.no_grad()
+def infer_actions(model, current, context, context_mask, proprio, steps=INFER_STEPS, seed=None, noise=None, t_d=None):
     """Normalized action chunks (B, HORIZON, 7), as FastWAMJoint.infer_action: video and actions start from noise and
     are denoised jointly over `steps` steps, the first latent step reset to the observation after every step.
     current: (B, C, 1, 14, 28) observed latents with source channels already z-scored. noise: optional starting noise
     (video (B, C, LATENT_T, 14, 28), action (B, HORIZON, 7)), so rollouts can draw it per episode, independent of
-    which episodes share a batch; otherwise drawn from `seed`."""
+    which episodes share a batch; otherwise drawn from `seed`.
+    t_d (experiments/2026-12-07-future-conditioning-diagnosis, after Zhou et al. Sec. 4.3): None (default) or steps =
+    the loop above, unchanged. 1 <= t_d < steps: steps 1..t_d as above; at every step k > t_d the video latents and the
+    video timestep passed to _joint_denoise_core are the ones passed at step t_d (its input, not the scheduler's output
+    after it), while the action latents, the action timestep, both scheduler steps and the reset of latent step 0 run as
+    before (the video scheduler's output after step t_d is not read again). t_d = 1 holds latent steps 1 and 2 at the
+    starting noise and the video timestep at tv[0]. Refused (ValueError) when t_d < steps and model.action_mask is
+    first_frame (check_t_d)."""
+    t_d = check_t_d(model, t_d, steps)
     B, C = current.shape[:2]
     dev = current.device
     if noise is not None:
@@ -470,8 +495,25 @@ def infer_actions(model, current, context, context_mask, proprio, steps=INFER_ST
     tv, dv = model.infer_video_scheduler.build_inference_schedule(steps, device=dev, dtype=lat.dtype)
     ta, da = model.infer_action_scheduler.build_inference_schedule(steps, device=dev, dtype=a.dtype)
     mask = _mask(model, B, dev)
-    for t_v, d_v, t_a, d_a in zip(tv, dv, ta, da):
-        pv, pa = model._joint_denoise_core(latents_video=lat, latents_action=a, timestep_video=t_v.expand(B),
+    if t_d is None or t_d >= steps:
+        for t_v, d_v, t_a, d_a in zip(tv, dv, ta, da):
+            pv, pa = model._joint_denoise_core(latents_video=lat, latents_action=a, timestep_video=t_v.expand(B),
+                                               timestep_action=t_a.expand(B), context=ctx, context_mask=cmask,
+                                               attention_mask=mask, fuse_vae_embedding_in_latents=True,
+                                               action_condition=None)
+            lat = model.infer_video_scheduler.step(pv, d_v, lat)
+            a = model.infer_action_scheduler.step(pa, d_a, a)
+            lat[:, :, 0:1] = current
+        return a
+    held = None                                   # (video latents, video timestep) passed at step t_d
+    for k, (t_v, d_v, t_a, d_a) in enumerate(zip(tv, dv, ta, da), start=1):
+        if k <= t_d:
+            lat_in, tv_in = lat, t_v
+            if k == t_d:
+                held = (lat.clone(), t_v.clone())     # a copy: later steps may write lat in place
+        else:
+            lat_in, tv_in = held
+        pv, pa = model._joint_denoise_core(latents_video=lat_in, latents_action=a, timestep_video=tv_in.expand(B),
                                            timestep_action=t_a.expand(B), context=ctx, context_mask=cmask,
                                            attention_mask=mask, fuse_vae_embedding_in_latents=True,
                                            action_condition=None)
