@@ -5,7 +5,10 @@ checkpoint written with Wan's real tensor names (WanVideoDiT's own state_dict na
 step2-reading.md Q2; check 1 confirms the full-size name list against the index facts recorded there).
 """
 
+import importlib.util
+import inspect
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -318,12 +321,12 @@ def check_sanity(feats):
     print(f"8 ok: sanity (loss {lm['total']:.3f} vs predict-zero {lz['total']:.3f}), NaN stops the check")
 
 
-def run_launch(feats, wan, out, state, configs="none,dinov3"):
-    cmd = [sys.executable, "pretrained_sizing.py", "launch", "--feats", str(feats), "--wan-dir", str(wan),
+def run_launch(feats, wan, out, state, configs="none,dinov3", script="pretrained_sizing.py", extra=(), env=None):
+    cmd = [sys.executable, str(script), "launch", "--feats", str(feats), "--wan-dir", str(wan),
            "--out", str(out), "--state-dir", str(state), "--device", "cpu", "--configs", configs, "--ms", "1,2",
            "--global-batch", "4", "--sanity-batch", "4", "--keep", "0-1", "--hidden", "48", "--action-hidden", "16",
-           "--heads", "2", "--head-dim", "24"]
-    return subprocess.run(cmd, capture_output=True, text=True, cwd=Path(__file__).parent)
+           "--heads", "2", "--head-dim", "24"] + list(extra)
+    return subprocess.run(cmd, capture_output=True, text=True, cwd=Path(__file__).parent, env=env)
 
 
 def check_launcher(root, feats):
@@ -400,9 +403,166 @@ def check_modal_app_container_import():
     print(f"10 ok: modal_app imports as in the container ({how})")
 
 
+HERE = Path(__file__).resolve().parent
+# pretrained_sizing.py before the 16-layer options (origin/main when they were added, 2026-12-08)
+BASE = "5468297f7ea74e7b93b8a8e071c8c9b6481d60ac"
+# keys whose values are times, process ids or wall clocks: they differ between any two runs
+VOLATILE = {"pid", "started_unix", "elapsed_s", "phase_seconds", "wall_s", "launcher_wall_s", "sec_per_micro_step",
+            "sec_per_sample", "sec_per_opt_step", "host_assembly_s_per_batch", "disk_read_s"}
+
+
+def base_sizing_file():
+    """pretrained_sizing.py as it was at BASE, written to a temporary folder (run there with PYTHONPATH = src)."""
+    top = Path(subprocess.check_output(["git", "-C", str(HERE), "rev-parse", "--show-toplevel"], text=True).strip())
+    rel = (HERE / "pretrained_sizing.py").relative_to(top)
+    src = subprocess.check_output(["git", "-C", str(HERE), "show", f"{BASE}:{rel.as_posix()}"], text=True)
+    assert "optstep_every_ok" not in src and "longrun" not in src, "BASE already has the 16-layer options"
+    path = Path(tempfile.mkdtemp()) / "pretrained_sizing.py"
+    path.write_text(src)
+    return path
+
+
+def strip(x):
+    """x without the VOLATILE keys (at any depth)."""
+    if isinstance(x, dict):
+        return {k: strip(v) for k, v in x.items() if k not in VOLATILE}
+    if isinstance(x, list):
+        return [strip(v) for v in x]
+    return x
+
+
+def check_options_units():
+    """10b. The 16-layer options' pure parts: which m get a global-batch step, the sweep's stop above the line, the m
+    of the long run."""
+    row = lambda m, pk=100, out="ok", full=None: {"m": m, "outcome": out, "peak_reserved_bytes": pk,
+                                                  "full_step_peak_reserved_bytes": full}
+    rows = [row(1), row(2), row(4), row(8), row(16, None, "oom")]
+    assert S.every_ok_ms(rows, 128, 2) == [8, 4, 2]
+    assert S.every_ok_ms(rows, 128, 1) == [8, 4, 2, 1]
+    assert S.every_ok_ms(rows + [row(3)], 128, 2) == [8, 4, 2]           # 3 does not divide 128
+    assert S.every_ok_ms([row(1), row(2, out="error")], 4, 2) == []
+    assert S.above_line(row(8, 901), 1000) and not S.above_line(row(8, 900), 1000)
+    assert S.above_line(row(8, 800, full=950), 1000) and not S.above_line(row(8, 901), None)
+    assert not S.above_line(row(8, None, "oom"), 1000)
+    assert S.long_run_m({"largest_m_that_fits": 4}, [], 1000) == 4
+    assert S.long_run_m({"largest_m_that_fits": None}, [], 1000) is None
+    opt = [{"m": 8, "outcome": "oom"}, {"m": 4, "outcome": "ok"}, {"m": 2, "outcome": "ok"}]
+    assert S.long_run_m({"note": "no CUDA memory figures"}, opt, None) == 4
+    print("10b ok: every-ok micro-batches, stop above the line, long-run micro-batch")
+
+
+def check_flags_off_equal_base(root, feats):
+    """11. With the 16-layer options off, the launcher is the file before them (BASE, loaded from git): the same child
+    command lines for every mode it ran (sweep, optstep), the same training-step code (micro_step and opt_update from
+    both files on the same model, batch and seed: equal losses and parameters, exact), and the same output files
+    (measure, load, sanity and every row file), equal except for times and process ids (VOLATILE)."""
+    old_path = base_sizing_file()
+    spec = importlib.util.spec_from_file_location("pretrained_sizing_base", old_path)
+    O = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(O)
+    argv = ["launch", "--feats", str(feats), "--wan-dir", "w", "--out", "o", "--state-dir", "s", "--device", "cpu",
+            "--keep", "0-1", "--hidden", "48", "--action-hidden", "16", "--heads", "2", "--head-dim", "24",
+            "--global-batch", "4", "--sanity-batch", "4"]
+    a_old, a_new = O.parser().parse_args(argv), S.parser().parse_args(argv)
+    for mode, m, fw in (("sweep", 1, True), ("sweep", 2, False), ("optstep", 2, False), ("optstep", 1, False)):
+        c_old = O._child_cmd(a_old, mode, "dinov3", m, fw, "r.json")
+        c_new = S._child_cmd(a_new, mode, "dinov3", m, fw, "r.json")
+        assert c_old[0] == c_new[0] and c_old[2:] == c_new[2:], (c_old, c_new)
+    # the training step: same model, batch and seed through both files' micro_step + opt_update
+    data, _ = S.load_data(feats, "dinov3")
+    data.context_dev = data.context
+    cache, _ = S.read_all(data)
+    hbs = S.host_batches(data, cache, 2, 2, 0)[0]
+    ref = O.host_batches(data, cache, 2, 2, 0)[0]
+    assert all(set(a) == set(b) and all(np.array_equal(np.asarray(a[k]), np.asarray(b[k])) for k in a)
+               for a, b in zip(hbs, ref))
+    out = []
+    for mod in (O, S):
+        model = mod.build(data.in_dim, "cpu", 2, TINY, seed=0)
+        opt = mod.make_opt(model)
+        torch.manual_seed(5)
+        opt.zero_grad(set_to_none=True)
+        ls = [mod.micro_step(model, hb, data, "cpu", False, scale=0.5) for hb in hbs]
+        mod.opt_update(model, opt)
+        out.append(([float(x) for x in ls], {k: v.detach().clone() for k, v in model.state_dict().items()}))
+    assert out[0][0] == out[1][0], (out[0][0], out[1][0])
+    assert all(torch.equal(out[0][1][k], out[1][1][k]) for k in out[0][1])
+    # the whole launcher, both files, same arguments, one thread each (CPU reductions in the same order)
+    wan = Path(root) / "wan-eq"
+    fake_wan(wan)
+    env = {**os.environ, "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "PYTHONPATH": str(HERE)}
+    res = {}
+    for tag, script in (("old", old_path), ("new", HERE / "pretrained_sizing.py")):
+        o = Path(root) / f"eq-{tag}"
+        r = run_launch(feats, wan, o, Path(root) / f"eq-state-{tag}", script=script, env=env)
+        assert r.returncode == 0, (tag, r.stdout[-2000:] + r.stderr[-2000:])
+        res[tag] = {p.relative_to(o).as_posix(): json.loads(p.read_text()) for p in sorted(o.rglob("*.json"))}
+    assert sorted(res["old"]) == sorted(res["new"]), (sorted(res["old"]), sorted(res["new"]))
+    assert len(res["old"]) == 2 * 3 + 2 * 3, sorted(res["old"])      # measure, load, sanity + 3 row files per config
+    for name in res["old"]:
+        assert strip(res["old"][name]) == strip(res["new"][name]), name
+    n_keys = sum(len(json.dumps(strip(v))) for v in res["new"].values())
+    print(f"11 ok: options off = pretrained_sizing.py at {BASE[:7]}: child command lines, training step (losses and "
+          f"parameters exact), and {len(res['new'])} output files equal apart from times ({n_keys} characters compared)")
+
+
+def check_options_on(root, feats):
+    """12. Options on, end to end on CPU (tiny model): global-batch steps at every ok m >= 2, largest first; the long
+    run at the largest m with an ok step, with a peak entry per step; the checkpoint written with the trainer's keys
+    and both AdamW moments for every parameter, model.pt with {model, config}; the extras (parameter count from the load
+    report, the slice's frames); without --keep-ckpt both files are deleted after they are measured."""
+    import pretrained_train as PT
+    wan = Path(root) / "wan-on"
+    fake_wan(wan)
+    out, ck = Path(root) / "on", Path(root) / "on-ckpt"
+    r = run_launch(feats, wan, out, Path(root) / "on-state", configs="dinov3",
+                   extra=["--ms", "1,2,4", "--optstep-every-ok", "--long-steps", "2", "--ckpt-dir", str(ck),
+                          "--keep-ckpt", "--report-extras", "--sweep-stop-above-line"])
+    assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-3000:]
+    res = json.loads((out / "measure-dinov3.json").read_text())
+    assert [x["m"] for x in res["rows"]] == [1, 2, 4] and "sweep_stopped" not in res
+    assert [o["m"] for o in res["optimizer_steps"]] == [4, 2] and all(o["outcome"] == "ok" for o in res["optimizer_steps"])
+    assert [o["accumulation"] for o in res["optimizer_steps"]] == [1, 2] and "optstep_rule" in res
+    lr = res["long_run"]
+    assert lr["outcome"] == "ok" and lr["mode"] == "longrun" and lr["m"] == 4, lr
+    assert len(lr["sec_per_opt_step"]["timed"]) == 2 and len(lr["losses"]) == 3 == len(lr["peak_reserved_after_each_step"])
+    assert lr["long_steps"] == 2 and lr["host_assembly_s_per_step"]["n"] == 3
+    c = lr["checkpoint"]
+    extra_keys = {"micro_batch", "global_batch", "seed", "micro_batch_history", "run_identity"}
+    save_src = inspect.getsource(PT.save)
+    assert all(f"{k}=" in save_src for k in extra_keys), "the trainer's save passes these keys"
+    assert set(c["ckpt_keys"]) == {"model", "opt", "step", "rng_cpu", "rng_cuda"} | extra_keys, c["ckpt_keys"]
+    am = c["adamw_moments"]
+    assert am["exp_avg"] == am["exp_avg_sq"] == am["params_with_state"] == am["params"] > 0, am
+    assert c["kept"] and c["ckpt_bytes"] == (ck / "ckpt-dinov3.pt").stat().st_size > c["model_bytes"] > 0
+    mp = torch.load(ck / "model-dinov3.pt", map_location="cpu", weights_only=False)
+    assert set(mp) == {"model", "config"} and mp["config"]["model_kw"]["layers"] == 2
+    st = torch.load(ck / "ckpt-dinov3.pt", map_location="cpu", weights_only=False)
+    assert st["step"] == 3 and set(st["model"]) == set(mp["model"])
+    ld = json.loads((out / "load-dinov3.json").read_text())
+    ex = res["extras"]
+    assert ex["params"]["total"] == ld["total_params"] and ex["params"]["trainable"] == ld["trainable_params"]
+    lengths = sum(int(np.load(p)["lengths"].sum()) for p in (Path(feats) / "meta").glob("*.npz"))
+    assert ex["slice"]["frames"] == lengths and ex["slice"]["episodes"] == lr["n_episodes"]
+    assert ex["line"]["torch_line_bytes"] is None and ex["long_run_peak_above_torch_line"] is None   # CPU
+    assert not list((Path(root) / "on-state").glob("*.pt")), "saved states are removed at the end"
+    # without --keep-ckpt the files are measured, then deleted
+    out2, ck2 = Path(root) / "on2", Path(root) / "on2-ckpt"
+    r = run_launch(feats, wan, out2, Path(root) / "on2-state", configs="none",
+                   extra=["--optstep-every-ok", "--optstep-min-m", "1", "--long-steps", "1", "--ckpt-dir", str(ck2)])
+    assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-3000:]
+    res2 = json.loads((out2 / "measure-none.json").read_text())
+    assert [o["m"] for o in res2["optimizer_steps"]] == [2, 1] and "extras" not in res2
+    c2 = res2["long_run"]["checkpoint"]
+    assert not c2["kept"] and c2["ckpt_bytes"] > 0 and not list(ck2.iterdir())
+    print(f"12 ok: options on (steps at m 4 and 2, long run of 2 steps at m 4, checkpoint {c['ckpt_bytes']} B and "
+          f"model.pt {c['model_bytes']} B with the trainer's keys, extras), files deleted without --keep-ckpt")
+
+
 def main():
     torch.manual_seed(0)
     check_modal_app_container_import()
+    check_options_units()
     check_full_size_names()
     check_classify()
     check_m_star()
@@ -416,6 +576,8 @@ def main():
         fake_cache(feats, ["suite_a", "suite_b"], ["dinov3"], np.random.default_rng(0), dims={"dinov3": EXTRA})
         check_sanity(feats)
         check_launcher(root, feats)
+        check_flags_off_equal_base(root, feats)
+        check_options_on(root, feats)
     print("all checks passed")
 
 

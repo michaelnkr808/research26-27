@@ -25,6 +25,27 @@ Process layout (PLAN Step 6): every micro-batch size and the full-optimizer-step
       m* is picked from the larger of each m's sweep peak and that process's own full-optimizer-step peak.
 Each process ends as ok, oom (only torch.cuda.OutOfMemoryError) or error (type and message), never confused.
 
+Options added for the 16-layer check (experiments/2026-12-02-full-depth-sizing/PLAN.md, amendment 2026-12-08). All are off by
+default; with all of them off the launcher runs the same processes with the same command lines and writes the same
+files as before (test_pretrained_sizing.py check 11 compares with the file before the change, loaded from git):
+  --optstep-every-ok      the global-batch optimizer steps run at EVERY swept m that ended ok, divides the global batch
+                          and is >= --optstep-min-m (default 2), largest first, in place of the m* / m*/2 rule
+                          (measurement 2: step time at 8, 4 and 2, not only at m*);
+  --sweep-stop-above-line the sweep also stops after an ok m whose peak (larger of micro-step and full-step) is above
+                          0.9 x the total memory torch reports, so m = 16 runs only if m = 8 is under the line;
+  --long-steps N          after the optimizer steps, one more process ('longrun') at the largest m that fits (the fit
+                          summary's largest_m_that_fits; on CPU the largest m with an ok optimizer-step row): 1 warm-up
+                          + N timed optimizer steps of the global batch, with the peak reserved read after every step
+                          (measurement 6). Its micro-batches are assembled step by step outside the timed window (the
+                          step itself calls the same micro_step and opt_update as 'optstep');
+  --ckpt-dir DIR          the 'longrun' process then writes the checkpoint as pretrained_train.py does (proxy_wam.save_ckpt:
+                          model, AdamW state with both moments, step, RNG, and the trainer's extra keys) and model.pt
+                          ({"model", "config"}, fsync'ed, renamed), each timed, sizes read from disk, then deletes both
+                          (--keep-ckpt keeps them) (measurement 3);
+  --report-extras         measure-<config>.json gets 'extras': the parameter count from load-<config>.json, the 0.9
+                          line from the total memory torch reports (the verdict's) with nvidia-smi's total beside it,
+                          and the frame counts of the slice (per suite and in all).
+
 Example (inside the 3,600 s inner limit, as the Modal app runs it):
   timeout --signal=TERM --kill-after=60 3600 python pretrained_sizing.py launch --feats /vol/data/sizing-slice \
       --wan-dir /vol/wan/Wan2.2-TI2V-5B --configs none,dinov3 --out /vol/results/run1 --state-dir /tmp/sizing-state
@@ -522,6 +543,199 @@ def save_state(path, model, opt):
     tmp.replace(path)
 
 
+def plan_batches(data, m, n, seed):
+    """The first n host-batch plans (index arrays) of host_batches' plan, without assembling them: same epochs rule, same
+    make_plan call (seed, 16-episode buffers). For the 'longrun' mode, which assembles one optimizer step at a time."""
+    lengths = [n_ for _, _, n_, _ in data.episodes]
+    epochs = math.ceil(n * m / max(1, sum(lengths) - m)) + 1
+    plan = P.make_plan(lengths, epochs, m, BUFFER_EPISODES, seed)[:n]
+    if len(plan) < n:
+        raise ValueError(f"slice too small for {n} batches of {m}")
+    return plan
+
+
+def every_ok_ms(rows, global_batch, min_m):
+    """--optstep-every-ok: every swept m with an ok row that divides the global batch and is >= min_m, largest first."""
+    return sorted({r["m"] for r in rows if r.get("outcome") == "ok" and global_batch % r["m"] == 0 and r["m"] >= min_m},
+                  reverse=True)
+
+
+def above_line(row, total_mem):
+    """--sweep-stop-above-line: an ok sweep row whose larger of the micro-step and full-step peak is above 0.9 x total."""
+    if total_mem is None or row.get("outcome") != "ok" or row.get("peak_reserved_bytes") is None:
+        return False
+    return max(row["peak_reserved_bytes"], row.get("full_step_peak_reserved_bytes") or 0) > FIT_FRACTION * total_mem
+
+
+def long_run_m(fit, opt_rows, total_mem):
+    """The m of the 'longrun' process: the largest m that fits (CUDA), or the largest m with an ok optimizer-step row
+    (CPU, no memory figures). None if there is none."""
+    if total_mem is not None:
+        return fit.get("largest_m_that_fits")
+    return max((o["m"] for o in opt_rows if o.get("outcome") == "ok"), default=None)
+
+
+def slice_frames(feats, suites):
+    """Frame counts of the slice from its meta files: per suite (episodes, frames) and in all."""
+    per = {}
+    for s in suites:
+        m = np.load(Path(feats) / "meta" / f"{s}.npz")
+        per[s] = {"episodes": int(len(m["lengths"])), "frames": int(m["lengths"].sum())}
+    return {"per_suite": per, "episodes": sum(v["episodes"] for v in per.values()),
+            "frames": sum(v["frames"] for v in per.values())}
+
+
+def extras(res, out, config, feats, suites, smi_total_mib):
+    """--report-extras: parameter count (load report), the two 0.9 lines, the slice's frame counts."""
+    ld = Path(out) / f"load-{config}.json"
+    load = json.loads(ld.read_text()) if ld.exists() else {}
+    total = res.get("total_memory_bytes")
+    smi_bytes = smi_total_mib * 2**20 if smi_total_mib is not None else None
+    lr = res.get("long_run") or {}
+    return {"params": {"total": load.get("total_params"), "trainable": load.get("trainable_params"),
+                       "from": str(ld) if load else "load report missing"},
+            "line": {"fit_fraction": FIT_FRACTION, "torch_total_bytes": total,
+                     "torch_line_bytes": FIT_FRACTION * total if total is not None else None,
+                     "nvidia_smi_total_mib": smi_total_mib, "nvidia_smi_total_bytes": smi_bytes,
+                     "nvidia_smi_line_bytes": FIT_FRACTION * smi_bytes if smi_bytes is not None else None,
+                     "verdict_uses": "torch_line_bytes (the total torch reports in the run); nvidia-smi's beside it"},
+            "long_run_peak_above_torch_line": (lr["peak_reserved_bytes"] > FIT_FRACTION * total
+                                               if total is not None and lr.get("peak_reserved_bytes") is not None
+                                               else None),
+            "slice": slice_frames(feats, suites)}
+
+
+def write_checkpoints(ckpt_dir, model, opt, step, args, in_dim, keep, sources, keep_files=False):
+    """Measurement 3: the checkpoint as pretrained_train.save writes it (proxy_wam.save_ckpt with the trainer's extra
+    keys) and model.pt as pretrained_train.main writes it, each timed; sizes from disk; then both deleted unless
+    keep_files. Returns the report."""
+    d = Path(ckpt_dir)
+    d.mkdir(parents=True, exist_ok=True)
+    ck, mp = d / f"ckpt-{args.config}.pt", d / f"model-{args.config}.pt"
+    for p in (ck, mp):
+        if p.exists():
+            raise FileExistsError(f"{p} exists; use a new --ckpt-dir")
+    import shutil
+    rep = {"dir": str(d), "disk_free_before_bytes": shutil.disk_usage(d).free}
+    model_kw = {**model_kw_of(args), "layers": len(keep)}
+    identity = {"sizing_check": True, "config": args.config, "keep": keep, "keep_tag": args.keep_tag,
+                "global_batch": args.global_batch, "seed": args.seed, "model_kw": model_kw}
+    t = time.time()
+    P.save_ckpt(ck, model, opt, step, micro_batch=args.m, global_batch=args.global_batch, seed=args.seed,
+                micro_batch_history=[{"step": 0, "micro_batch": args.m}], run_identity=identity)
+    rep["ckpt_write_s"] = time.time() - t
+    rep["ckpt_bytes"] = ck.stat().st_size
+    cfg = {"in_dim": in_dim, "sources": sources, "model_kw": model_kw, "config": args.config,
+           "note": "sizing check: the trainer's model.pt layout ({'model', 'config'}); config is a short stand-in "
+                   "for the trainer's (a few KB at most of the file)"}
+    t = time.time()
+    tmp = d / f"model-{args.config}.pt.tmp"
+    with open(tmp, "wb") as f:      # as pretrained_train.main: opened first, flushed and fsync'ed, then renamed
+        torch.save({"model": model.state_dict(), "config": cfg}, tmp)
+        f.flush()
+        os.fsync(f.fileno())
+    tmp.replace(mp)
+    rep["model_write_s"] = time.time() - t
+    rep["model_bytes"] = mp.stat().st_size
+    st = torch.load(ck, map_location="cpu", mmap=True, weights_only=False)
+    o = st["opt"]["state"]
+    rep["ckpt_keys"] = sorted(st)
+    rep["adamw_moments"] = {"params_with_state": len(o),
+                            "exp_avg": sum(1 for v in o.values() if "exp_avg" in v),
+                            "exp_avg_sq": sum(1 for v in o.values() if "exp_avg_sq" in v),
+                            "params": len(list(model.parameters()))}
+    del st, o
+    if not keep_files:
+        ck.unlink()
+        mp.unlink()
+    rep["kept"] = bool(keep_files)
+    rep["writes_per_run_note"] = ("pretrained_train.py writes ckpt.pt every --ckpt-every optimizer steps "
+                                  "(pretrained_train.n_writes); model.pt once at the end")
+    return rep
+
+
+def _child_longrun(args, row, phases, log):
+    """Measurement 6 (and 3 with --ckpt-dir): 1 warm-up + args.long_steps timed optimizer steps of the global batch at
+    m from the saved state, the peak reserved read after every step. Each step's micro-batches are assembled just
+    before it, outside the timed window; the step is the same code as the 'optstep' mode's."""
+    dev, keep, out = args.device, parse_keep(args.keep), Path(args.out)
+    amp = torch.device(dev).type == "cuda"
+    t = time.time()
+    data, suites = load_data(args.feats, args.config, args.t5, args.suites.split(",") if args.suites else None)
+    data.context_dev = data.context.to(dev)
+    cache, read_s = read_all(data)
+    row.update(suites=suites, n_episodes=len(data.episodes), in_dim=data.in_dim, dims=data.dims,
+               encoder=None if args.config == "none" else args.config, amp_bf16=amp, disk_read_s=read_s)
+    m = args.m
+    k = args.global_batch // m
+    if k * m != args.global_batch:
+        raise ValueError(f"m {m} does not divide the global batch {args.global_batch}")
+    if not args.long_steps or args.long_steps < 1:
+        raise ValueError("longrun needs --long-steps >= 1")
+    n_steps = OPT_WARMUP + args.long_steps
+    plan = plan_batches(data, m, n_steps * k, args.seed)
+    row["accumulation"] = k
+    phases["data"] = time.time() - t
+
+    t = time.time()
+    model = build(data.in_dim, dev, len(keep), model_kw_of(args), args.seed)
+    model.train()
+    opt = make_opt(model)
+    phases["build"] = time.time() - t
+    sp = state_path(args.state_dir, args.config)
+    t = time.time()
+    if not sp.exists():
+        raise FileNotFoundError(f"saved state {sp} missing (the first process did not finish)")
+    load_state(sp, model, opt)
+    phases["load_state"] = time.time() - t
+    _reset_peaks(dev)
+
+    t = time.time()
+    steps, losses, peaks, asm = [], [], [], []
+    for s in range(n_steps):
+        ta = time.time()
+        hbs = [data.assemble(b, {data.episodes[ei][:2]: cache[data.episodes[ei][:2]] for ei in np.unique(b[:, 0])})
+               for b in plan[s * k:(s + 1) * k]]
+        asm.append(time.time() - ta)
+        _sync(dev)
+        t1 = time.perf_counter()
+        opt.zero_grad(set_to_none=True)
+        ls = [micro_step(model, hb, data, dev, amp, scale=1.0 / k) for hb in hbs]
+        opt_update(model, opt)
+        _sync(dev)
+        steps.append(time.perf_counter() - t1)
+        losses.append(float(torch.stack(ls).mean()))
+        peaks.append(_mem(dev)["peak_reserved_bytes"])
+        del hbs, ls
+        if s == 0 or (s + 1) % 10 == 0:
+            log(f"[longrun] step {s + 1}/{n_steps}: {steps[-1]:.3f} s, loss {losses[-1]:.4f}"
+                + (f", peak reserved so far {peaks[-1] / 1e9:.2f} GB" if peaks[-1] is not None else ""))
+    phases["measure"] = time.time() - t
+    del cache
+    if not all(math.isfinite(x) for x in losses):
+        raise SanityError(f"non-finite loss in optimizer steps: {losses}")
+    timed = steps[OPT_WARMUP:]
+    row.update(sec_per_opt_step={"timed": timed, "mean": float(np.mean(timed)), "median": float(np.median(timed)),
+                                 "min": float(min(timed)), "max": float(max(timed)), "warmup": steps[:OPT_WARMUP]},
+               global_batch=args.global_batch, long_steps=args.long_steps, losses=losses,
+               peak_reserved_after_each_step=peaks,
+               reserved_after_last_step_bytes=torch.cuda.memory_reserved() if amp else None,
+               host_assembly_s_per_step={"median": float(np.median(asm)), "max": float(np.max(asm)), "n": len(asm)},
+               timing_note="each optimizer step includes the host->device copies of its micro-batches, backward, grad "
+                           "clipping and the AdamW update; its micro-batches are assembled before it, outside the timed "
+                           "window; peaks since the state load (cumulative), read after every step",
+               **_mem(dev))
+    smi = nvidia_smi("memory.used") if amp else None
+    row["nvidia_smi_used_mib"] = float(smi[0]) if smi else None
+    if args.ckpt_dir:
+        t = time.time()
+        row["checkpoint"] = write_checkpoints(args.ckpt_dir, model, opt, n_steps, args, data.in_dim, keep,
+                                              [P.VAE] + data.sources, keep_files=args.keep_ckpt)
+        phases["checkpoint"] = time.time() - t
+        log(f"[ckpt] state {row['checkpoint']['ckpt_bytes'] / 1e9:.2f} GB in {row['checkpoint']['ckpt_write_s']:.1f} s, "
+            f"model.pt {row['checkpoint']['model_bytes'] / 1e9:.2f} GB in {row['checkpoint']['model_write_s']:.1f} s")
+
+
 def load_state(path, model, opt):
     st = torch.load(path, map_location="cpu", mmap=True, weights_only=True)
     model.load_state_dict(st["model"])
@@ -671,7 +885,7 @@ def child_main(args):
     phases, err = {}, None
     try:
         row.update(device_info(args.device))
-        _child(args, row, phases, log)
+        (_child_longrun if args.mode == "longrun" else _child)(args, row, phases, log)
     except BaseException as e:          # noqa: BLE001 - every ending is classified and written
         err = e
     row.update(classify(err))
@@ -704,6 +918,10 @@ def _child_cmd(args, mode, config, m, from_wan, row_file):
         v = getattr(args, k)
         if v is not None:
             cmd += [f"--{k.replace('_', '-')}", str(v)]
+    if mode == "longrun":          # only the 'longrun' process gets these (the other command lines stay as before)
+        cmd += ["--long-steps", str(args.long_steps)]
+        if args.ckpt_dir:
+            cmd += ["--ckpt-dir", str(args.ckpt_dir)] + (["--keep-ckpt"] if args.keep_ckpt else [])
     return cmd + (["--from-wan"] if from_wan else [])
 
 
@@ -733,6 +951,10 @@ def launch(args):
     out.mkdir(parents=True, exist_ok=True)
     t_all = time.time()
     ms = [int(x) for x in args.ms.split(",")]
+    smi_total = None
+    if args.report_extras:
+        smi = nvidia_smi("memory.total")
+        smi_total = float(smi[0]) if smi else None
     for config in args.configs.split(","):
         res = {"config": config, "encoder": None if config == "none" else config, "keep": parse_keep(args.keep),
                "keep_tag": args.keep_tag, "seed": args.seed, "fastwam_commit": FASTWAM_COMMIT,
@@ -763,6 +985,11 @@ def launch(args):
                                         "meaning": "does not fit" if row["outcome"] == "oom" else "error, not a memory limit"}
                 write()
                 break
+            if args.sweep_stop_above_line and above_line(row, row.get("total_memory_bytes")):
+                res["sweep_stopped"] = {"m": m, "outcome": "ok", "meaning": "peak above 0.9 x total memory; larger "
+                                        "micro-batches not run (--sweep-stop-above-line)"}
+                write()
+                break
         total = res.get("total_memory_bytes")
         mstar = m_star(res["rows"], total, args.global_batch)
         res["m_star"] = mstar
@@ -773,7 +1000,15 @@ def launch(args):
                               "no CUDA memory figures (CPU smoke test): largest ok m")
         write()
         first_ok = bool(res["rows"]) and res["rows"][0]["outcome"] == "ok"
-        if mstar is not None and first_ok and not _current["stop"]:
+        if args.optstep_every_ok:
+            res["optstep_rule"] = (f"--optstep-every-ok: global-batch optimizer steps at every swept m that ended ok, "
+                                   f"divides {args.global_batch} and is >= {args.optstep_min_m}, largest first")
+            for m in (every_ok_ms(res["rows"], args.global_batch, args.optstep_min_m) if first_ok else []):
+                if _current["stop"]:
+                    break
+                res["optimizer_steps"].append(run_process(args, "optstep", config, m))
+                write()
+        elif mstar is not None and first_ok and not _current["stop"]:
             row = run_process(args, "optstep", config, mstar)
             res["optimizer_steps"].append(row)
             write()
@@ -781,6 +1016,18 @@ def launch(args):
                 res["optimizer_steps"].append(run_process(args, "optstep", config, mstar // 2))
                 write()
         res["fit"] = fit_summary(res["rows"], res["optimizer_steps"], total, mstar)
+        if args.long_steps and not _current["stop"]:
+            lm = long_run_m(res["fit"], res["optimizer_steps"], total)
+            if lm is None:
+                res["long_run"] = {"outcome": "not run", "reason": "no micro-batch fits (or no ok optimizer-step row)"}
+            else:
+                write()
+                res["long_run"] = run_process(args, "longrun", config, lm)
+        if args.report_extras:
+            write()                 # fills total_memory_bytes from the rows first
+            res["extras"] = extras(res, out, config, args.feats,
+                                   args.suites.split(",") if args.suites else
+                                   sorted(p.stem for p in (Path(args.feats) / "meta").glob("*.npz")), smi_total)
         if _current["stop"]:
             res["stopped_by_inner_time_limit"] = True
         write()
@@ -797,7 +1044,7 @@ def launch(args):
 
 def parser():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("mode", choices=["launch", "sweep", "optstep"])
+    p.add_argument("mode", choices=["launch", "sweep", "optstep", "longrun"])
     p.add_argument("--feats", required=True, help="data slice root in the proxy's cache layout (vae, vae_b, <enc>, meta)")
     p.add_argument("--t5", default=None, help="T5 cache dir (default <feats>/t5)")
     p.add_argument("--suites", default=None, help="comma-separated; default every meta/*.npz in the slice")
@@ -817,6 +1064,18 @@ def parser():
     # launcher
     p.add_argument("--configs", default="none,dinov3", help="launch: configs in order")
     p.add_argument("--ms", default=",".join(map(str, SWEEP_MS)), help="launch: sweep micro-batch sizes, ascending")
+    # 16-layer check options (module docstring); all off by default
+    p.add_argument("--optstep-every-ok", action="store_true",
+                   help="launch: global-batch steps at every ok swept m >= --optstep-min-m, not only m* and m*/2")
+    p.add_argument("--optstep-min-m", type=int, default=2, help="launch: smallest m for --optstep-every-ok")
+    p.add_argument("--sweep-stop-above-line", action="store_true",
+                   help="launch: also stop the sweep after an ok m whose peak is above 0.9 x total memory")
+    p.add_argument("--long-steps", type=int, default=0,
+                   help="launch: timed optimizer steps of the 'longrun' process at the largest m that fits (0 = none)")
+    p.add_argument("--ckpt-dir", default=None, help="longrun: write and time the checkpoint and model.pt here")
+    p.add_argument("--keep-ckpt", action="store_true", help="longrun: keep the written checkpoint and model.pt")
+    p.add_argument("--report-extras", action="store_true",
+                   help="launch: parameter count, the two 0.9 lines and the slice's frame counts in measure-*.json")
     # child
     p.add_argument("--config", default=None)
     p.add_argument("--m", type=int, default=None)
