@@ -5,6 +5,15 @@ preflight, without Modal). Fails (exit 1, the reason printed) on anything the me
     (HF_HUB_OFFLINE=1) at the pinned revision, grid (1, 14, 14, 1024);
   - for each config: the slice opens (proxy_wam.Data through pretrained_sizing.load_data), its suites, episodes, frames,
     dims and tasks; the Wan 2.2 VAE opens; the instruction the inference step will use;
+  - host memory: the smaller of /proc/meminfo MemTotal and the container's cgroup limit (v2 memory.max, else v1
+    memory.limit_in_bytes) at least --min-ram-gib (96). Source: no run of this harness measured host memory (no RSS
+    figure in this folder's LOG, the 8-layer LOG, or either results folder; checked 2026-12-08). What is known is
+    what the runs completed in: the 8-layer check in a 48 GiB Modal container (2026-11-12-pretrained-start-sizing/
+    modal_app.py, memory=49152) and fd-run1, 30 layers, in 96 GiB (../modal_app.py GPU_MEMORY_MIB = 98304, "so the
+    ~72 GB saved state stays in page cache"), neither killed. 16 layers sits between them, but this run also writes
+    the checkpoint (model plus both AdamW moments) with torch.save, which neither run did; so the floor is fd-run1's
+    96 GiB, the largest size known to have worked (that 96 GiB is enough here is speculative). This check runs only
+    after the rental; the offer search (RUN-vast-16.md section 2) applies the same floor before it;
   - free disk under --fd (the saved state, the checkpoint and model.pt of the check, speculative about 91 GB in all at
     16 layers from the PLAN's predictions): at least --min-free-gib (120).
 Writes the report as JSON to --out. The pins are copied from ../modal_app.py; test_fd16_vast.py checks they are equal.
@@ -44,6 +53,31 @@ def pinned(path, pin):
     return {"path": str(p), "matches_pin": True, "hash_s": time.time() - t}
 
 
+MIN_RAM_GIB = 96.0      # fd-run1's container memory (../modal_app.py GPU_MEMORY_MIB = 98304); see the docstring
+
+
+def host_ram_gib(meminfo="/proc/meminfo", cgroups=("/sys/fs/cgroup/memory.max",
+                                                   "/sys/fs/cgroup/memory/memory.limit_in_bytes")):
+    """GiB of memory this container can use: min(MemTotal, the first numeric cgroup limit found). None if MemTotal
+    cannot be read (then the preflight refuses)."""
+    try:
+        kib = next(int(l.split()[1]) for l in Path(meminfo).read_text().splitlines() if l.startswith("MemTotal:"))
+    except (OSError, StopIteration, ValueError, IndexError):
+        return None, {}
+    seen = {"memtotal_gib": kib / 2**20}
+    lim = kib * 1024
+    for c in cgroups:
+        try:
+            v = Path(c).read_text().strip()
+        except OSError:
+            continue
+        seen[c] = v
+        if v.isdigit():
+            lim = min(lim, int(v))
+            break
+    return lim / 2**30, seen
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--src", required=True, help="the repo's src files (pretrained_sizing.py, rollout.py, ...)")
@@ -52,7 +86,11 @@ def main(argv=None):
     ap.add_argument("--out", required=True, help="JSON report")
     ap.add_argument("--configs", default="none,dinov3")
     ap.add_argument("--min-free-gib", type=float, default=120.0)
+    ap.add_argument("--min-ram-gib", type=float, default=MIN_RAM_GIB)
     a = ap.parse_args(argv)
+    ram, seen = host_ram_gib()
+    if ram is None or ram < a.min_ram_gib:
+        raise RuntimeError(f"host memory {ram} GiB ({seen}) under the {a.min_ram_gib:.0f} GiB floor")
     sys.path.insert(0, str(Path(a.src).resolve()))
     import numpy as np
     import torch
@@ -65,7 +103,8 @@ def main(argv=None):
     hf_home = os.environ.get("HF_HOME")
     rep = {"torch": str(torch.__version__), "cuda": torch.version.cuda, "cuda_available": torch.cuda.is_available(),
            "transformers": transformers.__version__, "fastwam_commit": S.FASTWAM_COMMIT, "hf_home": hf_home,
-           "hf_hub_offline": os.environ.get("HF_HUB_OFFLINE"), "src_git_commit": os.environ.get("SRC_GIT_COMMIT")}
+           "hf_hub_offline": os.environ.get("HF_HUB_OFFLINE"), "src_git_commit": os.environ.get("SRC_GIT_COMMIT"),
+           "host_ram_gib": ram, "host_ram_read": seen, "min_ram_gib": a.min_ram_gib}
     if rep["hf_hub_offline"] != "1" or not hf_home:
         raise RuntimeError("HF_HOME must be set and HF_HUB_OFFLINE=1 (DINOv3 only from the copied snapshot)")
     for c in a.configs.split(","):

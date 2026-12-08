@@ -4,13 +4,18 @@ staging), copied here so this script needs only huggingface_hub; test_fd16_vast.
 
 usage:  python stage_wan.py --out /root/wan/Wan2.2-TI2V-5B                 download every file, then check
         python stage_wan.py --out /root/wan/Wan2.2-TI2V-5B --check-only    check the files already there
+        FD16_DRY_RUN=1 python stage_wan.py --out DIR --check-only --test-pins FILE   (Mac dry run ONLY)
 Each file's MB/s and hash time are printed. Exit 0 only if every file matches, and then <out>/manifest.json is written;
 any mismatch or missing file: exit 13 and no manifest. Wan-AI/Wan2.2-TI2V-5B is public (Apache-2.0): no token.
+--test-pins (the Mac dry run of fd16_measure.sh, with a tiny fake checkpoint) is refused (exit 2) unless ALL hold: the
+environment has FD16_DRY_RUN=1, --check-only is given, and the file is JSON {"test_only": true, "pins": {name: [bytes,
+sha256]}}. Without --test-pins only WAN_PINS is ever used.
 """
 
 import argparse
 import hashlib
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -74,7 +79,18 @@ def main(argv=None, pins=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--out", required=True, help="folder for the Wan files")
     p.add_argument("--check-only", action="store_true", help="only check the files already in --out")
+    p.add_argument("--test-pins", default=None, help="Mac dry run only (see the module docstring)")
     a = p.parse_args(argv)
+    if a.test_pins:
+        if os.environ.get("FD16_DRY_RUN") != "1" or not a.check_only:
+            print("REFUSED: --test-pins needs FD16_DRY_RUN=1 and --check-only (a dry run only)")
+            return 2
+        tp = json.loads(Path(a.test_pins).read_text())
+        if tp.get("test_only") is not True or not isinstance(tp.get("pins"), dict):
+            print('REFUSED: --test-pins file must be {"test_only": true, "pins": {...}}')
+            return 2
+        pins = {k: tuple(v) for k, v in tp["pins"].items()}
+        print(f"DRY RUN: checking against the test-only pins of {a.test_pins}, not WAN_PINS")
     t0 = time.time()
     dl = {} if a.check_only else download(a.out, pins)
     res = check(a.out, pins)

@@ -444,11 +444,47 @@ def check_options_units():
     assert S.above_line(row(8, 901), 1000) and not S.above_line(row(8, 900), 1000)
     assert S.above_line(row(8, 800, full=950), 1000) and not S.above_line(row(8, 901), None)
     assert not S.above_line(row(8, None, "oom"), 1000)
+    assert not S.stop_sweep_after(row(4, 901), 1000) and S.stop_sweep_after(row(8, 901), 1000)
+    assert S.stop_sweep_after(row(16, 950), 1000) and not S.stop_sweep_after(row(8, 900), 1000)
     assert S.long_run_m({"largest_m_that_fits": 4}, [], 1000) == 4
     assert S.long_run_m({"largest_m_that_fits": None}, [], 1000) is None
     opt = [{"m": 8, "outcome": "oom"}, {"m": 4, "outcome": "ok"}, {"m": 2, "outcome": "ok"}]
     assert S.long_run_m({"note": "no CUDA memory figures"}, opt, None) == 4
     print("10b ok: every-ok micro-batches, stop above the line, long-run micro-batch")
+
+
+def check_sweep_gate_in_launcher(root):
+    """10c. The launcher with --sweep-stop-above-line --optstep-every-ok on made-up CUDA rows (run_process replaced in
+    this process, total memory 1000): m = 4 just over the line (901) does NOT stop the sweep, m = 8 still runs and is
+    reported, and since 8 is over the line too, 16 is not run; the global-batch steps run at 8, 4 and 2."""
+    import argparse
+    calls = []
+    peaks = {1: 500, 2: 700, 4: 901, 8: 950, 16: 990}
+
+    def fake_run(args, mode, config, m, from_wan=False):
+        calls.append((mode, m))
+        r = {"mode": mode, "config": config, "m": m, "outcome": "ok", "total_memory_bytes": 1000,
+             "peak_reserved_bytes": peaks[m] + (5 if mode == "optstep" else 0), "full_step_peak_reserved_bytes": peaks[m]}
+        if mode == "optstep":
+            r["sec_per_opt_step"] = {"mean": 1.0}
+            r["global_batch"] = 128
+        return r
+
+    args = S.parser().parse_args(["launch", "--feats", "f", "--wan-dir", "w", "--out", str(Path(root) / "gate"),
+                                  "--state-dir", str(Path(root) / "gate-state"), "--configs", "none",
+                                  "--sweep-stop-above-line", "--optstep-every-ok"])
+    real = S.run_process
+    S.run_process = fake_run
+    try:
+        assert S.launch(args) == 0
+    finally:
+        S.run_process = real
+    res = json.loads((Path(root) / "gate" / "measure-none.json").read_text())
+    assert [x["m"] for x in res["rows"]] == [1, 2, 4, 8], calls
+    assert res["sweep_stopped"]["m"] == 8 and [o["m"] for o in res["optimizer_steps"]] == [8, 4, 2]
+    assert res["fit"]["peak_reserved_by_m"]["8"]["peak_reserved_bytes"] == 955 and "8" in res["fit"]["does_not_fit"]
+    assert res["fit"]["largest_m_that_fits"] == 2
+    print("10c ok: m = 4 over the line does not stop the sweep; 8 runs and is reported; 16 gated; steps at 8, 4, 2")
 
 
 def check_flags_off_equal_base(root, feats):
@@ -549,14 +585,20 @@ def check_options_on(root, feats):
     # without --keep-ckpt the files are measured, then deleted
     out2, ck2 = Path(root) / "on2", Path(root) / "on2-ckpt"
     r = run_launch(feats, wan, out2, Path(root) / "on2-state", configs="none",
-                   extra=["--optstep-every-ok", "--optstep-min-m", "1", "--long-steps", "1", "--ckpt-dir", str(ck2)])
+                   extra=["--optstep-every-ok", "--optstep-min-m", "1", "--long-steps", "5", "--long-budget-s", "0.001",
+                          "--ckpt-dir", str(ck2)])
     assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-3000:]
     res2 = json.loads((out2 / "measure-none.json").read_text())
     assert [o["m"] for o in res2["optimizer_steps"]] == [2, 1] and "extras" not in res2
+    lr2 = res2["long_run"]
+    assert lr2["stopped_by_budget"] and lr2["long_steps_run"] == 1 and len(lr2["sec_per_opt_step"]["timed"]) == 1, lr2
+    assert lr2["long_steps"] == 5 and lr2["long_budget_s"] == 0.001
+    assert not res["long_run"]["stopped_by_budget"] and res["long_run"]["long_steps_run"] == 2
     c2 = res2["long_run"]["checkpoint"]
     assert not c2["kept"] and c2["ckpt_bytes"] > 0 and not list(ck2.iterdir())
     print(f"12 ok: options on (steps at m 4 and 2, long run of 2 steps at m 4, checkpoint {c['ckpt_bytes']} B and "
-          f"model.pt {c['model_bytes']} B with the trainer's keys, extras), files deleted without --keep-ckpt")
+          f"model.pt {c['model_bytes']} B with the trainer's keys, extras), files deleted without --keep-ckpt; "
+          f"--long-budget-s cut 5 steps to {lr2['long_steps_run']} and says so")
 
 
 def main():
@@ -576,6 +618,7 @@ def main():
         fake_cache(feats, ["suite_a", "suite_b"], ["dinov3"], np.random.default_rng(0), dims={"dinov3": EXTRA})
         check_sanity(feats)
         check_launcher(root, feats)
+        check_sweep_gate_in_launcher(root)
         check_flags_off_equal_base(root, feats)
         check_options_on(root, feats)
     print("all checks passed")

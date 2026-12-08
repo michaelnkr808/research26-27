@@ -13,6 +13,8 @@ table). Standard library and PyYAML only (no torch, no Fast-WAM). Run: /opt/home
    inference command lines carry every option the run sheet names; exit codes, RESULTS.sha256 and MEASURE_DONE are
    written; an existing results folder is refused (exit 10); a slice that differs from its MANIFEST stops before any
    step (exit 13). A sha256sum wrapper over shasum stands in for GNU sha256sum on the Mac only.
+7. fd16_state.py (the hard stop's read-back) and fd16_preflight.host_ram_gib (the host-memory floor).
+8. fd16_jobwait.sh (the Mac's wait on the slice and push Jobs) against a stand-in kubectl.
 5. Every shell script passes bash -n; each YAML parses, is the kind its name says, has no sleep, no tolerations, no
    priorityClassName, limits within 20% of requests, and its embedded script passes bash -n; the push YAMLs carry the
    FILL_AT_SUBMIT placeholders and the one-off Secret's name.
@@ -37,7 +39,7 @@ EXP = HERE.parent
 sys.path.insert(0, str(HERE))
 import stage_wan  # noqa: E402
 
-SH = ["fd16_lib.sh", "fd16_timer.sh", "fd16_setup.sh", "fd16_measure.sh"]
+SH = ["fd16_lib.sh", "fd16_timer.sh", "fd16_setup.sh", "fd16_measure.sh", "fd16_jobwait.sh"]
 YAMLS = {"job-fd16-slice.yaml": "Job", "job-fd16-push.yaml": "Job", "pod-fd16-push.yaml": "Pod"}
 
 
@@ -83,7 +85,25 @@ def check_stage_wan(root):
     r = subprocess.run([sys.executable, str(HERE / "stage_wan.py"), "--out", str(Path(root) / "empty"), "--check-only"],
                        capture_output=True, text=True)
     assert r.returncode == 13 and "MISSING" in r.stdout and "no manifest" in r.stdout, r.stdout + r.stderr
-    print("2 ok: stage_wan --check-only passes matching files, stops (exit 13) on a changed byte or a missing file")
+    tp = Path(root) / "tp.json"
+    tp.write_text(json.dumps({"test_only": True, "pins": {k: list(v) for k, v in pins.items()}}))
+    (d / "a.safetensors").write_bytes(bytes([0]) * 1000)
+    env = {k: v for k, v in os.environ.items() if k != "FD16_DRY_RUN"}
+    sw = [sys.executable, str(HERE / "stage_wan.py"), "--out", str(d)]
+    r = subprocess.run(sw + ["--check-only", "--test-pins", str(tp)], env=env, capture_output=True, text=True)
+    assert r.returncode == 2 and "REFUSED" in r.stdout, "test pins without FD16_DRY_RUN=1"
+    r = subprocess.run(sw + ["--test-pins", str(tp)], env={**env, "FD16_DRY_RUN": "1"}, capture_output=True, text=True)
+    assert r.returncode == 2 and "REFUSED" in r.stdout, "test pins without --check-only (would download)"
+    bad = Path(root) / "tp-bad.json"
+    bad.write_text(json.dumps({"pins": {k: list(v) for k, v in pins.items()}}))
+    r = subprocess.run(sw + ["--check-only", "--test-pins", str(bad)], env={**env, "FD16_DRY_RUN": "1"},
+                       capture_output=True, text=True)
+    assert r.returncode == 2, "a pin table not marked test_only"
+    r = subprocess.run(sw + ["--check-only", "--test-pins", str(tp)], env={**env, "FD16_DRY_RUN": "1"},
+                       capture_output=True, text=True)
+    assert r.returncode == 0 and "DRY RUN" in r.stdout, r.stdout
+    print("2 ok: stage_wan --check-only passes matching files, stops (exit 13) on a changed byte or a missing file; "
+          "--test-pins refused without FD16_DRY_RUN=1, without --check-only, or unmarked")
 
 
 def wait_for(pred, timeout=15.0):
@@ -95,15 +115,18 @@ def wait_for(pred, timeout=15.0):
     return False
 
 
-def start_timer(fd, args, stop_cmd=None):
+def start_timer(fd, args, stop_cmd=None, confirm_cmd=None, **env_extra):
     env = {**os.environ, "FD": str(fd), "TICK": "0.1", "STOP_RETRY_S": "0.1", "KILL_WAIT_S": "3",
            "NOW_CMD": f"cat {fd}/clock", "NET_CMD": f"cat {fd}/net",
-           "STOP_CMD": stop_cmd or f"touch {fd}/stopped"}
+           "STOP_CMD": stop_cmd or f"touch {fd}/stopped", "CONFIRM_CMD": confirm_cmd or f"test -e {fd}/stopped",
+           **env_extra}
     return subprocess.Popen(["bash", str(HERE / "fd16_timer.sh"), *args], env=env, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True)
 
 
 def check_timer(root):
+    """Arguments: elapsed0 (s the instance existed at the Mac's reading), the Mac's epoch, $/h, $/TB down, $/TB up.
+    The fake machine clock is the file clock; the Mac's epoch is 1000 throughout."""
     def fresh(name, clock=1000, net="0 0"):
         fd = Path(root) / name
         fd.mkdir()
@@ -112,41 +135,76 @@ def check_timer(root):
         return fd
 
     fd = fresh("bad")
-    for args in (["x", "1.3", "2.67", "4"], ["1000", "-1", "2.67", "4"], ["1000", "0", "2.67", "4"],
-                 ["1000", "1.3", "a", "4"], ["1000", "1.3", "2.67"]):
+    for args in (["x", "1000", "1.3", "2.67", "4"], ["600", "1000", "-1", "2.67", "4"],
+                 ["600", "1000", "0", "2.67", "4"], ["600", "1000", "1.3", "a", "4"], ["600", "1000", "1.3", "2.67"],
+                 ["600", "y", "1.3", "2.67", "4"]):
         p = start_timer(fd, args)
         out = p.communicate(timeout=10)[0]
         assert p.returncode == 2 and "REFUSED" in out, (args, out)
-    fd = fresh("past", clock=1000 + 3 * 3600)
-    p = start_timer(fd, ["1000", "1.3", "2.67", "4"])
+    # clock bound: machine 61 s ahead of (or behind) the Mac is refused; 60 s is armed
+    for clock, ok in ((1061, False), (939, False), (1060, True)):
+        fd = fresh(f"skew{clock}", clock=clock)
+        p = start_timer(fd, ["600", "1000", "1.3", "2.67", "4"])
+        if ok:
+            assert wait_for(lambda: (fd / "timer.status").exists())
+            p.kill()
+            p.wait()
+            assert "difference 60 s" in (fd / "timer.log").read_text()
+        else:
+            out = p.communicate(timeout=10)[0]
+            assert p.returncode == 2 and "differ by" in out and not (fd / "soft_at").exists(), out
+    # an instance that has already existed until the hard stop (elapsed0 + 120 s safety >= 3 h) is refused
+    fd = fresh("past")
+    p = start_timer(fd, [str(3 * 3600 - 120), "1000", "1.3", "2.67", "4"])
     assert p.wait(timeout=10) == 2
 
-    # soft by time: the measurement tree (a shell with two children) is ended; then hard by time, the stop command
-    # failing once and succeeding on the retry
+    # ONE CLOCK: only differences of the machine clock count. elapsed0 600 s + 120 s safety = 720 s already used, so
+    # the soft stop by time is at machine clock 1000 + 9000 - 720 = 9280 and the hard stop at 1000 + 10800 - 720 = 11080
+    # (also written as soft_at). Soft by time ends the measurement tree. Hard by time: the stop call fails once, then
+    # returns 0 while the instance does not yet read as stopped (retried), then stop and confirmation both pass.
     fd = fresh("time")
     tree = subprocess.Popen(["bash", "-c", "sleep 300 & sleep 300 & wait"])
     (fd / "measure.pid").write_text(f"{tree.pid}\n")
-    p = start_timer(fd, ["1000", "1.3", "2.67", "4"],
-                    stop_cmd=f"test -e {fd}/failed_once && touch {fd}/stopped || {{ touch {fd}/failed_once; false; }}")
+    p = start_timer(fd, ["600", "1000", "1.3", "2.67", "4"],
+                    stop_cmd=f"test -e {fd}/failed_once && touch {fd}/stopped || {{ touch {fd}/failed_once; false; }}",
+                    confirm_cmd=f"test -e {fd}/confirm_once && test -e {fd}/stopped || {{ touch {fd}/confirm_once; false; }}")
     assert wait_for(lambda: (fd / "timer.status").exists())
+    assert (fd / "soft_at").read_text().strip() == "9280" and (fd / "timer.t0").read_text().strip() == "1000"
     assert "soft -" in (fd / "timer.status").read_text() and not (fd / "SOFT_STOP").exists()
-    (fd / "clock").write_text(f"{1000 + int(2.5 * 3600) - 1}\n")
+    (fd / "clock").write_text("9279\n")
     time.sleep(0.5)
     assert not (fd / "SOFT_STOP").exists(), "no soft stop one second early"
-    (fd / "clock").write_text(f"{1000 + int(2.5 * 3600)}\n")
+    (fd / "clock").write_text("9280\n")
     assert wait_for(lambda: (fd / "SOFT_STOP").exists())
     assert "by time" in (fd / "SOFT_STOP").read_text()
     assert tree.wait(timeout=10) is not None, "the measurement tree was ended"
     assert p.poll() is None and not (fd / "stopped").exists(), "a soft stop does not stop the instance"
-    (fd / "clock").write_text(f"{1000 + 3 * 3600}\n")
+    (fd / "clock").write_text("11079\n")
+    time.sleep(0.5)
+    assert p.poll() is None and not (fd / "failed_once").exists(), "no hard stop one second early"
+    (fd / "clock").write_text("11080\n")
     assert p.wait(timeout=15) == 0
-    assert (fd / "HARD_STOP").exists() and (fd / "stopped").exists() and (fd / "failed_once").exists()
+    assert (fd / "HARD_STOP").exists() and (fd / "stopped").exists() and (fd / "confirm_once").exists()
     log = (fd / "timer.log").read_text()
-    assert "armed" in log and "SOFT STOP by time" in log and "HARD STOP by time" in log and "retrying" in log, log
+    assert "armed" in log and "SOFT STOP by time" in log and "HARD STOP by time" in log, log
+    assert "stop call failed; retrying" in log and "does not read as stopped; retrying" in log
+    assert "stop confirmed" in log, log
+    # a stop that never confirms is never reported as done: no HARD_STOP while it keeps retrying
+    fd = fresh("noconfirm")
+    p = start_timer(fd, ["10600", "1000", "1.3", "2.67", "4"], confirm_cmd="false")
+    assert wait_for(lambda: (fd / "timer.status").exists())
+    (fd / "clock").write_text("1080\n")                     # 10600 + 80 + 120 = 10800 s: the hard stop
+    assert wait_for(lambda: (fd / "timer.log").exists() and "does not read as stopped" in (fd / "timer.log").read_text())
+    time.sleep(0.5)
+    assert p.poll() is None and not (fd / "HARD_STOP").exists()
+    p.kill()
+    p.wait()
 
-    # soft by dollars: 2 h at $1.3/h = $2.60, plus 0.6 TB received at $2.67/TB = $1.60, total $4.20 >= $4
+    # soft by dollars (elapsed0 0, safety 0): 2 h at $1.3/h = $2.60, plus 0.6 TB received at $2.67/TB = $1.60,
+    # total $4.20 >= $4
     fd = fresh("usd")
-    p = start_timer(fd, ["1000", "1.3", "2.67", "4"])
+    p = start_timer(fd, ["0", "1000", "1.3", "2.67", "4"], SAFETY_S="0")
+    assert wait_for(lambda: (fd / "timer.status").exists())   # armed at T0 = 1000 before the clock moves
     (fd / "clock").write_text(f"{1000 + 2 * 3600}\n")
     time.sleep(0.4)
     assert not (fd / "SOFT_STOP").exists(), "$2.60 is under the soft stop"
@@ -157,8 +215,37 @@ def check_timer(root):
     (fd / "net").write_text("600000000000 400000000000\n")
     assert p.wait(timeout=15) == 0 and (fd / "HARD_STOP").exists()
     assert "HARD STOP by dollars" in (fd / "timer.log").read_text()
-    print("3 ok: timer refuses bad arguments and a passed stop; soft stop by time (tree ended) and by dollars; hard stop "
-          "by time (retried stop call) and by dollars")
+    print("3 ok: timer refuses bad arguments, a machine clock more than 60 s from the Mac's, and a passed hard stop; "
+          "one clock (soft at 9280, hard at 11080 on the machine clock for elapsed0 600 s + 120 s safety); soft stop "
+          "by time (tree ended) and by dollars; hard stop retried on a failed call and on a 0 exit not read back as "
+          "stopped, HARD_STOP only after confirmation; hard stop by dollars")
+
+
+def check_state_and_ram(root):
+    import fd16_preflight
+    import fd16_state
+    for d, want in (({"actual_status": "exited"}, 0), ({"actual_status": "stopped"}, 0), ({"cur_state": "stopped"}, 0),
+                    ([{"actual_status": "exited"}], 0), ({"instances": {"actual_status": "exited"}}, 0),
+                    ({"actual_status": "running", "cur_state": "running"}, 1), ({}, 1), ([], 1)):
+        f = Path(root) / "state.json"
+        f.write_text(json.dumps(d))
+        assert fd16_state.main([str(f)]) == want, d
+    f.write_text("not json")
+    assert fd16_state.main([str(f)]) == 1
+    f.write_text(json.dumps({"actual_status": "running"}))
+    assert fd16_state.main([str(f), "--print"]) == 0, "--print reports and never fails"
+    mi = Path(root) / "meminfo"
+    mi.write_text("MemTotal:       100663296 kB\nMemFree: 1 kB\n")
+    cg = Path(root) / "memory.max"
+    cg.write_text("max\n")
+    assert fd16_preflight.host_ram_gib(mi, (cg,))[0] == 96.0
+    cg.write_text("68719476736\n")
+    assert fd16_preflight.host_ram_gib(mi, (cg,))[0] == 64.0
+    assert fd16_preflight.host_ram_gib(mi, (Path(root) / "none",))[0] == 96.0
+    assert fd16_preflight.host_ram_gib(Path(root) / "none", (cg,))[0] is None
+    assert fd16_preflight.MIN_RAM_GIB == 96.0
+    print("7 ok: fd16_state.py confirms only exited/stopped (unknown, empty or unreadable: not confirmed); "
+          "fd16_preflight host memory = min(MemTotal, cgroup limit), floor 96 GiB, unreadable = refused")
 
 
 def measure_env(root, fd, slice_dir):
@@ -168,7 +255,8 @@ def measure_env(root, fd, slice_dir):
     w.write_text('#!/bin/bash\nexec shasum -a 256 "$@"\n')
     w.chmod(0o755)
     return {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "FD": str(fd), "PY": "echo", "SRC": str(root),
-            "SLICE": str(slice_dir), "WAN": str(Path(root) / "wan-m"), "SKIP_PREFLIGHT": "1", "DEVICE": "cpu"}
+            "SLICE": str(slice_dir), "WAN": str(Path(root) / "wan-m"), "SKIP_PREFLIGHT": "1", "DEVICE": "cpu",
+            "FD16_DRY_RUN": "1"}
 
 
 def check_measure(root):
@@ -189,7 +277,7 @@ def check_measure(root):
     train = (out / "train.log").read_text()
     for opt in ["pretrained_sizing.py launch", f"--feats {sl}", "--configs none,dinov3", "--keep 0-15",
                 "--keep-tag first 16 (mentor 2026-12-07)", "--ms 1,2,4,8,16", "--sweep-stop-above-line",
-                "--optstep-every-ok", "--optstep-min-m 2", "--long-steps 50", f"--ckpt-dir {fd}/ckpt",
+                "--optstep-every-ok", "--optstep-min-m 2", "--long-steps 50", "--long-budget-s 600", f"--ckpt-dir {fd}/ckpt",
                 "--report-extras", f"--out {out}", f"--state-dir {fd}/state", "--device cpu", "--seed 0"]:
         assert opt in train, (opt, train)
     infer = (out / "infer.log").read_text()
@@ -209,8 +297,66 @@ def check_measure(root):
     (fd / "env.sh").write_text("RUN_ID=fd16-dry3\nCOMMIT=notahash\n")
     r = subprocess.run(["bash", str(fd / "vast" / "fd16_measure.sh")], env=env, capture_output=True, text=True)
     assert r.returncode == 10 and "not a git hash" in r.stdout
+    (fd / "env.sh").write_text("RUN_ID=fd16-dry4\nCOMMIT=0123456789abcdef0123456789abcdef01234567\n")
+    r = subprocess.run(["bash", str(fd / "vast" / "fd16_measure.sh")], env={**env, "DEVICE": "cuda"},
+                       capture_output=True, text=True)
+    assert r.returncode == 10 and "dry-run switch" in r.stdout, r.stdout
+    e = {k: v for k, v in env.items() if k not in ("SKIP_PREFLIGHT", "FD16_DRY_RUN")}
+    r = subprocess.run(["bash", str(fd / "vast" / "fd16_measure.sh")], env={**e, "DEVICE": "cuda"},
+                       capture_output=True, text=True)
+    assert r.returncode == 10 and "soft_at missing" in r.stdout, r.stdout
     print("4 ok: measure script (PY=echo): every option on both command lines, exit codes, RESULTS.sha256, "
-          "MEASURE_DONE; existing results refused; a slice that differs from MANIFEST stops before any step")
+          "MEASURE_DONE; existing results refused; a slice that differs from MANIFEST stops before any step; a cuda run "
+          "refuses dry-run switches and a missing soft_at")
+
+
+FAKE_KUBECTL = '''#!/bin/bash
+# kubectl stand-in for check 8 only: "wait --for=X --timeout=Ns job/J -n NS" exits 0 once $FAKE/<X> exists, 1 at N s
+for a in "$@"; do case "$a" in --for=*) F=${a#--for=} ;; --timeout=*) T=${a#--timeout=}; T=${T%s} ;; esac; done
+F=$(echo "$F" | tr -c 'a-z0-9\\n' _)
+S=$(date +%s)
+while [ $(( $(date +%s) - S )) -lt "$T" ]; do [ -e "$FAKE/$F" ] && exit 0; sleep 0.2; done
+echo "error: timed out waiting for the condition"; exit 1
+'''
+
+
+def check_jobwait(root):
+    """8. fd16_jobwait.sh with a stand-in kubectl (files mark which condition holds): it returns on Complete (0), on
+    Failed (1, where a bare kubectl wait for complete would sit until its timeout), on a pod not ready within the
+    pending limit (2), and at the run limit (3); bad arguments exit 4."""
+    k = Path(root) / "kubectl-fake"
+    k.write_text(FAKE_KUBECTL)
+    k.chmod(0o755)
+
+    def go(name, marks, run_s, pend_s, delay=0.5):
+        fake = Path(root) / f"jw-{name}"
+        fake.mkdir()
+        env = {**os.environ, "KUBECTL": str(k), "FAKE": str(fake)}
+        p = subprocess.Popen(["bash", str(HERE / "fd16_jobwait.sh"), "stacking-encoders-fd16-x", str(run_s),
+                              str(pend_s)], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        time.sleep(delay)
+        for m in marks:
+            (fake / m).touch()
+        t = time.time()
+        out = p.communicate(timeout=60)[0]
+        return p.returncode, out, time.time() - t
+
+    ready, comp, fail = "jsonpath___status_ready__1", "condition_complete", "condition_failed"
+    rc, out, _ = go("ok", [ready, comp], 30, 20)
+    assert rc == 0 and "COMPLETE" in out, out
+    rc, out, dt = go("fail", [ready, fail], 30, 20)
+    assert rc == 1 and "FAILED" in out and dt < 10, (out, dt)
+    rc, out, dt = go("failfast", [fail], 30, 20)                # failed before its pod read as ready
+    assert rc == 1 and "FAILED" in out, out
+    rc, out, _ = go("pending", [], 30, 2)
+    assert rc == 2 and "PENDING" in out, out
+    rc, out, _ = go("slow", [ready], 3, 2)
+    assert rc == 3 and "TIMEOUT" in out, out
+    for args in (["j", "x", "1"], ["j", "1", "5"], ["", "5", "1"]):
+        r = subprocess.run(["bash", str(HERE / "fd16_jobwait.sh"), *args], capture_output=True, text=True)
+        assert r.returncode == 4, args
+    print("8 ok: job wait returns on Complete (0), on Failed (1) within seconds, on a pod not ready by the pending "
+          "limit (2), at the run limit (3); bad arguments (4)")
 
 
 def mem_bytes(s):
@@ -279,6 +425,8 @@ def main():
         check_pins()
         check_stage_wan(root)
         check_timer(root)
+        check_state_and_ram(root)
+        check_jobwait(root)
         check_measure(root)
         check_shell_and_yaml()
     print("all ok")

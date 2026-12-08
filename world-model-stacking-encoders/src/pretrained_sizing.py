@@ -31,12 +31,16 @@ files as before (test_pretrained_sizing.py check 11 compares with the file befor
   --optstep-every-ok      the global-batch optimizer steps run at EVERY swept m that ended ok, divides the global batch
                           and is >= --optstep-min-m (default 2), largest first, in place of the m* / m*/2 rule
                           (measurement 2: step time at 8, 4 and 2, not only at m*);
-  --sweep-stop-above-line the sweep also stops after an ok m whose peak (larger of micro-step and full-step) is above
-                          0.9 x the total memory torch reports, so m = 16 runs only if m = 8 is under the line;
+  --sweep-stop-above-line the sweep also stops after an ok m >= 8 whose peak (larger of micro-step and full-step) is
+                          above 0.9 x the total memory torch reports, so m = 16 runs only if m = 8 is under the line;
+                          it never stops the sweep before m = 8 has run (1, 2, 4 and 8 always run, unless one ends in
+                          oom or error, which stops the sweep as before);
   --long-steps N          after the optimizer steps, one more process ('longrun') at the largest m that fits (the fit
                           summary's largest_m_that_fits; on CPU the largest m with an ok optimizer-step row): 1 warm-up
                           + N timed optimizer steps of the global batch, with the peak reserved read after every step
-                          (measurement 6). Its micro-batches are assembled step by step outside the timed window (the
+                          (measurement 6). --long-budget-s T (0 = none) bounds it: after each timed step, if the time
+                          since the warm-up step began plus that step's time would pass T, it stops there and reports
+                          the count actually run (long_steps_run, stopped_by_budget); at least 1 timed step runs. Its micro-batches are assembled step by step outside the timed window (the
                           step itself calls the same micro_step and opt_update as 'optstep');
   --ckpt-dir DIR          the 'longrun' process then writes the checkpoint as pretrained_train.py does (proxy_wam.save_ckpt:
                           model, AdamW state with both moments, step, RNG, and the trainer's extra keys) and model.pt
@@ -560,11 +564,20 @@ def every_ok_ms(rows, global_batch, min_m):
                   reverse=True)
 
 
+SWEEP_GATE_FROM = 8          # --sweep-stop-above-line gates only the micro-batches after this one (the m = 16 probe)
+
+
 def above_line(row, total_mem):
     """--sweep-stop-above-line: an ok sweep row whose larger of the micro-step and full-step peak is above 0.9 x total."""
     if total_mem is None or row.get("outcome") != "ok" or row.get("peak_reserved_bytes") is None:
         return False
     return max(row["peak_reserved_bytes"], row.get("full_step_peak_reserved_bytes") or 0) > FIT_FRACTION * total_mem
+
+
+def stop_sweep_after(row, total_mem):
+    """--sweep-stop-above-line: stop after this row only if its m is >= SWEEP_GATE_FROM (8) and it is above the line, so
+    1, 2, 4 and 8 always run and only the probe above 8 is gated."""
+    return row.get("m", 0) >= SWEEP_GATE_FROM and above_line(row, total_mem)
 
 
 def long_run_m(fit, opt_rows, total_mem):
@@ -692,6 +705,8 @@ def _child_longrun(args, row, phases, log):
 
     t = time.time()
     steps, losses, peaks, asm = [], [], [], []
+    budget = args.long_budget_s or 0
+    stopped_by_budget = False
     for s in range(n_steps):
         ta = time.time()
         hbs = [data.assemble(b, {data.episodes[ei][:2]: cache[data.episodes[ei][:2]] for ei in np.unique(b[:, 0])})
@@ -710,6 +725,11 @@ def _child_longrun(args, row, phases, log):
         if s == 0 or (s + 1) % 10 == 0:
             log(f"[longrun] step {s + 1}/{n_steps}: {steps[-1]:.3f} s, loss {losses[-1]:.4f}"
                 + (f", peak reserved so far {peaks[-1] / 1e9:.2f} GB" if peaks[-1] is not None else ""))
+        if budget and s >= OPT_WARMUP and s + 1 < n_steps and (time.time() - t) + steps[-1] > budget:
+            stopped_by_budget = True
+            log(f"[longrun] --long-budget-s {budget}: stopping after {s + 1 - OPT_WARMUP} timed steps "
+                f"({time.time() - t:.0f} s used, last step {steps[-1]:.1f} s)")
+            break
     phases["measure"] = time.time() - t
     del cache
     if not all(math.isfinite(x) for x in losses):
@@ -717,7 +737,8 @@ def _child_longrun(args, row, phases, log):
     timed = steps[OPT_WARMUP:]
     row.update(sec_per_opt_step={"timed": timed, "mean": float(np.mean(timed)), "median": float(np.median(timed)),
                                  "min": float(min(timed)), "max": float(max(timed)), "warmup": steps[:OPT_WARMUP]},
-               global_batch=args.global_batch, long_steps=args.long_steps, losses=losses,
+               global_batch=args.global_batch, long_steps=args.long_steps, long_steps_run=len(steps) - OPT_WARMUP,
+               long_budget_s=budget or None, stopped_by_budget=stopped_by_budget, losses=losses,
                peak_reserved_after_each_step=peaks,
                reserved_after_last_step_bytes=torch.cuda.memory_reserved() if amp else None,
                host_assembly_s_per_step={"median": float(np.median(asm)), "max": float(np.max(asm)), "n": len(asm)},
@@ -729,7 +750,7 @@ def _child_longrun(args, row, phases, log):
     row["nvidia_smi_used_mib"] = float(smi[0]) if smi else None
     if args.ckpt_dir:
         t = time.time()
-        row["checkpoint"] = write_checkpoints(args.ckpt_dir, model, opt, n_steps, args, data.in_dim, keep,
+        row["checkpoint"] = write_checkpoints(args.ckpt_dir, model, opt, len(steps), args, data.in_dim, keep,
                                               [P.VAE] + data.sources, keep_files=args.keep_ckpt)
         phases["checkpoint"] = time.time() - t
         log(f"[ckpt] state {row['checkpoint']['ckpt_bytes'] / 1e9:.2f} GB in {row['checkpoint']['ckpt_write_s']:.1f} s, "
@@ -920,6 +941,8 @@ def _child_cmd(args, mode, config, m, from_wan, row_file):
             cmd += [f"--{k.replace('_', '-')}", str(v)]
     if mode == "longrun":          # only the 'longrun' process gets these (the other command lines stay as before)
         cmd += ["--long-steps", str(args.long_steps)]
+        if args.long_budget_s:
+            cmd += ["--long-budget-s", str(args.long_budget_s)]
         if args.ckpt_dir:
             cmd += ["--ckpt-dir", str(args.ckpt_dir)] + (["--keep-ckpt"] if args.keep_ckpt else [])
     return cmd + (["--from-wan"] if from_wan else [])
@@ -985,9 +1008,9 @@ def launch(args):
                                         "meaning": "does not fit" if row["outcome"] == "oom" else "error, not a memory limit"}
                 write()
                 break
-            if args.sweep_stop_above_line and above_line(row, row.get("total_memory_bytes")):
-                res["sweep_stopped"] = {"m": m, "outcome": "ok", "meaning": "peak above 0.9 x total memory; larger "
-                                        "micro-batches not run (--sweep-stop-above-line)"}
+            if args.sweep_stop_above_line and stop_sweep_after(row, row.get("total_memory_bytes")):
+                res["sweep_stopped"] = {"m": m, "outcome": "ok", "meaning": f"peak above 0.9 x total memory at m >= "
+                                        f"{SWEEP_GATE_FROM}; larger micro-batches not run (--sweep-stop-above-line)"}
                 write()
                 break
         total = res.get("total_memory_bytes")
@@ -1072,6 +1095,8 @@ def parser():
                    help="launch: also stop the sweep after an ok m whose peak is above 0.9 x total memory")
     p.add_argument("--long-steps", type=int, default=0,
                    help="launch: timed optimizer steps of the 'longrun' process at the largest m that fits (0 = none)")
+    p.add_argument("--long-budget-s", type=float, default=0,
+                   help="longrun: stop the timed steps when the next would pass this many seconds (0 = no bound)")
     p.add_argument("--ckpt-dir", default=None, help="longrun: write and time the checkpoint and model.pt here")
     p.add_argument("--keep-ckpt", action="store_true", help="longrun: keep the written checkpoint and model.pt")
     p.add_argument("--report-extras", action="store_true",
