@@ -20,10 +20,11 @@ Why (the brief, lines 42 and 43, the mentor's directions relayed by the user, 20
 ## Where the method comes from
 
 - **Part A: Zhou Sec. 4.3 and Fig. 2, applied to our models.** Zhou's method, quoted from the text: "We take a model trained under the explicit paradigm and run its video expert for only the first t_denoise of the K steps of the schedule, holding the feature it supplies fixed for the rest of the action chunk, so that c_{t,k} = c_{t,t_denoise} for every k > t_denoise." "It is set at inference alone: nothing is retrained, the weights and the action denoising are those of the explicit paradigm, and t_denoise is the only quantity that varies. At t_denoise = K this recovers Eq. (5), the explicit paradigm itself." "At t_denoise = 1 the video expert is run once, at τ_1 = 1, where y^τ_{t+1:t+T} = ε ~ N(0, I): the future video tokens of Eq. (1) are pure Gaussian noise". The feature is defined in Sec. 3.2: "Let Φ_θ denote the map from the video expert to the representation read by the action expert", with "c_{t,k} = Φ_θ(Y_t^{τ_k})" (Eq. 4). (verified, Zhou text; notation transcribed from the HTML's plain text.)
-- **What Zhou found (verified, Zhou Sec. 4.3; Fig. 2 caption: "Success rate (%) on LIBERO-Spatial for a model trained under the explicit paradigm").** "almost all of the gain comes from the first pass ... this single pass outperforms the latent paradigm by 26.44, 8.2, 13.4 and 89.8 points across the four settings. The nine forward passes that follow ... reach at best −1.62, +1.8, +0.8 and +0.8 against it." Which four settings these are is in the figure, not in the text read; the caption names LIBERO-Spatial. Zhou's Sec. 5.1 turns this into the inference of Simple-WAM: "The video expert makes one forward pass over the sequence with its future video tokens left at Gaussian noise, and the feature it produces conditions all K action steps" (Eq. 7). Sec. 5.2 adds a training change (τ = 1 with probability p = 0.5); that is a training modification and out of scope here.
-- **Part A is an application, not a reproduction.** Our model differs from Zhou's: 8 of 30 layers (the brief, line 11; Zhou's model is 30 layers per its released config, the brief line 41, relayed from the literature session, recalled); encoder channels concatenated onto the VAE grid in the encoder models (stage 2); video loss weight 1.0 (`src/proxy_wam.py` line 394, `loss_lambda_video=1.0`, verified) where Zhou trains with λ = 3.0 (Zhou Sec. 6.1, verified; Sec. 6.1 describes Simple-WAM's training, and whether the Sec. 4 models used the same weight is not stated in the text read); full four-suite clean LIBERO and LIBERO-Plus where Fig. 2 is LIBERO-Spatial. No number from this experiment is compared with Zhou's or with liu2026what's (the mentor: do not compare with the paper at 30 layers; the brief line 43).
+- **What Zhou found (verified, Zhou Sec. 4.3; Fig. 2 caption: "Success rate (%) on LIBERO-Spatial for a model trained under the explicit paradigm").** "almost all of the gain comes from the first pass ... this single pass outperforms the latent paradigm by 26.44, 8.2, 13.4 and 89.8 points across the four settings. The nine forward passes that follow ... reach at best −1.62, +1.8, +0.8 and +0.8 against it." The sentence does not name the four settings, but the paper names its four generalization settings elsewhere: environmental perturbation (LIBERO-Plus), data efficiency (10-shot), and task generalization without and with video (Sec. 4.1 and Table 1; "the four generalization settings of Tab. 2", Sec. 6.3) (verified). Reading Fig. 2's four numbers as those four settings, measured on LIBERO-Spatial, is our inference (speculative). So Fig. 2 measures each t_denoise against the latent paradigm, a separately trained model. Zhou's Sec. 5.1 turns this into the inference of Simple-WAM: "The video expert makes one forward pass over the sequence with its future video tokens left at Gaussian noise, and the feature it produces conditions all K action steps" (Eq. 7). Sec. 5.2 adds a training change (τ = 1 with probability p = 0.5); that is a training modification and out of scope here.
+- **Zhou's latent paradigm is our first-frame mask (verified, Zhou Sec. 4.1):** "The explicit and latent paradigms differ only in a structured attention mask, which decides whether the action tokens may attend to the future video tokens." Zhou's explicit paradigm corresponds to our joint mask. In Zhou's Table 1 (verified), reading the future is better on LIBERO-Plus at full size: explicit 67.72 against latent 53.75 (in distribution on LIBERO 97.75 against 96.85). Our 8-layer no-encoder model goes the other way: joint 50.831 against first-frame 54.94 on LIBERO-Plus (stage 2 LOG line 993; mask README line 5). This is the closest prior result to the question here. Not compared as numbers (different model size; see the next bullet).
+- **Part A is an application, not a reproduction.** Our model differs from Zhou's in several ways. It has 8 of 30 layers (the brief, line 11; Zhou's model is 30 layers per its released config, the brief line 41, relayed from the literature session, recalled). In the encoder models, encoder channels are concatenated onto the VAE grid (stage 2). Our video loss weighting also differs: `training_loss` sums one video term per source and the action term, each at weight 1 (`src/proxy_wam.py` lines 441 to 449, verified), and never reads the constructor's `loss_lambda_video=1.0` (line 394). So an encoder model trains two or more video terms against one action term, which is the crowding mechanism of direction `LOG.md` line 2251. Zhou trains with "the video loss weight to λ = 3.0" (Zhou Sec. 6.1, verified; Sec. 6.1 describes Simple-WAM's training, and the text read does not say whether the Sec. 4 models used the same weight). Finally, we evaluate on full four-suite clean LIBERO and LIBERO-Plus, where Fig. 2 uses LIBERO-Spatial. No number from this experiment is compared with Zhou's or with liu2026what's (the mentor: do not compare with the paper at 30 layers; the brief line 43).
 - **Part B: our own measurement; no paper does it this way** as far as the files read here show. It is the "imagination error" that the imagined-future plan defined as a descriptive item (line 77: "the mean squared difference between the imagined latent steps 1 and 2 and the true cached ones over the valid future steps, beside the mean square of the true values ... For the VAE channels also the ratio of each encoder checkpoint's error to `none`'s"; verified), now given a reading rule fixed before any run and extended to the first-frame checkpoints. It tests the user's "crowding out" candidate (direction `LOG.md` line 2251, verified: "An 8-layer backbone may spend itself predicting 1,024 or 1,152 feature channels").
-- **The edges** are carried over from the mask PLAN (2.0 points and half the old gap, mask PLAN lines 72 to 75 and 165) for Part A; Part B's edges are this worker's (see "Points for the lead to confirm").
+- **The edges** are carried over from the mask PLAN (2.0 points and half the old gap, mask PLAN lines 72 to 75 and 165) for Part A. Part B's edges are this worker's, confirmed by the lead on 2026-12-07 (see "Sign-off").
 
 ## What is known when this is written
 
@@ -41,24 +42,30 @@ Why (the brief, lines 42 and 43, the mentor's directions relayed by the user, 20
 
 ### Part A: denoising-step sweep on the joint-mask checkpoints
 
-**Checkpoints (all joint mask, training seed 0, no retraining).** Required: `none` (`/mnt/proxy/runs/baseline-none-s0/model.pt`), `dinov3` and `c-radiov4` (`/mnt/runs/runs/pairings-<cfgk>-s0/model.pt`; imagined-future plan line 22, verified there). Proposed as a second wave, descriptive only (no case depends on it; the lead confirms): `dinov3+c-radiov4`, because its first-frame twin is being evaluated now (pair PLAN line 38) and the pair is the direction's test case, so mask x t_d would be complete for it. Not run: `siglip2` and `dinov3+siglip2` (no first-frame twin to set beside them, `siglip2` was "unclear" in the imagined-future test, stage 2 LOG line 1164, and each LIBERO-Plus sweep cell costs about 110 L4 pod-hours; see "Compute"). They can be added by amendment.
+**Checkpoints (all joint mask, training seed 0, no retraining).** Required: `none` (`/mnt/proxy/runs/baseline-none-s0/model.pt`), `dinov3` and `c-radiov4` (`/mnt/runs/runs/pairings-<cfgk>-s0/model.pt`; imagined-future plan line 22, verified there). Second wave, descriptive only (no case depends on it; confirmed, see "Sign-off"): `dinov3+c-radiov4`. It is the direction's test case. Its first-frame twin is one training run under the first-frame mask (pair PLAN line 38) and is being evaluated now (the brief line 27, recalled), so this wave completes mask x t_d for the pair. Not run: `siglip2` and `dinov3+siglip2`. They have no first-frame twin to set beside them, `siglip2` was "unclear" in the imagined-future test (stage 2 LOG line 1164), and each LIBERO-Plus sweep cell costs about 110 L4 pod-hours (see "Compute"). They can be added by amendment.
 
 **The one change: t_d.** At inference time, for step k = 1..K (K = 10): steps 1 to t_d are exactly `infer_actions`. For every step k > t_d, the video latents and the video timestep passed to `_joint_denoise_core` are the ones passed at step t_d (its input, not the scheduler's output after it); the action latents, the action timestep, the action scheduler step and the reset of latent step 0 are unchanged. So t_d = 1 holds latent steps 1 and 2 at the starting noise and the video timestep at `tv[0]` = 1000.0 (sigma 1.0) for all ten steps, which is Zhou's t_denoise = 1. t_d = K is the existing inference, unchanged. Holding the video input recomputes the same video features at every held step; caching them would save time but is not needed (and is not done unless done check (iii) fails; see Hand-off).
 
-**t_d values.** Required: t_d = 1 and t_d = K = 10. Proposed intermediates (clean LIBERO only, descriptive): t_d = 5 (the action part reads the future held at sigma 0.882, the input of step 5) and t_d = 8 (held at sigma 0.682 for the last three steps; levels from stage 2 LOG line 1135). Chosen because the schedule does most of its cleaning in the last steps, so 5 and 8 sit on either side of where the imagined future first takes shape. Their cost is under "Compute".
+**t_d values.** Required: t_d = 1 and t_d = K = 10. Intermediates (clean LIBERO only, descriptive; confirmed, see "Sign-off"):
+- t_d = 5: from step 6 on, the action part reads the future held at sigma 0.882, the input of step 5.
+- t_d = 8: steps 9 and 10 read the step-8 input, so the action part reads sigma 0.682 at steps 8 to 10 (levels from stage 2 LOG line 1135).
 
-**Inference settings otherwise as stage 2** (stage 2 PLAN line 114, verified): 10 steps, replan every 10, 30 wait steps, no ensembling, text guidance 1.0, binarized gripper, bf16 autocast; the starting noise `request_noise(eval_seed, channels)` (imagined-future plan line 18), so each pass at t_d = 1 uses the same environments, initial states and starting noise as the t_d = K pass with the same evaluation seed: the comparison is paired pass by pass.
+The schedule does most of its cleaning in the last steps, so 5 and 8 sit on either side of where the imagined future first takes shape. Their cost is under "Compute".
+
+**What the LIBERO-Plus runs at t_d = 1 add over arm N of the imagined-future test.** Arm N already showed the encoder deficit with a noise future: Q_N 1.7751 and 2.0732 (stage 2 LOG lines 1162 and 1163). But arm N was open loop, on training clips, and measured squared action error against one demonstration. Part A at t_d = 1 is closed loop, so mistakes feed back. It measures task success, the benchmark's own metric. It also runs on perturbed scenes the model never saw, which is where the joint encoder deficit and Zhou's effect both show up. A deficit on familiar clips need not carry over to success in perturbed rollouts, and the reverse holds too (imagined-future plan line 84, "Open loop, familiar inputs").
+
+**Inference settings otherwise as stage 2:** 10 steps, replan every 10, 30 wait steps, no ensembling, text guidance 1.0, binarized gripper (stage 2 PLAN line 114, verified). Bf16 autocast is as in rollouts (`src/rollout.py` line 333; imagined-future plan line 15, verified). Starting noise is `request_noise(eval_seed, channels)` (imagined-future plan line 18). So each pass at t_d = 1 uses the same environments, initial states and starting noise as the t_d = K pass with the same evaluation seed, and the comparison is paired pass by pass.
 
 **Benchmarks, full passes only, no subsets.** Clean LIBERO by the stage 2 protocol (stage 2 PLAN line 113: 4 suites, 40 tasks, 50 init states, 2,000 rollouts per pass, four-suite average; L4 only, line 115). LIBERO-Plus by the stage 2 protocol (line 114: all 10,030 episodes per evaluation seed; rate = total successes over total evaluated episodes, line 118). Coverage as the mask PLAN (lines 55 and 162): a missing rollout is rerun; more than 1% missing in a pass (21 of 2,000, 101 of 10,030) makes that checkpoint "not available".
 
-**Cells (proposed; the lead confirms).**
+**Cells (confirmed by the lead, 2026-12-07; see "Sign-off").**
 
 1. **Priority 1, LIBERO-Plus at t_d = 1**, evaluation seeds 41, 42, 43, for `none`, `dinov3`, `c-radiov4`. t_d = K reuses the existing three passes of each (stage 2 LOG line 993).
 2. **Clean LIBERO at t_d = 1**, seeds 41, 42, 43, same three checkpoints, **and clean at t_d = K, seeds 42 and 43** (new; stage 2 ran clean under seed 41 only, stage 2 PLAN line 113), so both arms have three passes; t_d = K seed 41 reuses the stage 2 / stage 1 records.
 3. **Clean LIBERO at t_d = 5 and t_d = 8**, seeds 41, 42, 43, same three checkpoints (descriptive).
 4. **Wave 2 (descriptive):** `dinov3+c-radiov4` at t_d = 1 on LIBERO-Plus (3 passes) and clean (3 passes), plus its clean t_d = K seeds 42 and 43.
 
-Not proposed: LIBERO-Plus at intermediate t_d (about 110 L4 pod-hours per checkpoint per value; it can follow by amendment if clean shows a shape worth it).
+Not run: LIBERO-Plus at intermediate t_d (about 110 L4 pod-hours per checkpoint per value; it can follow by amendment if clean shows a shape worth it).
 
 ### Part B: future prediction quality (training clips, open loop)
 
@@ -74,7 +81,7 @@ Not proposed: LIBERO-Plus at intermediate t_d (about 110 L4 pod-hours per checkp
 ### Statistic (defined before any result)
 
 **Part A.** For joint-mask checkpoint c, benchmark b (clean or LIBERO-Plus), t_d and evaluation seed k: **P_k(c, t_d)** = the success rate of that pass in percentage points (B_k for clean, Y_k for LIBERO-Plus, as the mask PLAN lines 59 and 164); **P(c, t_d)** = the mean over k = 41, 42, 43. Per encoder e (`dinov3`, `c-radiov4`), from unrounded rates:
-- **Old gap G(e) = P(none, K) - P(e, K).** LIBERO-Plus: 9.090 for `dinov3` and 6.225 for `c-radiov4` (mask PLAN line 164, verified there). Clean: from the three t_d = K passes once seeds 42 and 43 exist (not known when this is written; the seed 41 gaps alone are 6.85 and 15.90).
+- **Old gap G(e) = P(none, K) - P(e, K).** LIBERO-Plus: 9.090 for `dinov3` and 6.225 for `c-radiov4` (mask PLAN line 164, verified there). Clean: from the three t_d = K passes (seed 41 existing, seeds 42 and 43 required new cells). The values are not known when this is written; the seed 41 gaps alone are 6.85 and 15.90. A seed-41-only form of the clean rule was considered and not chosen (Sign-off), so it is not defined.
 - **Gap at t_d = 1: D1(e) = P(none, 1) - P(e, 1).**
 - **Encoder-side change: R1(e) = P(e, 1) - P(e, K).** **Baseline change: N1 = P(none, 1) - P(none, K).**
 - Per pass: **d_k(e) = P_k(none, 1) - P_k(e, 1).**
@@ -87,38 +94,67 @@ Part A (speculative): the encoder models "stay" at t_d = 1, because arm N of the
 
 ## Reading rule (fixed before any run; per encoder e, from point estimates)
 
-**Part A, per benchmark** (the mask PLAN's rule, with "at t_d = 1" in place of "under the new mask"):
-- **"no gap to read"** if G(e) < 4.0 (half the gap would be below the 2.0 edge, so the zones overlap). Added here; the mask PLAN's old gaps were all above 4.
-- **"closes at t_d = 1"** if D1(e) <= 2.0 and R1(e) >= G(e) / 2.
-- **"closes by the baseline falling"** if D1(e) <= 2.0 and R1(e) < G(e) / 2.
-- **"stays"** if D1(e) >= G(e) / 2.
-- **"partly closes"** otherwise. A negative D1(e) counts as D1(e) <= 2.0.
-- **"passes disagree"** is added when the three d_k(e), each put through the same two edges, do not land in the same band (at or below 2.0; between; at or above G(e) / 2) (mask PLAN line 165), on both benchmarks.
+**Part A, per benchmark and encoder.** This is the mask PLAN's rule, with "at t_d = 1" in place of "under the new mask". Every edge is one-sided. The zones are checked in this order, and the first that applies is the zone:
+1. **"no gap to read"** if G(e) < 4.0 (half the gap would be below the 2.0 edge). Added here; the mask PLAN's old gaps were all above 4. A benchmark with this zone gets no "passes disagree" label.
+2. **"stays"** if D1(e) >= G(e) / 2.
+3. **"closes at t_d = 1"** if D1(e) <= 2.0 and R1(e) >= G(e) / 2.
+4. **"closes by the baseline falling"** if D1(e) <= 2.0 and R1(e) < G(e) / 2.
+5. **"partly closes"** otherwise.
+
+A negative D1(e) counts as D1(e) <= 2.0. At G(e) = 4.0 and D1(e) = 2.0 the order gives "stays".
+- **"passes disagree"**, a label on one benchmark's zone, computed separately for each benchmark. Each d_k(e) gets a band, checked in the same order: "high" if d_k(e) >= G(e) / 2; else "low" if d_k(e) <= 2.0; else "middle". The label applies when the three passes do not all share one band (mask PLAN line 165).
 - Label, no change of zone: **"widens"** if D1(e) >= G(e) + 2.0 (the encoder model loses more than `none` when the future is held at noise).
-- **Validity gate:** if P(none, 1) on clean LIBERO is below 90.0 (stage 1's pass bar, as mask PLAN line 77), the zones are reported marked "baseline changed by t_d = 1" and no case is claimed.
-- **Baseline label (no case):** N1 on each benchmark is "about the same" if |N1| < 2.0, "lower at t_d = 1" if N1 <= -2.0, "higher at t_d = 1" if N1 >= 2.0, with "passes disagree" if the three paired per-pass differences fall in different bands. It says whether Zhou's Finding 2 pattern (the first pass carries almost all of the benefit) holds for our `none` at 8 layers.
+- **Validity gate:** if P(none, 1) on clean LIBERO is below 90.0 (stage 1's pass bar, as mask PLAN line 77), the zones are reported marked "baseline changed by t_d = 1" and no case is claimed. In that event the baseline label below is the reported outcome: a fall of `none` at t_d = 1 is itself a result about Zhou's Finding 2 at 8 layers.
+- **Baseline label (no case):** on each benchmark, N1 is "lower at t_d = 1" if N1 <= -2.0, "higher at t_d = 1" if N1 >= 2.0, and "about the same" otherwise. It gets "passes disagree" if the three paired per-pass differences P_k(none, 1) - P_k(none, K) fall in different ones of those three bands. It says whether Zhou's Finding 2 pattern (the first pass carries almost all of the benefit) holds for our `none` at 8 layers.
 - Intermediate t_d (5, 8) and wave 2 are reported without zones.
 - A checkpoint "not available" (coverage) makes every zone that needs it "not available"; no case is claimed and the lead takes it to the user.
 
-**Part B, per mask m and encoder e:**
-- **"VAE prediction worse"** if rho_m(e) >= 1.10, rho_m^A(e) and rho_m^B(e) are both >= 1.10, and the bootstrap interval excludes 1.0.
-- **"about the same"** if rho_m(e) <= 1.05 (including below 1).
-- **"unclear"** otherwise, or if the two noise seeds land in different zones.
-- First-frame against joint, only for an encoder with joint "VAE prediction worse": **"excess carries over"** if x_F(e) >= x_J(e) / 2; **"excess goes away"** if rho_F(e) <= 1.05; **"partly"** otherwise.
+**Part B, per mask m and encoder e.** All edges are one-sided, and the steps below are applied in order.
+- **One noise seed's zone** (s = A or B; thresholds only, no interval): "worse" if rho_m^s(e) >= 1.10; "about the same" if rho_m^s(e) <= 1.05; "unclear" otherwise.
+- **Pooled zone:** "worse" if rho_m(e) >= 1.10 and the lower end of the bootstrap interval is above 1.0; "about the same" if rho_m(e) <= 1.05; "unclear" otherwise.
+- **Final zone:** the pooled zone if both seed zones equal it, otherwise "unclear". Seed disagreement overrides "worse" and "about the same" alike. For example, rho 1.04 with rho^A 1.07 is "unclear".
+- **First-frame against joint**, only for an encoder whose joint final zone is "worse". Checked in this order:
+  1. "excess goes away" if the first-frame final zone is "about the same";
+  2. "excess carries over" if x_F(e) >= x_J(e) / 2 and both rho_F^A(e) - 1 and rho_F^B(e) - 1 are >= x_J(e) / 2;
+  3. "partly" otherwise.
+
+  The order settles the overlap at rho_F = 1.05 when x_J = 0.10. Requiring both seeds keeps a single noisy pooled value from counting as carrying over.
 
 ## What each outcome leads to (written before any run; exactly one case per part, checked in order)
 
-**Part A** (only if the validity gate passes and nothing is "not available"; LIBERO-Plus is the primary benchmark because it is the priority and where the deficit was found under perturbation, clean must not contradict it):
+**Part A.** No case is claimed unless the validity gate passes and nothing is "not available". LIBERO-Plus is the primary benchmark: it is the priority, and the deficit was largest there under perturbation. Clean must not contradict it. Exactly one case applies to every outcome. A1 and A2 cannot both hold, because they require different LIBERO-Plus zones.
 
-- **A1. Both encoders "closes at t_d = 1" on LIBERO-Plus with no "passes disagree", and neither "stays" on clean.** The joint-mask encoder deficit is carried by the future the video part cleans up at inference: with a pure-noise future the encoder models act like `none` or better. Speaks **for** "poor future representations" (what the encoder models imagine is what hurts) and **against** "the action part not using them" (it uses them, to its cost). Cannot show why the imagined future is poor (Part B speaks to that) or whether a deeper model imagines better (cause "too few layers"). Leads to: Zhou's one pass over a noise future (Sec. 5.1) becomes a candidate for the modification step, as its own design.
-- **A2. Both encoders "stays" on LIBERO-Plus with no "passes disagree", and neither "closes at t_d = 1" on clean.** The deficit is there without any cleaned-up future, so it is not carried by what the model imagines at inference. With the mask result (the deficit closes when the action part is trained without the future), it goes with how the action part was trained to read the future positions. Speaks **against** "poor future representations" as the route to acting at inference, and **for** a version of "the action part not using them" in which the trained action part leans on future positions that carry nothing useful to it. Cannot separate that from crowding inside the backbone (Part B speaks to the video side only), and says nothing on depth. Leads to: the modification step looks at training-side changes (the first-frame mask is one; others need their own design).
-- **A3. Anything else**, including "closes by the baseline falling", "partly closes", "no gap to read", any "passes disagree", or benchmarks that disagree. Reported per encoder and benchmark with its zone; the user decides.
+- **A1, the cleaned-up future carries the harm.** Both of these hold for both encoders:
+  - On LIBERO-Plus: zone "closes at t_d = 1", without "passes disagree".
+  - On clean: zone "closes at t_d = 1", "closes by the baseline falling", "partly closes" or "no gap to read". Not "stays". A clean "passes disagree" is allowed.
 
-**Part B** (only if every checkpoint has its measurement):
+  **What it shows:** the joint-mask encoder deficit is carried by the future that the video part cleans up at inference. With a pure-noise future, the encoder models act like `none` or better.
 
-- **B1. Both encoders "VAE prediction worse" under the joint mask and "excess carries over" under the first-frame mask.** The encoder models imagine the picture worse whatever the action part may read: the worse future goes with the encoder channels (crowding, in its video-prediction form). Speaks **for** "poor future representations" existing in the encoder models. Since the first-frame encoder models act at or above `none` (mask LOG lines 317 and 318, mask README line 5), a worse imagined picture does not by itself harm acting; it can matter only through the action part's reading of the future, which Part A tests.
-- **B2. Both "VAE prediction worse" under the joint mask and "excess goes away" under the first-frame mask.** The worse imagined picture goes with joint training, not with the encoder channels alone: **against** crowding as a fixed cost of the extra channels; a possible route (speculative) is the action loss reaching the video expert through the future tokens in joint training.
-- **B3. Anything else**, including a joint-mask result that does not reproduce stage 2 LOG line 1166's "worse" pattern. Reported as it is; the user decides.
+  **Which causes:** it speaks **for** "poor future representations": what the encoder models imagine is what hurts. It speaks **against** "the action part not using them": the action part uses them, to its cost.
+
+  **What it cannot show:** why the imagined future is poor (Part B speaks to that), or whether a deeper model imagines better (cause "too few layers").
+
+  **Leads to:** Zhou's one pass over a noise future (Sec. 5.1) becomes a candidate for the modification step, as its own design.
+- **A2, the harm is there without a cleaned-up future.** Both of these hold for both encoders:
+  - On LIBERO-Plus: zone "stays", without "passes disagree".
+  - On clean: zone "stays", "partly closes" or "no gap to read". Neither "closes at t_d = 1" nor "closes by the baseline falling". A clean "passes disagree" is allowed.
+
+  **What it shows:** with a pure-noise future the encoder models still act below `none`. So the deficit does not reach acting at inference through the content that the video part cleans up. With the mask result (the deficit closes when the model is trained without the action part reading the future), it goes with joint training.
+
+  **What it cannot separate:** two routes, and neither is crowding by the extra channels alone:
+  - the action part learned to lean on the future positions;
+  - joint training changed the features the action part reads from the current frame (the action loss reaches the video expert's weights through its attention to the future tokens; the route named in B2).
+
+  **Which causes:** it speaks **against** "poor future representations" as the route to acting at inference. On "the action part not using them" it says little. It does not show non-use: the imagined-future test showed the action part uses a true future strongly (error with the true future about 0.003 for every model against 0.0097 to 0.0175 with its own, stage 2 LOG line 1160; G 0.8971 and 0.9368, lines 1162 and 1163). It says nothing on depth.
+
+  **Leads to:** the modification step looks at training-side changes (the first-frame mask is one; others need their own design).
+- **A3, none of the above.** Any outcome that passes the gate and the availability condition and is neither A1 nor A2. Examples: an encoder at "closes by the baseline falling", "partly closes" or "no gap to read" on LIBERO-Plus; any "passes disagree" on LIBERO-Plus; encoders in different LIBERO-Plus zones; a clean zone that A1 or A2 excludes. Reported per encoder and benchmark with its zone and labels; the user decides.
+
+**Part B.** No case is claimed unless the six reading checkpoints (`none`, `dinov3` and `c-radiov4` under both masks) have their measurement. The pair checkpoints are descriptive, and their absence blocks nothing. Exactly one case applies.
+
+- **B1. Both encoders have joint final zone "worse" and "excess carries over".** The encoder models imagine the picture worse whatever the action part may read: the worse future goes with the encoder channels (crowding, in its video-prediction form). Speaks **for** "poor future representations" existing in the encoder models. Since the first-frame encoder models act at or above `none` (mask LOG lines 317 and 318, mask README line 5), a worse imagined picture does not by itself harm acting; it can matter only through the action part's reading of the future, which Part A tests.
+- **B2. Both encoders have joint final zone "worse" and "excess goes away".** The worse imagined picture goes with joint training, not with the encoder channels alone: **against** crowding as a fixed cost of the extra channels; a possible route (speculative) is the action loss reaching the video expert through the future tokens in joint training.
+- **B3, none of the above.** Includes a joint-mask result that does not reproduce stage 2 LOG line 1166's "worse" pattern. Reported as it is; the user decides.
 
 **Together (a reading, not a further rule):** A1 with B1 makes "the encoder models imagine a worse future and the action part reads it" the lead; A2 with B1 makes "the encoder models do imagine worse, but the harm reaches acting through how the action part was trained, not through what it reads" the lead; other pairs are reported as they are. In every case: one training seed per configuration, so a lead and not a finding; no claim that one configuration beats another; every earlier result and rule stands unchanged; nothing goes into README key findings without the user's sign-off; "too few layers" stays untested until the 16-layer step.
 
@@ -127,13 +163,13 @@ Part A (speculative): the encoder models "stay" at t_d = 1, because arm N of the
 - P_k(c, t_d) for every cell, with per-suite (clean) or per-category (LIBERO-Plus) rates and coverage; the spread of the three passes.
 - The curve P(c, t_d) over t_d = 1, 5, 8, 10 on clean for each checkpoint, with the held sigma beside each t_d; D(e, t_d) along it.
 - Wave 2: the pair's P at t_d = 1 and K, beside its first-frame twin's results when they exist.
-- Joint t_d = 1 beside the first-frame models (different training runs, so a description only): is a joint model reading a noise future below a model trained never to read it?
+- Joint t_d = 1 beside the first-frame models (different training runs, so a description only): is a joint model reading a noise future below a model trained never to read it? This is Zhou's own comparison in Fig. 2 (each t_denoise against the latent paradigm), here at 8 layers and with encoder channels.
 - Part B: e_enc per source and mask; the pairs; rho by window position (0, a third, two thirds) and by suite.
 - Optional, only if the implementation adds it at no risk to the checks: the error of the model's clean-future estimate at each of the 10 steps (from the velocity prediction), per source group, which shows how fast each model's imagined future approaches the truth; it links Part B to Part A's t_d.
 
 ## Seeds
 
-No training. Training seed 0 checkpoints only, the same ones the earlier results come from. Evaluation seeds 41, 42, 43 on both benchmarks. **A standards override is needed:** `../_standards/07` asks for at least three seeds for any reported comparison, and each one-seed override in `STANDARDS.md` (lines 74 to 76, verified) ends "The override covers nothing else". Adding a row for this experiment is the planning lead's, by PR with the user's OK; this worker may not edit that file.
+No training. Training seed 0 checkpoints only, the same ones the earlier results come from. Evaluation seeds 41, 42, 43 on both benchmarks. **Standards override:** `../_standards/07` asks for at least three seeds for any reported comparison. Each earlier one-seed override in `STANDARDS.md` ends "The override covers nothing else". This experiment's one-seed comparisons are covered by its own row in `STANDARDS.md` "Overrides of general standards", the row for this experiment added by PR #190 on the user's yes (2026-12-07). The row is in force from that PR's merge; no Job of this experiment is submitted before then.
 
 ## Limits (stated before any run)
 
@@ -163,7 +199,7 @@ Every Part A rollout is a test-set outcome (clean LIBERO and LIBERO-Plus): each 
   4. Part B: one L4 Job, eight checkpoints, arm I only: under about 3.54 x 8 / 6 = 4.7 h (the imagined-future full run took 3.54 h for six checkpoints with three arms and the rollout-noise item, stage 2 LOG line 1157).
   5. Wave 2 (pair): LIBERO-Plus at least about 126 pod-hours, clean 5 passes at least about 31 (pair rates not measured here; taken as at least `c-radiov4`'s).
   - Wave 1 (items 1 to 4): about 540 L4 GPU-hours; with wave 2 about 700. At 16 cards at once that is at least about 34 h of wall time for wave 1 (540 / 16), and in practice days: stage 2 clean shard pods waited 0.70 to 24.84 h for an L4 (stage 2 PLAN line 498).
-- **Order:** Part B and LIBERO-Plus t_d = 1 first (priority), then clean items 2, then 3, then wave 2 if confirmed.
+- **Order:** Part B and LIBERO-Plus t_d = 1 first (priority), then clean items 2, then 3, then wave 2.
 - **Jobs:** one Indexed Job per (checkpoint, t_d, benchmark): wave 1 has 3 LIBERO-Plus Jobs, 12 clean Jobs (3 checkpoints x t_d 1, 5, 8, K) and 1 Part B Job, 16 in all; wave 2 adds 3. Packing is the experiment session's; above 20 Jobs is a stop-and-ask.
 - **Out of scope:** 16-layer runs, more training seeds, any change to training.
 
@@ -183,20 +219,31 @@ The PR pins: the checkpoint paths with sha256, the source commit, the image, the
 
 ## Sign-off
 
-The user asked for this plan in the planning window on 2026-12-07 ("yes write the plan", relayed by the lead). The design decisions in the brief to this worker (Part A after Zhou Sec. 4.3 with t_d = 1 and K required, the three required checkpoints, full passes only, LIBERO-Plus t_d = 1 as priority, first-frame checkpoints not swept, Part B on joint and first-frame checkpoints, Nautilus L4 only, the scope limits) are the planning lead's under that instruction. The choices marked below are this worker's and stand only once the lead confirms them; the user may change any of them before a Job, and the standards override under "Seeds" stands only with the user's OK.
+The user asked for this plan in the planning window on 2026-12-07 ("yes write the plan", relayed by the lead). The design decisions in the brief to this worker are the planning lead's under that instruction:
+- Part A after Zhou Sec. 4.3, with t_d = 1 and K required;
+- the three required checkpoints;
+- full passes only, with LIBERO-Plus at t_d = 1 as the priority;
+- first-frame checkpoints not swept;
+- Part B on joint and first-frame checkpoints;
+- Nautilus L4 only, and the scope limits.
+
+**Confirmed by the planning lead on 2026-12-07** (relayed to this worker with the review of PR #189). The ten points this worker had left open:
+1. t_d = 5 and 8 on clean, three passes each: yes (the user, 2026-12-07, "yes to each").
+2. New clean t_d = K passes 42 and 43: confirmed, three passes against three. The seed-41-only alternative is not chosen and so is not defined.
+3. The pair `dinov3+c-radiov4` as a descriptive second wave: yes (the user, same message). `siglip2` and `dinov3+siglip2` are not run.
+4. LIBERO-Plus as the primary benchmark for the Part A cases, the zone "no gap to read" and the label "widens": confirmed.
+5. Part B's edges (1.10, 1.05, half the joint excess), with the per-seed and final-zone rule in "Reading rule": confirmed. They were chosen with the joint ratios of 1.15 to 1.21 known.
+6. Part B reruns the joint-mask checkpoints in its own Job (about 2 h more, speculative arithmetic from stage 2 LOG line 1157), with done check (viii): confirmed.
+7. The validity gate (clean P(none, 1) >= 90.0), carried over from the mask PLAN: confirmed.
+8. The one-seed override row: PR #190 (the user's yes, same message), in force from its merge ("Seeds").
+9. The implementation readings to pin: confirmed as written. They are whether the video stream depends on the action side anywhere besides the mask (done check (iii)), and that Zhou's Φ_θ in Eq. 4 is written as a function of the video tokens only. The text read does not say whether Zhou's own video tokens attend to action tokens.
+10. Order and gate: confirmed. Part B and LIBERO-Plus t_d = 1 go first, and the experiment waits for or shares the 16 GPUs the first-frame pair holds now.
+
+The user may change any of these before a Job.
 
 ## Points for the lead to confirm
 
-1. **Intermediate t_d = 5 and 8, clean only, three passes each** (about 97 L4 GPU-hours). Cheaper options: one pass each (about 32), or none.
-2. **New clean t_d = K passes 42 and 43** for the three checkpoints (part of item 2's 81 L4 GPU-hours), so the clean comparison is three passes against three. The alternative is a seed 41-only clean comparison, against the mask PLAN's three-pass convention.
-3. **Wave 2: the pair `dinov3+c-radiov4` at t_d = 1, descriptive** (about 157 L4 GPU-hours at least); `siglip2` and `dinov3+siglip2` not run.
-4. **LIBERO-Plus as the primary benchmark for the Part A cases**, with clean required not to contradict it; and the new zone "no gap to read" (G(e) < 4.0) and label "widens".
-5. **Part B's edges** (1.10 worse, 1.05 about the same, half the joint excess for "carries over"), firmness by both noise seeds and the bootstrap, all chosen with the joint ratios of 1.15 to 1.21 known.
-6. **Part B reruns the joint-mask checkpoints** in its own Job (about 2 h more, speculative arithmetic from the per-checkpoint time in stage 2 LOG line 1157) rather than reusing the stored values alone, with done check (viii).
-7. **The validity gate** (clean P(none, 1) >= 90.0) carried over from the mask PLAN.
-8. **The standards override row** for one-seed comparisons in this experiment (lead's PR, user's OK).
-9. **Implementation readings to pin**: whether the video stream depends on the action side anywhere besides the mask (done check (iii)); and that Zhou's Φ_θ, as written in Eq. 4, depends on the video tokens only, while whether Zhou's own video tokens attend to action tokens is not stated in the text read.
-10. **Order and gate**: Part B and LIBERO-Plus t_d = 1 first; the experiment waits for or shares the 16 GPUs the first-frame pair holds now.
+None open: all ten were confirmed on 2026-12-07 (see "Sign-off").
 
 ## Amendments
 
