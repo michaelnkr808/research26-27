@@ -914,3 +914,15 @@ Nothing else in the plan is changed by this amendment.
 **The quote** (read-only search 2026-12-07 21:16Z; account HEAR Lab, credit 207.40 USD, no instance): Vast.ai offer 53645770, one A100 SXM4 80 GB, 32 cores, 126 GB RAM, Poland, reliability 0.998 (stop E's host), 200 GB disk, 1.27 USD/h billed with the disk; download about 65 to 80 GB at 0.0133 USD/GB (`speculative`), about 1 USD; expected about 18.5 to 20 h; at most about 29 USD at the 22 h stop. If the offer is gone: the next A100 80 GB with at least 32 cores and reliability at least 0.99 at or under that price (the owner's standing rule of 2026-12-04), named to the owner.
 
 **Image (ours; RUN-train.md had no create line):** `nvidia/cuda:12.9.1-devel-ubuntu22.04`, the image stop E ran on this host (sshd came up; the wnm_3d environment ran). Both environments bring their own CUDA toolkit by conda.
+
+### 2026-12-08: train-v1 run departures (written after the run, before review; hear-experiment's own calls, none asked first)
+
+The run is `RUN-train.md` on Vast.ai instance 64649510 (offer 53645770, Poland), LOG 2026-12-07/08 and 2026-12-08 train-v1. None changes the model, the data, the config values, a rule or a threshold; each is part of every train-v1 number.
+
+**(1) Setup repair on the same instance** (2026-12-07 about 21:27Z to 21:33Z; `results/train-v1/deviation/departure-1-setup.txt`, first attempt's logs in `blocks/attempt1/`). The first setup, at commit aedaea0, failed 6 min in: `conda install` inside an activated environment re-ran an activation script under `set -u`, and in the bae environment the solver replaced CPython by a GraalPy build to take a new openssl. Fixed in commit 594055f (scripts only: `cconda`; bae's python and openssl held at stop D's versions), after a dry-run solve on the machine. The run sheet says the install part is not re-runnable and the instance is destroyed; instead the half-built environments were removed and `main.sh` started again from setup on the same instance, with the same stop time and cap. The machine ran commit 594055f; its `config-train.yaml` is identical to aedaea0's.
+
+**(2) A stop for the copy-off restart** (2026-12-08 20:23Z). The instance had stopped itself after the grace, so it was started again as section 9 says. The sheet arms no stop for that restart; one was added (`endstep.sh` with a stop one hour ahead, its log in `/workspace/tr`, outside the run folder). The instance existed 3 min after the restart.
+
+**(3) Two files of section 9's commit list stay local.** The scan found 14 held-out scene ids in `m0/m0.json` and 8 episode ids in `overfit_losses/losses_summary.json`; `results/.gitignore` keeps id-bearing files out of git. Their numbers are in the LOG; the files are in the main checkout's `results/train-v1/`, in `manifest.sha256`.
+
+**Notes, not departures:** the pose export took 64 min against the sheet's 28 (`speculative` estimate); the manifest check's "differs" list also holds `blocks/main-2.log` and `endstep.log`, written after the manifest like `steps.log`.

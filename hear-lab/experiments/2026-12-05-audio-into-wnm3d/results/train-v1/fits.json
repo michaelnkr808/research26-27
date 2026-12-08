@@ -1,0 +1,67 @@
+{
+  "runs": [
+    {
+      "run": "fit12",
+      "batch": 12,
+      "trainable_total": 626147328,
+      "result": "FITS",
+      "n_steps": 3,
+      "final_peak": {
+        "memory_allocated": 36055389696,
+        "max_memory_allocated": 68185652224,
+        "memory_reserved": 77699481600,
+        "max_memory_reserved": 81319165952
+      },
+      "setup_peak": {
+        "memory_allocated": 30891759616,
+        "max_memory_allocated": 33396618752,
+        "memory_reserved": 33604763648,
+        "max_memory_reserved": 33604763648
+      },
+      "timed_steps": 3,
+      "timed_median_s": 22.13683795928955,
+      "timed_mean_s": 36.54597624142965,
+      "timed_min_s": 22.029088258743286,
+      "timed_max_s": 65.4720025062561,
+      "samples_per_s_at_median": 0.5420828404701898,
+      "gpu_util_timed": {
+        "n": 44,
+        "mean": 95.97727272727273,
+        "median": 100.0,
+        "share_below_50": 0.022727272727272728
+      }
+    },
+    {
+      "run": "timed",
+      "batch": 12,
+      "trainable_total": 626147328,
+      "result": "FITS",
+      "n_steps": 60,
+      "final_peak": {
+        "memory_allocated": 36055438848,
+        "max_memory_allocated": 68185652224,
+        "memory_reserved": 77699481600,
+        "max_memory_reserved": 81319165952
+      },
+      "setup_peak": {
+        "memory_allocated": 30891759616,
+        "max_memory_allocated": 33396618752,
+        "memory_reserved": 33604763648,
+        "max_memory_reserved": 33604763648
+      },
+      "timed_steps": 50,
+      "timed_median_s": 21.830278873443604,
+      "timed_mean_s": 21.874918150901795,
+      "timed_min_s": 21.769866228103638,
+      "timed_max_s": 22.359150409698486,
+      "samples_per_s_at_median": 0.5496952223820615,
+      "gpu_util_timed": {
+        "n": 1086,
+        "mean": 97.24309392265194,
+        "median": 100.0,
+        "share_below_50": 0.011049723756906077
+      }
+    }
+  ],
+  "expected_trainable_total": 626147328
+}
