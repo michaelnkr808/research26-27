@@ -899,3 +899,28 @@ Nothing else in the plan is changed by this amendment.
 **9. No resume after a crash** (hear-experiment's call; stated in the quote). The trainable weights are saved about every hour of training (`save.every_steps`), but no optimizer state, schedule position or sampler state is saved, and the release's trainer code is not on the Mac to show a resume correct. A crash during training means starting again from step 0, on its own yes.
 
 **Still the owner's, with the training quote:** the held-out share (item 3), the overfit episodes (item 6), `sampling.mode` (as they come, or visible and not-visible starts rebalanced), the number of steps and the money cap O1. Nothing in this note approves a rental.
+
+### 2026-12-08: the M1 by M2 reading grid, the owner's answer to the planning lead's readings (planning window, relayed by the planning lead; written before any closed-loop evaluation is quoted, rented or run)
+
+Append only: no line above is edited. This note answers the sentence "**The planning lead's reading, not yet put to the owner, to be put to the owner before any training result is read**" in the status line of the amendment "2026-12-07: audio input and the M2 reading", which it supersedes for the items named below.
+
+**State when the owner answered** (2026-12-08, about 20:22Z). The first training run (`train-v1`) had been rented on 2026-12-07 and, by its schedule, had ended; the planning lead had seen no result of it (no M0 number, no report since 2026-12-08 00:4xZ). No closed-loop evaluation has been quoted, rented or run, so no M1 or M2 number exists. The grid below is about M1 and M2 only; M0's rule (S3-12, S3-14) is not touched.
+
+**Planning's question, verbatim, as the owner saw it** (planning window, 2026-12-07 about 21:17Z; repeated by reference on 2026-12-08 about 00:52Z, "yes or no to the three reading rules from my last message. I recommend yes to all three"):
+
+> While that trains I still need a yes or no from you here on the three reading rules, since they have to be fixed before we look at any result. I recommend yes to all three:
+>
+> 1. If the model does clearly worse with correct ears than with swapped ears, that counts as "audio hurts", whatever else the numbers say.
+> 2. If correct ears help by a real but small amount (under 5 points of success rate), we report it as "a gain smaller than 5 points", not as a pass.
+> 3. If the first-turn measure misses but the success measure passes, we report exactly that mix and don't call it a pass or a fail.
+
+**The owner's answer, verbatim:** "yes to all is fine".
+
+**The planning lead's reading of it, item by item** (the planning lead's reading, as relayed; the grid's text in the 2026-12-07 amendment is the wording that is applied):
+1. **Outcome 5's precedence, confirmed:** a significant difference the wrong way on M2's contrast (intact worse than ears exchanged, exact two-sided McNemar p below 0.05) is read by outcome 5 in every row of the grid, before any other cell. The planning lead's mapping: the owner's "clearly worse" is the grid's "exact two-sided McNemar p below 0.05", and "audio hurts" is outcome 5's "the audio branch harms".
+2. **A significant gain below 5 points, confirmed:** in the two "no gain of 5 points" cells it reads "a gain smaller than 5 points" (with "the model turns toward the sound; arrivals rise, by" before it when M1 passes, and "without a first-turn effect" after it when M1 does not), and it is not a pass of M2, not outcome 2 and not outcome 4's bold sentence. The planning lead's reading, not shown to the owner as separate items: (i) the condition that outcomes 2 and 4 are read in those cells only when the paired difference is not significant either way, which is what items 1 and 2 leave over; (ii) the sentence "a significant gain, observed below 5 points", reported beside the two "not settled" cells when the exact McNemar p is below 0.05, the observed gain is below 5 points and the interval's upper bound is at or above 5 points. That sentence changes no label: the cell still reads "not settled".
+3. **The cell (M1 does not pass, M2 passes), confirmed:** reported as is, "more arrivals with the true direction than with it reversed, without a first-turn effect", not read as outcome 1, and read with the line-of-sight split. The owner's wording, which governs: "we report exactly that mix and don't call it a pass or a fail".
+
+**Still flagged, not decided:** outcome 3's "close to intact" (whether an M2 that reads "not settled", or a significant gain below 5 points, counts as close). This note does not extend the grid to intact against audio off beyond what the 2026-12-07 amendment says, and it writes no go rule for Step 4.
+
+Nothing else in the plan is changed by this note.
