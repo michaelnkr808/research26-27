@@ -84,13 +84,13 @@ if [ -s "$FD/soft_at" ]; then
 fi
 cd "$SRC"
 if ! grep -q '^train skipped' "$OUT/exit-codes.txt" 2>/dev/null; then
-  run_step train ${TO[@]+"${TO[@]}"} $PY pretrained_sizing.py launch --feats "$SLICE" --wan-dir "$WAN" --configs none,dinov3 \
+  run_step train ${TO[@]+"${TO[@]}"} $PY pretrained_sizing.py launch --feats "$SLICE" --wan-dir "$WAN" --configs dinov3,none \
     --keep "$KEEP" --keep-tag "$KEEP_TAG" --ms 1,2,4,8,16 --sweep-stop-above-line --optstep-every-ok --optstep-min-m 2 \
     --long-steps 50 --long-budget-s "$LONG_BUDGET_S" --ckpt-dir "$FD/ckpt" --report-extras --out "$OUT" \
     --state-dir "$FD/state" --device "$DEVICE" --seed 0 ${TRAIN_EXTRA:-}
 fi
 run_step infer $PY full_depth_infer.py launch --slice "$SLICE" --vae-path "$SLICE/models/Wan2.2_VAE.safetensors" \
-  --layers 16 --keep-tag "$KEEP_TAG" --batches 1,4,8,16 --configs none,dinov3 --weights fp32,bf16 \
+  --layers 16 --keep-tag "$KEEP_TAG" --batches 1,4,8,16 --configs dinov3,none --weights fp32,bf16 \
   --paths eager,cuda_graph --out "$OUT/infer" --device "$DEVICE" --seed 0 ${INFER_EXTRA:-}
 cd "$OUT"
 find . -type f ! -name RESULTS.sha256 | LC_ALL=C sort | while read -r f; do sha256sum "$f"; done > RESULTS.sha256

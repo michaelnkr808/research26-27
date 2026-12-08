@@ -275,7 +275,7 @@ def check_measure(root):
     assert r.returncode == 0 and (fd / "MEASURE_DONE").exists(), r.stdout + r.stderr
     assert (out / "exit-codes.txt").read_text().split("\n")[:2] == ["train 0", "infer 0"]
     train = (out / "train.log").read_text()
-    for opt in ["pretrained_sizing.py launch", f"--feats {sl}", "--configs none,dinov3", "--keep 0-15",
+    for opt in ["pretrained_sizing.py launch", f"--feats {sl}", "--configs dinov3,none", "--keep 0-15",
                 "--keep-tag first 16 (mentor 2026-12-07)", "--ms 1,2,4,8,16", "--sweep-stop-above-line",
                 "--optstep-every-ok", "--optstep-min-m 2", "--long-steps 50", "--long-budget-s 600", f"--ckpt-dir {fd}/ckpt",
                 "--report-extras", f"--out {out}", f"--state-dir {fd}/state", "--device cpu", "--seed 0"]:
@@ -283,7 +283,7 @@ def check_measure(root):
     infer = (out / "infer.log").read_text()
     for opt in ["full_depth_infer.py launch", f"--slice {sl}", f"--vae-path {sl}/models/Wan2.2_VAE.safetensors",
                 "--layers 16", "--keep-tag first 16 (mentor 2026-12-07)", "--batches 1,4,8,16",
-                "--configs none,dinov3", "--weights fp32,bf16", "--paths eager,cuda_graph", f"--out {out}/infer"]:
+                "--configs dinov3,none", "--weights fp32,bf16", "--paths eager,cuda_graph", f"--out {out}/infer"]:
         assert opt in infer, (opt, infer)
     files = (out / "RESULTS.sha256").read_text().splitlines()
     assert any(l.endswith("./train.log") for l in files) and not any("RESULTS.sha256" in l for l in files)

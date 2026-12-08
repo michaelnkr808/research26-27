@@ -18,7 +18,17 @@ measurement, in that order. The results come back to the Mac with checksums, and
   provider (Vast.ai, the user's own account), the card (A100 80 GB), the offer, the day's billed rate at 300 GB disk,
   the worst case from `fd16_quote.py` and the caps (soft 2.5 h or $4, hard 3 h or $5). The go line names the push
   workload and its one-off Secret (section 8) as part of it, as RUN-vast.md's go line covered its copy-up Job
-  (implementation reading, for the lead to confirm). A relayed OK from another agent does not count.
+  (the lead has put to the user, 2026-12-08, whether one typed go naming both is enough or each needs its own typed
+  line; until the answer, both are asked for in the same message before the rental is created, and the push Job is
+  not created without a go that names it). The statement to the user also says, in one plain line: the machine can
+  stop itself with the instance's own key that Vast places in the container of the user's own rental, and the Mac
+  then destroys it (the lead's condition, 2026-12-08). The 96 GiB host-memory floor narrows the offers the 2026-12-08
+  quote listed, so the day's price statement says which offers still qualify. A relayed OK from another agent does
+  not count.
+- **Order of configurations: dinov3 first, then none** (the lead, 2026-12-08): if training is cut by its time limit,
+  the configuration measured is the binding one (dinov3 peaks 0.6 GB higher at 8 and at 30 layers, and decision item
+  3's option (a) is set by it). The inference step uses the same order. A cut run ends MEASURE_FAILED with train exit
+  124 while inference completes; decision item 7 then applies.
 - No retries without asking: a step that fails is reported with what a rerun adds to the time and the total.
 
 ## Names used below
@@ -242,7 +252,7 @@ S 'nohup bash /root/fd16/vast/fd16_measure.sh > /root/fd16/logs/measure.out 2>&1
 In order: nvidia-smi; every slice MANIFEST line; the Wan files against the pins; `fd16_preflight.py` (VAE and DINOv3
 pins, DINOv3 offline at its revision, the slice per config, the instruction, at least 120 GiB free, at least 96 GiB
 of host memory); then
-- training, `pretrained_sizing.py launch --configs none,dinov3 --keep 0-15 --keep-tag "first 16 (mentor 2026-12-07)" --ms 1,2,4,8,16 --sweep-stop-above-line --optstep-every-ok --optstep-min-m 2 --long-steps 50 --long-budget-s 600 --ckpt-dir /root/fd16/ckpt --report-extras --seed 0`
+- training, `pretrained_sizing.py launch --configs dinov3,none --keep 0-15 --keep-tag "first 16 (mentor 2026-12-07)" --ms 1,2,4,8,16 --sweep-stop-above-line --optstep-every-ok --optstep-min-m 2 --long-steps 50 --long-budget-s 600 --ckpt-dir /root/fd16/ckpt --report-extras --seed 0`
   (measurements 1, 2, 3, 5 and 6: 1, 2, 4 and 8 always run (unless one ends in oom or error), and m = 16 runs only
   if m = 8 is under the 0.9 line: a micro-batch below 8 over the line never stops the sweep (test check 10c); the
   global batch of 128 is timed at every ok m of 8, 4 and 2; up to 50 timed steps at the largest m that fits, the peak
@@ -255,7 +265,7 @@ of host memory); then
   micro-steps per step; fd-run1's step was 16.8 s at m = 2 on an H200) the long run gives fewer than 50 steps instead of
   pushing inference past the soft stop. A cut long run counts fewer steps but the same per-step peaks; on the Mac
   (row 12, run B) a cut at about 75 s kept the finished config's results and lost the unfinished one's;
-- inference, `full_depth_infer.py launch --layers 16 --keep-tag "first 16 (mentor 2026-12-07)" --batches 1,4,8,16 --configs none,dinov3 --weights fp32,bf16 --paths eager,cuda_graph`
+- inference, `full_depth_infer.py launch --layers 16 --keep-tag "first 16 (mentor 2026-12-07)" --batches 1,4,8,16 --configs dinov3,none --weights fp32,bf16 --paths eager,cuda_graph`
   (measurement 4);
 - RESULTS.sha256, then MEASURE_DONE or MEASURE_FAILED (exit-codes.txt). A failed training step does not stop the
   inference step.
@@ -316,6 +326,9 @@ timer's log has "does not read as stopped" lines, or HARD_STOP is missing after 
 - MEASURE_FAILED: copy off, destroy, report (exit-codes.txt and the step logs say which part).
 
 ### What the report reads, and where (the PLAN's hand-off)
+- The long run, per configuration: the steps run and the peak after the last, beside the sweep peak at that
+  micro-batch. If fewer than 25 steps ran for a configuration, the report says the creep check is weak for it (the
+  lead's choice of 25, 2026-12-08, no source).
 - Peaks and fit per micro-batch: `measure-<config>.json` `fit` (`peak_reserved_by_m`, `largest_m_that_fits`,
   `does_not_fit`); rows in `rows` and `optimizer_steps`; the sweep's stop in `sweep_stopped`.
 - Seconds per optimizer step of 128 samples at 8, 4 and 2: `optimizer_steps[*].sec_per_opt_step.mean` (and `.timed`).
