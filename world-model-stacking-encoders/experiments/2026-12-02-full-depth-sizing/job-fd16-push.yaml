@@ -1,0 +1,74 @@
+# 16-layer sizing check, RUN-vast-16.md section 8, form (a), RECOMMENDED: a short Job that pushes the verified slice from
+# the runs volume to the rented Vast machine by scp and exits (no sleep, no wait, no loop). CPU only, no GPU.
+# Made only after the machine is up and the timer is armed; covered by the rental's go (RUN-vast-16.md section 0).
+# The machine's address goes in at creation: VAST_HOST and VAST_PORT below are FILL_AT_SUBMIT placeholders, filled
+# in a rendered copy (sed, RUN-vast-16.md section 8), so nothing mounts a ConfigMap and nothing waits for an address.
+# Credentials: Secret stacking-encoders-fd16-vast-ssh (keys id_ed25519, known_hosts): the private half of a keypair made
+# for this check only (its public half is attached to this one instance) and the instance's host key recorded from the
+# Mac's first connection, so ssh runs with StrictHostKeyChecking=yes and talks only to that machine. Created just
+# before this Job, deleted right after it ends, whatever the outcome. No account API key is put on the cluster.
+# Byte check: the machine checks every MANIFEST line and the file count before the folder gets its final name.
+# Refuses (exit 10) if the machine already holds a slice. backoffLimit 0: a second attempt goes by hand.
+# Requests at or under NRP's exempt size (it streams; job-vast-copy-up.yaml streamed 43 GB at 2 CPU / 2Gi), limits within
+# 20%. No tolerations, no priorityClassName. The runs volume is mounted read-only.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: stacking-encoders-fd16-push
+  namespace: aria-world
+  labels: {experiment: stacking-full-depth, kind: fd16-push}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 3600
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: {experiment: stacking-full-depth, kind: fd16-push}
+    spec:
+      restartPolicy: Never
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - {key: feature.node.kubernetes.io/pci-10de.present, operator: NotIn, values: ["true"]}   # keep off GPU nodes
+              - {key: topology.kubernetes.io/region, operator: In, values: [us-west]}
+      containers:
+      - name: main
+        image: pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
+        command: ["bash", "-c"]
+        args:
+        - |
+          set -euo pipefail
+          echo "=== FD16 PUSH start $(date -u)"
+          [[ "$VAST_HOST" =~ ^[0-9A-Za-z.-]+$ && "$VAST_PORT" =~ ^[0-9]+$ ]] || { echo "ABORT: VAST_HOST / VAST_PORT not filled"; exit 10; }
+          SRCD=/mnt/runs/sizing/fd16-slice
+          [ -s "$SRCD/MANIFEST.sha256" ] || { echo "ABORT: $SRCD has no MANIFEST (the slice Job has not verified it)"; exit 10; }
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get -qq update && apt-get -qq install -y openssh-client > /dev/null
+          O="-o StrictHostKeyChecking=yes -o UserKnownHostsFile=/ssh/known_hosts -o ServerAliveInterval=30 -o ServerAliveCountMax=10 -o BatchMode=yes"
+          SSH="ssh -i /ssh/id_ed25519 -p $VAST_PORT $O root@$VAST_HOST"
+          $SSH 'nvidia-smi --query-gpu=name --format=csv,noheader; hostname; df -h / | tail -1'
+          $SSH 'test ! -e /root/data/sizing-slice && test ! -e /root/data/sizing-slice.incoming && mkdir -p /root/data' || { echo "ABORT: the machine already holds a slice; nothing overwritten"; exit 10; }
+          N=$(wc -l < "$SRCD/MANIFEST.sha256"); KB=$(du -sk "$SRCD" | cut -f1)
+          T0=$(date +%s)
+          scp -r -q -i /ssh/id_ed25519 -P "$VAST_PORT" $O "$SRCD" "root@$VAST_HOST:/root/data/sizing-slice.incoming"
+          DT=$(( $(date +%s) - T0 )); echo "scp took $DT s for $KB KiB ($(( KB / 1024 / (DT > 0 ? DT : 1) )) MiB/s)"
+          $SSH "cd /root/data/sizing-slice.incoming && sha256sum -c --quiet MANIFEST.sha256 && [ \"\$(find . -type f | wc -l)\" = $(find "$SRCD" -type f | wc -l) ] && cd /root/data && mv sizing-slice.incoming sizing-slice && echo MACHINE CHECK: all $N MANIFEST lines OK" | tee /tmp/remote.txt || true
+          grep -q "MACHINE CHECK: all $N MANIFEST lines OK" /tmp/remote.txt || { echo "ABORT: the machine's copy failed its check"; exit 13; }
+          echo "=== FD16 PUSH PASSED: $N MANIFEST lines OK on the machine $(date -u)"
+
+        env:
+        - {name: VAST_HOST, value: "FILL_AT_SUBMIT"}
+        - {name: VAST_PORT, value: "FILL_AT_SUBMIT"}
+        resources:
+          requests: {cpu: "1", memory: 1Gi, ephemeral-storage: 1Gi}
+          limits:   {cpu: "1200m", memory: 1200Mi, ephemeral-storage: 1200Mi}
+        volumeMounts:
+        - {name: ssh, mountPath: /ssh, readOnly: true}
+        - {name: runs, mountPath: /mnt/runs, readOnly: true}
+      volumes:
+      - name: ssh
+        secret: {secretName: stacking-encoders-fd16-vast-ssh, defaultMode: 0400}
+      - name: runs
+        persistentVolumeClaim: {claimName: stacking-encoders-runs, readOnly: true}

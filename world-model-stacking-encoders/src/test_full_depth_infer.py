@@ -102,6 +102,7 @@ def main():
             assert x["peak_reserved_bytes"] is None              # CPU: no CUDA memory figures
         for x in rs[2:]:
             assert x["outcome"] == "error" and x["error_message"] and x["stage"] == "call", x
+        assert all("keep_tag" not in x and "blocks" not in x for x in rs), "no --keep-tag: rows as before"
         print(f"2 ok: fp32 process ({want_params} params; eager ok; cuda_graph on CPU recorded as "
               f"{rs[2]['error_type']}, not raised)")
 
@@ -169,6 +170,33 @@ def main():
         assert p.returncode == 0 and [x["batch"] for x in rs] == [1, 4]
         assert all(x["error_type"] == "ProcessDied" and "exit code 9" in x["error_message"] for x in rs), rs
         print("5 ok: setup failure and a dead process are recorded per planned row")
+
+        # 6. Depth 16 (the 16-layer check): defaults unchanged (30 layers, batches 1, 4, 16, no tag); --layers 16 builds
+        #    16 blocks in the video expert, batch 8 runs, and --keep-tag writes the tag and blocks 0-15 into every row,
+        #    through the launcher as well
+        a = FDI.parser().parse_args(["launch", "--slice", d, "--vae-path", "v"])
+        assert a.layers == 30 and a.batches == "1,4,16" and a.keep_tag is None and FDI.BATCHES == (1, 4, 16)
+        m16 = PS.build(54, "cpu", 16, TINY, 0)
+        assert len(m16.video_expert.blocks) == 16
+        f = Path(d, "r6.jsonl")
+        rc = FDI.measure_process("dinov3", "fp32", slice_dir=d, t5_dir=t5, vae_path="unused", device="cpu",
+                                 rows_file=f, layers=16, model_kw=TINY, batches=[8], paths=["eager"], dims=DIMS,
+                                 featurizer_spec="test_full_depth_infer:fake_featurizer", timed=1,
+                                 keep_tag="first 16 (mentor 2026-12-07)", log=lambda m: None)
+        (x,) = rows(f)
+        assert rc == 0 and x["outcome"] == "ok" and x["layers"] == 16 and x["blocks"] == "0-15", x
+        assert x["keep_tag"] == "first 16 (mentor 2026-12-07)" and x["action_shape"] == [8, PW.HORIZON, 7]
+        assert x["params"] == sum(p.numel() for p in m16.parameters())
+        out = Path(d, "launch6")
+        p = run_launch(d, out, "test_full_depth_infer:fake_featurizer",
+                       ["--configs", "none", "--weights", "fp32", "--paths", "eager", "--batches", "1,4,8,16",
+                        "--layers", "16", "--keep-tag", "first 16 (mentor 2026-12-07)"])
+        assert p.returncode == 0, p.stdout + p.stderr
+        rs = rows(out / "rows.jsonl")
+        assert [x["batch"] for x in rs] == [1, 4, 8, 16] and all(x["outcome"] == "ok" and x["layers"] == 16
+                                                                 and x["blocks"] == "0-15" for x in rs), rs
+        print(f"6 ok: depth 16 ({x['params']} params at tiny width), batches 1, 4, 8, 16, tag in every row; "
+              f"defaults unchanged")
     print("all ok")
 
 

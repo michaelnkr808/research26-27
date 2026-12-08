@@ -32,6 +32,12 @@ Each row is appended to <out>/rows.jsonl as it ends (one JSON object per line, f
 ProcessDied error row for every planned row a process did not write, and rewrites <out>/summary.json after each process
 (and once more at the end) with every planned row, 'not run' for those whose process never started.
 
+Depth: --layers (default 30, every 30-layer default unchanged). The 16-layer check (PLAN amendment 2026-12-08) runs
+--layers 16, the model with Wan blocks 0 to 15 (the first 16 positions; values are random here, so which Wan blocks
+would fill them does not change a cost), with --batches 1,4,8,16 (8 added: the eval Jobs' default --envs) and
+--keep-tag "first 16 (mentor 2026-12-07)", which only adds keep_tag and blocks ("0-15") to every row. Without --keep-tag
+the rows are as before.
+
 Example (Modal, with the time RUN.md leaves after training, at least 420 s):
   timeout --signal=TERM --kill-after=30 420 python full_depth_infer.py launch --slice /vol/data/sizing-slice \
       --vae-path /vol/data/sizing-slice/models/Wan2.2_VAE.safetensors --out /vol/results/full-depth/fd-run1/infer --device cuda
@@ -166,7 +172,7 @@ def _append(path, row):
 
 def measure_process(config, weights, *, slice_dir, t5_dir, vae_path, device, rows_file, layers=LAYERS, model_kw=None,
                     seed=0, batches=BATCHES, paths=PATHS, instruction=None, dims=None, featurizer_spec=None,
-                    warmup=WARMUP, timed=TIMED, log=print):
+                    warmup=WARMUP, timed=TIMED, keep_tag=None, log=print):
     """Every row of one (config, weights) process, each appended to rows_file as it ends. A failure while setting up
     (featurizer, model, cast) is written as an error row for every planned row; a failure in a row is that row's error."""
     t0 = time.time()
@@ -175,6 +181,8 @@ def measure_process(config, weights, *, slice_dir, t5_dir, vae_path, device, row
     sources = PW.config_sources(config)
     base = {"config": config, "weights": weights, "layers": layers, "model_kw": model_kw, "seed": seed,
             "eval_seed": EVAL_SEED, "warmup_calls": warmup, "timed_calls": timed, "notes": NOTES, "pid": os.getpid()}
+    if keep_tag:            # only with --keep-tag (16-layer check); rows without it are as before
+        base.update(keep_tag=keep_tag, blocks=f"0-{layers - 1}")
     base.update(PS.device_info(device))
     setup, err, model = {}, None, None
     try:
@@ -285,7 +293,8 @@ def launch(args):
             cmd = [sys.executable, str(Path(__file__).resolve()), "measure", "--config", c, "--weights", w,
                    "--rows-file", str(rows_file)]
             for k in ("slice", "t5", "vae_path", "device", "layers", "hidden", "action_hidden", "heads", "head_dim",
-                      "seed", "batches", "paths", "instruction", "featurizer_spec", "dims", "warmup", "timed"):
+                      "seed", "batches", "paths", "instruction", "featurizer_spec", "dims", "warmup", "timed",
+                      "keep_tag"):
                 v = getattr(args, k)
                 if v is not None:
                     cmd += [f"--{k.replace('_', '-')}", str(v)]
@@ -337,6 +346,8 @@ def parser():
     p.add_argument("--dims", default=None, help="JSON {source: channels}, default " + json.dumps(SOURCE_DIMS))
     p.add_argument("--warmup", type=int, default=WARMUP)
     p.add_argument("--timed", type=int, default=TIMED)
+    p.add_argument("--keep-tag", default=None,
+                   help="tag written into every row with blocks 0-(layers-1), e.g. 'first 16 (mentor 2026-12-07)'")
     p.add_argument("--config", default=None, help="measure: one config")
     p.add_argument("--rows-file", default=None, help="measure: JSONL file the rows are appended to")
     return p
@@ -355,7 +366,7 @@ def main(argv=None):
                   "head_dim": args.head_dim},
         seed=args.seed, batches=[int(b) for b in args.batches.split(",")], paths=args.paths.split(","),
         instruction=args.instruction, dims=json.loads(args.dims) if args.dims else None,
-        featurizer_spec=args.featurizer_spec, warmup=args.warmup, timed=args.timed)
+        featurizer_spec=args.featurizer_spec, warmup=args.warmup, timed=args.timed, keep_tag=args.keep_tag)
 
 
 if __name__ == "__main__":

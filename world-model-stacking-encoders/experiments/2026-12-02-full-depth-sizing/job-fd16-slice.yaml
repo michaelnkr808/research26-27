@@ -1,0 +1,94 @@
+# 16-layer sizing check, RUN-vast-16.md section 2: the data slice, built and verified on the Nautilus volume BEFORE any
+# rental (PLAN amendment 2026-12-08, "The data slice"). CPU only, no GPU. Needs the user's own go in the experiment
+# window (a new Nautilus Job; the rental's go is separate).
+# What it does, then exits (no sleep, no wait, no loop): builds the same slice as fd-run1 (make_sizing_slice.py --n 16
+# --seed 0, ENCODERS dinov3, so the same 16 episodes) on the pod's local disk (CephFS write stalls: stage locally, then
+# copy), copies the Wan 2.2 VAE file in and checks it against its pin, appends its MANIFEST line, checks every MANIFEST
+# line, prints the full pool's frame counts (for "the slice against the full data", measurement 6), copies the slice to
+# the runs volume under a temporary name, checks every MANIFEST line THERE, and only then renames it to its final name.
+# Refuses (exit 10) if the final or the temporary folder already exists: nothing is overwritten.
+# Volumes: stacking-encoders-proxy READ-ONLY (the feature cache), stacking-encoders-runs read-write (the slice goes to
+# /mnt/runs/sizing/fd16-slice; the runs volume holds run outputs, so the cache stays read-only).
+# Code: ConfigMap stacking-encoders-fd16-slice-src (src/make_sizing_slice.py at the merged commit), made just before this
+# Job and deleted right after it, with the Job.
+# Sizing (from fd-run1's Job, LOG 2026-12-03: 3,794,516 KiB slice, 7 minutes): about 3.9 GB on /work, 16Gi asked.
+# Requests at or under NRP's exempt size (1 CPU, 2 GB), as pod-slice.yaml (which built the same slice at 500m / 1Gi);
+# limits within 20% of the requests (_standards/08). No tolerations, no priorityClassName.
+# backoffLimit 0: a second attempt goes by hand after the folder state is read (RUN-vast-16.md section 2).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: stacking-encoders-fd16-slice
+  namespace: aria-world
+  labels: {experiment: stacking-full-depth, kind: fd16-slice}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 3600
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: {experiment: stacking-full-depth, kind: fd16-slice}
+    spec:
+      restartPolicy: Never
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - {key: feature.node.kubernetes.io/pci-10de.present, operator: NotIn, values: ["true"]}   # keep off GPU nodes
+              - {key: topology.kubernetes.io/region, operator: In, values: [us-west]}
+      containers:
+      - name: main
+        image: pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime      # numpy for the slice script (as pod-slice.yaml)
+        command: ["bash", "-c"]
+        args:
+        - |
+          set -euo pipefail
+          echo "=== FD16 SLICE start $(date -u)"
+          DST=/mnt/runs/sizing/fd16-slice
+          for d in "$DST" "$DST.incoming"; do [ ! -e "$d" ] || { echo "ABORT: $d exists; nothing overwritten (RUN-vast-16.md section 2)"; exit 10; }; done
+          python /src/make_sizing_slice.py --feats /mnt/proxy/feats --out /work/sizing-slice \
+            --n 16 --seed 0 --encoders "$ENCODERS"
+          head -c 1500 /work/sizing-slice/slice.json; echo
+          mkdir -p /work/sizing-slice/models
+          cp /mnt/proxy/models/Wan2.2_VAE.safetensors /work/sizing-slice/models/Wan2.2_VAE.safetensors
+          cd /work/sizing-slice
+          echo "$VAE_SHA256  models/Wan2.2_VAE.safetensors" | sha256sum -c -
+          sha256sum models/Wan2.2_VAE.safetensors >> MANIFEST.sha256
+          tail -1 MANIFEST.sha256
+          N=$(wc -l < MANIFEST.sha256); echo "MANIFEST lines: $N (69 on 2026-12-03)"
+          sha256sum -c --quiet MANIFEST.sha256 && echo "local MANIFEST: all $N OK"
+          python -c 'import json, sys, numpy as np; suites = ["libero_spatial", "libero_object", "libero_goal", "libero_10"]; per = {s: (int(len(np.load(f"/mnt/proxy/feats/meta/{s}.npz")["lengths"])), int(np.load(f"/mnt/proxy/feats/meta/{s}.npz")["lengths"].sum())) for s in suites}; print("FULL POOL (episodes, frames) per suite:", json.dumps(per)); print("FULL POOL total: episodes", sum(v[0] for v in per.values()), "frames", sum(v[1] for v in per.values()))'
+          du -sk /work/sizing-slice
+          mkdir -p /mnt/runs/sizing
+          T0=$(date +%s)
+          cp -r /work/sizing-slice "$DST.incoming"
+          echo "copy to the volume took $(( $(date +%s) - T0 )) s"
+          cd "$DST.incoming"
+          sha256sum -c --quiet MANIFEST.sha256 || { echo "ABORT: the volume's copy differs from MANIFEST; $DST.incoming left for inspection"; exit 13; }
+          [ "$(find . -type f | wc -l)" = "$(cd /work/sizing-slice && find . -type f | wc -l)" ] || { echo "ABORT: file count differs"; exit 13; }
+          cd /mnt/runs/sizing && mv fd16-slice.incoming fd16-slice
+          echo "volume copy: all $N MANIFEST lines OK, $(find "$DST" -type f | wc -l) files, at $DST"
+          echo "=== FD16 SLICE ON VOLUME VERIFIED $(date -u)"
+        env:
+        - {name: ENCODERS, value: "dinov3"}
+        - {name: VAE_SHA256, value: "0e913a2ca571c75fcb63385a8edadcca73454af5842596cb1ad11e4142590996"}
+        - {name: PYTHONUNBUFFERED, value: "1"}
+        - {name: OMP_NUM_THREADS, value: "1"}
+        resources:
+          requests: {cpu: "1", memory: 1Gi, ephemeral-storage: 16Gi}
+          limits:   {cpu: "1200m", memory: 1200Mi, ephemeral-storage: 19Gi}
+        volumeMounts:
+        - {name: work, mountPath: /work}
+        - {name: src, mountPath: /src, readOnly: true}
+        - {name: proxy, mountPath: /mnt/proxy, readOnly: true}
+        - {name: runs, mountPath: /mnt/runs}
+      volumes:
+      - name: work
+        emptyDir: {sizeLimit: 19Gi}
+      - name: src
+        configMap: {name: stacking-encoders-fd16-slice-src}
+      - name: proxy
+        persistentVolumeClaim: {claimName: stacking-encoders-proxy, readOnly: true}
+      - name: runs
+        persistentVolumeClaim: {claimName: stacking-encoders-runs}
