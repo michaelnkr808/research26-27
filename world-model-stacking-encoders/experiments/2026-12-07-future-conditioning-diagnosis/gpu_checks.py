@@ -13,6 +13,13 @@ checkpoint's own weights. Exactly what it prints:
   "(i) graph B=<b>: t_d None <d1>, t_d 10 <d2>"      the same through rollout.GraphedInfer against a GraphedInfer whose
                                                        loop is BASE's (same capture code); expected 0
   "(i) graph vs eager B=<b>: <d>"                     descriptive only (no bar: the two paths were never bit-equal by design)
+  "(i) held path graph vs eager B=<b>: t_d None <d0>, t_d 1 <d1>, t_d 5 <d5>, t_d 8 <d8>"
+                                                       GraphedInfer(t_d) against eager infer_actions(t_d) on the same
+                                                       inputs and noise, bf16 autocast; descriptive, no bar, as
+                                                       src/profile_policy.py's graph_vs_eager (it reports the largest
+                                                       difference and sets no tolerance); a held-path figure far above
+                                                       the t_d None one is for the lead to look at before any Job.
+                                                       Non-finite actions fail the check.
   "(iii) <variant>, <precision>: video-expert modules <n>, largest |change| <d> (at <module>), video prediction <dv>,
    action prediction <da>"                           variants: only the action latents changed, only the action timestep
                                                        changed; fp32 and bf16 autocast; expected 0 (action prediction > 0)
@@ -87,6 +94,19 @@ def check_i(model, base, in_dim, dev):
         g = {td: RO.GraphedInfer(model, td)(cur, ctx, cm, prop, noise) for td in (None, PW.INFER_STEPS)}
         print(f"(i) graph B={B}: t_d None {md(gref, g[None]):.3g}, t_d 10 {md(gref, g[PW.INFER_STEPS]):.3g}", flush=True)
         print(f"(i) graph vs eager B={B}: {md(gref, ref):.3g}", flush=True)
+        # the held path through the CUDA graph (t_d < K): GraphedInfer(t_d) against eager infer_actions(t_d), same inputs
+        # and noise, bf16 autocast; reported beside the t_d = None figure, with no bar (profile_policy.py's graph_vs_eager,
+        # the rule used for the graph so far, reports max_abs_diff, identical and gripper sign flips and sets no tolerance)
+        held = {None: md(g[None], e[None])}
+        for td in (1, 5, 8):
+            with torch.no_grad(), torch.autocast(device_type="cuda", dtype=torch.bfloat16):
+                eh = PW.infer_actions(model, cur, ctx, cm, prop, noise=noise, t_d=td)
+            gh = RO.GraphedInfer(model, td)(cur, ctx, cm, prop, noise)
+            held[td] = md(gh, eh)
+            if not torch.isfinite(gh).all():
+                raise Failed(f"(i) held path t_d {td} B={B}: non-finite actions from the CUDA graph")
+        print(f"(i) held path graph vs eager B={B}: t_d None {held[None]:.3g}, t_d 1 {held[1]:.3g}, t_d 5 {held[5]:.3g}, "
+              f"t_d 8 {held[8]:.3g}", flush=True)
         for name, a, b in (("eager", ref, e[None]), ("eager t_d 10", ref, e[PW.INFER_STEPS]), ("graph", gref, g[None]),
                            ("graph t_d 10", gref, g[PW.INFER_STEPS])):
             if not torch.equal(a, b):

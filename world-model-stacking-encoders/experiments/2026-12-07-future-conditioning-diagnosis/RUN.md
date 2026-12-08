@@ -33,11 +33,12 @@ Written 2026-12-07 by a vis-experiment worker (PLAN "Hand-off"). Nothing here ha
 ## Smoke (one Job, the user's go)
 
 4. ConfigMap `stacking-encoders-fcd-smoke-src` from `$C` (server dry run first; every key read back against `git show`). `python3.11 jobs/render.py smoke dinov3 --commit $C` (an encoder checkpoint: the slower path). Log the submit.
-5. Read the pod log: every `(i)` line 0 (eager and CUDA graph, t_d None and 10, against the BASE loop), every `(iii)` line 0 with the control above 0, `GPU CHECKS OK`; the `(vi)` timing line; the `RUN CONFIG` line with `"t_d": 1`; 40 timing-only records each with `"t_d": 1`; `[gpu-summary]` for the rollout phase at or above 40% (otherwise raise `--envs` and say so before the evaluation Jobs, stage 1 rule). Ledger row, logs to `results/smoke/`, Job deleted.
+5. Read the pod log: every `(i)` line 0 (eager and CUDA graph, t_d None and 10, against the BASE loop); the `(i) held path graph vs eager` line (GraphedInfer(t_d) against eager infer_actions(t_d) for t_d 1, 5 and 8, beside the t_d None figure; descriptive with no bar, as `src/profile_policy.py` reports graph vs eager; a held-path figure far above the t_d None one goes to the lead before any Job); every `(iii)` line 0 with the control above 0, `GPU CHECKS OK`; the `(vi)` timing line; the `RUN CONFIG` line with `"t_d": 1`; 40 timing-only records each with `"t_d": 1`; `[gpu-summary]` for the rollout phase at or above 40% (otherwise raise `--envs` and say so before the evaluation Jobs, stage 1 rule). Ledger row, logs to `results/smoke/`, Job deleted.
 
 ## Part B (one Job, the user's go; priority with item 1)
 
 6. ConfigMap `stacking-encoders-fcd-partb-src` from `$C`. Dry run first: `render.py partb --mode dryrun --commit $C`; read the done-check lines (stored mask per checkpoint as its row says, arm I vs `infer_actions` 0, clip list identical, no statistic). Then `render.py partb --commit $C`.
+   - Before the full Part B Job is asked for, read the dry run's `[gpu-summary]` lines (NRP's 40% GPU-use rule). Speculative: the eight checkpoint loads (stage 2's imagined-future full run spent 424 to 691 s per checkpoint load, its LOG line 1157) may dominate a short run, so a low dry-run average may not predict the full run; say which phase is low when asking for the full Job.
 7. Exit 4, or any `(viii)` relative difference above 1% in the `=== DONE CHECK (viii)` lines: stop-and-ask, read nothing further. Otherwise `result.json` (cut from the log, sha256 against its `=== FILE` line) to `results/partb/`; the `=== SUMMARY` case line is the PLAN's Part B case.
 
 ## Part A evaluations (one Job per line, one go each, in the PLAN's order)
@@ -46,7 +47,12 @@ Written 2026-12-07 by a vis-experiment worker (PLAN "Hand-off"). Nothing here ha
 9. LIBERO-Plus t_d 1: `render.py lp <cfg> --t-d 1 --parallel P --commit $C` for none, dinov3, c-radiov4 (wave 2: dinov3+c-radiov4).
 10. Clean: `render.py clean <cfg> <seed> --t-d T --parallel P --commit $C` for T = 1 (seeds 41, 42, 43) and T = 10 (seeds 42, 43); then T = 5 and 8 (seeds 41, 42, 43). `render.py` refuses any other (t_d, seed) cell.
 11. Each Job: coverage, logs to `results/lp/<cfgk>-td<T>/` and `results/clean/<cfgk>-td<T>-e<k>/` (the pod logs, which carry the records between `=== FILE` and `=== END` and the `RUN CONFIG` line), ledger row, delete.
-12. Reading, only when every required cell is complete: `/opt/homebrew/bin/python3.11 -I analysis/part_a_reading.py` with the results folder and the pins file (its `--help`). t_d = K cells read the stage 2 records (seed 41 clean, the three LIBERO-Plus passes), which carry no t_d field and no `RUN CONFIG` line; the script counts such records as t_d = 10 only in t_d = 10 cells.
+12. Reading, only when every required cell is complete: `/opt/homebrew/bin/python3.11 -I analysis/part_a_reading.py --results DIR --pins PINS.json`. What it reads from where:
+   - LIBERO-Plus at t_d = 1 (and the pair's): this experiment's 16 shard pod logs per checkpoint, copied to `DIR/lp/<cfgk>-td1/`.
+   - LIBERO-Plus at t_d = 10: not from DIR. Stage 2's three passes, read in place from `../2026-11-15-pretrained-start-pairings/results/lp/<cfgk>-s0/` (in git) by stage 2's own final-attempt selection, mirrored from that folder's `lp_final.py` (candidates: its pod logs and `volume/pairings-lp-*.log`; for none, the 16 logs at the top of `none-s0/`, which its `tally-lead-2026-11-22.txt` counted). The per-pass rates it recomputes must equal the stage 2 LOG's (line 993 for none, dinov3, c-radiov4; line 1044 for the pair), or it refuses. Checked on the Mac: all four reproduce the recorded rates.
+   - Clean at t_d = 1, 5, 8 and at t_d = 10 seeds 42 and 43: this experiment's 4 shard pod logs per pass, in `DIR/clean/<cfgk>-td<T>-e<k>/`.
+   - Clean at t_d = 10 seed 41: the existing pod logs, copied to `DIR/clean/<cfgk>-td10-e41/`: stage 2's for dinov3, c-radiov4 and the pair, stage 1's for none.
+   Records written before the switch carry no t_d field and their logs no `RUN CONFIG` line; the script accepts such records only in t_d = 10 cells.
 
 ## Implementation readings (this PLAN does not spell them out; for the planning lead)
 
@@ -57,4 +63,7 @@ Written 2026-12-07 by a vis-experiment worker (PLAN "Hand-off"). Nothing here ha
 5. Part B computes e_VAE over all 600 clips (the PLAN statistic); done check (viii) recomputes the stored joint values over the imagined-future test's kept clips (a valid action step among the first 10), as that test computed them, and its 1% stop is applied to all seven stored values (the VAE ratios, the encoder MSEs and the true mean squares), not only the ratios.
 6. Part B's descriptive breakdowns (by clip window and suite) are ratios of the per-group e_VAE, without intervals.
 7. The smoke's rollout is 40 timing-only clean episodes (one per task, seed 41) on dinov3; the PLAN says "a short rollout smoke".
+9. The reused stage 2 LIBERO-Plus passes are read by a mirror of `lp_final.py` (it is a script, not importable); the Mac test runs `lp_final.py` itself on made-up logs with a failed try, an interrupted attempt and a duplicated final log, and checks the mirror picks the same bodies and counts. For none the candidate logs are the 16 at the top of `none-s0/` (lp_final.py's glob would not see its volume-style logs there); the same per-shard rule applies and the rates are checked against LOG line 993.
+10. The reader refuses a duplicated (suite, episode, eval seed) key in a reused pass; `lp_final.py` only counted duplicates. All four reused passes have none.
+11. The pair has no clean t_d 5 or 8 cells (PLAN Part A "Cells" item 4); `render.py` refuses them and `jobs/test_render.py` checks the accepted cells equal the PLAN's.
 8. Rollout caps use stage 2's per-config timing rates; a t_d = 1 pass that succeeds less runs longer (PLAN "Compute"), so a cap hit resumes on retry rather than being re-rendered.

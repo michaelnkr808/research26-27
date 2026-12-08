@@ -54,7 +54,13 @@ FIRST = {"none": ("/mnt/runs/runs/afm-none-s0", "921a640297d3661c5577492f91d7f4b
 # per-config timing-only episodes per pod-hour, as the mask render.sh (stage 2's renders); they set the caps only
 CLEAN_RATE = {"none": 215, "dinov3": 145, "c-radiov4": 143, "dinov3+c-radiov4": 160}
 LP_RATE = {"none": 166, "dinov3": 140, "c-radiov4": 135, "dinov3+c-radiov4": 124}
-CLEAN_CELLS = {1: (41, 42, 43), 5: (41, 42, 43), 8: (41, 42, 43), 10: (42, 43)}
+CLEAN_CELLS = {1: (41, 42, 43), 5: (41, 42, 43), 8: (41, 42, 43), 10: (42, 43)}     # wave 1: none, dinov3, c-radiov4
+PAIR_CLEAN_CELLS = {1: (41, 42, 43), 10: (42, 43)}                                  # wave 2: the pair has no t_d 5 or 8
+
+
+def clean_cells(config):
+    """PLAN Part A "Cells": items 2 and 3 for the three wave 1 checkpoints, item 4 for the pair."""
+    return PAIR_CLEAN_CELLS if config == "dinov3+c-radiov4" else CLEAN_CELLS
 # ConfigMap keys -> repo paths (the rendered sha256 come from these at --commit)
 SRC = f"{DIR}/src"
 EVAL_KEYS = ["rollout.py", "lp_eval.py", "proxy_wam.py", "t5_cache.py", "diagnostics.py", "extract_fastwam.py",
@@ -393,8 +399,9 @@ def render(argv=None):
         if len(a.rest) != 2 or not a.rest[1].isdigit():
             die("clean needs <config> <evalseed>")
         e = int(a.rest[1])
-        if a.t_d not in CLEAN_CELLS or e not in CLEAN_CELLS[a.t_d]:
-            die(f"clean t_d {a.t_d} seed {e} is not a cell (PLAN Part A: {CLEAN_CELLS})")
+        cells = clean_cells(c)
+        if a.t_d not in cells or e not in cells[a.t_d]:
+            die(f"clean {c} t_d {a.t_d} seed {e} is not a cell (PLAN Part A: {cells})")
         par = a.parallel or 4
         if not 1 <= par <= 4:
             die("--parallel must be 1..4")

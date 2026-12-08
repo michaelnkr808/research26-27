@@ -184,6 +184,21 @@ def video_outputs(model, video, **kw):
     return rec, pv.float(), pa.float()
 
 
+def projections(video):
+    names = sorted(k for k, _ in video.named_modules() if k.split(".")[-1] in ("k", "v", "q", "o"))
+    assert names, "no q/k/v/o projection found in the video expert: the module names changed, (iii) would see nothing"
+    return names
+
+
+def assert_projections_fired(video, rec, what):
+    """Every hooked q/k/v/o projection of the video expert ran at least once in this forward (its call count from the
+    hook record), so a Fast-WAM change that routes around them fails here instead of passing (iii) vacuously."""
+    calls = {n: len(rec.get(n, [])) for n in projections(video)}
+    silent = [n for n, c in calls.items() if c < 1]
+    assert not silent, f"{what}: projections that never ran: {silent[:6]}"
+    return calls
+
+
 def compare(r0, r1):
     assert r0.keys() == r1.keys(), sorted(set(r0) ^ set(r1))
     worst, where, n = 0.0, None, 0
@@ -222,8 +237,10 @@ def check_iii():
         for bf16 in (False, True):
             with autocast(bf16):
                 r0, pv0, pa0 = video_outputs(model, video, **base)
+                calls = assert_projections_fired(video, r0, "base")
                 for vname, kw in variants.items():
                     r1, pv1, pa1 = video_outputs(model, video, **kw)
+                    assert_projections_fired(video, r1, vname)
                     w, where, n = compare(r0, r1)
                     dpv = maxdiff(pv0, pv1)
                     worst_all[(n_src, vname, bf16)] = max(w, dpv)
@@ -234,10 +251,12 @@ def check_iii():
                     if not bf16:
                         assert maxdiff(pa0, pa1) > 0, "the variant did not reach the action side: the check sees nothing"
                 rc, pvc, _ = video_outputs(model, video, **control)
+                assert_projections_fired(video, rc, "control")
                 wc, _, _ = compare(r0, rc)
                 assert wc > 0 and maxdiff(pv0, pvc) > 0, "control: the future video did not change the video side"
-    names = sorted(k for k, _ in video.named_modules() if k.split(".")[-1] in ("k", "v", "q", "o"))
-    print(f"(iii) hooked video-expert projections (named q/k/v/o): {len(names)}, e.g. {names[:4]}")
+    names = projections(video)
+    print(f"(iii) hooked video-expert projections (named q/k/v/o): {len(names)}, each ran in every forward (calls per "
+          f"forward: min {min(calls.values())}, max {max(calls.values())}), e.g. {names[:4]}")
     fp32 = {k: v for k, v in worst_all.items() if not k[2]}
     bad = {k: v for k, v in fp32.items() if v != 0}
     if bad:

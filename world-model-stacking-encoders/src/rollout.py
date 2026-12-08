@@ -577,7 +577,9 @@ def record(job, res, config, train_seed, checkpoint, t_d=None):
 
 
 # Records folders the t_d runs must never write into (stage 2's and the first-frame mask experiment's).
-T_D_FORBIDDEN_DIRS = ("/rollouts/pairings/", "/rollouts/afm/")
+T_D_FORBIDDEN_DIRS = ("/rollouts/pairings/", "/rollouts/afm/", "/rollouts/baseline-clean-eval/")   # stage 2, the
+#   mask experiment, stage 1 (none's clean seed 41): every records folder a reused t_d = K cell of the future-conditioning
+#   diagnosis lives in, and the mask experiment's (test_t_d_records.py checks the list against the reused cells' Jobs)
 
 
 def check_t_d_out(out, t_d):

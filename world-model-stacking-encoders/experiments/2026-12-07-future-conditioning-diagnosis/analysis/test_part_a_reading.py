@@ -263,7 +263,8 @@ def test_load_cell_refusals():
 
 
 def build_results(root, rates_lp, rates_clean, drop_lp=None):
-    """Synthetic results/ tree: rates_*: {(cfg, t_d): {seed: successes out of the key set}}."""
+    """Synthetic results/ tree: rates_*: {(cfg, t_d): {seed: successes out of the key set}}. LIBERO-Plus at t_d = 10 goes
+    to a synthetic stage 2 folder (root/stage2/<cfgk>-s0, stage 2's layout); the caller points A.STAGE2_LP there."""
     nl, nc = len(keys("lp")), len(keys("clean"))
     for (c, t_d), by in rates_lp.items():
         rows = []
@@ -271,6 +272,11 @@ def build_results(root, rates_lp, rates_clean, drop_lp=None):
             kk = sorted(keys("lp"))
             rows += [r for r in recs("lp", c, (s,), lambda s_, su, i, k=k, kk=kk: kk.index((su, i)) < k,
                                      t_d=None if t_d == 10 else t_d, drop=(drop_lp or {}).get((c, t_d), ()))]
+        if t_d == 10:
+            write_stage2(root / "stage2" / f"{A.cfgk(c)}-s0", rows, A.stage2_expect_lines, PIN[c], failed_try=False,
+                         none_layout=(c == "none"))
+            A.STAGE2_Y = dict(A.STAGE2_Y, **{c: {s: f"{100 * a / n:.3f}" for s, (a, n) in seed_counts(rows).items()}})
+            continue
         write_cell(root / "lp" / f"{A.cfgk(c)}-td{t_d}", "lp", c, rows, t_d=None if t_d == 10 else t_d)
     for (c, t_d), by in rates_clean.items():
         for s, k in by.items():
@@ -281,8 +287,18 @@ def build_results(root, rates_lp, rates_clean, drop_lp=None):
 
 
 def test_end_to_end_and_missing_cells():
+    keep = (A.STAGE2_LP, A.stage2_expect_lines, A.STAGE2_Y)
+    try:
+        _end_to_end()
+    finally:
+        A.STAGE2_LP, A.stage2_expect_lines, A.STAGE2_Y = keep
+
+
+def _end_to_end():
+    A.stage2_expect_lines = lambda sh: 6                            # 3 seeds x 32 keys = 96 rows, 6 per shard
     with tempfile.TemporaryDirectory() as t:
         T = Path(t)
+        A.STAGE2_LP = T / "stage2"
         lp = {("none", 10): {41: 20, 42: 20, 43: 20}, ("none", 1): {41: 20, 42: 20, 43: 20},
               ("dinov3", 10): {41: 16, 42: 16, 43: 16}, ("dinov3", 1): {41: 20, 42: 20, 43: 20},
               ("c-radiov4", 10): {41: 16, 42: 16, 43: 16}, ("c-radiov4", 1): {41: 20, 42: 20, 43: 20}}
@@ -311,6 +327,177 @@ def test_end_to_end_and_missing_cells():
         import shutil
         shutil.rmtree(T / "clean" / "c-radiov4-td1-e42")
         assert "required cells missing" in refused(lambda: A.load_all(str(T), PIN, expect))
+
+
+# ---------------------------------------------------------------------------
+# reused stage 2 LIBERO-Plus passes: stage 2's final-attempt selection (mirror of lp_final.py)
+# ---------------------------------------------------------------------------
+
+LP_FINAL = A.STAGE2_LP / "lp_final.py"
+
+
+def stage2_log(sh, body, pin, exit_ok=True, errors_line=True, fname=None):
+    name = fname or f"lp-shard{sh}of16-try1.jsonl"
+    lines = [f"SRC_GIT_COMMIT=x SHARD={sh} NSHARDS=16 EVAL_TRY=1", f"=== MODEL {pin}  /mnt/x/model.pt", "MODE: fresh"]
+    if body is not None:
+        lines += [f"=== FILE {name} sha256 {hashlib.sha256(body.encode()).hexdigest()} bytes {len(body.encode())} "
+                  f"lines {body.count(chr(10))}", body + f"=== END {name}"]
+    if errors_line:
+        lines.append("[errors] no .errors.jsonl for this shard")
+    lines.append("=== exit 0" if exit_ok else "=== exit 1")
+    return "\n".join(lines) + "\n"
+
+
+def write_stage2(d, rows, sizes, pin, failed_try=True, none_layout=False):
+    """A stage 2 LIBERO-Plus folder: shards cut in order to sizes; pod logs for even shards, volume logs for odd ones; with
+    failed_try: shard 3 also has a volume log of a failed try (no exit 0, a different body), shard 5 also has an exit-0
+    log of an interrupted attempt (a prefix body), shard 7's final body is also in a second log."""
+    (d / "volume").mkdir(parents=True, exist_ok=True)
+    i = 0
+    for sh in range(16):
+        part = rows[i:i + sizes(sh)]
+        i += sizes(sh)
+        body = "".join(json.dumps(r) + "\n" for r in part)
+        vol = d if none_layout else d / "volume"      # none's volume-style logs sit at the top of its folder
+        p = d / f"stacking-encoders-pairings-lp-x-s0-{sh}-pod.log" if sh % 2 == 0 else \
+            vol / f"pairings-lp-x-s0-shard{sh}of16-try1-2.log"
+        p.write_text(stage2_log(sh, body, pin))
+        if failed_try and sh == 3:
+            bad = "".join(json.dumps(dict(r, success=1 - int(r["success"]))) + "\n" for r in part[:2])
+            (d / "volume" / f"pairings-lp-x-s0-shard{sh}of16-try1-1.log").write_text(stage2_log(sh, bad, pin,
+                                                                                                exit_ok=False))
+        if failed_try and sh == 5:
+            pre = "".join(json.dumps(r) + "\n" for r in part[:3])
+            (d / "volume" / f"pairings-lp-x-s0-shard{sh}of16-try1-1.log").write_text(stage2_log(sh, pre, pin))
+        if failed_try and sh == 7:
+            (d / "stacking-encoders-pairings-lp-x-s0-7-again.log").write_text(stage2_log(sh, body, pin))
+
+
+def seed_counts(rows):
+    out = {}
+    for r in rows:
+        v = out.setdefault(int(r["eval_seed"]), [0, 0])
+        v[0] += int(r["success"])
+        v[1] += 1
+    return out
+
+
+def test_stage2_selection_equals_lp_final():
+    """On made-up records of the real shard sizes (1,881 / 1,880), with a failed try, an interrupted attempt and a
+    duplicated final log: lp_final.py itself (run as stage 2 ran it) and the mirror select the same bodies and give the
+    same per-seed counts."""
+    import subprocess
+    rows = [{"benchmark": "libero_plus", "suite": "libero_goal", "episode_id": n, "eval_seed": s, "category": "c",
+             "config": "dinov3", "train_seed": 0, "checkpoint": "/mnt/x", "success": (n * 7 + s) % 3 == 0}
+            for s in A.SEEDS for n in range(10030)]
+    with tempfile.TemporaryDirectory() as t:
+        d = Path(t) / "dinov3-s0"
+        write_stage2(d, rows, A.stage2_expect_lines, PIN["dinov3"])
+        r = subprocess.run([sys.executable, str(LP_FINAL), str(d), PIN["dinov3"], str(Path(t) / "out.json")],
+                           capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr[-2000:]
+        lf = json.loads((Path(t) / "out.json").read_text())
+        assert lf["all_ok"] is True, lf["cross_checks"]
+        sel = A.stage2_select(A.stage2_candidates(str(d), "dinov3"), PIN["dinov3"])
+        mine = seed_counts([x for sh in sorted(sel) for x in sel[sh][1]])
+        theirs = {int(k): [v[0], v[1]] for k, v in lf["tally"]["by_eval_seed"].items()}
+        assert mine == theirs == seed_counts(rows), (mine, theirs)
+        for sh, (p, rws) in sel.items():
+            f = d / "records" / f"lp-shard{sh}of16-try1.jsonl"
+            assert [json.loads(x) for x in f.read_text().splitlines()] == rws, sh
+        # the failed try of shard 3 flips successes: had it been counted, the counts would differ
+        print("stage 2 selection: mirror equals lp_final.py, per seed", mine)
+
+
+def test_stage2_selection_refusals():
+    small = lambda sh: 6
+    keep = A.stage2_expect_lines
+    A.stage2_expect_lines = small
+    try:
+        rows = recs("lp", "dinov3", A.SEEDS, lambda s, su, i: i % 2)          # 96 rows, 6 per shard
+        with tempfile.TemporaryDirectory() as t:
+            T = Path(t)
+
+            def case(name, mutate):
+                d = T / name
+                write_stage2(d, rows, small, PIN["dinov3"])
+                mutate(d)
+                return refused(lambda: A.stage2_select(A.stage2_candidates(str(d), "dinov3"), PIN["dinov3"]))
+
+            def not_prefix(d):
+                p = d / "volume" / "pairings-lp-x-s0-shard5of16-try1-1.log"
+                p.write_text(stage2_log(5, json.dumps({"x": 1}) + "\n", PIN["dinov3"]))
+            assert "not a prefix" in case("prefix", not_prefix)
+
+            def two_full(d):
+                body = "".join(json.dumps(dict(r, success=0)) + "\n" for r in rows[42:48])
+                (d / "stacking-encoders-pairings-lp-x-s0-7-again.log").write_text(stage2_log(7, body, PIN["dinov3"]))
+            assert "differ" in case("twofull", two_full)
+
+            def drop(d):
+                (d / "stacking-encoders-pairings-lp-x-s0-14-pod.log").unlink()
+            assert "need 0..15" in case("drop", drop)
+
+            def failed_only(d):
+                p = d / "stacking-encoders-pairings-lp-x-s0-14-pod.log"
+                p.write_text(p.read_text().replace("=== exit 0", "=== exit 137"))
+            assert "or none" in case("failedonly", failed_only)
+
+            def pin(d):
+                p = d / "stacking-encoders-pairings-lp-x-s0-0-pod.log"
+                p.write_text(p.read_text().replace(PIN["dinov3"], "0" * 64))
+            assert "model pins" in case("pin", pin)
+
+            def errs(d):
+                p = d / "stacking-encoders-pairings-lp-x-s0-2-pod.log"
+                p.write_text(p.read_text().replace("[errors] no .errors.jsonl for this shard\n", ""))
+            assert "errors" in case("errors", errs)
+            # the selection with the failed try and the interrupted attempt keeps the final bodies
+            d = T / "good"
+            write_stage2(d, rows, small, PIN["dinov3"])
+            sel = A.stage2_select(A.stage2_candidates(str(d), "dinov3"), PIN["dinov3"])
+            assert [r for sh in range(16) for r in sel[sh][1]] == rows
+            # load_stage2_lp: rates against the recorded ones
+            c = seed_counts(rows)
+            keepY = A.STAGE2_Y
+            A.STAGE2_Y = {"dinov3": {s: f"{100 * a / n:.3f}" for s, (a, n) in c.items()}}
+            try:
+                got = A.load_stage2_lp(str(d), "dinov3", PIN["dinov3"], keys("lp"))
+                assert {s: [p["succ"], p["eval"]] for s, p in got.items()} == c
+                A.STAGE2_Y["dinov3"][42] = "50.001"
+                assert "stage 2 LOG records 50.001" in refused(
+                    lambda: A.load_stage2_lp(str(d), "dinov3", PIN["dinov3"], keys("lp")))
+            finally:
+                A.STAGE2_Y = keepY
+    finally:
+        A.stage2_expect_lines = keep
+
+
+def test_stage2_recorded_values_are_the_log_lines():
+    """STAGE2_Y holds the per-pass rates as the stage 2 LOG prints them at the cited lines."""
+    log = (A.EXP / "2026-11-15-pretrained-start-pairings" / "LOG.md").read_text().splitlines()
+    l993, l1044 = log[992], log[1043]
+    for c, name in (("none", "`none`"), ("c-radiov4", "`c-radiov4`"), ("dinov3", "`dinov3`")):
+        y = A.STAGE2_Y[c]
+        assert f"{name} " in l993 and f"({y[41]} / {y[42]} / {y[43]};" in l993, c
+    y = A.STAGE2_Y["dinov3+c-radiov4"]
+    assert "dinov3+c-radiov4" in l1044 and all(f"= {y[s]}" in l1044 for s in A.SEEDS)
+
+
+
+def test_real_stage2_cells_reproduce_log():
+    """The four reused stage 2 LIBERO-Plus cells in git, read by load_stage2_lp: every pass reproduces the rate the stage 2
+    LOG records (else Refused), with no key missing. Reads records whose rates are already in the stage 2 LOG."""
+    pins = {"none": "b25e63e61d6297d523eb75f9e334f179e5faac58c06aaa81da92d4ca3fcdc732",
+            "dinov3": "81356eb8c77e99cd5fb8bfe6264e3df57c849a5b28f0627a58e66d988d4d59fa",
+            "c-radiov4": "3a6ce690e34d1123fb9ff32d9b4519ed3cc52450ac5fc181c61ca24f9ed8adab",
+            "dinov3+c-radiov4": "e88083e7cd4794c06840e17228ce9815f37e37d05ac7ad450f231d5ea718a70a"}
+    expect = A.expected_keys("lp")
+    for c, pin in pins.items():
+        d = A.cell_dirs("unused", "lp", c, A.K)[0][0]
+        passes = A.load_stage2_lp(d, c, pin, expect)
+        assert all(p["missing"] == 0 and p["eval"] == 10030 for p in passes.values()), c
+    print("stage 2 reused LIBERO-Plus cells: all four reproduce the stage 2 LOG's per-pass rates")
 
 
 if __name__ == "__main__":

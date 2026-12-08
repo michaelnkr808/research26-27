@@ -7,9 +7,11 @@ Usage (Mac, after every required cell is complete; results/ in the main checkout
 Layout under DIR (the experiment session copies each cell's pod logs there; RUN.md "Reading"):
   lp/<cfgk>-td<T>/*.log            the 16 shard pod logs of one LIBERO-Plus Job (passes 41, 42, 43 together)
   clean/<cfgk>-td<T>-e<k>/*.log    the 4 shard pod logs of one clean pass
-  For t_d = 10 the logs are the existing ones: LIBERO-Plus from stage 2 (results/lp/<cfgk>-s0 of
-  ../2026-11-15-pretrained-start-pairings, the 16 logs holding shards 0 to 15), clean seed 41 from stage 2 (dinov3,
-  c-radiov4, the pair) and stage 1 (none); clean seeds 42 and 43 at t_d = 10 are new Jobs of this experiment.
+  LIBERO-Plus at t_d = 10 is NOT read from DIR: it is stage 2's three passes, read in place from
+  ../2026-11-15-pretrained-start-pairings/results/lp/<cfgk>-s0/ (in git) by stage 2's own final-attempt selection
+  (load_stage2_lp, mirroring that folder's lp_final.py) and checked against the rates the stage 2 LOG records.
+  Clean seed 41 at t_d = 10: the existing logs of stage 2 (dinov3, c-radiov4, the pair) and stage 1 (none), copied to
+  clean/<cfgk>-td10-e41/; clean seeds 42 and 43 at t_d = 10 are new Jobs of this experiment.
 PINS.json: {"none": sha256, "dinov3": sha256, "c-radiov4": sha256, "dinov3+c-radiov4": sha256}, the model.pt pins.
 
 Read the way ../../2026-11-30-action-first-frame-mask/analysis/lp_reading.py reads (asserted, exit 3 with the reason):
@@ -135,6 +137,111 @@ def load_cell(d, bench, cfg, t_d, pin, expect, seeds):
         raise Refused(f"{d}: shards {sorted(shards)}, need 0..{NSHARDS[bench] - 1} once each")
     if not pins or pins != {pin}:
         raise Refused(f"{d}: model pins {sorted(pins)}, need exactly the pin {pin} of {cfg}")
+    return account(d, recs, tds, bench, cfg, t_d, expect, seeds)
+
+
+# ---------------------------------------------------------------------------
+# The reused stage 2 LIBERO-Plus passes (t_d = K): stage 2's own final-attempt selection
+# ---------------------------------------------------------------------------
+# Stage 2 counted its LIBERO-Plus passes from the pod logs plus the logs read back from the volume, which hold failed and
+# interrupted tries beside the final one. The Mac has only some pod logs (7 of 16 for dinov3 and c-radiov4), so reading
+# pod logs alone cannot rebuild those passes. stage2_select() MIRRORS the selection of
+# ../../2026-11-15-pretrained-start-pairings/results/lp/lp_final.py (in git; a script with module-level argv handling, so
+# it is mirrored, not imported; the Mac test runs lp_final.py itself on made-up logs and checks this mirror against it).
+# The rule, per shard (from the "SHARD=<i> NSHARDS=16" line of each log): only logs with "=== exit 0"; their records
+# bodies of the full expected length (1,881 lines for shards 0-9, 1,880 for 10-15) must all have one sha256, and a
+# shorter body (an interrupted attempt) must be a prefix of the full one; the first full body by sorted log name is the
+# shard's; that log's "=== MODEL" lines equal the pin, it has "[errors] no .errors.jsonl", the body matches its sha256,
+# bytes and lines, and it has no timing row; all 16 shards are present. Then the tally per eval seed.
+# Candidates: lp_final.py's own glob (<dir>/stacking-encoders-pairings-lp-*.log and <dir>/volume/pairings-lp-*.log) for
+# dinov3, c-radiov4 and the pair. none's 16 logs sit at the top of its folder (the 7 pod logs and 9 volume-style
+# "pairings-lp-none-*.log"; its tally-lead-2026-11-22.txt counted these 16 logs), so for none the candidates are every
+# *.log at the top of none-s0/; the same per-shard rule is applied to them.
+# The recomputed per-pass rates (successes / evaluated x 100, rounded to 3 decimals as the LOG prints them) must equal the
+# ones the stage 2 LOG records, copied here with their line numbers; any difference is refused.
+STAGE2_LP = EXP / "2026-11-15-pretrained-start-pairings" / "results" / "lp"
+STAGE2_Y = {  # ../2026-11-15-pretrained-start-pairings/LOG.md
+    "none": {41: "50.229", 42: "48.136", 43: "54.128"},       # line 993
+    "c-radiov4": {41: "43.559", 42: "44.277", 43: "45.982"},  # line 993
+    "dinov3": {41: "49.970", 42: "34.536", 43: "40.718"},     # line 993
+    "dinov3+c-radiov4": {41: "47.827", 42: "42.672", 43: "36.740"},  # line 1044
+}
+
+
+def stage2_expect_lines(sh):
+    return 1881 if sh < 10 else 1880
+
+
+def stage2_candidates(d, cfg):
+    if cfg == NONE:
+        return sorted(glob.glob(os.path.join(d, "*.log")))
+    return sorted(glob.glob(os.path.join(d, "stacking-encoders-pairings-lp-*.log"))
+                  + glob.glob(os.path.join(d, "volume", "pairings-lp-*.log")))
+
+
+def stage2_select(cands, pin):
+    """lp_final.py's selection over candidate logs: {shard: (log, records)}; Refused where lp_final.py's all_ok fails."""
+    by = {}
+    for p in cands:
+        txt = Path(p).read_text(encoding="utf-8", errors="replace")
+        m = re.search(r"SHARD=(\d+) NSHARDS=16", txt)
+        if not m:
+            raise Refused(f"{p}: no 'SHARD=<i> NSHARDS=16' line")
+        by.setdefault(int(m.group(1)), []).append((p, txt))
+    out = {}
+    for sh in sorted(by):
+        finals = [(p, t) for p, t in by[sh] if "\n=== exit 0" in t]
+        bodies = {}
+        for p, t in finals:
+            f = re.search(r"^=== FILE (\S+) sha256 (\w+) bytes (\d+) lines (\d+)\n(.*?)^=== END \1$", t, re.M | re.S)
+            if f:
+                bodies[os.path.basename(p)] = (f, t, p)
+        expect = stage2_expect_lines(sh)
+        full = {k: v for k, v in bodies.items() if int(v[0].group(4)) == expect}
+        part = {k: v for k, v in bodies.items() if int(v[0].group(4)) != expect}
+        if len({v[0].group(2) for v in full.values()}) != 1:
+            raise Refused(f"stage 2 shard {sh}: full bodies differ, or none ({sorted(full)})")
+        fb = next(iter(full.values()))[0].group(5)
+        for k, v in part.items():
+            if not fb.startswith(v[0].group(5)):
+                raise Refused(f"stage 2 shard {sh}: the partial body of {k} is not a prefix of the final one")
+        name = sorted(full)[0]
+        f, t, p = full[name]
+        if set(re.findall(r"^=== MODEL (\w+)", t, re.M)) != {pin}:
+            raise Refused(f"{p}: model pins differ from {pin}")
+        if "[errors] no .errors.jsonl for this shard" not in t:
+            raise Refused(f"{p}: no '[errors] no .errors.jsonl for this shard' line")
+        body = f.group(5).encode()
+        if hashlib.sha256(body).hexdigest() != f.group(2) or len(body) != int(f.group(3)) \
+                or body.count(b"\n") != int(f.group(4)):
+            raise Refused(f"{p}: body sha256, bytes or lines differ from its FILE line")
+        rows = [json.loads(ln) for ln in body.decode().splitlines() if ln.strip()]
+        if any(r.get("timing_only") for r in rows):
+            raise Refused(f"{p}: timing rows in the body")
+        out[sh] = (p, rows)
+    if sorted(out) != list(range(16)):
+        raise Refused(f"stage 2 LIBERO-Plus: shards {sorted(out)}, need 0..15")
+    return out
+
+
+def load_stage2_lp(d, cfg, pin, expect):
+    """A reused t_d = K LIBERO-Plus cell: stage 2's selection, the usual record checks (account), then the per-pass rates
+    against STAGE2_Y."""
+    if cfg not in STAGE2_Y:
+        raise Refused(f"no recorded stage 2 rates for {cfg}")
+    sel = stage2_select(stage2_candidates(d, cfg), pin)
+    recs = [(p, r) for sh in sorted(sel) for p, rows in [sel[sh]] for r in rows]
+    passes = account(d, recs, [], "lp", cfg, K, expect, SEEDS)
+    for s, p in passes.items():
+        got = f"{100 * p['succ'] / p['eval']:.3f}"
+        if got != STAGE2_Y[cfg][s]:
+            raise Refused(f"{cfg} stage 2 LIBERO-Plus pass {s}: recomputed {got} ({p['succ']}/{p['eval']}), the stage 2 "
+                          f"LOG records {STAGE2_Y[cfg][s]}")
+    return passes
+
+
+def account(d, recs, tds, bench, cfg, t_d, expect, seeds):
+    """The record checks and counts of one cell (records [(source, record)], RUN CONFIG t_d values)."""
     has = {("t_d" in r) for _, r in recs}
     if has == {True}:
         got = {r["t_d"] for _, r in recs}
@@ -304,6 +411,8 @@ def expected_keys(bench):
 
 
 def cell_dirs(results, bench, cfg, t_d):
+    if bench == "lp" and t_d == K:
+        return [(str(STAGE2_LP / f"{cfgk(cfg)}-s0"), SEEDS)]     # reused stage 2 passes, read in place (git)
     if bench == "lp":
         return [(os.path.join(results, "lp", f"{cfgk(cfg)}-td{t_d}"), SEEDS)]
     return [(os.path.join(results, "clean", f"{cfgk(cfg)}-td{t_d}-e{s}"), (s,)) for s in SEEDS]
@@ -327,7 +436,10 @@ def load_all(results, pins, expect):
             raise Refused(f"no pin for {c} in the pins file")
         got = {}
         for d, seeds in dirs:
-            got.update(load_cell(d, b, c, t, pins[c], expect[b], seeds))
+            if b == "lp" and t == K:
+                got.update(load_stage2_lp(d, c, pins[c], expect[b]))
+            else:
+                got.update(load_cell(d, b, c, t, pins[c], expect[b], seeds))
         cells[(b, c, t)] = got
     return cells
 

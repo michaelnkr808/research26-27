@@ -117,6 +117,38 @@ def test_out_and_run_config():
           "resume with other settings is refused")
 
 
+EXPS = HERE.parents[0]
+# The reused t_d = K cells of PLAN Part A "Cells" and the Job status files that name their records folders (ROLL=...)
+REUSED = {
+    "LIBERO-Plus none, dinov3, c-radiov4, pair (stage 2)": [
+        EXPS / "2026-11-15-pretrained-start-pairings/results/lp" / f"{c}-s0/job-status-complete.yaml"
+        for c in ("none", "dinov3", "c-radiov4", "dinov3-c-radiov4")],
+    "clean seed 41 dinov3, c-radiov4, pair (stage 2)": [
+        EXPS / "2026-11-15-pretrained-start-pairings/results/clean" / f"{c}-s0/job-status-complete.yaml"
+        for c in ("dinov3", "c-radiov4", "dinov3-c-radiov4")],
+    "clean seed 41 none (stage 1)": [EXPS / "2026-11-15-pretrained-start-baseline/results/clean-eval/job-status.yaml"],
+}
+
+
+def test_forbidden_dirs_cover_reused_cells():
+    """Every records folder a reused cell lives in (read from its Job's ROLL= line) is refused under --t-d, and so is the
+    mask experiment's; this experiment's own folder is not."""
+    import re
+    seen = set()
+    for what, files in REUSED.items():
+        for f in files:
+            m = re.search(r"ROLL=\$R(/rollouts/\S+)", f.read_text())
+            assert m, f
+            cfgk = f.parent.name if f.parent.name.endswith("-s0") else "none-s0"
+            roll = "/mnt/proxy" + m.group(1).replace("$CFGK-s$SEED", cfgk)
+            seen.add(m.group(1))
+            raises(lambda: R.check_t_d_out(Path(roll) / "x-td1-shard0of4.jsonl", 1), text="another experiment")
+    assert seen == {"/rollouts/pairings/$CFGK-s$SEED", "/rollouts/baseline-clean-eval"}, seen
+    raises(lambda: R.check_t_d_out(Path("/mnt/proxy/rollouts/afm/none-s0/lp-td1-x.jsonl"), 1), text="another experiment")
+    R.check_t_d_out(Path("/nonexistent/mnt/proxy/rollouts/fcd/none-s0/td1/lp-td1-shard0of16-try1.jsonl"), 1)
+    print(f"(v) ok: --t-d refuses every records folder of the reused cells ({sorted(seen)}) and the mask experiment's")
+
+
 def test_main_refuses_before_load():
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
@@ -171,6 +203,7 @@ def test_lp_eval_one_t_d():
 if __name__ == "__main__":
     test_records()
     test_out_and_run_config()
+    test_forbidden_dirs_cover_reused_cells()
     test_main_refuses_before_load()
     test_policy_refuses_first_frame()
     test_lp_eval_one_t_d()
