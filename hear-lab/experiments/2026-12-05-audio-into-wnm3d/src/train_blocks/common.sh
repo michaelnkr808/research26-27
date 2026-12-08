@@ -57,6 +57,10 @@ cap() { local ph=$1; shift; if [ "$DRY" = 1 ]; then dlog "$@"; echo "$ph"; else 
 # conda: cact <conda root> <env> (set +u around activate: conda's scripts read unset variables)
 cact() { if [ "$DRY" = 1 ]; then dlog cact "$@"; return 0; fi; set +u; source $1/etc/profile.d/conda.sh; conda activate $2; set -u; }
 cdeact() { if [ "$DRY" = 1 ]; then dlog cdeact; return 0; fi; set +u; conda deactivate; set -u; }
+# conda install inside an activated environment: conda's shell function re-runs the activation scripts afterwards, and
+# cuda-nvcc's reads an unset variable (NVCC_PREPEND_FLAGS), which under set -u ended env_wnm with no marker (train-v1,
+# first setup, 2026-12-07). Same guard as cact.
+cconda() { set +u; conda "$@"; set -u; }
 # thread caps (RUN-stopa.md section 7: train.threads for the training side; 1 per worker for the export)
 caps() { export OMP_NUM_THREADS=$1 MKL_NUM_THREADS=$1 OPENBLAS_NUM_THREADS=$1 NUMEXPR_NUM_THREADS=$1 RAYON_NUM_THREADS=$1 OPENCV_FOR_THREADS_NUM=$1; }
 ulimit -n 65536 2>/dev/null || ulimit -n 8192 2>/dev/null || true   # stop D's reading stopped at 1024 open files

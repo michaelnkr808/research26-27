@@ -900,6 +900,33 @@ Nothing else in the plan is changed by this amendment.
 
 **Still the owner's, with the training quote:** the held-out share (item 3), the overfit episodes (item 6), `sampling.mode` (as they come, or visible and not-visible starts rebalanced), the number of steps and the money cap O1. Nothing in this note approves a rental.
 
+### 2026-12-07: training run values (the owner's words in the experiment window; written before the rental; nothing of training seen)
+
+**The owner's words, verbatim** (experiment window, 2026-12-07, about 21:15Z), to the five numbered asks (merge PR #186; the held-out share; the overfit re-check's episodes; rebalancing; the length and cap): "1. merge 186 2. yeah sure 20% is fine 3. yeah new ones is fine 4. yeah leave it as it comes 5. price seems fine". Item 5 named no length and was not taken as a yes to a rental. Asked again ("Should I rent now for the two-pass run? ... about 20 hours ... the machine stops itself at 22 hours ... at most about 29 USD"; "yes" = rent it, "one pass" = the shorter run), the owner's words: "yeah rent it".
+
+**Values set in one commit** (`config-train.yaml`):
+- `train.split: h20` (14 held-out scenes, 85 episodes; 377 trained, 13,168 windows).
+- `overfit.episodes_file: split` (item 6's option (a): the 8 ids drawn from the trained ids of h20).
+- `sampling.mode: as_they_come` (the trained ids are 203 visible and 174 not visible).
+- `train.max_steps: 2200` (hear-experiment's reading of "the two-pass run" for the chosen split: 2 x 13,168 / 12 = 2,195 steps, rounded up; the quote's round figure of 2,400 was written before the split was chosen; `speculative` that one pass of the release's sampler is the window count over the batch). At stop A's 22.225 s per step this is 13.6 h.
+- `machine.stop_hours: 22` (the quote's stop). The training guard needs the steps, M0's 120 min and the 30 min reserve before it: at stop A's step time training may start up to 5.9 h after create, at a step 10 % slower up to 4.5 h (about 3 h expected).
+
+**The quote** (read-only search 2026-12-07 21:16Z; account HEAR Lab, credit 207.40 USD, no instance): Vast.ai offer 53645770, one A100 SXM4 80 GB, 32 cores, 126 GB RAM, Poland, reliability 0.998 (stop E's host), 200 GB disk, 1.27 USD/h billed with the disk; download about 65 to 80 GB at 0.0133 USD/GB (`speculative`), about 1 USD; expected about 18.5 to 20 h; at most about 29 USD at the 22 h stop. If the offer is gone: the next A100 80 GB with at least 32 cores and reliability at least 0.99 at or under that price (the owner's standing rule of 2026-12-04), named to the owner.
+
+**Image (ours; RUN-train.md had no create line):** `nvidia/cuda:12.9.1-devel-ubuntu22.04`, the image stop E ran on this host (sshd came up; the wnm_3d environment ran). Both environments bring their own CUDA toolkit by conda.
+
+### 2026-12-08: train-v1 run departures (written after the run, before review; hear-experiment's own calls, none asked first)
+
+The run is `RUN-train.md` on Vast.ai instance 64649510 (offer 53645770, Poland), LOG 2026-12-07/08 and 2026-12-08 train-v1. None changes the model, the data, the config values, a rule or a threshold; each is part of every train-v1 number.
+
+**(1) Setup repair on the same instance** (2026-12-07 about 21:27Z to 21:33Z; `results/train-v1/deviation/departure-1-setup.txt`, first attempt's logs in `blocks/attempt1/`). The first setup, at commit aedaea0, failed 6 min in: `conda install` inside an activated environment re-ran an activation script under `set -u`, and in the bae environment (block `env_gn0`) the solver replaced CPython by a GraalPy build to take a new openssl. Fixed in commit 594055f (scripts only: `cconda`; bae's python and openssl held at stop D's versions), after a dry-run solve on the machine. The run sheet says the install part is not re-runnable and the instance is destroyed; instead the half-built environments were removed and `main.sh` started again from setup on the same instance, with the same stop time and cap. The machine ran commit 594055f; its `config-train.yaml` is identical to aedaea0's.
+
+**(2) A stop for the copy-off restart** (2026-12-08 20:23Z). The instance had stopped itself after the grace, so it was started again as section 9 says. The sheet arms no stop for that restart; one was added (`endstep.sh` with a stop one hour ahead, its log in `/workspace/tr`, outside the run folder). The instance existed 3 min after the restart.
+
+**(3) Two files of section 9's commit list stay local.** The scan found 14 held-out scene ids in `m0/m0.json` and 8 episode ids in `overfit_losses/losses_summary.json`; `results/.gitignore` keeps id-bearing files out of git. Their numbers are in the LOG; the files are in the main checkout's `results/train-v1/`, in `manifest.sha256`.
+
+**Notes, not departures:** the pose export took 64 min against the sheet's 28 (`speculative` estimate); the manifest check's "differs" list also holds `blocks/main-2.log` and `endstep.log`, written after the manifest like `steps.log`.
+
 ### 2026-12-08: the M1 by M2 reading grid, the owner's answer to the planning lead's readings (planning window, relayed by the planning lead; written before any M1 or M2 number exists)
 
 Append only: no line above is edited. The status line of the amendment "2026-12-07: audio input and the M2 reading" lists four items as "**The planning lead's reading, not yet put to the owner, to be put to the owner before any training result is read**". This note supersedes that sentence for three of them only, the three the owner was shown (items 1 to 3 below). The fourth, the sentence "a significant gain, observed below 5 points" beside the two "not settled" cells, was not shown to the owner as its own item and **still waits for the owner**.
