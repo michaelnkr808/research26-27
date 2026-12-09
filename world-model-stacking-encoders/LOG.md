@@ -2803,3 +2803,17 @@ On the user's go ("yep start it", then "ok, dispatch"), four workers wrote the s
 **PR:** direct (chore). The pair's README change will be the experiment session's PR.
 
 **Next:** the experiment session runs step 7 itself and opens the README PR (merge on the user's "merge N" in its window). The user decides what follows from case 3 (the pair PLAN names more training seeds or the contrast pair as examples). The user's go for the full Part B Job, then for the Part A evaluation Jobs. The lead checks the updated slide 77 picture when it arrives. Everything else as in the entry of 2026-12-08 (evening).
+
+## 2026-12-09 [agent, lead, planning] (PR #198 merged: the pair's reading under the first-frame mask is recorded, case 3)
+
+**Did:** the experiment session ran RUN.md step 7 itself at main `fd3ca0d`; its output equals the lead's check run line for line (the lead compared the two, verified): CASE 3. It wrote the pair `README.md`, `analysis/pair_also_reported.py` with its test, and a LOG entry on branch `afm-pair-reading-result`. The lead answered one scope question from the pair PLAN's own text: the README includes the items of "Also reported, descriptive only", from committed code, with no decision made from them. A fresh read-only reviewer passed the numbers, the stage 2 LOG citations, the script arithmetic and both tests, and asked for wording fixes only (fixed in `763e660`; relayed). The lead searched the README for the ruled-out claim words and found none (verified, before the fixes). Merged on the user's "merge 198" typed in the experiment window, merge commit `ff1036d` (relayed, 21:02 UTC). The pair's evaluation Job is deleted; nothing of ours runs on Nautilus (relayed).
+
+**Found:** recorded in `experiments/2026-12-04-first-frame-mask-pair/README.md`: case 3, one training seed, a lead. No key finding.
+
+**Test-set use:** none new.
+
+**Cost:** none.
+
+**PR:** #198 (the experiment session's); this entry direct (chore).
+
+**Next:** the user's decision on what follows from case 3 (the lead's recommendation: nothing for the pair now; it can join the repeat runs later). The user's go for the full Part B Job, then the Part A evaluation Jobs; the L4 machines are free of our pods. The updated slide 77 picture waits for the user's word.
