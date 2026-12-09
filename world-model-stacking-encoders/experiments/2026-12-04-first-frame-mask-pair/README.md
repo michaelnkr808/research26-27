@@ -29,22 +29,22 @@ G1: B_41(pair) = 92.800 against 36 [one training seed; training-seed noise not m
 CASE 3: Anything else: reported per comparison with its label and per-pass differences; the user decides, with DINOv3 alone above the no-encoder model on LIBERO-Plus under the mask. d(dinov3 - none) = 4.443 [one training seed; training-seed noise not measured on this model]
 ```
 
-Output sha256 `b161b85eea5f...` (local copy `results/reading/pair_reading.out.txt`, not in git). The planning lead's own run of the script on bodies it cut itself printed the same lines, and its recount of the pair's LIBERO-Plus records matched (`LOG.md` 2026-12-09).
+Output sha256 `b161b85eea5f...` (local copy `results/reading/pair_reading.out.txt`, not in git). The planning lead reports that its own run of the script, on bodies it cut itself, printed the same lines and that its recount of the pair's LIBERO-Plus records matched (recalled: the lead's messages of 2026-12-09, recorded in `LOG.md` of that date and in the direction `LOG.md` entry merged at `fd3ca0d`; this session did not see the lead's output).
 
-**How to read the labels (PLAN "Reading rule").** Only the sign of the paper's differences is used: negative for the pair against each member, positive for DINOv3 against no encoder. "passes disagree" is added when the three per-pass differences do not all carry the label of the mean difference. No number here is compared with the paper's: the first-frame mask is a departure from the paper's model, so nothing in this folder is read as a reproduction or a non-reproduction.
+**How to read the labels (PLAN "Reading rule").** Only the sign of the paper's differences is used: negative for the pair against each member, positive for DINOv3 against no encoder. "passes disagree" is added when the three per-pass differences do not all carry the label of the mean difference. No number here is compared with the paper's: the first-frame mask is a departure from the paper's model, so this folder makes no statement about whether the paper's result holds on the paper's model.
 
 ## Also reported, descriptive only (no bar, no label, no decision made from them)
 
-These are the items of PLAN "Also reported, descriptive only". Every number below is printed by `analysis/pair_also_reported.py` (this PR; output sha256 `a7c3a657705b...`, local copy `results/reading/pair_also_reported.out.txt`) and carries the tag "one training seed; training-seed noise not measured on this model". The SD is over the three passes of one trained model; it is not training-seed noise.
+These are the items of PLAN "Also reported, descriptive only". Every number below is printed by `analysis/pair_also_reported.py` (this PR; output sha256 `a7c3a657705b...`, local copy `results/reading/pair_also_reported.out.txt`) and carries the script's tag, [one training seed; training-seed noise not measured on this model; descriptive, no label]. The SD is over the three passes of one trained model; it is not training-seed noise.
 
-**The pair's passes, coverage and pass SD.**
+**The pair's passes, coverage and pass SD.** Every number in this table: [one training seed; training-seed noise not measured on this model; descriptive, no label]
 
 | Benchmark | Pass 41 | Pass 42 | Pass 43 | Mean | SD over passes (population / sample) | Records | Missing |
 |---|---|---|---|---|---|---|---|
 | clean LIBERO | 92.800 | 87.850 | 88.900 | 89.850 | 2.130 / 2.608 | 6000 | 0 in every pass |
 | LIBERO-Plus | 59.212 | 58.933 | 60.927 | 59.691 | 0.882 / 1.080 | 30090 | 0 in every pass |
 
-**The pair's per-suite rates.**
+**The pair's per-suite rates.** Every number in this table: [one training seed; training-seed noise not measured on this model; descriptive, no label]
 
 | Benchmark, suite | Pass 41 | Pass 42 | Pass 43 | Mean | Records per pass |
 |---|---|---|---|---|---|
@@ -57,7 +57,7 @@ These are the items of PLAN "Also reported, descriptive only". Every number belo
 | LIBERO-Plus, libero_goal | 61.405 | 53.686 | 58.935 | 58.008 | 2591 |
 | LIBERO-Plus, libero_10 | 41.088 | 43.509 | 45.137 | 43.245 | 2519 |
 
-**LIBERO-Plus by perturbation category, three-pass mean (first-frame mask unless the column says otherwise).** The last column is the stage 2 pair (joint mask, `../2026-11-15-pretrained-start-pairings`), read from its saved records; the script's totals for it equal the stage 2 LOG's (Y = 42.413, per pass 47.827 / 42.672 / 36.740; stage 2 LOG line 1044).
+**LIBERO-Plus by perturbation category, three-pass mean (first-frame mask unless the column says otherwise).** The last column is the stage 2 pair (joint mask, `../2026-11-15-pretrained-start-pairings`), read from its saved records; the script's totals for it equal the stage 2 LOG's (Y = 42.413, per pass 47.827 / 42.672 / 36.740; stage 2 LOG line 1044). Every number in this table: [one training seed; training-seed noise not measured on this model; descriptive, no label]
 
 | Perturbation category (records per pass) | pair | dinov3 | c-radiov4 | none | pair, joint mask (stage 2) |
 |---|---|---|---|---|---|
@@ -72,31 +72,31 @@ These are the items of PLAN "Also reported, descriptive only". Every number belo
 
 **How far the pair itself moved between the masks (first-frame minus joint; script lines, unedited).**
 
-- first-frame minus joint, lp pair: per pass 41 11.386, 42 16.261, 43 24.187; mean over first-frame passes 59.691 minus mean over joint passes 42.413 (3 joint passes) = 17.278 [one training seed; training-seed noise not measured on this model]
-- first-frame minus joint, clean pair: per pass 41 9.300; mean over first-frame passes 89.850 minus mean over joint passes 83.500 (1 joint pass) = 6.350 [one training seed; training-seed noise not measured on this model] (stage 2 ran one clean pass of the pair, evaluation seed 41: 83.5, stage 2 LOG line 961; the like-for-like figure is the pass 41 difference)
+- first-frame minus joint, lp pair: per pass 41 11.386, 42 16.261, 43 24.187; mean over first-frame passes 59.691 minus mean over joint passes 42.413 (3 joint passes) = 17.278 [one training seed; training-seed noise not measured on this model; descriptive, no label]
+- first-frame minus joint, clean pair: per pass 41 9.300; mean over first-frame passes 89.850 minus mean over joint passes 83.500 (1 joint pass) = 6.350 [one training seed; training-seed noise not measured on this model; descriptive, no label] (stage 2 ran one clean pass of the pair, evaluation seed 41: 83.5, stage 2 LOG line 961; the like-for-like figure is the pass 41 difference)
 
 **The two comparisons under each mask (script lines, unedited).** The joint-mask lines are computed from stage 2's saved records; PLAN "Seen when this is written" gives the same figures from rounded rates (+0.672 and -2.193), so the last digit can differ.
 
-- LIBERO-Plus d(pair - dinov3), first-frame mask = 0.312; per pass 41 0.837, 42 -0.688, 43 0.788 [one training seed; training-seed noise not measured on this model]
-- LIBERO-Plus d(pair - dinov3), joint mask = 0.671; per pass 41 -2.144, 42 8.136, 43 -3.978 [one training seed; training-seed noise not measured on this model]
-- LIBERO-Plus d(pair - c-radiov4), first-frame mask = -2.433; per pass 41 -3.539, 42 -3.071, 43 -0.688 [one training seed; training-seed noise not measured on this model]
-- LIBERO-Plus d(pair - c-radiov4), joint mask = -2.193; per pass 41 4.267, 42 -1.605, 43 -9.242 [one training seed; training-seed noise not measured on this model]
+- LIBERO-Plus d(pair - dinov3), first-frame mask = 0.312; per pass 41 0.837, 42 -0.688, 43 0.788 [one training seed; training-seed noise not measured on this model; descriptive, no label]
+- LIBERO-Plus d(pair - dinov3), joint mask = 0.671; per pass 41 -2.144, 42 8.136, 43 -3.978 [one training seed; training-seed noise not measured on this model; descriptive, no label]
+- LIBERO-Plus d(pair - c-radiov4), first-frame mask = -2.433; per pass 41 -3.539, 42 -3.071, 43 -0.688 [one training seed; training-seed noise not measured on this model; descriptive, no label]
+- LIBERO-Plus d(pair - c-radiov4), joint mask = -2.193; per pass 41 4.267, 42 -1.605, 43 -9.242 [one training seed; training-seed noise not measured on this model; descriptive, no label]
 
 **Training loss parts of the pair, the last logged training line of each run (script lines, unedited; one logged step each, so not a smoothed final loss).**
 
-- training log first-frame-pair, last [train line: step 21600, loss 1.8162, loss/vae 0.17876, loss/dinov3 0.71494, loss/c-radiov4 0.89584, loss/action 0.02667 (one logged step, not an average) [one training seed; training-seed noise not measured on this model]
-- training log joint-pair, last [train line: step 21600, loss 1.81102, loss/vae 0.18475, loss/dinov3 0.70972, loss/c-radiov4 0.88915, loss/action 0.0274 (one logged step, not an average) [one training seed; training-seed noise not measured on this model]
+- training log first-frame-pair, last [train line: step 21600, loss 1.8162, loss/vae 0.17876, loss/dinov3 0.71494, loss/c-radiov4 0.89584, loss/action 0.02667 (one logged step, not an average) [one training seed; training-seed noise not measured on this model; descriptive, no label]
+- training log joint-pair, last [train line: step 21600, loss 1.81102, loss/vae 0.18475, loss/dinov3 0.70972, loss/c-radiov4 0.88915, loss/action 0.0274 (one logged step, not an average) [one training seed; training-seed noise not measured on this model; descriptive, no label]
 
 **DINOv3 against no encoder** is the last comparison line of the reading above; it accompanies the case line and gates nothing (PLAN "Reading rule").
 
 ## Limits and test-set use (PLAN "Limits", "Test-set use")
 
-- **One training seed per configuration.** Training-seed variance is not measured for any configuration on this model, so each difference above can come partly from it. The same member checkpoints carry both comparisons and the 2026-11-30 experiment's readings.
-- **Sign labels have no size bar.** A difference of a fraction of a point gets the same label as one of several points.
-- **Not the paper's model.** The mask changes the model at training and at inference time.
-- **No contrast pair.** `dinov3+siglip2` was not trained under the mask, so nothing here says whether one pairing differs from another.
-- **Test-set use.** Clean LIBERO and LIBERO-Plus outcomes are test-set outcomes: one checkpoint, three passes each, each pass logged at submit in `LOG.md` before any outcome was read; no hyperparameter, checkpoint, step count, threshold or label was chosen from them. Two named exceptions, as the PLAN states them: (1) whether this run started depended on the 2026-11-30 experiment's clean outcomes, and the design was written with its seed 41 clean pass known; (2) the planning lead removed stage 2's calibration gate on 2026-12-04 with that seed 41 clean pass and the joint-mask LIBERO-Plus results known.
-- **Two pods of the LIBERO-Plus Job failed and were retried by the Job** (shard 5, out of host memory; shard 12, a CUDA initialization error), and shard 12 was also evicted once with its node. Shard 12's final file holds 210 records written before the eviction and 1,670 written by its last pod, with the same model pin; no record is duplicated or missing (`LOG.md` 2026-12-08 and 2026-12-09).
+- **One training seed per configuration (verified, PLAN "Seeds").** Training-seed variance is not measured for any configuration on this model, so each difference above can come partly from it. The same member checkpoints carry both comparisons and the 2026-11-30 experiment's readings.
+- **Sign labels have no size bar (verified, PLAN "Reading rule").** A difference of a fraction of a point gets the same label as one of several points.
+- **Not the paper's model (verified, PLAN "Where the method comes from").** The mask changes the model at training and at inference time.
+- **No contrast pair (verified, PLAN "Limits").** `dinov3+siglip2` was not trained under the mask, so nothing here says whether one pairing differs from another.
+- **Test-set use (verified against `LOG.md`'s submit entries and PLAN "Test-set use").** Clean LIBERO and LIBERO-Plus outcomes are test-set outcomes: one checkpoint, three passes each, each pass logged at submit in `LOG.md` before any outcome was read; no hyperparameter, checkpoint, step count, threshold or label was chosen from them. Two named exceptions, as the PLAN states them: (1) whether this run started depended on the 2026-11-30 experiment's clean outcomes, and the design was written with its seed 41 clean pass known; (2) the planning lead removed stage 2's calibration gate on 2026-12-04 with that seed 41 clean pass and the joint-mask LIBERO-Plus results known (both exceptions: verified as the PLAN's text; the events themselves are recalled from the PLAN).
+- **Two pods of the LIBERO-Plus Job failed and were retried by the Job (verified, saved pod logs and pod JSON)** (shard 5, out of host memory; shard 12, a CUDA initialization error), and shard 12 was also evicted once with its node. Shard 12's final file holds 210 records written before the eviction and 1,670 written by its last pod, with the same model pin; no record is duplicated or missing (`LOG.md` 2026-12-08 and 2026-12-09).
 
 ## Reproduce the numbers
 
