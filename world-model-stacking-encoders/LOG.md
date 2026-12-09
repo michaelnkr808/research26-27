@@ -2762,3 +2762,23 @@ On the user's go ("yep start it", then "ok, dispatch"), four workers wrote the s
 **PR:** direct (chore).
 
 **Next:** the experiment session sends the smoke output to the lead (the (i), held-path, (iii) and (vi) lines, GPU use, the `RUN CONFIG` line); the lead reads it against RUN.md step 5 before any evaluation Job is asked for. The pair's LIBERO-Plus comes to the lead for the recount when its 16 shards are complete, then the reading by RUN.md step 7. Waiting on the user, each its own go in the experiment window: Part B, the diagnosis evaluation Jobs after the smoke is read, the rental for the sizing check (about $2, cap 3 h and $5) with its push Job. With the user: whether one typed go may name both the rental and the push Job; whether slide 77 is shown; the "VAE only" relabel on slides 75 and 77; the Nautilus A100 request and the Vast.ai balance. Owed by the lead: a reading rule for the four 16-layer runs by reviewed PR before any of them; the decision text from the sizing report; the claim-folder wording in the pair PLAN and the RUN.md step 3 sentence at the next PR that touches each; the folder rename at a quiet point. Not run this session: `gh pr list` (refused for permission in the lead's session).
+
+## 2026-12-09 [agent, lead, planning] (the diagnosis smoke read by the lead: passes; evaluation Jobs may now be asked for)
+
+**Goal:** the gate in the diagnosis PLAN (amendment 2026-12-08): the planning lead reads the smoke Job's output before any Part A evaluation Job is asked for.
+
+**Did:**
+- **Read the smoke Job's raw pod log (verified, 2026-12-09 03:25 UTC; `experiments/2026-12-07-future-conditioning-diagnosis/results/smoke/stacking-encoders-fcd-smoke-dinov3-s0-td1-0-drvxz.log` in the main checkout, sha256 38b84ce23779, equal to the experiment session's; its record is the diagnosis LOG entry of 2026-12-09T03:26Z).** Against RUN.md step 5, on the joint `dinov3` seed 0 checkpoint (model pin 81356eb8, source `3d2a1cb`): every `(i)` line is 0 (eager and CUDA graph, B=1 and B=4, t_d None and 10, against the BASE loop); the held path through the CUDA graph against eager is 0 at t_d None, 10, 1, 5 and 8, so the lead's "ten times" stop does not arise; every `(iii)` line is 0 over 183 video-expert modules, in fp32 and under bf16 autocast, with the control at 46.7 and 46 and the action prediction changing (18.2 / 7.64), so the zeros are not a dead path; `GPU CHECKS OK`; `(vi)` 1048.9 ms per call without the switch against 1052.0 ms at t_d = 1; the `RUN CONFIG` line carries `"t_d": 1` and `"action_mask": "all"`; the records body equals its `=== FILE` line (15,009 bytes, 40 lines), 40 unique keys over the four suites, every record `t_d` 1 and timing-only, none with a success key (the lead's own script); rollout GPU use 91.6%, so `--envs 4` stays; exit 0, no errors file. **Reading: the smoke passes step 5.** It shows the switch does what the PLAN says on the real checkpoint and costs no time; it says nothing about any outcome.
+- **Memory flag, answered (verified from saved logs).** The smoke pod's memory peak was at its 33Gi limit, mostly page cache. The cgroup figures printed in the saved evaluation logs of stage 2, the mask experiment and the pair show the same: more than a quarter of the logged samples sit at 35.43 GB, the limit, and those pods finished. No template change, which also keeps the new cells on the pod settings of the reused stage 2 cells. If a diagnosis pod is OOMKilled, the experiment session stops and tells the lead before any rerun.
+- Told the experiment session: the gate is met; it may ask the user, each its own go, for the Part B dry run and the Part A evaluation Jobs in the PLAN's order (LIBERO-Plus at t_d = 1 first), counting the pair's LIBERO-Plus pods against the 16-GPU gate.
+- **The pair's LIBERO-Plus (relayed, 03:27 UTC):** 10 of 16 shards complete; shard 5 finished on its second try.
+
+**Found:** no finding.
+
+**Test-set use:** none read. The smoke's 40 episodes used test-set inputs for timing only and wrote no outcome.
+
+**Cost:** none. Nautilus: free.
+
+**PR:** direct (chore).
+
+**Next:** the user's goes in the experiment window for the Part B dry run and the Part A evaluation Jobs. The pair's LIBERO-Plus to the lead for the recount when complete. Everything else as in the entry of 2026-12-08 (evening).
