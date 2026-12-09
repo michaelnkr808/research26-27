@@ -122,3 +122,54 @@
 - **Section 9-10:** `env.sh` RUN_ID=fd16-run1, COMMIT=86881b897c81867eb9bdc08f470c23cc8333e610; `fd16_measure.sh` started at about 21:41:15Z, 25.1 minutes after CREATED. Timer status then: "hours 0.4497 dollars 0.6680".
 - **Console record:** `results/fd16-run1/mac-console.log` (the create answer's instance key redacted).
 - **Next step:** a look about 15 minutes in (nvidia-smi, first sweep rows), then every 20 minutes at most; copy off with checksums, destroy, credit read; by 00:31:10Z step 12b whatever happened.
+
+## 2026-12-09T22:33Z [agent] 16-layer sizing check fd16-run1: MEASURE DONE (train exit 0, infer exit 0), results copied off with checksums, instance destroyed. $1.70 of the $5 cap. Numbers below are measurements; the cost statement for the 16-layer runs is the lead's to write from them.
+- **Run (verified, `results/fd16-run1/`, gitignored; `machine/logs/measure.log`):** preflight passed 21:42:05Z (slice "all 69 MANIFEST lines OK", Wan and DINOv3 pins, host memory and disk); training launcher 21:42:05Z to 22:09:19Z ("launcher done in 1631s", exit 0); inference to 22:14:25Z ("infer launcher done in 301s", exit 0); "RESULTS.sha256: 33 files"; "MEASURE DONE". No soft stop, no hard stop. Card: A100-SXM4-80GB, torch total 85,118,156,800 B, the 0.9 line 76,606,341,120 B (76.61 GB; nvidia-smi's total 81,920 MiB gives 77.31 GB, beside it). Order dinov3 then none, seed 0, 16 layers, slice of 16 episodes / 2,686 frames. Parameters: dinov3 3,284,279,495; none 3,259,109,575.
+- **Training memory, peak reserved by micro-batch m (verified, `measure-<config>.json` `fit.peak_reserved_by_m`, the largest of the sweep micro-steps, the sweep's full step and the timed global-batch steps):**
+  - dinov3: m=1 67.55 GB, m=2 71.69 GB, m=4 74.59 GB, m=8 79.76 GB; m=16 out of memory in the sweep.
+  - none: m=1 67.00 GB, m=2 70.98 GB, m=4 73.86 GB, m=8 79.17 GB; m=16 out of memory in the sweep.
+  - **Against the 0.9 line (76.61 GB): m=4 fits for both (dinov3 74.59 GB, none 73.86 GB); m=8 ran without an out-of-memory error but is over the line (79.76 and 79.17 GB), so `largest_m_that_fits` = 4 and `does_not_fit` = {8: "peak above 0.9 x total memory"} for both.**
+- **Seconds per optimizer step of 128 samples (verified, `optimizer_steps`, 2 timed steps each after 1 warm-up):** dinov3: m=8 6.414 s, m=4 8.280 s, m=2 12.610 s; none: m=8 6.326 s, m=4 8.149 s, m=2 12.430 s.
+- **Long run at m=4 (verified, `long_run`):** 50 of 50 timed steps for both, not cut by the 600 s budget. dinov3: mean 8.250 s, median 8.242, min 8.218, max 8.380; peak after each step 74.48, 74.53 then 74.59 GB from the third step to the last (no creep after step 3); `long_run_peak_above_torch_line` false. none: mean 8.142 s, median 8.141, min 8.110, max 8.275; peak 73.86 GB at every step.
+- **Checkpoint write (verified, `train.log` "[ckpt]" lines):** "dinov3: [ckpt] state 39.41 GB in 55.1 s, model.pt 13.14 GB in 20.6 s"; "none: [ckpt] state 39.11 GB in 64.0 s, model.pt 13.04 GB in 24.2 s".
+- **Linear fit of the sweep micro-step peaks (verified as the script's output; an extrapolation basis, not a measurement):** dinov3 1.784 GB per sample + 60.12 GB, optimizer-update extra at most 7.87 GB; none 1.772 GB per sample + 59.54 GB, extra at most 7.76 GB.
+- **Inference (verified, `infer/summary.json`, 32 rows, all "ok", not cut by a time limit; random weights, the VAE and encoder on the same GPU):** peak reserved with fp32 weights 19.79 to 25.09 GiB, with bf16 weights 7.87 to 12.59 GiB; seconds per call from 0.245 (none, bf16, cuda_graph, B=1) to 2.422 (dinov3, fp32, eager, B=16). Rows:
+  - dinov3 fp32 eager B=1: ok, 0.507 s/call, peak reserved 21.15 GiB
+  - dinov3 fp32 eager B=4: ok, 0.789 s/call, peak reserved 21.67 GiB
+  - dinov3 fp32 eager B=8: ok, 1.316 s/call, peak reserved 22.03 GiB
+  - dinov3 fp32 eager B=16: ok, 2.422 s/call, peak reserved 22.80 GiB
+  - dinov3 fp32 cuda_graph B=1: ok, 0.300 s/call, peak reserved 21.46 GiB
+  - dinov3 fp32 cuda_graph B=4: ok, 0.747 s/call, peak reserved 22.41 GiB
+  - dinov3 fp32 cuda_graph B=8: ok, 1.269 s/call, peak reserved 23.19 GiB
+  - dinov3 fp32 cuda_graph B=16: ok, 2.379 s/call, peak reserved 25.09 GiB
+  - dinov3 bf16 eager B=1: ok, 0.327 s/call, peak reserved 9.05 GiB
+  - dinov3 bf16 eager B=4: ok, 0.766 s/call, peak reserved 9.46 GiB
+  - dinov3 bf16 eager B=8: ok, 1.271 s/call, peak reserved 9.81 GiB
+  - dinov3 bf16 eager B=16: ok, 2.346 s/call, peak reserved 10.83 GiB
+  - dinov3 bf16 cuda_graph B=1: ok, 0.284 s/call, peak reserved 9.21 GiB
+  - dinov3 bf16 cuda_graph B=4: ok, 0.723 s/call, peak reserved 9.93 GiB
+  - dinov3 bf16 cuda_graph B=8: ok, 1.225 s/call, peak reserved 10.67 GiB
+  - dinov3 bf16 cuda_graph B=16: ok, 2.302 s/call, peak reserved 12.59 GiB
+  - none fp32 eager B=1: ok, 0.305 s/call, peak reserved 19.79 GiB
+  - none fp32 eager B=4: ok, 0.704 s/call, peak reserved 20.26 GiB
+  - none fp32 eager B=8: ok, 1.163 s/call, peak reserved 20.58 GiB
+  - none fp32 eager B=16: ok, 2.133 s/call, peak reserved 21.19 GiB
+  - none fp32 cuda_graph B=1: ok, 0.262 s/call, peak reserved 20.15 GiB
+  - none fp32 cuda_graph B=4: ok, 0.660 s/call, peak reserved 21.05 GiB
+  - none fp32 cuda_graph B=8: ok, 1.118 s/call, peak reserved 21.68 GiB
+  - none fp32 cuda_graph B=16: ok, 2.087 s/call, peak reserved 23.43 GiB
+  - none bf16 eager B=1: ok, 0.285 s/call, peak reserved 7.87 GiB
+  - none bf16 eager B=4: ok, 0.679 s/call, peak reserved 8.28 GiB
+  - none bf16 eager B=8: ok, 1.117 s/call, peak reserved 8.63 GiB
+  - none bf16 eager B=16: ok, 2.055 s/call, peak reserved 9.65 GiB
+  - none bf16 cuda_graph B=1: ok, 0.245 s/call, peak reserved 7.98 GiB
+  - none bf16 cuda_graph B=4: ok, 0.639 s/call, peak reserved 8.67 GiB
+  - none bf16 cuda_graph B=8: ok, 1.075 s/call, peak reserved 9.31 GiB
+  - none bf16 cuda_graph B=16: ok, 2.012 s/call, peak reserved 11.05 GiB
+- **Arithmetic from the measurements (speculative, not a quote):** 21,696 optimizer steps x 8.250 s = 49.7 h for dinov3 at m=4 and x 8.142 s = 49.1 h for none, before checkpoint writes and evaluation. At m=8 (over the 0.9 line on this card) it would be x 6.414 s = 38.7 h.
+- **Copy-off (verified):** `shasum -a 256 -c RESULTS.sha256` 33 of 33 OK on the Mac; the machine's own file list (34 files, RESULTS.sha256 included) 34 of 34 OK on the Mac; machine logs, timer.log, timer.status, env.sh and the SETUP_DONE / MEASURE_DONE markers in `results/fd16-run1/machine/`. Last timer status: "2026-12-09T22:22:14Z hours 1.1342 dollars 1.5829 in 24888366242 out 529111782 soft - hard - (hours include the 120 s safety)".
+- **Destroy (verified):** `destroy instance 64992686 -y` "destroying instance 64992686." at 22:28:57Z; `show instances --raw` "[]" at 22:29:05Z and again at 22:29:30Z. CREATED 21:16:10Z to destroy: 1.213 h. **Credit $8.6327 before the create, $6.9334 at 22:29:30Z: $1.70 spent** (a later settlement could add cents; not re-read since). Itemized (arithmetic from the timer's last status and the rate): compute 1.213 h x $1.3367 = $1.62; download 24.89 GB x $2.604/TB = $0.06; upload 0.53 GB x $3.906/TB = $0.00. Worst case quoted $4.13; cap $5.
+- **Two avoidable delays (this session's errors, about 17 billed minutes, about $0.38 by arithmetic):** (1) the wait-for-running loop used `show instance <id>`, which this key may not call (previous entry), about 10 minutes; (2) the first `destroy instance` calls had no `-y`, so the CLI asked "[y/N]", got no answer and printed "Aborted."; the loop retried six times over 6 minutes 24 s before the flag was added. Also the watcher's 20-minute looks saw MEASURE_DONE (22:14:25Z) at 22:22:06Z. The run sheet's section 12 and 12b lines need `-y` and the list call: to fix at the next PR.
+- **Cleanup (verified):** the one-purpose SSH key files removed from `~/.ssh` (0 files with fd16 in the name); nothing with fd16 in its name left in aria-world (Secret and push Job deleted at 21:41Z). The slice stays on the runs volume (`/mnt/runs/sizing/fd16-slice`).
+- **Step 12b:** done early: the instance is gone, so no stopped disk bills.
+- **Next step:** the lead reads the results folder and writes the cost of the 16-layer runs for the owner (PLAN's rule for hours and dollars per run); a README / result PR if the lead wants one.
