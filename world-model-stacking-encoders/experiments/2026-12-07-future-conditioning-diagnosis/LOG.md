@@ -348,3 +348,30 @@ index e48690a..2222db7 100644
                              timing_only=args.timing_only, monitor_s=args.monitor_s)
      if n_err:
 ```
+
+## 2026-12-09T03:26Z Smoke Job done: every check passed; numbers for the lead; Job and ConfigMap deleted [agent]
+
+All lines below are verified: read from the pod log saved as `results/smoke/stacking-encoders-fcd-smoke-dinov3-s0-td1-0-drvxz.log` in the main checkout (sha256 38b84ce23779, 34,572 bytes; no token string in it), with the pod JSON and job.json beside it.
+
+- **Pod:** `-0-drvxz` on nautilus-it-gpu06 (NVIDIA L4, driver 615.71.09), created 2026-12-08T23:10:37Z, container 2026-12-09T02:21:58Z to 02:44:01Z (queue 3.19 h, run 0.37 h), exit 0. `SRC_GIT_COMMIT=3d2a1cb5ba7b7c33ea3a84526ba980be4d37d178`; all 13 ConfigMap keys "OK" against the rendered hashes; env bundle key 9182f8131559; `=== MODEL 81356eb8c77e...d59fa`, "model.pt sha256 equals the pinned value".
+- **gpu_checks.py, as printed** (header: "checkpoint /mnt/runs/runs/pairings-dinov3-s0: config dinov3, in_dim 1072, mask all"):
+  - `(i) eager B=1: t_d None 0, t_d 10 0`; `(i) graph B=1: t_d None 0, t_d 10 0`; `(i) graph vs eager B=1: 0`
+  - `(i) held path graph vs eager B=1: t_d None 0, t_d 10 0, t_d 1 0, t_d 5 0, t_d 8 0`
+  - `(i) eager B=4: t_d None 0, t_d 10 0`; `(i) graph B=4: t_d None 0, t_d 10 0`; `(i) graph vs eager B=4: 0`
+  - `(i) held path graph vs eager B=4: t_d None 0, t_d 10 0, t_d 1 0, t_d 5 0, t_d 8 0`
+  - `(iii) only the action latents changed, fp32: video-expert modules 183, largest |change| 0, video prediction 0, action prediction 18.2`
+  - `(iii) only the action timestep changed, fp32: video-expert modules 183, largest |change| 0, video prediction 0, action prediction 7.64`
+  - `(iii) control: future video changed: 46.7`
+  - `(iii) only the action latents changed, bf16 autocast: video-expert modules 183, largest |change| 0, video prediction 0, action prediction 18.3`
+  - `(iii) only the action timestep changed, bf16 autocast: video-expert modules 183, largest |change| 0, video prediction 0, action prediction 7.64`
+  - `(iii) control: future video changed: 46`
+  - `(vi) infer_actions ms per call, B=4, graph: t_d None 1048.9, t_d 1 1052.0`
+  - `GPU CHECKS OK`
+- **Against RUN.md step 5:** every (i) line is 0 (eager and CUDA graph, t_d None and 10, against the BASE loop). The held path through the CUDA graph against eager is 0 at t_d 1, 5 and 8, beside 0 at t_d None and 10, so the lead's "more than about ten times the t_d 10 figure" stop does not arise (0 against 0). Every (iii) line is 0 with the control above 0 (46.7 and 46), and the action prediction does change (18.2, 7.64), so the zeros are not a dead path. (vi): the switch costs 3.1 ms on 1,049 ms per call (0.3%).
+- **RUN CONFIG, as printed (the lead asked for it):** `RUN CONFIG {"action_mask": "all", "clean": 1, "clean_seed": 41, "config": "dinov3", "cuda_graph": true, "eval_seeds": "41,42,43", "infer_steps": 10, "lp_timing_shard": null, "order_seed": -1, "out": "/mnt/proxy/rollouts/fcd/dinov3-s0/smoke/smoke-td1-e41-try1.jsonl", "run_dir": "/mnt/runs/runs/pairings-dinov3-s0", "shard": "0/1", "subset": null, "t_d": 1, "timing_only": true, "train_seed": 0}`. The line before it: "checkpoint /mnt/runs/runs/pairings-dinov3-s0: config dinov3 seed 0 commit c2a2e1644573b126b0a083bbdccaabd02474525a" (the checkpoint's own training commit, as stage 2's train logs carry).
+- **Rollout (timing only, no outcome):** "finished: 40 records, 0 errors in 754s (191 episodes/h); 1025 policy calls, mean batch 1.9, policy busy 90%". Records file `smoke-td1-e41-try1.jsonl`: body sha256 equal to its "=== FILE" line (5e0d98c000e7), 15,009 bytes, 40 lines, 40 unique (suite, episode, seed) keys, 10 per suite, every record `"t_d": 1` and `timing_only`, no `success` key in any record; mean episode wall time 73.3 s. "[errors] no .errors.jsonl for this shard".
+- **GPU use (NRP's 40% rule):** `[gpu-summary] rollout-envs4: 26 samples, mean 91.6%`; gpu-checks 94.8%; restore 0.0% (5 samples, the environment unpack); all 78.9%. So `--envs 4` stays (stage 1 rule: raise only under 40%). GPU memory max 16,422 of 23,034 MiB.
+- **One thing to know, not a failure:** `[cgroup] memory.peak 35085529088 bytes` = 32.68 GiB against the pod's 33Gi limit (99%). At exit: anon 1.7 MB, page cache 21.3 GB, so the peak is mostly page cache, which the kernel gives back under pressure (speculative that it would always do so in time). The template's memory values are stage 2's, unchanged; whether stage 2's pods sat as close is not read here. For the lead: say if the evaluation Jobs should ask for more memory; that would be a template change.
+- **Cleanup (verified, kubectl at 03:24Z):** Job `stacking-encoders-fcd-smoke-dinov3-s0-td1` and ConfigMap `stacking-encoders-fcd-smoke-src` deleted; nothing with fcd in its name is left in aria-world. The 40 timing records stay on the volume at `/mnt/proxy/rollouts/fcd/dinov3-s0/smoke/`. Ledger row added.
+- **Not done:** no Part B Job, no evaluation Job: each needs the user's go in this window, and the lead reads these numbers first (PLAN amendment 2026-12-08).
+- **Next step:** the lead's reading of this entry; then, on the user's go, the Part B dry run (RUN.md step 6).
