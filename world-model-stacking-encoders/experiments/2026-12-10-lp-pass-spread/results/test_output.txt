@@ -1,0 +1,11 @@
+ok test_base_name
+ok test_binom
+ok test_by_group
+ok test_chi2_sf
+ok test_cochran_q
+ok test_gate
+ok test_null_b_sd_by_simulation
+ok test_records_and_record_groups
+ok test_refusals
+ok test_spread_null_and_shift
+all ok 10
