@@ -1,0 +1,107 @@
+# Two-card check of the 16-layer split: experiments/2026-12-02-full-depth-sizing/PLAN.md, amendment 2026-12-10,
+# sections 3 and 5. Steps around it: RUN-two-card-check.md. Render with render_split_check.py; never apply this file.
+# One pod, two cards of one type on one node; the driver is split_check.sh from the ConfigMap.
+# Requests and their sources:
+#   cards      2 of the rendered type; L40 and L40S by nvidia.com/gpu with gpu.product affinity, RTX A6000 and A40
+#              only by name (_standards/08-compute-nautilus.md lines 77 and 78; PLAN amendment 2026-12-10 section 3).
+#   cpu        2 / 2400m: one-card 8-layer training peaked at 1.07 cores (2026-11-30-action-first-frame-mask
+#              job-train.template.yaml, header item 10); every step here is one Python process at a time.
+#   memory     32Gi / 38Gi: the 8-layer trainer's resume holds its 20.48 GB ckpt.pt in RAM (2026-11-15-pretrained-start-
+#              pairings LOG.md line 658; job-train.template.yaml HOST MEMORY, "none and resume: 32Gi / 38Gi"); the
+#              harness loads its state with mmap (src/pretrained_sizing.py load_state). The 16-layer harness never had
+#              its host memory measured (this folder's LOG.md reading 11): a reading for the lead.
+#   disk       ephemeral 128Gi / 150Gi, /work emptyDir 140Gi: Wan 20.0 GB + slice 3.8 GB + part 1's state 20.5 GB +
+#              five record sets of about 14 GB + one harness checkpoint pair of 27.3 GB at the peak, about 113 GB
+#              (RUN-two-card-check.md, "Disk"; speculative arithmetic).
+#   deadlines  pod 9,000 s (2.5 h) from the pod's start; Job 172,800 s (48 h) from the Job's start, Pending included
+#              (PLAN amendment 2026-12-10 section 3, "Run limits").
+#   retries    backoffLimit 0 and no pod failure policy: a lost or failed pod ends the Job, and a rerun needs the
+#              user's word (PLAN decision item 8). The results folder refuses a second pod (exit 11) as a second guard.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: stacking-encoders-fd16-split-check-try__TRY__
+  namespace: aria-world
+  labels: {experiment: stacking-fd16, kind: split-check}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 172800
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: {experiment: stacking-fd16, kind: split-check}
+    spec:
+      restartPolicy: Never
+      activeDeadlineSeconds: 9000
+      terminationGracePeriodSeconds: 120
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - {key: nvidia.com/gpu.product, operator: In, values: [__GPU_PRODUCT__]}
+              - {key: nvidia.com/cuda.driver.major, operator: Gt, values: ["569"]}
+              - {key: topology.kubernetes.io/region, operator: In, values: [us-west]}
+              - {key: kubernetes.io/hostname, operator: NotIn, values: [k8s-chase-ci-07.calit2.optiputer.net, ry-gpu-08.sdsc.optiputer.net]}
+      containers:
+      - name: main
+        image: pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
+        command: ["bash", "-c"]
+        args:
+        - |
+          set -euo pipefail
+          echo "=== FD16 SPLIT CHECK try $TRY, cards $EXPECT_CARD, results $RES"; date -u
+          [[ "$SRC_GIT_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "ABORT: SRC_GIT_COMMIT is not a 40-hex commit (not rendered?)"; exit 10; }
+          echo "/src = ConfigMap stacking-encoders-fd16-split-check-src at $SRC_GIT_COMMIT; checking its 11 keys against the hashes rendered here:"
+          ( cd /src && sha256sum -c - <<'EOF'
+          FILL_SHA_pretrained_sizing.py  pretrained_sizing.py
+          FILL_SHA_pretrained_train.py  pretrained_train.py
+          FILL_SHA_two_card_split.py  two_card_split.py
+          FILL_SHA_step_records.py  step_records.py
+          FILL_SHA_proxy_wam.py  proxy_wam.py
+          FILL_SHA_action_expert_init.py  action_expert_init.py
+          FILL_SHA_diagnostics.py  diagnostics.py
+          FILL_SHA_t5_cache.py  t5_cache.py
+          FILL_SHA_setup_env.sh  setup_env.sh
+          FILL_SHA_split_check.sh  split_check.sh
+          FILL_SHA_split_check_tools.py  split_check_tools.py
+          EOF
+          ) || { echo "ABORT: a /src key differs from the hash rendered at submit"; exit 19; }
+          exec bash /src/split_check.sh
+        env:
+        - {name: SRC_GIT_COMMIT, value: FILL_AT_SUBMIT}
+        - {name: TRY, value: "__TRY__"}
+        - {name: EXPECT_CARD, value: "__EXPECT_CARD__"}
+        - {name: RES, value: /mnt/runs/sizing/fd16-split-check-try__TRY__}
+        - {name: SLICE_SRC, value: /mnt/runs/sizing/fd16-slice}
+        - {name: WAN_SRC, value: /mnt/proxy/models/Wan-AI/Wan2.2-TI2V-5B}
+        - {name: SPLIT_CHECK_DRY_RUN, value: "0"}
+        - {name: SRC, value: /src}
+        - {name: WORK, value: /work}
+        - {name: PY, value: python}
+        - {name: TZ, value: UTC}
+        - {name: HF_HOME, value: /work/hf}
+        - {name: PYTHONUNBUFFERED, value: "1"}
+        - {name: PYTHONPATH, value: /src}
+        - {name: OMP_NUM_THREADS, value: "3"}
+        - {name: MALLOC_ARENA_MAX, value: "2"}
+        resources:
+          requests: {cpu: "2", memory: 32Gi, __GPU_RESOURCE__: "2", ephemeral-storage: 128Gi}
+          limits:   {cpu: "2400m", memory: 38Gi, __GPU_RESOURCE__: "2", ephemeral-storage: 150Gi}
+        volumeMounts:
+        - {name: work, mountPath: /work}
+        - {name: src, mountPath: /src, readOnly: true}
+        - {name: proxy, mountPath: /mnt/proxy, readOnly: true}
+        - {name: runs, mountPath: /mnt/runs}
+        - {name: dshm, mountPath: /dev/shm}
+      volumes:
+      - name: work
+        emptyDir: {sizeLimit: 140Gi}
+      - name: src
+        configMap: {name: stacking-encoders-fd16-split-check-src}
+      - name: proxy
+        persistentVolumeClaim: {claimName: stacking-encoders-proxy, readOnly: true}
+      - name: runs
+        persistentVolumeClaim: {claimName: stacking-encoders-runs}
+      - name: dshm
+        emptyDir: {medium: Memory, sizeLimit: 2Gi}
