@@ -1,0 +1,685 @@
+{
+ "what": "post hoc check 1, PLAN amendment 2026-12-10; description only, no pass or fail",
+ "bootstrap": {
+  "resamples": 10000,
+  "level": 0.95,
+  "seed": 20261207
+ },
+ "turn_deg": 15.0,
+ "span_converted_frames": 32,
+ "block1_converted_frames": 8,
+ "n_samples": 340,
+ "n_scenes": 14,
+ "n_padded_full_span": 254,
+ "n_padded_block1": 113,
+ "overall": {
+  "intact - swapped": {
+   "all": {
+    "n_samples": 340,
+    "n_episodes": 85,
+    "n_scenes": 14,
+    "mean": -0.000383564260168361,
+    "median": 6.065617981221294e-07,
+    "share_negative": 0.47941176470588237,
+    "largest_abs_sample_diff": -0.11557353334501386,
+    "cell_sum": -0.13041184845724274,
+    "largest_sample_share_of_sum": 0.8862195782993305,
+    "ci95": [
+     -0.0009219562293810484,
+     5.537162615688852e-06
+    ]
+   },
+   "without_outlier": {
+    "n_samples": 339,
+    "n_episodes": 85,
+    "n_scenes": 14,
+    "mean": -4.377084103902326e-05,
+    "median": 7.450057637470309e-07,
+    "share_negative": 0.4778761061946903,
+    "largest_abs_sample_diff": -0.00932970189023763,
+    "cell_sum": -0.014838315112228884,
+    "largest_sample_share_of_sum": 0.6287574983866346,
+    "ci95": [
+     -0.0001158787129909125,
+     8.27597767664971e-06
+    ]
+   }
+  },
+  "intact - off": {
+   "all": {
+    "n_samples": 340,
+    "n_episodes": 85,
+    "n_scenes": 14,
+    "mean": -0.0003176044528686361,
+    "median": 9.158052307611797e-07,
+    "share_negative": 0.45588235294117646,
+    "largest_abs_sample_diff": -0.10178326861932874,
+    "cell_sum": -0.10798551397533629,
+    "largest_sample_share_of_sum": 0.9425640983898624,
+    "ci95": [
+     -0.0007852611485426663,
+     1.0863552680854127e-05
+    ]
+   },
+   "without_outlier": {
+    "n_samples": 339,
+    "n_episodes": 85,
+    "n_scenes": 14,
+    "mean": -1.829570901477154e-05,
+    "median": 9.200994099956006e-07,
+    "share_negative": 0.45427728613569324,
+    "largest_abs_sample_diff": -0.0034858407452702522,
+    "cell_sum": -0.006202245356007552,
+    "largest_sample_share_of_sum": 0.5620288371684353,
+    "ci95": [
+     -6.768884283353893e-05,
+     1.642846892021984e-05
+    ]
+   }
+  }
+ },
+ "splits": {
+  "line_of_sight": {
+   "line of sight": {
+    "intact - swapped": {
+     "all": {
+      "n_samples": 91,
+      "n_episodes": 34,
+      "n_scenes": 12,
+      "mean": -1.2771503966527795e-05,
+      "median": 2.383785613346845e-07,
+      "share_negative": 0.4725274725274725,
+      "largest_abs_sample_diff": -0.0010172687470912933,
+      "cell_sum": -0.0011622068609540293,
+      "largest_sample_share_of_sum": 0.8752906055435264,
+      "ci95": [
+       -3.3984368959135595e-05,
+       2.05156408780264e-05
+      ]
+     },
+     "without_outlier": {
+      "n_samples": 91,
+      "n_episodes": 34,
+      "n_scenes": 12,
+      "mean": -1.2771503966527795e-05,
+      "median": 2.383785613346845e-07,
+      "share_negative": 0.4725274725274725,
+      "largest_abs_sample_diff": -0.0010172687470912933,
+      "cell_sum": -0.0011622068609540293,
+      "largest_sample_share_of_sum": 0.8752906055435264,
+      "ci95": [
+       -3.3984368959135595e-05,
+       2.05156408780264e-05
+      ]
+     }
+    },
+    "intact - off": {
+     "all": {
+      "n_samples": 91,
+      "n_episodes": 34,
+      "n_scenes": 12,
+      "mean": -1.1267620153715712e-05,
+      "median": -2.602228050818667e-07,
+      "share_negative": 0.5274725274725275,
+      "largest_abs_sample_diff": -0.0003794953227043152,
+      "cell_sum": -0.0010253534339881298,
+      "largest_sample_share_of_sum": 0.3701117196518878,
+      "ci95": [
+       -3.386604279835278e-05,
+       1.78319121851749e-05
+      ]
+     },
+     "without_outlier": {
+      "n_samples": 91,
+      "n_episodes": 34,
+      "n_scenes": 12,
+      "mean": -1.1267620153715712e-05,
+      "median": -2.602228050818667e-07,
+      "share_negative": 0.5274725274725275,
+      "largest_abs_sample_diff": -0.0003794953227043152,
+      "cell_sum": -0.0010253534339881298,
+      "largest_sample_share_of_sum": 0.3701117196518878,
+      "ci95": [
+       -3.386604279835278e-05,
+       1.78319121851749e-05
+      ]
+     }
+    }
+   },
+   "out of sight": {
+    "intact - swapped": {
+     "all": {
+      "n_samples": 249,
+      "n_episodes": 73,
+      "n_scenes": 12,
+      "mean": -0.000519074865848549,
+      "median": 9.324394341092557e-07,
+      "share_negative": 0.4819277108433735,
+      "largest_abs_sample_diff": -0.11557353334501386,
+      "cell_sum": -0.1292496415962887,
+      "largest_sample_share_of_sum": 0.8941884241815371,
+      "ci95": [
+       -0.0012467262770345735,
+       1.4605972406713004e-05
+      ]
+     },
+     "without_outlier": {
+      "n_samples": 248,
+      "n_episodes": 73,
+      "n_scenes": 12,
+      "mean": -5.5145597787398603e-05,
+      "median": 9.528348527965136e-07,
+      "share_negative": 0.4798387096774194,
+      "largest_abs_sample_diff": -0.00932970189023763,
+      "cell_sum": -0.013676108251274854,
+      "largest_sample_share_of_sum": 0.6821898246796881,
+      "ci95": [
+       -0.00017145102873898348,
+       2.1519506076131785e-05
+      ]
+     }
+    },
+    "intact - off": {
+     "all": {
+      "n_samples": 249,
+      "n_episodes": 73,
+      "n_scenes": 12,
+      "mean": -0.000429558877676097,
+      "median": 1.5973400877555832e-06,
+      "share_negative": 0.42971887550200805,
+      "largest_abs_sample_diff": -0.10178326861932874,
+      "cell_sum": -0.10696016054134816,
+      "largest_sample_share_of_sum": 0.9515998115951017,
+      "ci95": [
+       -0.0010669538990774493,
+       2.19426692297576e-05
+      ]
+     },
+     "without_outlier": {
+      "n_samples": 248,
+      "n_episodes": 73,
+      "n_scenes": 12,
+      "mean": -2.087456420169122e-05,
+      "median": 1.7386150830134284e-06,
+      "share_negative": 0.4274193548387097,
+      "largest_abs_sample_diff": -0.0034858407452702522,
+      "cell_sum": -0.005176891922019422,
+      "largest_sample_share_of_sum": 0.6733462467013377,
+      "ci95": [
+       -9.286709699424368e-05,
+       3.13955683954641e-05
+      ]
+     }
+    }
+   }
+  },
+  "off_median_plane_abs_lateral_deg": {
+   "[0, 20)": {
+    "intact - swapped": {
+     "all": {
+      "n_samples": 116,
+      "n_episodes": 64,
+      "n_scenes": 14,
+      "mean": 3.139958297306921e-05,
+      "median": 4.704646016762126e-06,
+      "share_negative": 0.4051724137931034,
+      "largest_abs_sample_diff": 0.001043667085468769,
+      "cell_sum": 0.003642351624876028,
+      "largest_sample_share_of_sum": 0.2865366095741214,
+      "ci95": [
+       4.558887843586503e-06,
+       4.784288732958776e-05
+      ]
+     },
+     "without_outlier": {
+      "n_samples": 116,
+      "n_episodes": 64,
+      "n_scenes": 14,
+      "mean": 3.139958297306921e-05,
+      "median": 4.704646016762126e-06,
+      "share_negative": 0.4051724137931034,
+      "largest_abs_sample_diff": 0.001043667085468769,
+      "cell_sum": 0.003642351624876028,
+      "largest_sample_share_of_sum": 0.2865366095741214,
+      "ci95": [
+       4.558887843586503e-06,
+       4.784288732958776e-05
+      ]
+     }
+    },
+    "intact - off": {
+     "all": {
+      "n_samples": 116,
+      "n_episodes": 64,
+      "n_scenes": 14,
+      "mean": 2.0426745105192695e-05,
+      "median": 1.1266893125139177e-06,
+      "share_negative": 0.43103448275862066,
+      "largest_abs_sample_diff": -0.0014863098040223122,
+      "cell_sum": 0.002369502432202353,
+      "largest_sample_share_of_sum": -0.6272666294082888,
+      "ci95": [
+       -3.9180428309333076e-05,
+       5.116134527603336e-05
+      ]
+     },
+     "without_outlier": {
+      "n_samples": 116,
+      "n_episodes": 64,
+      "n_scenes": 14,
+      "mean": 2.0426745105192695e-05,
+      "median": 1.1266893125139177e-06,
+      "share_negative": 0.43103448275862066,
+      "largest_abs_sample_diff": -0.0014863098040223122,
+      "cell_sum": 0.002369502432202353,
+      "largest_sample_share_of_sum": -0.6272666294082888,
+      "ci95": [
+       -3.9180428309333076e-05,
+       5.116134527603336e-05
+      ]
+     }
+    }
+   },
+   "[20, 45)": {
+    "intact - swapped": {
+     "all": {
+      "n_samples": 139,
+      "n_episodes": 71,
+      "n_scenes": 13,
+      "mean": -1.5073278554671875e-05,
+      "median": 7.832295523257926e-07,
+      "share_negative": 0.4892086330935252,
+      "largest_abs_sample_diff": 0.0013472060672938824,
+      "cell_sum": -0.0020951857190993906,
+      "largest_sample_share_of_sum": -0.6430007874781501,
+      "ci95": [
+       -6.360612154274227e-05,
+       5.378469955901349e-05
+      ]
+     },
+     "without_outlier": {
+      "n_samples": 139,
+      "n_episodes": 71,
+      "n_scenes": 13,
+      "mean": -1.5073278554671875e-05,
+      "median": 7.832295523257926e-07,
+      "share_negative": 0.4892086330935252,
+      "largest_abs_sample_diff": 0.0013472060672938824,
+      "cell_sum": -0.0020951857190993906,
+      "largest_sample_share_of_sum": -0.6430007874781501,
+      "ci95": [
+       -6.360612154274227e-05,
+       5.378469955901349e-05
+      ]
+     }
+    },
+    "intact - off": {
+     "all": {
+      "n_samples": 139,
+      "n_episodes": 71,
+      "n_scenes": 13,
+      "mean": -3.17828354330251e-06,
+      "median": 1.5973400877555832e-06,
+      "share_negative": 0.460431654676259,
+      "largest_abs_sample_diff": -0.0012379921972751617,
+      "cell_sum": -0.0004417814125190489,
+      "largest_sample_share_of_sum": 2.8022731654011848,
+      "ci95": [
+       -4.064498022024419e-05,
+       4.06014643386665e-05
+      ]
+     },
+     "without_outlier": {
+      "n_samples": 139,
+      "n_episodes": 71,
+      "n_scenes": 13,
+      "mean": -3.17828354330251e-06,
+      "median": 1.5973400877555832e-06,
+      "share_negative": 0.460431654676259,
+      "largest_abs_sample_diff": -0.0012379921972751617,
+      "cell_sum": -0.0004417814125190489,
+      "largest_sample_share_of_sum": 2.8022731654011848,
+      "ci95": [
+       -4.064498022024419e-05,
+       4.06014643386665e-05
+      ]
+     }
+    }
+   },
+   "[45, 90]": {
+    "intact - swapped": {
+     "all": {
+      "n_samples": 85,
+      "n_episodes": 57,
+      "n_scenes": 13,
+      "mean": -0.0015524589925061103,
+      "median": -9.59802491706796e-07,
+      "share_negative": 0.5647058823529412,
+      "largest_abs_sample_diff": -0.11557353334501386,
+      "cell_sum": -0.13195901436301938,
+      "largest_sample_share_of_sum": 0.8758290132955294,
+      "ci95": [
+       -0.0038300575164621643,
+       -9.18414912420546e-06
+      ]
+     },
+     "without_outlier": {
+      "n_samples": 84,
+      "n_episodes": 57,
+      "n_scenes": 13,
+      "mean": -0.00019506525021435145,
+      "median": -8.628194336779416e-07,
+      "share_negative": 0.5595238095238095,
+      "largest_abs_sample_diff": -0.00932970189023763,
+      "cell_sum": -0.01638548101800552,
+      "largest_sample_share_of_sum": 0.5693883432525109,
+      "ci95": [
+       -0.0004975749319281001,
+       -5.4237920727886975e-06
+      ]
+     }
+    },
+    "intact - off": {
+     "all": {
+      "n_samples": 85,
+      "n_episodes": 57,
+      "n_scenes": 13,
+      "mean": -0.0012930968822943481,
+      "median": 5.737165338359773e-07,
+      "share_negative": 0.4823529411764706,
+      "largest_abs_sample_diff": -0.10178326861932874,
+      "cell_sum": -0.10991323499501959,
+      "largest_sample_share_of_sum": 0.9260328715094298,
+      "ci95": [
+       -0.003322398183026203,
+       2.740958075112169e-06
+      ]
+     },
+     "without_outlier": {
+      "n_samples": 84,
+      "n_episodes": 57,
+      "n_scenes": 13,
+      "mean": -9.678531399631971e-05,
+      "median": 7.025437298580073e-07,
+      "share_negative": 0.47619047619047616,
+      "largest_abs_sample_diff": -0.0034858407452702522,
+      "cell_sum": -0.008129966375690856,
+      "largest_sample_share_of_sum": 0.42876447259279565,
+      "ci95": [
+       -0.00022542687185863488,
+       1.2674140175194182e-05
+      ]
+     }
+    }
+   }
+  },
+  "reference_turns_full_span": {
+   "does not turn": {
+    "intact - swapped": {
+     "all": {
+      "n_samples": 171,
+      "n_episodes": 85,
+      "n_scenes": 14,
+      "mean": -2.950624678555736e-06,
+      "median": 1.3161570677766576e-07,
+      "share_negative": 0.4853801169590643,
+      "largest_abs_sample_diff": -0.0012952229008078575,
+      "cell_sum": -0.0005045568200330308,
+      "largest_sample_share_of_sum": 2.5670506261773762,
+      "ci95": [
+       -2.7796421154008108e-05,
+       1.4818226460769494e-05
+      ]
+     },
+     "without_outlier": {
+      "n_samples": 171,
+      "n_episodes": 85,
+      "n_scenes": 14,
+      "mean": -2.950624678555736e-06,
+      "median": 1.3161570677766576e-07,
+      "share_negative": 0.4853801169590643,
+      "largest_abs_sample_diff": -0.0012952229008078575,
+      "cell_sum": -0.0005045568200330308,
+      "largest_sample_share_of_sum": 2.5670506261773762,
+      "ci95": [
+       -2.7796421154008108e-05,
+       1.4818226460769494e-05
+      ]
+     }
+    },
+    "intact - off": {
+     "all": {
+      "n_samples": 171,
+      "n_episodes": 85,
+      "n_scenes": 14,
+      "mean": 3.512715754597104e-06,
+      "median": 8.810411600279622e-08,
+      "share_negative": 0.49122807017543857,
+      "largest_abs_sample_diff": -0.0012379921972751617,
+      "cell_sum": 0.0006006743940361048,
+      "largest_sample_share_of_sum": -2.061003781028078,
+      "ci95": [
+       -2.8750442137088803e-05,
+       2.660410600448825e-05
+      ]
+     },
+     "without_outlier": {
+      "n_samples": 171,
+      "n_episodes": 85,
+      "n_scenes": 14,
+      "mean": 3.512715754597104e-06,
+      "median": 8.810411600279622e-08,
+      "share_negative": 0.49122807017543857,
+      "largest_abs_sample_diff": -0.0012379921972751617,
+      "cell_sum": 0.0006006743940361048,
+      "largest_sample_share_of_sum": -2.061003781028078,
+      "ci95": [
+       -2.8750442137088803e-05,
+       2.660410600448825e-05
+      ]
+     }
+    }
+   },
+   "turns": {
+    "intact - swapped": {
+     "all": {
+      "n_samples": 169,
+      "n_episodes": 70,
+      "n_scenes": 13,
+      "mean": -0.0007686821990367438,
+      "median": 4.455097950994968e-06,
+      "share_negative": 0.47337278106508873,
+      "largest_abs_sample_diff": -0.11557353334501386,
+      "cell_sum": -0.1299072916372097,
+      "largest_sample_share_of_sum": 0.8896616339887561,
+      "ci95": [
+       -0.002047589930975919,
+       1.1410718765685805e-05
+      ]
+     },
+     "without_outlier": {
+      "n_samples": 168,
+      "n_episodes": 70,
+      "n_scenes": 13,
+      "mean": -8.531998983449913e-05,
+      "median": 4.779081791639328e-06,
+      "share_negative": 0.47023809523809523,
+      "largest_abs_sample_diff": -0.00932970189023763,
+      "cell_sum": -0.014333758292195853,
+      "largest_sample_share_of_sum": 0.6508901364213231,
+      "ci95": [
+       -0.00021239522618570188,
+       1.7669400976598075e-05
+      ]
+     }
+    },
+    "intact - off": {
+     "all": {
+      "n_samples": 169,
+      "n_episodes": 70,
+      "n_scenes": 13,
+      "mean": -0.0006425218246708425,
+      "median": 1.1539668776094913e-05,
+      "share_negative": 0.42011834319526625,
+      "largest_abs_sample_diff": -0.10178326861932874,
+      "cell_sum": -0.1085861883693724,
+      "largest_sample_share_of_sum": 0.9373500455978573,
+      "ci95": [
+       -0.0017688778662591725,
+       2.4645942042460907e-05
+      ]
+     },
+     "without_outlier": {
+      "n_samples": 168,
+      "n_episodes": 70,
+      "n_scenes": 13,
+      "mean": -4.049356994073605e-05,
+      "median": 1.1611729860305786e-05,
+      "share_negative": 0.4166666666666667,
+      "largest_abs_sample_diff": -0.0034858407452702522,
+      "cell_sum": -0.006802919750043657,
+      "largest_sample_share_of_sum": 0.5124036257002564,
+      "ci95": [
+       -0.00012930267736258177,
+       3.248401736501223e-05
+      ]
+     }
+    }
+   }
+  },
+  "reference_turns_block1": {
+   "does not turn": {
+    "intact - swapped": {
+     "all": {
+      "n_samples": 222,
+      "n_episodes": 85,
+      "n_scenes": 14,
+      "mean": -3.518716662379243e-06,
+      "median": 7.641176580364117e-07,
+      "share_negative": 0.46396396396396394,
+      "largest_abs_sample_diff": -0.0013966867700219154,
+      "cell_sum": -0.0007811550990481919,
+      "largest_sample_share_of_sum": 1.787976256858242,
+      "ci95": [
+       -2.4952533955238796e-05,
+       1.9505042499111534e-05
+      ]
+     },
+     "without_outlier": {
+      "n_samples": 222,
+      "n_episodes": 85,
+      "n_scenes": 14,
+      "mean": -3.518716662379243e-06,
+      "median": 7.641176580364117e-07,
+      "share_negative": 0.46396396396396394,
+      "largest_abs_sample_diff": -0.0013966867700219154,
+      "cell_sum": -0.0007811550990481919,
+      "largest_sample_share_of_sum": 1.787976256858242,
+      "ci95": [
+       -2.4952533955238796e-05,
+       1.9505042499111534e-05
+      ]
+     }
+    },
+    "intact - off": {
+     "all": {
+      "n_samples": 222,
+      "n_episodes": 85,
+      "n_scenes": 14,
+      "mean": -6.032203941686021e-06,
+      "median": 8.421075108344667e-07,
+      "share_negative": 0.45045045045045046,
+      "largest_abs_sample_diff": -0.003131655277684331,
+      "cell_sum": -0.0013391492750542966,
+      "largest_sample_share_of_sum": 2.3385408453119285,
+      "ci95": [
+       -5.0820516233459644e-05,
+       2.539592007668938e-05
+      ]
+     },
+     "without_outlier": {
+      "n_samples": 222,
+      "n_episodes": 85,
+      "n_scenes": 14,
+      "mean": -6.032203941686021e-06,
+      "median": 8.421075108344667e-07,
+      "share_negative": 0.45045045045045046,
+      "largest_abs_sample_diff": -0.003131655277684331,
+      "cell_sum": -0.0013391492750542966,
+      "largest_sample_share_of_sum": 2.3385408453119285,
+      "ci95": [
+       -5.0820516233459644e-05,
+       2.539592007668938e-05
+      ]
+     }
+    }
+   },
+   "turns": {
+    "intact - swapped": {
+     "all": {
+      "n_samples": 118,
+      "n_episodes": 69,
+      "n_scenes": 12,
+      "mean": -0.0010985651979508013,
+      "median": -5.214533302932978e-07,
+      "share_negative": 0.5084745762711864,
+      "largest_abs_sample_diff": -0.11557353334501386,
+      "cell_sum": -0.12963069335819455,
+      "largest_sample_share_of_sum": 0.891559941175829,
+      "ci95": [
+       -0.002918990111854011,
+       2.7878397037605696e-08
+      ]
+     },
+     "without_outlier": {
+      "n_samples": 117,
+      "n_episodes": 68,
+      "n_scenes": 12,
+      "mean": -0.00012014666677932216,
+      "median": -2.503657015040517e-07,
+      "share_negative": 0.5042735042735043,
+      "largest_abs_sample_diff": -0.00932970189023763,
+      "cell_sum": -0.014057160013180692,
+      "largest_sample_share_of_sum": 0.6636974951903256,
+      "ci95": [
+       -0.0003166572462786116,
+       1.93716675352362e-05
+      ]
+     }
+    },
+    "intact - off": {
+     "all": {
+      "n_samples": 118,
+      "n_episodes": 69,
+      "n_scenes": 12,
+      "mean": -0.000903782751697305,
+      "median": 3.98787233280018e-06,
+      "share_negative": 0.4661016949152542,
+      "largest_abs_sample_diff": -0.10178326861932874,
+      "cell_sum": -0.10664636470028199,
+      "largest_sample_share_of_sum": 0.9543997951114371,
+      "ci95": [
+       -0.00250914160575588,
+       2.8645260228845397e-05
+      ]
+     },
+     "without_outlier": {
+      "n_samples": 117,
+      "n_episodes": 68,
+      "n_scenes": 12,
+      "mean": -4.156492376883124e-05,
+      "median": 4.483110387809575e-06,
+      "share_negative": 0.46153846153846156,
+      "largest_abs_sample_diff": -0.0034858407452702522,
+      "cell_sum": -0.004863096080953255,
+      "largest_sample_share_of_sum": 0.7167945455412356,
+      "ci95": [
+       -0.00015915257153775392,
+       4.79169084876955e-05
+      ]
+     }
+    }
+   }
+  }
+ }
+}
