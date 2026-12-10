@@ -11,8 +11,8 @@
 #              harness loads its state with mmap (src/pretrained_sizing.py load_state). The 16-layer harness never had
 #              its host memory measured (2026-12-02-full-depth-sizing LOG.md line 68, reading 11): a reading for the lead.
 #   disk       ephemeral 128Gi / 150Gi, /work emptyDir 140Gi: Wan 20.0 GB + slice 3.8 GB + part 1's state 20.5 GB +
-#              five record sets of about 14 GB + one harness checkpoint pair of 27.3 GB at the peak, about 113 GB
-#              (RUN-two-card-check.md, "Disk"; speculative arithmetic).
+#              five record sets of about 14 GB (or two sets, one harness checkpoint pair of 27.3 GB and one resume
+#              set), about 113 GB at the peak (RUN-two-card-check.md, "Disk"; speculative arithmetic).
 #   deadlines  pod 9,000 s (2.5 h) from the pod's start; Job 172,800 s (48 h) from the Job's start, Pending included
 #              (PLAN amendment 2026-12-10 section 3, "Run limits").
 #   retries    backoffLimit 0 and no pod failure policy: a lost or failed pod ends the Job, and a rerun needs the
