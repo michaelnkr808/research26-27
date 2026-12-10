@@ -19,7 +19,7 @@ targeted:
   action_normalization_file: results/train-v1/runs/train/action_normalization.json
   action_normalization_sha256: 2363314a7cce71f9b65d99766460a4a1e4ee2fbca45ae50f395d8cee4403932c
   index_mode: eval
-  transforms: eval
+  transforms: train
   conditions: [intact, swapped, "off", feats_zeroed, t1_zeroed]
   primary_set: decision
   control_set: control

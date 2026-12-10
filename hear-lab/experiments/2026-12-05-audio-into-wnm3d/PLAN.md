@@ -984,3 +984,13 @@ Reported beside every reading: the per-scene means and how many of the 9 are bel
 **5. Run sheet:** `RUN-targeted.md` and its blocks (reusing the training run's setup, data and finish blocks for the 85 held-out ids; no training); dry-run on the Mac command by command before any quote is acted on. Raw outputs: `results/targeted-v1/` (local; summaries without ids and the manifest committed).
 
 Nothing else in the plan is changed by this amendment.
+
+### 2026-12-10: targeted test, build choices (hear-experiment; written before anything is rented or any loss on these steps is computed)
+
+Code and run sheet: `RUN-targeted.md`, `config-targeted.yaml`, `src/targeted_blocks/`, `src/targeted_read.py`, `src/test_targeted.py`, and `stopa_measure.py` (`losses --pick listed`, `actions`, `preflight --ids-file`). Choices, each fixed now:
+1. **The index map is the eval-mode one** (each listed (episode, step) maps to its first index); **the image transforms are M0's training-mode ones** (`targeted.transforms: train`), so a sample's inputs are built as M0's were. The item is built once per sample and every condition is scored on that same item, so the paired differences are not affected by the transforms' randomness.
+2. **train-v1's action normalisation** (`results/train-v1/runs/train/action_normalization.json`, sha256 2363314a...932c) is applied, not one computed from the 85 held-out ids; both are recorded.
+3. **Inference noise for the secondary:** the release draws it from a fixed head seed (1140); `actions` sets that seed to measure.seed + index per sample and restores it after.
+4. **dyaw is in radians per step**; its sign convention is not confirmed from the local code (the file that sets it is not in the local copy). The PLAN's sign check (item 4 of the amendment above) is the only test of it and decides whether the secondary is readable.
+5. **Machine:** one A100 SXM4 80 GB (the training run's GPU model). Setup reuses the training run's blocks unchanged (it downloads all 72 scenes, a few GB more than the 9 needed).
+6. **Not changed:** the five readings, the sets, the bootstrap and its seed.
