@@ -23,3 +23,6 @@
 !train-v1/fits.json
 !train-v1/zeroinit/zeroinit_rule.json
 !train-v1/steps.log
+# targeted test (RUN-targeted.md section 9): summaries with no ids, one folder deeper than the patterns above
+!targeted-v1/targeted/summary.json
+!targeted-v1/actions/summary.json

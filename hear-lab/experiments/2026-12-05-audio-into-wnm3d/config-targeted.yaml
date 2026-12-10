@@ -1,0 +1,44 @@
+plan_confirmed: 2026-12-05
+amendment_confirmed: 2026-12-10
+
+train_config: config-train.yaml
+train_config_sha256: 9173522d5a84773d7be8fdf3048d807ac41d37982a72197c70cf3f3763367a02
+
+targeted:
+  n_heldout: 85
+  steps_file: results/targeted-sets-v1/steps.jsonl
+  steps_sha256: 258d25fe87a21101289e8b05c321e96ab7faefbd4f01747ba01436fbffcf6c04
+  m0_beside_file: results/targeted-sets-v1/m0_beside.jsonl
+  m0_beside_sha256: dcb18639aa218917c12e0c1bed58c811b9d6c25ca0f70a232ef1699370ac4e91
+  m0_losses_file: results/train-v1/m0/losses.jsonl
+  m0_losses_sha256: c8037eca30dfe254d588a29f8fe1bf1626a651c37d71232aacea2fff460189c1
+  weights_file: results/train-v1/runs/train/model.safetensors
+  weights_sha256: a7b4e4f94de8ac66b711f7e9fe6b72ac33262bd0888a17ba993fb2dbbbd0c4ca
+  metadata_file: results/train-v1/runs/train/experiment_cfg/metadata.json
+  metadata_sha256: 16448a73069912b9f37a8beed3e1bbb6f9b75f876029afee873c00ac871b9c2f
+  action_normalization_file: results/train-v1/runs/train/action_normalization.json
+  action_normalization_sha256: 2363314a7cce71f9b65d99766460a4a1e4ee2fbca45ae50f395d8cee4403932c
+  index_mode: eval
+  transforms: train
+  conditions: [intact, swapped, "off", feats_zeroed, t1_zeroed]
+  primary_set: decision
+  control_set: control
+  bootstrap:
+    resamples: 10000
+    seed: 20261207
+    level: 0.95
+  secondary: true
+  secondary_conditions: [intact, swapped]
+  sign_check:
+    min_abs_yaw_deg: 5.0
+    min_agreement: 0.95
+
+machine:
+  stop_hours: 7
+  grace_after_done_min: 45
+
+schedule:
+  reserve_min: 30
+  budgets_min:
+    losses: 180
+    actions: 150
