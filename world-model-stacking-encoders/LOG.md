@@ -2867,3 +2867,28 @@ On the user's go ("yep start it", then "ok, dispatch"), four workers wrote the s
 **PR:** direct (chore).
 
 **Next:** the user's answers on the Part B Job and the first Part A Job, typed in the experiment window. Still open from the entry before this one: the four 16-layer runs and the multi-day rental exception (after the PI answers), how many machines at once, how to evaluate at 16 layers, the fallback-offer rule, and "yes, draft it" for the reading rule of the four runs (a planning worker, by reviewed PR, before any 16-layer run). When Part B ends: its `result.json` and case line come to the lead before anyone names the case.
+
+## 2026-12-10 [agent, lead, planning] (later: the full Part B Job ran; the lead's own reading gives case B1: the encoder models imagine the future picture worse under both masks)
+
+**Goal:** read the full Part B run of the future-conditioning diagnosis (`experiments/2026-12-07-future-conditioning-diagnosis/PLAN.md`, "Part B" and its reading rule) before anyone names the case.
+
+**Did:**
+- **The Job (relayed, experiment session; its record is the diagnosis LOG):** the user typed "replace with a longer deadline" in the experiment window; the Pending Job was deleted (never started, 10.2 h queued) and the same manifest resubmitted with the Job deadline at 4 days. Pod `-dw7rl` ran 2026-12-10T09:15:06Z to 11:35:39Z on an L4. The Job and its ConfigMap are deleted; nothing of ours runs on Nautilus.
+- **Read by the lead from the Mac copies in the main checkout's `results/partb/` (verified):** `result.json` sha256 `cb00ed34c07b` (128,815 bytes), equal to the log's "=== FILE" line; the log sha256 `0eaf361ba30a`; the pod JSON shows exit 0, "Completed", the times above. The eight "=== MODEL" sha256 lines equal `RUN.md`'s pins for the four joint and four first-frame checkpoints. `pins`: source commit `3d2a1cb`, NVIDIA L4, mode "full", arm I only, noise seeds A = 0 and B = 1, 600 clips.
+- **Done checks in the result (verified):** (vii) stored mask equals model mask for all eight ("all" for joint, "first_frame" for first-frame); arm I against `infer_actions` largest absolute difference 0 for all eight, both noise seeds; clip list equal across checkpoints true. (viii) seven rows against stage 2 LOG line 1166, largest relative difference 0.0000461 (the line is 0.01); no stop-and-ask.
+- **The lead's own recompute from the stored mean squared errors (`statistics.E`), not from the script's ratios (verified):** VAE-channel error of `none`: joint 0.20313, first-frame 0.20554 (true mean square 0.6998). Ratio to `none` under the same mask, pooled (noise seed A, B):
+  - joint `dinov3` 1.1773 (1.1808, 1.1739); joint `c-radiov4` 1.1993 (1.2018, 1.1968); joint pair 1.2067 (descriptive)
+  - first-frame `dinov3` 1.1724 (1.1805, 1.1645); first-frame `c-radiov4` 1.1814 (1.1840, 1.1787); first-frame pair 1.1875 (descriptive)
+  - All twelve reading ratios equal the script's to 1e-9. Zones by the PLAN's rule, applied by the lead's own code: every seed zone and pooled zone "worse" (edge 1.10), so all four final zones "worse". First-frame against joint: the first-frame excess (0.1724, 0.1814) is at least half the joint excess (0.1773, 0.1993) pooled and for each noise seed, so "excess carries over" for both. **Case B1**, the same as the script's line.
+  - **Not recomputed by the lead:** the bootstrap intervals (per-clip errors are not in `result.json`). The script's lower ends are 1.155 to 1.183; the rule only needs them above 1.0.
+- **Descriptive, from the script (verified as stored, no rule):** the ratio grows along the episode (window at the start 1.11 to 1.17, at two thirds 1.23 to 1.26, all six encoder checkpoints) and is above 1.11 in each of the four suites. Encoder-channel error over the true mean square: joint `dinov3` 0.5797 / 0.8069, `c-radiov4` 0.5989 / 0.8879; first-frame `dinov3` 0.6115 / 0.8069, `c-radiov4` 0.6343 / 0.8879.
+
+**Found (a lead, one training seed per checkpoint):** the encoder models imagine the VAE (picture) channels of the future worse than the no-encoder model by about the same ratio whether or not the action part may read the future (case B1). By the PLAN: this speaks for "poor future representations" existing in the encoder models, as a cost that goes with the encoder channels (crowding, in its video-prediction form). Since the first-frame encoder models act at or above `none`, a worse imagined picture does not by itself harm acting; it can matter only through the action part's reading of the future, which Part A tests. Limits as the PLAN says: open loop, 600 training clips (no held-out demonstrations exist), the final imagined future and not the noisy one the action part reads, edges our own and chosen with the joint ratios known. The joint side repeats stage 2 LOG line 1166; the new part is the first-frame side. "Too few layers" stays untested until the 16-layer step.
+
+**Test-set use:** none. Training clips, no simulator, no success rate.
+
+**Cost:** $0 (Nautilus, one L4, 2.34 h run after 1.86 h queue; relayed, the ledger row is the experiment session's).
+
+**PR:** direct (chore). A results README for the diagnosis folder is the experiment session's, by reviewed PR, when asked; nothing goes into README key findings without the user's sign-off.
+
+**Next:** the user's go for the first Part A Job (LIBERO-Plus at t_d = 1), typed in the experiment window; asked twice, unanswered. Still open: the four 16-layer runs and the multi-day rental exception (after the PI answers), how many machines at once, how to evaluate at 16 layers, the fallback-offer rule, "yes, draft it" for the reading rule of the four runs.
