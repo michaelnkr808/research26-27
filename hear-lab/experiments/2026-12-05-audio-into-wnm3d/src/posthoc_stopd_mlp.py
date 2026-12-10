@@ -73,7 +73,7 @@ class MLPAzimuthProbe(ro.AzimuthProbe):
         return self
 
 
-def balanced_boot(true_az, preds, scenes, counts, uniq_index):
+def balanced_boot(true_az, preds, counts, uniq_index):
     corr = lib.side_correct(true_az, preds)
     t = lib.side_of(true_az)
     S = counts.shape[1]
@@ -93,8 +93,8 @@ def paired_diff(true_az, preds_a, preds_b, scenes, resamples, level, seed):
     S = len(uniq)
     rng = np.random.default_rng(seed)
     counts = rng.multinomial(S, np.full(S, 1.0 / S), size=int(resamples)).astype(float)
-    pa, ba = balanced_boot(true_az, preds_a, scenes, counts, inv)
-    pb, bb = balanced_boot(true_az, preds_b, scenes, counts, inv)
+    pa, ba = balanced_boot(true_az, preds_a, counts, inv)
+    pb, bb = balanced_boot(true_az, preds_b, counts, inv)
     d = ba - bb
     d = d[~np.isnan(d)]
     a = (1.0 - level) / 2.0
@@ -113,7 +113,6 @@ def main(argv=None) -> int:
         raise SystemExit(f"REFUSED: {out} exists and is not empty")
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    torch.set_num_threads(max(1, torch.get_num_threads()))
     cfg = sa.load_cfg()
     import yaml
     xcfg = yaml.safe_load((EXP / cfg["features"]["encoder_check_config"]).read_text(encoding="utf-8"))
@@ -166,8 +165,14 @@ def main(argv=None) -> int:
                                  "reading": lib.occluded_reading(lin_blk, lin_one, rule)}
     bal = lin_blk["balanced"]
     repro = all(abs(bal[k] - stopd_t1[k]) <= REPRO_TOL for k in ("mean", "lo", "hi"))
+    mac_p = run.parent / "stopd-v1-logs" / "summary-mac.json"
+    mac = None
+    if mac_p.exists():
+        mb = json.loads(mac_p.read_text(encoding="utf-8"))["lr"][HEADLINE_KEY]["balanced"]
+        mac = {k: float(mb[k]) for k in ("mean", "lo", "hi")}
     res["linear_reproduces_stopd"] = {"ok": bool(repro), "found": {k: bal[k] for k in ("mean", "lo", "hi")},
-                                      "stopd_summary": stopd_t1, "tolerance": REPRO_TOL}
+                                      "stopd_summary": stopd_t1, "stopd_summary_mac_beside": mac, "tolerance": REPRO_TOL,
+                                      "torch": torch.__version__, "numpy": np.__version__}
     print(f"[linear re-run] T1 newest (b) balanced {bal['mean']:.6f} [{bal['lo']:.6f}, {bal['hi']:.6f}] reproduces: {repro}",
           flush=True)
     if not repro:
@@ -204,6 +209,8 @@ def main(argv=None) -> int:
         lab, why = "not_readable", f"MLP ild_ipd point {ii:.4f} below the linear's lower bound {ild_ipd_linear_lo:.4f}"
     elif one > float(rule["one_channel_max"]):
         lab, why = "void", f"MLP T1 one-channel balanced point {one:.4f} above {rule['one_channel_max']}"
+    elif res["contrasts"]["C1 mlp t1 - linear t1"]["hi"] < 0 and h["label"] != "carries":
+        lab, why = "not_readable_mlp_under_reads_t1", "C1 interval entirely below 0"
     elif h["label"] == "carries":
         lab, why = "t1_holds_the_side_non_linearly", "MLP T1 label carries (lower bound at least 0.70)"
     elif c2["lo"] > 0:

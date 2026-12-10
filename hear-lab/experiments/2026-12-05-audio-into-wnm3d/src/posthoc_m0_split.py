@@ -36,6 +36,10 @@ def net_yaw(yaw_deg, start: int, end: int) -> float:
     return float(sum(wrap180(yaw_deg[i + 1] - yaw_deg[i]) for i in range(start, end)))
 
 
+def total_turn(yaw_deg, start: int, end: int) -> float:
+    return float(sum(abs(wrap180(yaw_deg[i + 1] - yaw_deg[i])) for i in range(start, end)))
+
+
 def load_windows(stopd: Path) -> dict:
     out = {}
     with open(stopd / "windows" / "main" / "windows.jsonl", encoding="utf-8") as f:
@@ -68,6 +72,8 @@ def sample_fields(paired, win, kept, stopd) -> dict:
         if w is None:
             missing.append((eid, step))
             continue
+        if int(w["frame"]) != 3 * step:
+            raise SystemExit(f"{eid} step {step}: window frame {w['frame']} is not 3 * step")
         if eid not in yaws:
             yaws[eid] = yaw_series(stopd, eid)
         y = yaws[eid]
@@ -81,6 +87,7 @@ def sample_fields(paired, win, kept, stopd) -> dict:
             "step": step, "n_kept": nk, "los": bool(w["los"]), "lateral_deg": float(w["lateral_deg"]),
             "azimuth_deg": float(w["azimuth_deg"]), "distance_m": float(w["distance_m"]), "enclosed": bool(w["enclosed"]),
             "net_yaw_full_deg": net_yaw(y, 3 * step, 3 * end_full), "net_yaw_block1_deg": net_yaw(y, 3 * step, 3 * end_b1),
+            "total_turn_full_deg": total_turn(y, 3 * step, 3 * end_full),
             "padded_full": step + SPAN > last, "padded_block1": step + BLOCK > last}
     if missing:
         raise SystemExit(f"{len(missing)} samples do not join to a stop D window, e.g. {missing[:3]}")
@@ -108,6 +115,7 @@ def cell(keys, diff_of, scene_of) -> dict:
     s = float(d.sum())
     j = int(np.argmax(np.abs(d)))
     out["largest_abs_sample_diff"] = float(d[j])
+    out["cell_sum"] = s
     out["largest_sample_share_of_sum"] = float(d[j] / s) if s != 0 else None
     if len(set(sc)) >= 3:
         b = m0.scene_bootstrap(d, sc, BOOT["resamples"], BOOT["level"], BOOT["seed"])
@@ -180,7 +188,7 @@ def main(argv=None) -> int:
                                       "intact - off": diffs["off"][k], "los": F[k]["los"],
                                       "lateral_deg": F[k]["lateral_deg"], "net_yaw_full_deg": F[k]["net_yaw_full_deg"]}
                                      for k in same_ep],
-        "visible_start": "not reported (no per-episode visibility file in results/train-split-v2-h20/)"}
+        "visible_start": "not reported (train-split-v2-h20 and stopb-v1 hold only aggregate counts)"}
     (out / "outlier.json").write_text(json.dumps(res_outlier, indent=1) + "\n", encoding="utf-8")
     (out / "summary.json").write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8")
     with open(out / "per_sample.jsonl", "w", encoding="utf-8") as f:
