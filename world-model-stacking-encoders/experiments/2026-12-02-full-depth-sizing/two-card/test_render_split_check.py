@@ -72,7 +72,7 @@ def main():
             spec = R.CARDS[card]
             assert t.count(f'{spec["resource"]}: "2"') == 2, card
             assert (f'values: [{spec["product"]}]' in t) == (spec["product"] is not None), card
-            assert spec["product"] is not None or "gpu.product" not in t, card
+            assert spec["product"] is not None or "{key: nvidia.com/gpu.product" not in t, card
             assert f'{{name: EXPECT_CARD, value: "{spec["name"]}"}}' in t, card
         print("   L40 and L40S: nvidia.com/gpu 2 with gpu.product; RTX A6000 and A40: by name, no gpu.product line")
 

@@ -268,24 +268,23 @@ part1() {
   [ -f "$P/state/state-$c.pt" ] || { record "p1-$c-state" fail "no state file"; return 1; }
   record "p1-$c-state" pass "$(wc -c < "$P/state/state-$c.pt" | tr -d ' ') bytes"
 
-  phase "p1-$c-A1"
-  run "p1-$c-A1" "$PY" "$H" $LR --long-steps "$LONG_STEPS8" --record-dir "$P/rec/A1" --row-file "$P/out/rows/A1.json" \
-    --state-dir "$P/state" --device "$D0" --ckpt-dir "$P/ck/A1" --keep-ckpt || { record "p1-$c-A1" fail "exit"; return 1; }
-  record "p1-$c-A1" pass
-  phase "p1-$c-S1"
-  run "p1-$c-S1" "$PY" "$H" $LR --long-steps "$LONG_STEPS8" --record-dir "$P/rec/S1" --row-file "$P/out/rows/S1.json" \
-    --state-dir "$P/state" --device "$D0" $SPL --ckpt-dir "$P/ck/S1" --keep-ckpt || { record "p1-$c-S1" fail "exit"; return 1; }
-  record "p1-$c-S1" pass
-  disk_mark "p1-$c-after-S1"
-
-  phase "p1-$c-model-check"
-  rc=0
-  run "p1-$c-model-check" "$PY" "$TOOLS" model-check --model-pt "$P/ck/S1/model-$c.pt" --ckpt "$P/ck/S1/ckpt-$c.pt" \
-    --device "$D0" --out "$R1/model-check-S1.json" || rc=$?
-  if [ $rc = 0 ] && jpass "$R1/model-check-S1.json"; then record "p1-$c-model-check" pass
-  else record "p1-$c-model-check" fail "S1 model.pt"; ok=0; fi
-
   for st in A1 S1; do
+    phase "p1-$c-$st"
+    EXTRA=""
+    [ $st = S1 ] && EXTRA="$SPL"
+    run "p1-$c-$st" "$PY" "$H" $LR --long-steps "$LONG_STEPS8" --record-dir "$P/rec/$st" --row-file "$P/out/rows/$st.json" \
+      --state-dir "$P/state" --device "$D0" $EXTRA --ckpt-dir "$P/ck/$st" --keep-ckpt \
+      || { record "p1-$c-$st" fail "exit"; return 1; }
+    record "p1-$c-$st" pass
+    disk_mark "p1-$c-$st"
+    if [ $st = S1 ]; then
+      phase "p1-$c-model-check"
+      rc=0
+      run "p1-$c-model-check" "$PY" "$TOOLS" model-check --model-pt "$P/ck/S1/model-$c.pt" --ckpt "$P/ck/S1/ckpt-$c.pt" \
+        --device "$D0" --out "$R1/model-check-S1.json" || rc=$?
+      if [ $rc = 0 ] && jpass "$R1/model-check-S1.json"; then record "p1-$c-model-check" pass
+      else record "p1-$c-model-check" fail "S1 model.pt"; ok=0; fi
+    fi
     phase "p1-$c-resume-$st"
     mkdir -p "$P/rs$st"
     ln "$P/ck/$st/ckpt-$c.pt" "$P/rs$st/state-$c.pt"
@@ -295,6 +294,7 @@ part1() {
       rc=0
       run "p1-$c-$name" "$PY" "$H" $LR --long-steps 1 --record-dir "$P/rec/$name" --row-file "$P/out/rows/$name.json" \
         --state-dir "$P/rs$st" --device "$D0" $EXTRA || rc=$?
+      disk_mark "p1-$c-$name"
       if [ $rc = 0 ]; then
         keep_record_json "$P/rec/$name"
         cp "$P/rec/$name/$RECN/record.json" "$R1/records/$name-record.json"
@@ -302,7 +302,6 @@ part1() {
       else record "p1-$c-$name" fail "exit $rc"; ok=0; fi
     done
     rm -rf "$P/rs$st" "$P/ck/$st"
-    disk_mark "p1-$c-after-resume-$st"
   done
 
   for name in A2 A3 S2; do

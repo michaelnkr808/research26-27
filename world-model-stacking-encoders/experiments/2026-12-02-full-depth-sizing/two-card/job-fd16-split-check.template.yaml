@@ -5,11 +5,11 @@
 #   cards      2 of the rendered type; L40 and L40S by nvidia.com/gpu with gpu.product affinity, RTX A6000 and A40
 #              only by name (_standards/08-compute-nautilus.md lines 77 and 78; PLAN amendment 2026-12-10 section 3).
 #   cpu        2 / 2400m: one-card 8-layer training peaked at 1.07 cores (2026-11-30-action-first-frame-mask
-#              job-train.template.yaml, header item 10); every step here is one Python process at a time.
+#              jobs/job-train.template.yaml line 56); every step here is one Python process at a time.
 #   memory     32Gi / 38Gi: the 8-layer trainer's resume holds its 20.48 GB ckpt.pt in RAM (2026-11-15-pretrained-start-
-#              pairings LOG.md line 658; job-train.template.yaml HOST MEMORY, "none and resume: 32Gi / 38Gi"); the
+#              pairings LOG.md line 658; job-train.template.yaml lines 77 and 78, "none and resume", 32Gi / 38Gi); the
 #              harness loads its state with mmap (src/pretrained_sizing.py load_state). The 16-layer harness never had
-#              its host memory measured (this folder's LOG.md reading 11): a reading for the lead.
+#              its host memory measured (2026-12-02-full-depth-sizing LOG.md line 68, reading 11): a reading for the lead.
 #   disk       ephemeral 128Gi / 150Gi, /work emptyDir 140Gi: Wan 20.0 GB + slice 3.8 GB + part 1's state 20.5 GB +
 #              five record sets of about 14 GB + one harness checkpoint pair of 27.3 GB at the peak, about 113 GB
 #              (RUN-two-card-check.md, "Disk"; speculative arithmetic).
