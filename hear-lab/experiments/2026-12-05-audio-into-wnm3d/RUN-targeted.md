@@ -34,7 +34,7 @@ The timer stops the machine `machine.grace_after_done_min` (45) after `WORK_DONE
 2. `machine.stop_hours`: the hours of the quote (section "Time"); section 2 arms the stop from it.
 
 Two values are set already and are the lead's to confirm (see "Choices" below): `targeted.index_mode: eval` and
-`targeted.transforms: eval`. Nothing else is hand-edited.
+`targeted.transforms: train` (PLAN "targeted test, build choices", item 1). Nothing else is hand-edited.
 
     cd <MAIN>/$X/src
     for k in targeted.secondary machine.stop_hours targeted.index_mode targeted.transforms; do /opt/homebrew/bin/python3.11 stopa_measure.py value --config ../config-targeted.yaml --key $k; done   # refuses while any value is pending
@@ -67,7 +67,7 @@ with the called script's own argparse, `test_train_blocks.parse_with_real_parser
 | data | `stopa_measure.py keys-check`, `preflight --ids-file heldout_ids.txt` | `build_parser` | pass |
 | losses | `stopa_measure.py budget --config config-targeted.yaml --step losses --stop-at $STOP_AT` | `build_parser` | pass |
 | losses | launcher `DRY_RUN=true` (as RUN-train 6a) | logged | in order |
-| losses | `stopa_measure.py losses ... --weights model.safetensors --pick listed --steps-file steps.jsonl --index-mode eval --listed-transforms eval --metadata metadata.json --conditions intact,swapped,off,feats_zeroed,t1_zeroed --out $O/targeted` | `build_parser`; arguments asserted | pass |
+| losses | `stopa_measure.py losses ... --weights model.safetensors --pick listed --steps-file steps.jsonl --index-mode eval --listed-transforms train --metadata metadata.json --conditions intact,swapped,off,feats_zeroed,t1_zeroed --out $O/targeted` | `build_parser`; arguments asserted | pass |
 | losses | `targeted_read.py --losses ... --steps ... --config config-targeted.yaml --m0-losses ... --m0-beside ... --out ... --summary ...` | its `build_parser` | pass |
 | actions | `budget --step actions`, then `stopa_measure.py actions ... --set decision --conditions intact,swapped --action-normalization action_normalization.json ...`, then `targeted_read.py ... --actions` | `build_parser` | pass; with `secondary: false` none of these runs (`test_secondary_off_skips_the_actions`) |
 | finish | `make_manifest.py $O` | its argparse | pass |
@@ -79,7 +79,7 @@ interpreters on the machine are the two conda environments of train-v1 (`$MF/env
 Unit tests, 2026-12-10, `/private/tmp/claude-501/s/505337267111/scratchpad/venv-train/bin/python -m unittest discover`
 in `src/`: "Ran 303 tests", "FAILED (errors=19)". The 19 errors are the same 19 on a clean copy of the commit before
 this work (276 tests, the same 19): the venv has no scipy and no msgpack (stop C noise, stop D, stop E, closed-loop
-tests) and `torch.utils.checkpoint` is not imported in one stop A test. `test_targeted` alone: "Ran 27 tests", "OK".
+tests) and `torch.utils.checkpoint` is not imported in one stop A test. `test_targeted` alone: "Ran 27 tests", "OK" (re-run after the review fixes, 2026-12-10).
 
 ## 1. Machine
 
@@ -176,7 +176,7 @@ before any loss). 6a: waits for `WEIGHTS_DONE`, then the weights' sha256 against
 6b: the released launcher's dry run (the overrides the measurement rebuilds, as RUN-train.md 6a). 6c, PLAN item 2:
 
     stopa_measure.py losses --config config-train.yaml ... --weights results/train-v1/runs/train/model.safetensors \
-      --pick listed --steps-file results/targeted-sets-v1/steps.jsonl --index-mode eval --listed-transforms eval \
+      --pick listed --steps-file results/targeted-sets-v1/steps.jsonl --index-mode eval --listed-transforms train \
       --metadata results/train-v1/runs/train/experiment_cfg/metadata.json \
       --conditions intact,swapped,off,feats_zeroed,t1_zeroed --out $O/targeted
 
@@ -207,7 +207,7 @@ the primary's outputs are already safe:
 
     stopa_measure.py actions --config config-train.yaml ... --weights ... --steps-file ... --set decision \
       --conditions intact,swapped --action-normalization results/train-v1/runs/train/action_normalization.json \
-      --index-mode eval --listed-transforms eval --metadata ... --out $O/actions
+      --index-mode eval --listed-transforms train --metadata ... --out $O/actions
 
 Per decision sample (544) and condition: the first action block of the release's inference path
 (`Harness.action_block`, state reset), with the action head's own noise seed set to `measure.seed` + index for that
@@ -237,7 +237,7 @@ under the repo copy and are not copied back). "differs" or "not listed" only for
 `WORK_DONE`. If the machine stopped itself, `vastai start instance <id>` first. Then the lead: `vastai show user`,
 `echo y | vastai destroy instance <id>`, `vastai show instances`, the ledger row and the LOG entry. Committed after a
 scan for ids: `targeted-v1/manifest.sha256`, `targeted-v1/targeted/summary.json`, `targeted-v1/actions/summary.json`
-(the results `.gitignore` already lets `*/summary.json` and `*/manifest.sha256` through); never `losses.jsonl`,
+(un-ignored by name in `results/.gitignore`, which lets only one folder level through by pattern); never `losses.jsonl`,
 `read.json` or `actions.jsonl` (ids).
 
 ## Release code facts (WNM-3D 7fe2d5f; the local partial copy `/private/tmp/claude-501/s/638720628580/scratchpad/wnm3d-code/WNM-3D`)
@@ -271,7 +271,7 @@ scan for ids: `targeted-v1/manifest.sha256`, `targeted-v1/targeted/summary.json`
 
 ## Choices made here and differences from M0 (the lead's to confirm before the quote)
 
-1. **Index mode `eval`** (the lead's instruction): the mixture is built with `training: false`, so each listed step
+1. **Index mode `eval`, transforms `train`** (the lead's instruction; transforms set to `train` by the PLAN's build choices, item 1, so a sample's inputs are built as M0's were): the mixture is built with `training: false`, so each listed step
    has exactly one index and the noise seed is `measure.seed` + that index. This also puts the release's transforms in
    eval mode. M0 ran in training mode, whose transforms include `VideoCrop` (mode random) and `VideoColorJitter`
    (conf.yaml); whether eval mode turns these off is in the transform code, which is not in the local copy. So the

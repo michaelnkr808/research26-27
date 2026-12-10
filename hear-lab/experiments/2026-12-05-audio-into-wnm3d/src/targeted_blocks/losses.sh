@@ -5,12 +5,12 @@ cd $X/src
 W="--config $CFG --wnm3d-root $WNM --dry-run-log $O/dryrun.log --audio-dir $STORE"
 CONDS=$(tval targeted.conditions); IMODE=$(tval targeted.index_mode); TMODE=$(tval targeted.transforms)
 STEPS=$(tval targeted.steps_file --path); WTS=$(tval targeted.weights_file --path); META=$(tval targeted.metadata_file --path)
+step "6a the weights (section 3c) against config-targeted.yaml"
+until [ -f $TR/WEIGHTS_DONE ]; do sleep 30; done
 step "6 guard: the losses' budget and the reserve must fit before the stop"
 grc=0; python stopa_measure.py budget --config $TCFG --step losses --stop-at $STOP_AT > $O/losses_guard.txt 2>&1 || grc=$?
 cat $O/losses_guard.txt >> $O/steps.log
 [ $grc -eq 0 ] || { step "TIME: the targeted losses do not fit before the stop (losses_guard.txt): not started"; false; }
-step "6a the weights (section 3c) against config-targeted.yaml"
-until [ -f $TR/WEIGHTS_DONE ]; do sleep 30; done
 echo "$(tval targeted.weights_sha256)  $WTS" | sha256sum -c --quiet
 ( cd $X/results/train-v1 && awk '$3 == "runs/train/model.safetensors" {print $1 "  " $3}' manifest.sha256 | sha256sum -c --quiet ) > $O/env/weights-check.txt 2>&1
 step "6b dry run of the released launcher (the overrides the measurement rebuilds; as RUN-train.md 6a)"

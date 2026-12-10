@@ -347,7 +347,7 @@ class TestBlocks(unittest.TestCase):
         steps = (self.out / "steps.log").read_text()
         order = ["timer 2a", "timer 2b", "main block setup", "setup 4a environments done", "main block setup_check",
                  "setup_check 4b on record", "setup_check 4c", "setup_check 4d", "main block data", "data 5 the held-out ids",
-                 "data 5a", "data 5b", "data 5c", "data 5d", "main block losses", "losses 6 guard", "losses 6a",
+                 "data 5a", "data 5b", "data 5c", "data 5d", "main block losses", "losses 6a", "losses 6 guard",
                  "losses 6b", "losses 6c", "losses 6d reading. RULE", "main block actions", "actions 7 secondary (PLAN",
                  "actions 7 reading. RULE", "main block finish", "work done", "main chain done"]
         pos = [steps.find(s) for s in order]
@@ -376,7 +376,7 @@ class TestBlocks(unittest.TestCase):
         self.assertIn("--ids-file", flat[first("preflight")])
         lo = flat[first("stopa_measure.py losses")]
         for s in ("--pick listed", "--steps-file", "targeted-sets-v1/steps.jsonl", "--index-mode eval",
-                  "--listed-transforms eval", "experiment_cfg/metadata.json",
+                  "--listed-transforms train", "experiment_cfg/metadata.json",
                   "--conditions intact,swapped,off,feats_zeroed,t1_zeroed", "runs/train/model.safetensors",
                   "--config " + str(EXP / "config-train.yaml")):
             self.assertIn(s, lo)
