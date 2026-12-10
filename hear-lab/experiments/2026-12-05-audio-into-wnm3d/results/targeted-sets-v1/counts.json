@@ -1,0 +1,35 @@
+{
+ "definitions": {
+  "decision": "not los, |lateral| >= 45.0, |net yaw over 32 kept frames| >= 15.0, block 1 not padded",
+  "control": "los, |lateral| < 20.0, |net yaw over 32 kept frames| < 15.0"
+ },
+ "heldout_episodes": 85,
+ "all_steps": {
+  "steps": 3547,
+  "episodes": 85,
+  "scenes": 14
+ },
+ "decision": {
+  "steps": 544,
+  "episodes": 34,
+  "scenes": 9
+ },
+ "control": {
+  "steps": 208,
+  "episodes": 21,
+  "scenes": 9
+ },
+ "m0_beside": {
+  "decision": {
+   "steps": 42,
+   "episodes": 29,
+   "scenes": 9
+  },
+  "control": {
+   "steps": 24,
+   "episodes": 15,
+   "scenes": 8
+  }
+ },
+ "steps_jsonl_sha256": "258d25fe87a21101289e8b05c321e96ab7faefbd4f01747ba01436fbffcf6c04"
+}
