@@ -422,3 +422,39 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 - **New Job (verified):** same name, created 2026-12-10T07:23:40Z, uid 44c1132b, pod `-dw7rl` Pending. Manifest sha256 `21de308b741f` (`results/partb/job-partb-full-deadline4d.yaml`): the first submit's rendered file with one spec line changed by hand, Job `activeDeadlineSeconds` 79200 -> 345600 (4 days; this session's choice of length), plus one comment line saying so; `diff` shows only those two. Pod deadline, resources, image, command, `MODE` "full" unchanged. ConfigMap `stacking-encoders-fcd-partb-src` read back again before the submit: 10 keys, each sha256 equal to git at `3d2a1cb`. Server dry run, then created.
 - **Gate:** our GPUs held or Pending: 1 (gate 16). **Test-set use:** none.
 - **Next step:** unchanged (the hand-off line above): GPU look 15 minutes after start, RUN.md step 7 at the end.
+
+## 2026-12-10T11:37Z [agent] Full Part B Job done: exit 0, every done check passed, result.json saved. The script's lines are below unedited; the case is the lead's to name.
+- **Pod (verified, saved pod JSON and log in `results/partb/`, log sha256 `0eaf361ba30a`):** `stacking-encoders-fcd-partb-full-dw7rl` on nautilus-it-gpu06, created 07:23:40Z, container 09:15:06Z to 11:35:39Z, exit 0 ("=== exit 0"; "[test] rc 0, 7876 s wall"). Queue 1.86 h (after the first submit's 10.18 h), run 2.34 h. Output `/mnt/proxy/future-quality/fcd-partb-full-try1-20261210-091506/`. Eight "=== MODEL" lines, the pair's 73fd18ce among them.
+- **Done checks (vii) (verified, log lines 450 to 459):** all eight "stored mask <all | first_frame> (asserted), arm I vs infer_actions largest absolute difference 0 (expected 0)"; "clip list identical across the eight checkpoints: True (600 clips run); clips without a valid action step in the first 10: 0".
+- **Done check (viii) (verified; the stop-and-ask line is 1%):** every relative difference against stage 2 LOG line 1166 is at most 0.0046%:
+  - vae_ratio dinov3: stored 1.1773, rerun 1.177311, relative difference 0.0009%
+  - vae_ratio c-radiov4: stored 1.1993, rerun 1.199308, relative difference 0.0007%
+  - vae_ratio dinov3+c-radiov4: stored 1.2067, rerun 1.206679, relative difference 0.0017%
+  - enc_mse dinov3: stored 0.5797, rerun 0.579673, relative difference 0.0046%
+  - enc_true_mean_square dinov3: stored 0.8069, rerun 0.806906, relative difference 0.0007%
+  - enc_mse c-radiov4: stored 0.5989, rerun 0.598911, relative difference 0.0018%
+  - enc_true_mean_square c-radiov4: stored 0.8879, rerun 0.887905, relative difference 0.0005%
+- **SUMMARY, the script's lines unedited (verified; "[one training seed per checkpoint; a lead, not a finding]"):**
+  - J:dinov3: rho 1.1773 [1.1609, 1.1962] (A 1.1808, B 1.1739); seed zones worse / worse, pooled worse, final 'worse'
+  - J:c-radiov4: rho 1.1993 [1.1828, 1.2181] (A 1.2018, B 1.1968); seed zones worse / worse, pooled worse, final 'worse'
+  - J:dinov3+c-radiov4: rho 1.2067 [1.1900, 1.2249] (A 1.2110, B 1.2024) (descriptive)
+  - F:dinov3: rho 1.1724 [1.1551, 1.1927] (A 1.1805, B 1.1645); seed zones worse / worse, pooled worse, final 'worse', vs joint: excess carries over
+  - F:c-radiov4: rho 1.1814 [1.1637, 1.2009] (A 1.1840, B 1.1787); seed zones worse / worse, pooled worse, final 'worse', vs joint: excess carries over
+  - F:dinov3+c-radiov4: rho 1.1875 [1.1709, 1.2057] (A 1.1877, B 1.1872) (descriptive)
+  - case: B1: B1: both encoders 'worse' under the joint mask and 'excess carries over': the encoder models imagine the picture worse whatever the action part may read (crowding, in its video-prediction form).
+- **Per-checkpoint errors, the script's lines unedited:**
+  - J:none: vae mse 0.20313 (true mean square 0.69979)
+  - J:dinov3: vae mse 0.23915 (true mean square 0.69979); dinov3 mse 0.57967 (true mean square 0.80691)
+  - J:c-radiov4: vae mse 0.24362 (true mean square 0.69979); c-radiov4 mse 0.59891 (true mean square 0.8879)
+  - J:dinov3+c-radiov4: vae mse 0.24511 (true mean square 0.69979); dinov3 mse 0.74467 (true mean square 0.80691); c-radiov4 mse 0.96161 (true mean square 0.8879)
+  - F:none: vae mse 0.20554 (true mean square 0.69979)
+  - F:dinov3: vae mse 0.24098 (true mean square 0.69979); dinov3 mse 0.61148 (true mean square 0.80691)
+  - F:c-radiov4: vae mse 0.24282 (true mean square 0.69979); c-radiov4 mse 0.63425 (true mean square 0.8879)
+  - F:dinov3+c-radiov4: vae mse 0.24408 (true mean square 0.69979); dinov3 mse 0.75186 (true mean square 0.80691); c-radiov4 mse 0.97046 (true mean square 0.8879)
+- **result.json (verified):** cut from the log, sha256 `cb00ed34c07b...` and 128,815 bytes equal to its "=== FILE" line; saved as `results/partb/result.json`.
+- **GPU use (verified, "[gpu-summary]"):** test phase 263 samples, mean 34.9%; restore phase 19 samples, 0.0%; all 282 samples, 32.5%. Below the 40 to 45% projected on 2026-12-09 (speculative then): each checkpoint spent about 6 to 15 minutes loading at 0% and about 5 minutes at 100% (pattern read at 09:41Z and 11:15Z). The pod ran 2.34 h, under the 2.5 h at which the lead asked to be told, and under NRP's 180-minute minimum for the idle list (the lead's reading of the portal code). Told to the lead with this entry.
+- **Memory (verified, "[cgroup]"):** memory.peak 20,401,094,656 B (19.0 GiB, the limit; page cache as in the dry run: "file 8793722880 (page cache)", anon 1.7 MB at exit).
+- **Test-set use:** none (held-out training-distribution clips, no simulator).
+- **Cleanup (verified, kubectl):** Job `stacking-encoders-fcd-partb-full` and ConfigMap `stacking-encoders-fcd-partb-src` deleted after the log, pod JSON, `job.json` and `result.json` were saved. Left in aria-world from this session: ConfigMap `stacking-encoders-afm-eval-src` only. Ledger row in this commit.
+- **Not done:** no reading in words by this session; the SUMMARY case line goes to the lead first (its message of 2026-12-09 06:35Z, point 4).
+- **Next step:** the lead reads `result.json`; the Part A evaluation Jobs each need the owner's go.
