@@ -926,3 +926,28 @@ The run is `RUN-train.md` on Vast.ai instance 64649510 (offer 53645770, Poland),
 **(3) Two files of section 9's commit list stay local.** The scan found 14 held-out scene ids in `m0/m0.json` and 8 episode ids in `overfit_losses/losses_summary.json`; `results/.gitignore` keeps id-bearing files out of git. Their numbers are in the LOG; the files are in the main checkout's `results/train-v1/`, in `manifest.sha256`.
 
 **Notes, not departures:** the pose export took 64 min against the sheet's 28 (`speculative` estimate); the manifest check's "differs" list also holds `blocks/main-2.log` and `endstep.log`, written after the manifest like `steps.log`.
+
+### 2026-12-08: the M1 by M2 reading grid, the owner's answer to the planning lead's readings (planning window, relayed by the planning lead; written before any M1 or M2 number exists)
+
+Append only: no line above is edited. The status line of the amendment "2026-12-07: audio input and the M2 reading" lists four items as "**The planning lead's reading, not yet put to the owner, to be put to the owner before any training result is read**". This note supersedes that sentence for three of them only, the three the owner was shown (items 1 to 3 below). The fourth, the sentence "a significant gain, observed below 5 points" beside the two "not settled" cells, was not shown to the owner as its own item and **still waits for the owner**.
+
+**State when the owner answered** (2026-12-08, about 20:22Z). No M1 or M2 number exists: the planning lead knows of no quote, rental or run of a closed-loop evaluation of a trained model. The planning lead had seen no result of the first training run (`train-v1`): no M0 number, and no report since about 2026-12-08 00:45Z. As the experiment specialist reported, not checked by planning (`recalled`): that run was rented on 2026-12-07 and was scheduled to end on 2026-12-08 before the owner answered; whether it did was not known to planning. The grid is about M1 and M2 only; M0's rule (S3-12, S3-14) is not touched.
+
+**Planning's question, verbatim, as the owner saw it** (planning window, 2026-12-07 about 21:17Z; repeated by reference on 2026-12-08 about 00:52Z, "yes or no to the three reading rules from my last message. I recommend yes to all three"):
+
+> While that trains I still need a yes or no from you here on the three reading rules, since they have to be fixed before we look at any result. I recommend yes to all three:
+>
+> 1. If the model does clearly worse with correct ears than with swapped ears, that counts as "audio hurts", whatever else the numbers say.
+> 2. If correct ears help by a real but small amount (under 5 points of success rate), we report it as "a gain smaller than 5 points", not as a pass.
+> 3. If the first-turn measure misses but the success measure passes, we report exactly that mix and don't call it a pass or a fail.
+
+**The owner's answer, verbatim:** "yes to all is fine".
+
+**The planning lead's reading of it, item by item** (as relayed). In each item the first sentence is what the owner's seen words carry; what follows "The planning lead's mapping" is the planning lead's and not the owner's words. Where the owner's wording and the grid's differ, the owner's governs.
+1. **Confirmed by the owner:** when intact does clearly worse than ears exchanged, the result is read as the audio harming, before any other reading. The planning lead's mapping: "clearly worse" is the grid's "exact two-sided McNemar p below 0.05" on M2's contrast; "audio hurts" is outcome 5's "the audio branch harms"; "whatever else the numbers say" is the grid's precedence line (outcome 5 is read in every row, before any other cell).
+2. **Confirmed by the owner:** a real gain under 5 points of success is reported as "a gain smaller than 5 points" and is not a pass of M2. The planning lead's mapping: "real" is exact two-sided McNemar p below 0.05; the rule is applied in the two "no gain of 5 points" cells, with the grid's wording there ("the model turns toward the sound; arrivals rise, by a gain smaller than 5 points" when M1 passes; "a gain smaller than 5 points, without a first-turn effect" when M1 does not); in those cells outcome 2 and outcome 4's bold sentence are then not said, so outcomes 2 and 4 are read there only when the paired difference is not significant either way. Limiting the label to those two cells is the planning lead's choice: in the two "not settled" cells the label stays "not settled", and the sentence the planning lead proposed beside it ("a significant gain, observed below 5 points", when the exact McNemar p is below 0.05, the observed gain is below 5 points and the interval's upper bound is at or above 5 points) is the item that still waits for the owner.
+3. **Confirmed by the owner:** when M1 does not pass and M2 passes, that mix is reported as it is and is called neither a pass nor a fail. The planning lead's mapping: the grid's cell (M1 does not pass, M2 passes), "more arrivals with the true direction than with it reversed, without a first-turn effect", not read as outcome 1; the grid's "read with the line-of-sight split" is the planning lead's addition, not shown to the owner.
+
+**Still flagged, not decided:** outcome 3's "close to intact" (whether an M2 that reads "not settled", or a significant gain below 5 points, counts as close). This note does not extend the grid to intact against audio off beyond what the 2026-12-07 amendment says, and it writes no go rule for Step 4.
+
+Nothing else in the plan is changed by this note.
