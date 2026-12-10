@@ -957,3 +957,30 @@ The run is `RUN-train.md` on Vast.ai instance 64649510 (offer 53645770, Poland),
 - Limits stated now: one hidden width, one learning rate and one update count; a larger or longer MLP could read more. Reading 4 says only that this probe does not close the gap.
 
 Nothing else in the plan is changed by this amendment.
+
+### 2026-12-10: targeted open-loop test of train-v1 at decision steps (planning's direction on the owner's "yes", planning window, relayed by hear-planning; written before any loss on these steps is computed; nothing rented)
+
+**What it is:** a NEW test, with its own rule, of train-v1's final saved weights (`results/train-v1/runs/train/model.safetensors`, sha256 a7b4e4f9...c4ca; nothing retrained) on the steps of the 85 held-out episodes (split h20, 14 scenes) where the sound's direction should decide the turn. M0's printed reading ("null at this size") stands unchanged. Post hoc in its motivation (check 1's one turn-around sample, n = 1), pre-specified in its rule.
+
+**What had been seen when this was written:** M0's per-sample losses and check 1 (LOG 2026-12-10). The set counts below (geometry only, computed on the Mac 2026-12-10 21:00Z by the selection code before this note; no loss on any of these steps exists). Planning's floor guess was **10 scenes**; the decision set has **9**; the test goes ahead on planning's word (2026-12-10) with the counts known and no loss computed on these steps.
+
+**1. Samples, by geometry alone** (`src/targeted_sets.py`, committed with this note; its output `results/targeted-sets-v1/`: the step list is local (ids), `counts.json` and `manifest.sha256` committed). Every kept step k of every held-out episode, joined to stop D's main-draw window (frame = 3k) and the exported poses, with check 1's definitions unchanged: line of sight = `los`; lateral = `lateral_deg`; the reference's net yaw = the unwrapped change of `world_yaw_deg` from render frame 3k to 3·min(k + 32, last kept frame); block 1 padded when k + 8 is past the last kept frame. M0's 340 samples are kept out of both sets.
+- **Decision set:** out of sight, |lateral| ≥ 45 degrees, |net yaw over 32 frames| ≥ 15 degrees, block 1 not padded: **544 steps, 34 episodes, 9 scenes.**
+- **Control set:** line of sight, |lateral| < 20 degrees, |net yaw over 32 frames| < 15 degrees: **208 steps, 21 episodes, 9 scenes.**
+- Beside: M0's own scored samples that meet the same definitions (42 decision, 24 control), reported from `results/train-v1/m0/losses.jsonl` as they are, not re-scored. The block-1-yaw variants are not used.
+
+**2. The measurement** (as M0, `stopa_measure.py losses`): the train-v1 final weights; one noise draw per sample, the same noise and timestep in every condition (seed + dataset index, M0's rule; the index is that of this run's converted dataset of the 85 held-out ids, so a sample's noise is not M0's); conditions intact, ears exchanged, audio off, level-and-phase zeroed, encoder stream zeroed; the action loss (dynamics loss beside). The machine's GPU model is the training run's (A100 SXM4 80 GB); a different model is named before any result is read.
+
+**3. Primary and its reading (decision set; intact minus ears exchanged, action loss).** The mean over samples with a 95 % interval from `train_m0.scene_bootstrap` (multinomial scene counts, 10,000 resamples, seed 20261207). Two robustness checks, fixed now: (i) **one sample**: the interval again without the single most influential sample (the one whose removal moves the mean furthest toward 0: the most negative difference when the mean is below 0); (ii) **one scene**: the mean of the remaining samples with each of the 9 scenes left out in turn. Read in this order:
+1. The interval contains 0: **"no effect shown at decision steps"**.
+2. The interval lies above 0: **"the intact audio raises the action loss at decision steps"**.
+3. The interval lies below 0, but without the most influential sample its upper end is at or above 0: **"rests on one sample"**.
+4. The interval lies below 0, also without that sample, but some leave-one-scene-out mean is at or above 0: **"rests on one scene"**.
+5. The interval lies below 0, also without that sample, and every leave-one-scene-out mean is below 0: **"at decision steps the model uses the sound's direction (open loop, held-out scenes of our run, which the released model trained on)"**; only this reading lets the closed-loop evaluation be asked for (its own quote and yes).
+Reported beside every reading: the per-scene means and how many of the 9 are below 0; the median; the share of negative samples; the largest sample's share of the summed difference. The **control set** is read by the same five steps and reported, with no consequence. Beside, no bar: intact minus off, minus level-and-phase zeroed, minus encoder stream zeroed, on both sets.
+
+**4. Secondary (open loop, M1's form; descriptive, no bar):** on the decision set, the first action block sampled by the release's inference procedure (`stopa_measure`'s `action_block`, state reset, the fixed inference seed of `measure.seed` + index), intact and ears exchanged. Per sample, the block's net yaw (the sum of its 8 dyaw values); reported: the share of samples whose net yaw has the sign of the source's side (left = azimuth above 0), intact against exchanged, with scene-bootstrap intervals, and the paired difference. **Sign check before it is read:** the reference action block's summed dyaw (from the converted dataset) must agree in sign with the poses' net yaw over the same 8 frames on at least 95 % of the decision samples whose |poses' net yaw| is at least 5 degrees; otherwise the secondary is "not readable" (the sign convention is not confirmed). Included only if the owner says yes to the quote with it (see the quote).
+
+**5. Run sheet:** `RUN-targeted.md` and its blocks (reusing the training run's setup, data and finish blocks for the 85 held-out ids; no training); dry-run on the Mac command by command before any quote is acted on. Raw outputs: `results/targeted-v1/` (local; summaries without ids and the manifest committed).
+
+Nothing else in the plan is changed by this amendment.
