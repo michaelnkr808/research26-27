@@ -2842,3 +2842,28 @@ On the user's go ("yep start it", then "ok, dispatch"), four workers wrote the s
 **PR:** direct (chore). A README for the sizing folder's 16-layer result is the experiment session's, by PR, when asked.
 
 **Next:** the user's decisions: (1) accept micro-batch 4 and the four runs at about $225 to $270, and the exception for multi-day rentals; (2) how many machines at once; (3) how to evaluate at 16 layers; (4) the fallback-offer rule. Before any 16-layer run: the reading rule for the four runs, by reviewed PR (the lead's, owed; plan to the user first). The full Part B Job is Pending for an L4 (relayed, 22:31 UTC).
+
+## 2026-12-10 [agent, lead, planning] (the full Part B Job has waited 10 h for an L4 and its deadline is near; the PI money message; two follow-up questions on splitting the model and on AWS)
+
+**Goal:** keep the diagnosis moving while the L4 queue is stuck, and give the user what they need to ask the PI for the 16-layer money.
+
+**Did:**
+- **Slide 77 (relayed, presentations session):** the picture with the pair's LIBERO-Plus bar (59.7) was put on the slide on the user's word ("put it on the slide"). The lead had checked the picture's numbers against its own recount before that.
+- **The message to the PI:** drafted in chat for the user to send, in the user's own wording: four training runs on a rented 80 GB GPU, about $270 expected and no more than $300, with the measured facts of the sizing check (fits at a smaller batch, about 50 h per run, $1.70 spent on the check). The numbers are the ones in the entry before this one (verified there). The $300 ceiling is the lead's proposal (about $268 at the measured hourly rate plus room for one restart), not a measured number. Whether it was sent, and the answer, are not known to the lead.
+- **Two follow-up questions pasted by the user (apparently from the PI or the mentor; not confirmed):** can the model be split over several smaller GPUs, and what would AWS EC2 cost.
+  - Splitting (the lead's engineering judgment, speculative, nothing run): data-parallel training does not help, because each card holds the full model, its gradients and the two AdamW moments. Measured by the sizing check (verified, sizing LOG 2026-12-09T22:33Z): the linear fit of peak reserved memory is 60.12 GB + 1.784 GB per sample, so most of the 67.55 to 79.76 GB does not scale with the batch. Putting half the layers on each of two 48 GB cards is possible in principle and would open the free 48 GB Nautilus cards, but it is new training code, needs a check that it trains the same, changes the reviewed training path, and each card idles while the other works (NRP's 40% rule). The lead's recommendation to the user: do not do it for this paper. It would be a change of approach and is the user's call.
+  - AWS EC2 (recalled from third-party price trackers found by web search on 2026-12-09, not from AWS's own price page, not verified): p5.4xlarge (one H100 80 GB) about $6.88/h on demand; p4de.24xlarge (eight A100 80 GB) about $27.45/h on demand; g6e.xlarge (one L40S 48 GB) about $1.86/h. For about 200 GPU-hours that is roughly $900 to $1,400 on demand (speculative: the H100's speed on our step is not measured), against about $268 on Vast.ai at $1.3367/h.
+  - Also told the user (verified in `_standards/08-compute-nautilus.md` lines 78 to 80): Nautilus has A100 cards but the quota is 0 until the namespace admin submits NRP's access form. Whether the form was submitted is not known.
+- **The full Part B Job (relayed, experiment session, 2026-12-10 07:20 UTC; its record is the diagnosis LOG):** `stacking-encoders-fcd-partb-full` has been Pending since 2026-12-09T21:12:50Z. Both L4 nodes that match it are full with other namespaces' pods (16 of 16 GPUs requested on each, by the public Prometheus). Nothing is wrong with the Job. Its Job deadline is 79,200 s from creation (2026-12-10T19:12Z), and it needs about 2 h, so it fails unless it starts by about 17:00Z.
+- **Read by the lead (verified, `origin/main`):** diagnosis `RUN.md` line 10 pins the L4 for every Job and says `future_quality.py` refuses another card; PLAN "Compute" says the same (stage 2 PLAN line 115). So a copy of the Job on another card type means a code change and a plan amendment by reviewed PR, for a Job of about 2 h whose done check (viii) compares against numbers made on an L4. PLAN line 251: no Part A evaluation Job is asked for until the smoke's output has been read by the experiment session and sent to the lead. That is met (entry of 2026-12-09, "the diagnosis smoke read by the lead: passes"), so Part A Jobs do not have to wait for Part B.
+- **Asked of the user (07:25 UTC), unanswered:** (1) replace the Pending Job with the same manifest and a longer Job deadline (the lead's recommendation), or wait, or the other-card route; (2) the go for the first Part A Job (LIBERO-Plus at t_d = 1) so it queues alongside. The experiment session was told to change nothing until the user answers.
+
+**Found:** nothing new. No result was read in this stretch.
+
+**Test-set use:** none.
+
+**Cost:** $0. Nautilus: free; no Job of ours ran.
+
+**PR:** direct (chore).
+
+**Next:** the user's answers on the Part B Job and the first Part A Job, typed in the experiment window. Still open from the entry before this one: the four 16-layer runs and the multi-day rental exception (after the PI answers), how many machines at once, how to evaluate at 16 layers, the fallback-offer rule, and "yes, draft it" for the reading rule of the four runs (a planning worker, by reviewed PR, before any 16-layer run). When Part B ends: its `result.json` and case line come to the lead before anyone names the case.
