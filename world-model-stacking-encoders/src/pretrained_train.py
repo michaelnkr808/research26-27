@@ -582,6 +582,7 @@ def _main(args, t0, log, wd):
         try:
             sp = TCS.parse(args.split_devices, args.split_layer, len(keep))
             TCS.check_device(device, sp)
+            TCS.check_cards(sp)
         except ValueError as e:
             raise SystemExit(str(e))
 
@@ -660,7 +661,8 @@ def _main(args, t0, log, wd):
         if torch.cuda.is_available() and state.get("rng_cuda") is not None:
             _set_cuda_rng(state["rng_cuda"])
         del state
-        log(f"resuming from {ckpt} at step {start}")
+        log(f"resuming from {ckpt} at step {start}" + ("" if sp is None else
+                                                       f" on the split layout {sp.first},{sp.second} at layer {sp.layer}"))
         if micro_hist[-1]["micro_batch"] != args.micro_batch:
             log(f"[resume] MICRO-BATCH CHANGED at step {start}: {micro_hist[-1]['micro_batch']} -> "
                 f"{args.micro_batch} (global batch stays {args.global_batch}; same draws and per-sample losses, "

@@ -1,7 +1,9 @@
-"""Checks for step_records.py (the record writer and the offline comparison). Run from src/: python test_step_records.py
+"""Checks for step_records.py (the record writer, the two-run comparison and the section 3 verdict). Run from src/:
+python test_step_records.py
 
-Synthetic records on a small torch module: the numbers are made up, the code paths (shards, hashes, floors, F and D)
-are the ones a real record goes through. test_two_card_split.py check 6 compares real records of the tiny FastWAMJoint.
+Made-up records on a small torch module: the numbers are invented, the code paths (shards, hashes, floors, F, D, the
+rules and the verdict) are the ones a real record goes through. test_two_card_split.py checks 6 and 7 compare real
+records of the tiny FastWAMJoint.
 """
 
 import json
@@ -15,85 +17,117 @@ import torch
 import step_records as R
 
 
-def make_run(folder, seed=0, start_seed=0, perturb=None, loss_shift=0.0, gn=2.0, draws_seed=1, steps=3):
+def make_run(folder, start_seed=0, grad_scale=None, update_scale=None, loss_shift=0.0, part_shift=0.0, gn_shift=0.0,
+             gn=2.0, gn_step=1.0, draws_seed=1, batch_tag=0, steps=5):
     torch.manual_seed(start_seed)
     m = torch.nn.Sequential(torch.nn.Linear(4, 3), torch.nn.Linear(3, 2))
     start = {n: p.detach().clone() for n, p in m.named_parameters()}
     rec = R.Recorder(folder, {"layout": "test"})
     rec.start(m)
-    g = torch.Generator().manual_seed(seed)
+    g = torch.Generator().manual_seed(0)
     for n, p in m.named_parameters():
-        p.grad = torch.randn(p.shape, generator=g)
-    if perturb:
-        dict(m.named_parameters())[perturb].grad.mul_(1.001)
+        p.grad = torch.randn(p.shape, generator=g) * (grad_scale or {}).get(n, 1.0)
     rec.grads(m)
-    hb = {"x": np.arange(6, dtype=np.float32), "task": np.array([1, 2])}
+    hb = {"x": np.arange(6, dtype=np.float32) + batch_tag, "task": np.array([1, 2])}
     for s in range(steps):
-        rec.step(s + 1, 1.0 + s + loss_shift, {"vae": 0.5 + loss_shift, "action": 0.5 + s}, gn,
+        rec.step(s + 1, 1.0 + s + loss_shift, {"vae": 0.5, "action": 0.5 + s + part_shift}, gn + gn_step * s + gn_shift,
                  R.batch_hash(hb), R.tensors_hash([torch.full((2,), float(draws_seed + s))]))
     with torch.no_grad():
         for n, p in m.named_parameters():
-            p.add_(torch.randn(p.shape, generator=g) * 1e-3)
+            p.copy_(start[n] + torch.randn(p.shape, generator=g) * 1e-3 * (update_scale or {}).get(n, 1.0))
     rec.finish(m, start)
     return m
 
 
-def main():
+def check_rel_and_compare(d):
     a, b = torch.tensor([3.0, 4.0]), torch.tensor([0.0, 0.0])
     assert R.rel_l2(a, a) == 0.0 and R.rel_l2(b, b) == 0.0 and R.rel_l2(a, b) == math.inf
     assert abs(R.rel_l2(a, b, 1e-8) - 5.0 / (1e-8 * math.sqrt(2))) < 1e-3 * 5.0 / (1e-8 * math.sqrt(2))
     assert abs(R.rel_l2(torch.tensor([3.0, 4.5]), a) - 0.5 / 5.0) < 1e-12
-    assert R.rel_l2(torch.tensor([3.0, 4.5]), a, 1e-8) == R.rel_l2(torch.tensor([3.0, 4.5]), a)
     assert R.FLOOR == {"grads": 1e-8, "update": 1e-10}
-    print("1 ok: relative L2 with the amendment's denominator floors (1e-8 gradients, 1e-10 updates)")
+    assert R.RULES == {"loss_floor": 1e-6, "grads_floor": 1e-5, "update_floor": 1e-3, "factor": 2.0}
+    print("1 ok: relative L2 with section 3's denominator floors (1e-8 gradients, 1e-10 updates); rule numbers "
+          "1e-6, 1e-5, 1e-3 and 2 x F")
+    R.SHARD_BYTES = 40
+    make_run(d / "A1")
+    make_run(d / "A2")
+    c = R.compare(d / "A2", d / "A1")
+    assert len({f for f in R.load(d / "A1")["grads"]["index"].values()}) > 1
+    assert c["start_params_equal"] and all(c["batch_hashes_equal"]) and all(c["draw_hashes_equal"])
+    assert c["max_abs_diff"]["loss"] == 0 and all(v == 0 for v in c["grads"]["rel_l2"].values())
+    make_run(d / "X1", grad_scale={"1.weight": 1.001}, loss_shift=1e-4)
+    c = R.compare(d / "X1", d / "A1")
+    assert c["grads"]["worst"]["tensor"] == "1.weight" and abs(c["grads"]["worst"]["rel_l2"] - 1e-3) < 1e-6
+    assert [k for k, v in c["grads"]["rel_l2"].items() if v] == ["1.weight"]
+    assert all(abs(x - 1e-4) < 1e-9 for x in c["abs_diff_by_step"]["loss"])
+    print("2 ok: compare: identical runs give zero; a 1e-3 change in one gradient tensor and a 1e-4 loss shift are "
+          "found exactly where they are; shards read back")
 
+
+def check_verdict(d):
+    make_run(d / "A3", loss_shift=2e-7)
+    ones = [d / "A1", d / "A2", d / "A3"]
+    make_run(d / "S1", loss_shift=5e-7, grad_scale={"1.weight": 1 + 1e-6}, update_scale={"0.weight": 1 + 1e-4})
+    make_run(d / "S2")
+    v = R.verdict(ones, [d / "S1", d / "S2"])
+    assert v["pass"] and v["steps"] == 5, {q: x["pass"] for q, x in v["quantities"].items()}
+    ql = v["quantities"]["loss"]
+    assert all(abs(f - 2e-7) < 1e-12 for f in ql["F_by_step"]) and all(abs(x - 5e-7) < 1e-12 for x in ql["D_by_step"])
+    assert abs(ql["rule_by_step"][0] - 1e-6) < 1e-15 and abs(ql["rule_by_step"][4] - 5e-6) < 1e-15
+    assert v["quantities"]["grads"]["per_tensor"]["1.weight"]["rule"] == 1e-5
+    assert v["quantities"]["update"]["per_tensor"]["0.weight"]["rule"] == 1e-3
+    assert v["clip"]["active_in_any_run"]
+    print("3 ok: a split run within every rule passes (loss D 5e-7 under max(2 x F, 1e-6 x |loss|) = 1e-6 at step 1; "
+          "gradients 1e-6 under 1e-5; updates 1e-4 under 1e-3; hashes equal)")
+    fails = {"loss": dict(loss_shift=1.5e-6), "parts/action": dict(part_shift=1.5e-6),
+             "grad_norm_pre_clip": dict(gn_shift=1.5e-6), "grads": dict(grad_scale={"1.weight": 1 + 2e-5}),
+             "update": dict(update_scale={"0.bias": 1.002}), "hashes:start": dict(start_seed=1),
+             "hashes:batch": dict(batch_tag=1), "hashes:draws": dict(draws_seed=9)}
+    for name, kw in fails.items():
+        f = d / f"F-{name.replace(':', '-').replace('/', '-')}"
+        make_run(f, **kw)
+        v = R.verdict(ones, [d / "S2", f])
+        failing = sorted(q for q, x in v["quantities"].items() if not x["pass"])
+        q = name.split(":")[0]
+        assert not v["pass"] and failing == [q], (name, failing)
+        if q == "hashes":
+            assert v["quantities"]["hashes"][name.split(":")[1]] is False
+            assert sum(not v["quantities"]["hashes"][k] for k in ("start", "batch", "draws")) == 1, name
+        if q in ("grads", "update"):
+            assert v["quantities"][q]["failing"] == [next(iter(kw[next(iter(kw))]))], v["quantities"][q]["failing"]
+    make_run(d / "A3n", loss_shift=1e-5)
+    make_run(d / "S3", loss_shift=1.5e-5)
+    v = R.verdict([d / "A1", d / "A2", d / "A3n"], [d / "S3"])
+    assert v["quantities"]["loss"]["pass"] and abs(v["quantities"]["loss"]["rule_by_step"][0] - 2e-5) < 1e-12
+    for n in ("A1c", "A2c", "S1c"):
+        make_run(d / n, gn=0.2, gn_step=0.0)
+    v = R.verdict([d / "A1c", d / "A2c"], [d / "S1c"])
+    assert v["pass"] and not v["clip"]["active_in_any_run"]
+    assert not any(s["clip_active"] for s in R.load(d / "A1c")["steps"])
+    print("4 ok: one failure per rule, each caught alone: loss, a part, the pre-clip norm (each 1.5e-6 over the 1e-6 "
+          "floor), one gradient tensor (2e-5 over 1e-5), one update tensor (2e-3 over 1e-3), the start, batch and "
+          "draw hashes; a large noise floor raises the rule to 2 x F; clip coverage reported, not judged")
+    out = d / "cmp.json"
+    assert R.main(["--one-card", *map(str, ones), "--split", str(d / "S1"), str(d / "S2"), "--out", str(out)]) == 0
+    assert json.loads(out.read_text())["pass"] is True
+    try:
+        R.main([str(d / "S1"), str(d / "A1"), "--out", str(out)])
+        raise AssertionError("an existing --out was overwritten")
+    except SystemExit:
+        pass
+    try:
+        R.Recorder(d / "A1", {})
+        raise AssertionError("an existing record was overwritten")
+    except FileExistsError:
+        pass
+    print("5 ok: command line writes the verdict JSON and refuses to overwrite; a record folder is never overwritten")
+
+
+def main():
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
-        R.SHARD_BYTES = 40                       # several shards even for this small module
-        make_run(d / "A1")
-        make_run(d / "A2")
-        c = R.compare(d / "A2", d / "A1")
-        assert len({f for f in R.load(d / "A1")["grads"]["index"].values()}) > 1
-        assert c["start_params_equal"] and all(c["batch_hashes_equal"]) and all(c["draw_hashes_equal"])
-        assert c["max_abs_diff"]["loss"] == 0 and c["max_abs_diff"]["grad_norm_pre_clip"] == 0
-        assert all(v == 0 for v in c["grads"]["rel_l2"].values()) and all(v == 0 for v in c["update"]["rel_l2"].values())
-        assert c["clip_active"]["a"] == [True] * 3
-        make_run(d / "S1", perturb="1.weight", loss_shift=1e-4)
-        c = R.compare(d / "S1", d / "A1")
-        assert c["grads"]["worst"]["tensor"] == "1.weight" and abs(c["grads"]["worst"]["rel_l2"] - 1e-3) < 1e-6
-        assert [k for k, v in c["grads"]["rel_l2"].items() if v] == ["1.weight"]
-        assert abs(c["max_abs_diff"]["loss"] - 1e-4) < 1e-9 and abs(c["max_abs_diff"]["parts"]["vae"] - 1e-4) < 1e-9
-        assert c["max_abs_diff"]["parts"]["action"] == 0
-        make_run(d / "X", start_seed=1, draws_seed=7)
-        c = R.compare(d / "X", d / "A1")
-        assert not c["start_params_equal"] and not any(c["draw_hashes_equal"]) and all(c["batch_hashes_equal"])
-        print("2 ok: compare: identical runs give zero everywhere; a 1e-3 change in one gradient tensor and a 1e-4 "
-              "loss shift are found exactly where they are; different start and draws are flagged by their hashes")
-
-        make_run(d / "A3", loss_shift=2e-7)
-        make_run(d / "S2", perturb="0.bias", loss_shift=-3e-7)
-        fd = R.floor_and_split([d / "A1", d / "A2", d / "A3"], [d / "S1", d / "S2"])
-        assert abs(fd["F"]["scalars"]["loss"] - 2e-7) < 1e-12, fd["F"]["scalars"]
-        assert abs(fd["D"]["scalars"]["loss"] - 1e-4) < 1e-9
-        assert fd["D"]["grads"]["rel_l2"]["1.weight"] > 0 and fd["D"]["grads"]["rel_l2"]["0.bias"] > 0
-        assert fd["F"]["grads"]["worst"]["rel_l2"] == 0 and fd["F"]["hashes_equal"] and fd["D"]["hashes_equal"]
-        assert len(fd["pairs"]) == 3 + 2
-        out = d / "cmp.json"
-        assert R.main(["--one-card", str(d / "A1"), str(d / "A2"), str(d / "A3"), "--split", str(d / "S1"),
-                       str(d / "S2"), "--out", str(out)]) == 0
-        assert json.loads(out.read_text())["D"]["scalars"] == fd["D"]["scalars"]
-        try:
-            R.main([str(d / "S1"), str(d / "A1"), "--out", str(out)])
-            raise AssertionError("an existing --out was overwritten")
-        except SystemExit:
-            pass
-        try:
-            R.Recorder(d / "A1", {})
-            raise AssertionError("an existing record was overwritten")
-        except FileExistsError:
-            pass
-        print("3 ok: F over the one-card pairs and D of each split run against the first; command line writes the same "
-              "JSON and refuses to overwrite; a record folder is never overwritten")
+        check_rel_and_compare(d)
+        check_verdict(d)
     print("all checks passed")
 
 

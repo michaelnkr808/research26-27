@@ -12,12 +12,28 @@ What a record holds (one folder per run):
   update-*.pt   every parameter's value after the last step minus its value at the start (the loaded state), full fp32.
 Full tensors: at 8 layers (about 1.7 B parameters) a record is about 14 GB (two fp32 copies), at 16 layers about 26 GB.
 
-Comparison (compare(a, b), or the command line): per-tensor relative L2 difference ||a - b|| / max(||b||, floor x
-sqrt(numel)) (float64; floors in FLOOR, from the amendment's section 3) for the gradients and the updates, with the worst tensor; the largest absolute
-difference over steps of the loss, each part and the pre-clip gradient norm; whether the start, batch and draw hashes
-are equal; the clip flags of both runs. With --one-card A1 A2 ... --split S1 ...: F(q) = the largest
-difference in q over all pairs of one-card runs, D(q) = the largest difference between each split run and the first
-one-card run, per scalar quantity and per tensor.
+Comparison of two runs (compare(a, b), or the command line with two folders): per-tensor relative L2 difference
+||a - b|| / max(||b||, floor x sqrt(numel)) (float64; FLOOR per kind) for the gradients and the updates, with the worst
+tensor; the absolute difference per step of the loss, each part and the pre-clip gradient norm; whether the start,
+batch and draw hashes are equal; the clip flags of both runs.
+
+Verdict (verdict(one_card, split), or --one-card A1 A2 A3 --split S1 S2): the pass rules of the plan amendment of
+2026-12-10, section 3 (experiments/2026-12-02-full-depth-sizing/PLAN.md, merged), quoted:
+  "Noise floor F(q) = the largest difference in q among A1, A2, A3. Split difference D(q) = the largest difference
+  between S1 or S2 and A1."
+  "Host batches, draws and the starting parameters: bit-equal (hash of each, the parameters hashed on the host in
+  parameter order)."
+  "Loss and each part, each step: D at most max(2 x F, 1e-6 x |loss of A1|)."
+  "Gradient norm before clipping, each step: the same rule."
+  "Gradients after the first backward, per parameter tensor: relative L2 difference ||g_S - g_A1|| / max(||g_A1||,
+  1e-8 x sqrt(number of elements)) at most max(2 x F, 1e-5), reported per tensor and as the worst tensor."
+  "Updates after 5 steps, per parameter tensor: relative L2 difference of the update, with the same kind of
+  denominator floor, max(||u_A1||, 1e-10 x sqrt(number of elements)), at most max(2 x F, 1e-3)."
+  "Clipping coverage: the report says whether clipping was active in any of the 5 steps."
+Read as written: F and D per step for the scalars; "the same rule" for the gradient norm uses the same floor,
+1e-6 x |loss of A1| at that step; F and D per tensor for gradients and updates, F with each pair's second run as the
+reference. The verdict is per quantity (loss, each part, gradient norm, gradients, updates, hashes) and overall (all
+pass); the clip coverage is reported, not judged. RULES and FLOOR hold the numbers.
 
   python step_records.py A B [--out cmp.json]
   python step_records.py --one-card A1 A2 A3 --split S1 S2 [--out cmp.json]
@@ -164,6 +180,11 @@ def compare(a_dir, b_dir):
                                                        for i in range(n)), default=None),
                             "parts": {k: max(abs(sa[i]["parts"][k] - sb[i]["parts"][k]) for i in range(n))
                                       for k in parts}},
+           "abs_diff_by_step": {"loss": [abs(sa[i]["loss"] - sb[i]["loss"]) for i in range(n)],
+                                "grad_norm_pre_clip": [abs(sa[i]["grad_norm_pre_clip"] - sb[i]["grad_norm_pre_clip"])
+                                                       for i in range(n)],
+                                "parts": {k: [abs(sa[i]["parts"][k] - sb[i]["parts"][k]) for i in range(n)]
+                                          for k in parts}},
            "reference_abs": {"loss": [s["loss"] for s in sb[:n]],
                              "grad_norm_pre_clip": [s["grad_norm_pre_clip"] for s in sb[:n]]}}
     for kind in ("grads", "update"):
@@ -180,39 +201,64 @@ def compare(a_dir, b_dir):
     return out
 
 
-def _scalars(c):
-    m = c["max_abs_diff"]
-    return {"loss": m["loss"], "grad_norm_pre_clip": m["grad_norm_pre_clip"],
-            **{f"parts/{k}": v for k, v in m["parts"].items()}}
+RULES = {"loss_floor": 1e-6, "grads_floor": 1e-5, "update_floor": 1e-3, "factor": 2.0}
 
 
-def _fold(cs):
-    """Largest of each scalar and of each tensor's relative L2 over comparisons cs."""
-    if not cs:
-        return None
-    sc = {}
-    for c in cs:
-        for k, v in _scalars(c).items():
-            sc[k] = v if k not in sc else max(sc[k], v)
-    out = {"scalars": sc, "hashes_equal": all(all(c["batch_hashes_equal"]) and all(c["draw_hashes_equal"])
-                                              and c["start_params_equal"] for c in cs)}
-    for kind in ("grads", "update"):
-        per = {}
-        for c in cs:
-            for n, v in c[kind]["rel_l2"].items():
-                per[n] = max(per.get(n, 0.0), v)
-        worst = max(per.items(), key=lambda kv: kv[1])
-        out[kind] = {"rel_l2": per, "worst": {"tensor": worst[0], "rel_l2": worst[1]}}
-    return out
+def _per_step(c):
+    return {"loss": c["abs_diff_by_step"]["loss"], "grad_norm_pre_clip": c["abs_diff_by_step"]["grad_norm_pre_clip"],
+            **{f"parts/{k}": v for k, v in c["abs_diff_by_step"]["parts"].items()}}
 
 
-def floor_and_split(one_card, split):
-    """F over all pairs of one-card runs and D of each split run against the first one-card run."""
+def _max_lists(lists):
+    return [max(v) for v in zip(*lists)] if lists else []
+
+
+def verdict(one_card, split):
+    """The pass rules of section 3 (module docstring) for one-card runs A1, A2, ... and split runs S1, ...: F over all
+    pairs of one-card runs, D of each split run against A1, the rule value per step and per tensor, a verdict per
+    quantity and overall."""
+    if len(one_card) < 2 or not split:
+        raise ValueError("need at least two one-card runs (for F) and one split run")
+    a1 = load(one_card[0])
     pairs = [compare(a, b) for a, b in itertools.combinations(one_card, 2)]
     ds = [compare(s, one_card[0]) for s in split]
-    return {"one_card": [str(x) for x in one_card], "split": [str(x) for x in split],
-            "F": _fold(pairs), "D": _fold(ds), "pairs": [{k: v for k, v in c.items() if k not in ("grads", "update")}
-                                                        for c in pairs + ds]}
+    n = min(c["steps_compared"] for c in pairs + ds)
+    loss_a1 = [abs(s["loss"]) for s in a1["steps"][:n]]
+    out = {"one_card": [str(x) for x in one_card], "split": [str(x) for x in split], "steps": n, "rules": dict(RULES),
+           "quantities": {}}
+    fp, dp = [_per_step(c) for c in pairs], [_per_step(c) for c in ds]
+    for q in fp[0]:
+        f = _max_lists([x[q][:n] for x in fp])
+        d = _max_lists([x[q][:n] for x in dp])
+        thr = [max(RULES["factor"] * fv, RULES["loss_floor"] * la) for fv, la in zip(f, loss_a1)]
+        out["quantities"][q] = {"F_by_step": f, "D_by_step": d, "rule_by_step": thr,
+                                "pass": all(dv <= tv for dv, tv in zip(d, thr))}
+    for kind, floor in (("grads", RULES["grads_floor"]), ("update", RULES["update_floor"])):
+        per = {}
+        for name in ds[0][kind]["rel_l2"]:
+            f = max(c[kind]["rel_l2"][name] for c in pairs)
+            d = max(c[kind]["rel_l2"][name] for c in ds)
+            per[name] = {"F": f, "D": d, "rule": max(RULES["factor"] * f, floor)}
+            per[name]["pass"] = d <= per[name]["rule"]
+        failing = sorted(k for k, v in per.items() if not v["pass"])
+        worst = max(per.items(), key=lambda kv: kv[1]["D"] / kv[1]["rule"] if kv[1]["rule"] else math.inf)
+        out["quantities"][kind] = {"per_tensor": per, "failing": failing, "pass": not failing,
+                                   "worst": {"tensor": worst[0], **worst[1]}}
+    hashes = {}
+    for key, field in (("start", "start_params_equal"), ("batch", "batch_hashes_equal"),
+                       ("draws", "draw_hashes_equal")):
+        vals = [c[field] if key == "start" else all(c[field]) for c in pairs + ds]
+        hashes[key] = all(vals)
+    out["quantities"]["hashes"] = {**hashes, "pass": all(hashes.values())}
+    runs = [load(x) for x in list(one_card) + list(split)]
+    out["clip"] = {"active_any_step": {str(x): any(s["clip_active"] for s in r["steps"][:n])
+                                       for x, r in zip(list(one_card) + list(split), runs)},
+                   "note": "informational (section 3): if no step clipped, the real batches did not test clipping "
+                           "across both cards, and the code's own tests must show it (test_two_card_split.py check 3)"}
+    out["clip"]["active_in_any_run"] = any(out["clip"]["active_any_step"].values())
+    out["pass"] = all(v["pass"] for v in out["quantities"].values())
+    out["pairs"] = [{k: v for k, v in c.items() if k not in ("grads", "update")} for c in pairs + ds]
+    return out
 
 
 def main(argv=None):
@@ -225,12 +271,16 @@ def main(argv=None):
     if a.one_card or a.split:
         if a.runs or not a.one_card or not a.split:
             p.error("--one-card and --split go together, without positional runs")
-        res = floor_and_split(a.one_card, a.split)
+        res = verdict(a.one_card, a.split)
     elif len(a.runs) == 2:
         res = compare(*a.runs)
     else:
         p.error("give two record folders, or --one-card ... --split ...")
     text = json.dumps(res, indent=1)
+    if a.one_card:
+        print("verdict: " + ("PASS" if res["pass"] else "FAIL") + "; "
+              + ", ".join(f"{q} {'pass' if v['pass'] else 'FAIL'}" for q, v in res["quantities"].items())
+              + f"; clip active in any run: {res['clip']['active_in_any_run']}", file=sys.stderr)
     if a.out:
         if Path(a.out).exists():
             raise SystemExit(f"{a.out} exists")

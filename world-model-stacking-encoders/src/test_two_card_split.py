@@ -30,6 +30,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -91,28 +92,51 @@ def check_validation(d):
     assert TCS.parse(None, None, 16) is None
     for devs, layer, msg in [("cuda:0", 8, "two devices"), ("cpu,cpu,cpu", 8, "two devices"), ("cpu,", 8, "two"),
                              ("cpu,cuda:0", 8, "two cuda devices"), ("mps,mps", 8, "two cuda devices"),
-                             ("cuda,cuda", 8, "index"), ("cuda:0,cuda:0", 8, "same card"),
-                             ("cuda:0,cuda:1", 8, "CUDA device"), (None, 8, "go together"),
+                             ("cuda,cuda", 8, "index"), ("cuda:0,cuda:0", 8, "same card"), (None, 8, "go together"),
                              ("cpu,cpu", None, "go together"), ("cpu,cpu", 0, "1..15"), ("cpu,cpu", 16, "1..15"),
                              ("cpu,cpu", -1, "1..15"), ("cpu,cpu", True, "1..15"), ("cpu,cpu", 1.5, "1..15")]:
         expect(ValueError, TCS.parse, devs, layer, 16, contains=msg)
     assert TCS.parse("cpu,cpu", 8, 16) == TCS.Split(8, torch.device("cpu"), torch.device("cpu"))
     assert TCS.parse(" cpu , cpu ", 1, 2).layer == 1
     expect(ValueError, TCS.parse, "cpu,cpu", 2, 2, contains="1..1")
-    real = (torch.cuda.device_count, torch.cuda.get_device_properties)
-    names = {0: "NVIDIA L40S", 1: "NVIDIA L40", 2: "NVIDIA L40S"}
-    torch.cuda.device_count = lambda: 3
-    torch.cuda.get_device_properties = lambda dv: type("Props", (), {"name": names[torch.device(dv).index]})()
+    real = (torch.cuda.device_count, torch.cuda.get_device_properties, TCS.copy_check, S.run_process)
+
+    def no_cuda(*a, **k):
+        raise AssertionError("CUDA was touched")
+    cmds = []
+
+    def fake_run(args, mode, config, m, from_wan=False):
+        cmds.append(S._child_cmd(args, mode, config, m, from_wan, "r.json"))
+        return {"mode": mode, "config": config, "m": m, "outcome": "ok"}
+    torch.cuda.device_count = torch.cuda.get_device_properties = no_cuda
+    S.run_process = fake_run
     try:
-        expect(ValueError, TCS.parse, "cuda:0,cuda:1", 8, 16, contains="differ")
         sp = TCS.parse("cuda:0,cuda:2", 8, 16)
         assert sp == TCS.Split(8, torch.device("cuda", 0), torch.device("cuda", 2))
         TCS.check_device("cuda", sp)
         TCS.check_device("cuda:0", sp)
         expect(ValueError, TCS.check_device, "cuda:2", sp, contains="first split device")
         expect(ValueError, TCS.check_device, "cpu", sp, contains="first split device")
+        la = S.parser().parse_args(["launch", "--feats", str(d), "--wan-dir", "w", "--out", str(d / "VL"),
+                                    "--state-dir", str(d / "VLs"), "--device", "cuda:0", "--keep", "0-1", "--configs",
+                                    "none", "--ms", "1,2", "--split-devices", "cuda:0,cuda:1", "--split-layer", "1"])
+        assert S.launch(la) == 0 and cmds
+        assert all(c[-5:-1] == ["--split-devices", "cuda:0,cuda:1", "--split-layer", "1"] or
+                   c[-4:] == ["--split-devices", "cuda:0,cuda:1", "--split-layer", "1"] for c in cmds), cmds
+        assert json.loads((d / "VL" / "measure-none.json").read_text())["split"] == {"layer": 1,
+                                                                                     "devices": ["cuda:0", "cuda:1"]}
+        names = {0: "NVIDIA L40S", 1: "NVIDIA L40", 2: "NVIDIA L40S"}
+        torch.cuda.device_count = lambda: 3
+        torch.cuda.get_device_properties = lambda dv: type("Props", (), {"name": names[torch.device(dv).index]})()
+        copies = []
+        TCS.copy_check = lambda split: copies.append(split) or True
+        expect(ValueError, TCS.check_cards, TCS.parse("cuda:0,cuda:1", 8, 16), contains="differ")
+        expect(ValueError, TCS.check_cards, TCS.parse("cuda:0,cuda:3", 8, 16), contains="sees 3")
+        assert copies == []
+        TCS.check_cards(sp)
+        assert copies == [sp]
     finally:
-        torch.cuda.device_count, torch.cuda.get_device_properties = real
+        torch.cuda.device_count, torch.cuda.get_device_properties, TCS.copy_check, S.run_process = real
     for extra, msg in [(("--split-layer", "2"), "go together"), (("--split-devices", "cpu,cpu"), "go together"),
                        (("--split-devices", "cpu,cpu", "--split-layer", "4"), "1..3"),
                        (("--split-devices", "cpu", "--split-layer", "2"), "two devices")]:
@@ -123,7 +147,8 @@ def check_validation(d):
     expect(SystemExit, S.main, largs + ["--split-layer", "1"], contains="go together")
     assert not (d / "VS").exists()
     print("4 ok: split arguments validated (option off -> None; one device, three, mixed types, no index, same card, "
-          "card not visible, differing card names, bad layer index 0 / n / -1 / bool / 1.5, one flag without the "
+          "card not visible and differing card names (checked where the cards are used, not in the launcher's parent, "
+          "which runs with every CUDA call made to raise), bad layer index 0 / n / -1 / bool / 1.5, one flag without the "
           "other, --device not the first card); the trainer and the sizing launcher refuse them before any work")
 
 
@@ -275,11 +300,14 @@ def check_layouts(d):
     rc, _ = run(T, argv(d, "B", "--max-steps", "4", "--ckpt-every", "2", "--stop-after", "2", *SPLIT))
     assert rc == 3
     rc, logB = run(T, argv(d, "B", "--max-steps", "4", "--ckpt-every", "2"))
-    assert rc == 0 and "resuming" in logB and "[split]" not in logB
+    assert rc == 0 and "resuming" in logB and "[split]" not in logB and "split layout" not in logB
+    assert [x for x in logB.splitlines() if "resuming from" in x][0].endswith("at step 2"), logB
     rc, _ = run(T, argv(d, "C", "--max-steps", "4", "--ckpt-every", "2", "--stop-after", "2"))
     assert rc == 3
     rc, logC = run(T, argv(d, "C", "--max-steps", "4", "--ckpt-every", "2", *SPLIT))
-    assert rc == 0 and "resuming" in logC and "[split]" in logC
+    assert rc == 0 and "[split] layer pairs 2-3 and both heads on cpu" in logC
+    assert [x for x in logC.splitlines() if "resuming from" in x][0].endswith(
+        "at step 2 on the split layout cpu,cpu at layer 2"), logC
     assert same_state(model_pt(d, "B")["model"], A["model"]) and same_state(model_pt(d, "C")["model"], A["model"])
     orig = R.Featurizer
     R.Featurizer = lambda *a, **k: None
@@ -289,7 +317,8 @@ def check_layouts(d):
         R.Featurizer = orig
     assert same_state(pol.model.state_dict(), D["model"]) and TCS.split_of(pol.model) is None
     print("5b ok: split-saved ckpt.pt resumes unsplit and unsplit-saved resumes split, each to the uninterrupted run's "
-          "parameters exactly; a split run's model.pt loads through rollout.Policy.load on one device")
+          "parameters exactly; a split resume logs its step and layout, a one-card resume logs the line as before; a "
+          "split run's model.pt loads through rollout.Policy.load on one device")
 
     rc, _ = run(T, argv(d, "O1", "--overfit-steps", "3"))
     rc2, _ = run(T, argv(d, "O2", "--overfit-steps", "3", *SPLIT))
@@ -351,19 +380,41 @@ def _base_module(name, fname):
     return mod, path
 
 
+def _base_dir():
+    """pretrained_train.py and pretrained_sizing.py as they were at BASE, in a temporary folder."""
+    top = Path(subprocess.check_output(["git", "-C", str(HERE), "rev-parse", "--show-toplevel"], text=True).strip())
+    folder = Path(tempfile.mkdtemp()).resolve()
+    for fname in ("pretrained_train.py", "pretrained_sizing.py"):
+        rel = (HERE / fname).relative_to(top)
+        src = subprocess.check_output(["git", "-C", str(HERE), "show", f"{BASE}:{rel.as_posix()}"], text=True)
+        assert "split_devices" not in src and "two_card_split" not in src
+        (folder / fname).write_text(src)
+    return folder
+
+
+DRIVER = ("import sys, pretrained_train as T, pretrained_sizing as S; "
+          "assert T.__file__.startswith(sys.argv[1]) and S.__file__.startswith(sys.argv[1]), (T.__file__, S.__file__); "
+          "sys.exit(T.main(sys.argv[2:]))")
+
+
 def check_off_unchanged(d, feats, wan):
-    """1. Option off = the files before it (BASE): pretrained_train.main writes the same config, load, first-batch and
-    train JSON, history and model.pt (all equal apart from times); the pretrained_sizing launcher writes the same files
-    (sweep, optimizer steps, long run with checkpoint) apart from times and process ids, and the same child command
+    """1. Option off = the files before it (BASE), each side run as its own process with its own files (base
+    pretrained_train.py with base pretrained_sizing.py, new with new; the modules this change does not touch come from
+    src): pretrained_train writes the same config, load, first-batch and train JSON, history, model.pt and ckpt.pt
+    (equal apart from times); the pretrained_sizing launcher writes the same files (sweep, optimizer steps, long run with
+    checkpoint, extras) apart from times, process ids and the output folders' names, and the same child command
     lines."""
-    O, _ = _base_module("pretrained_train_base", "pretrained_train.py")
-    for mod, out in ((O, "OLD"), (T, "NEW")):
-        rc, _ = run(mod, argv(d, out, "--max-steps", "3", "--ckpt-every", "2", "--first-batch-report"))
-        assert rc == 0
+    base = _base_dir()
+    env = {**os.environ, "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "PYTHONPATH": str(HERE)}
+    for folder, out in ((base, "OLD"), (HERE, "NEW")):
+        r = subprocess.run([sys.executable, "-c", DRIVER, str(folder),
+                            *argv(d, out, "--max-steps", "3", "--ckpt-every", "2", "--first-batch-report")],
+                           cwd=folder, env=env, capture_output=True, text=True)
+        assert r.returncode == 0, (out, r.stdout[-2000:] + r.stderr[-2000:])
     for f in ("config.json", "load.json", "first-batch.json"):
         a, b = (json.loads((d / o / f).read_text()) for o in ("OLD", "NEW"))
         a.pop("out", None), b.pop("out", None)
-        assert a == b, f
+        assert a == b, (f, _first_diff(a, b))
     ta, tb = (json.loads((d / o / "train.json").read_text()) for o in ("OLD", "NEW"))
     rm = lambda x: {k: v for k, v in x.items() if k not in VOLATILE}
     assert [rm(h) for h in ta["history"]] == [rm(h) for h in tb["history"]] and ta["n_params"] == tb["n_params"]
@@ -371,7 +422,9 @@ def check_off_unchanged(d, feats, wan):
     assert same_state(model_pt(d, "OLD")["model"], model_pt(d, "NEW")["model"])
     assert same_state(torch.load(d / "OLD" / "ckpt.pt", weights_only=False)["model"],
                       torch.load(d / "NEW" / "ckpt.pt", weights_only=False)["model"])
-    SO, old_path = _base_module("pretrained_sizing_base2", "pretrained_sizing.py")
+    spec = importlib.util.spec_from_file_location("pretrained_sizing_base2", base / "pretrained_sizing.py")
+    SO = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(SO)
     la = ["launch", "--feats", str(feats), "--wan-dir", "w", "--out", "o", "--state-dir", "s", "--device", "cpu",
           "--keep", "0-1", "--hidden", "48", "--action-hidden", "16", "--heads", "2", "--head-dim", "24",
           "--global-batch", "4", "--sanity-batch", "4", "--long-steps", "2", "--ckpt-dir", "c"]
@@ -379,23 +432,28 @@ def check_off_unchanged(d, feats, wan):
     for mode, m, fw in (("sweep", 1, True), ("optstep", 2, False), ("longrun", 2, False)):
         c_old, c_new = SO._child_cmd(a_old, mode, "dinov3", m, fw, "r"), S._child_cmd(a_new, mode, "dinov3", m, fw, "r")
         assert c_old[2:] == c_new[2:], (c_old, c_new)
-    env = {**os.environ, "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "PYTHONPATH": str(HERE)}
-    res = {}
-    for tag, script in (("old", old_path), ("new", HERE / "pretrained_sizing.py")):
+    res, n_chars = {}, 0
+    for tag, script in (("old", base / "pretrained_sizing.py"), ("new", HERE / "pretrained_sizing.py")):
         o = d / f"sz-{tag}"
         r = run_launch(feats, wan, o, d / f"sz-state-{tag}", configs="dinov3", script=script, env=env,
                        extra=["--optstep-every-ok", "--optstep-min-m", "1", "--long-steps", "2", "--ckpt-dir",
                               str(d / f"sz-ck-{tag}"), "--report-extras"])
         assert r.returncode == 0, (tag, r.stdout[-2000:] + r.stderr[-2000:])
-        res[tag] = {p.relative_to(o).as_posix(): json.loads(p.read_text()) for p in sorted(o.rglob("*.json"))}
+        res[tag] = {}
+        for p in sorted(o.rglob("*.json")):
+            text = p.read_text()
+            for sub in (f"sz-state-{tag}", f"sz-ck-{tag}", f"sz-{tag}"):
+                text = text.replace(str(d / sub), f"<{sub.replace('-' + tag, '')}>")
+            res[tag][p.relative_to(o).as_posix()] = json.loads(text)
     assert sorted(res["old"]) == sorted(res["new"])
     for name in res["old"]:
-        a, b = strip(res["old"][name]), strip(res["new"][name])
-        a, b = _drop_times(a), _drop_times(b)
+        a, b = _drop_times(strip(res["old"][name])), _drop_times(strip(res["new"][name]))
         assert a == b, (name, _first_diff(a, b))
-    print(f"1 ok: option off = the files at {BASE[:7]}: pretrained_train (config, load, first-batch, train JSON, history, "
-          f"model.pt, ckpt.pt) and the sizing launcher ({len(res['new'])} JSON files incl. the long run and checkpoint "
-          f"report, and the child command lines) equal apart from times")
+        n_chars += len(json.dumps(b))
+    print(f"1 ok: option off = the files at {BASE[:7]}, each side its own process with its own files: pretrained_train "
+          f"(config, load, first-batch, train JSON, history, model.pt, ckpt.pt) and the sizing launcher "
+          f"({len(res['new'])} JSON files incl. the long run, checkpoint report and extras, {n_chars} characters "
+          f"compared; child command lines) equal apart from times, process ids and folder names")
 
 
 def _first_diff(a, b, path=""):
@@ -416,13 +474,14 @@ def _first_diff(a, b, path=""):
     return None if a == b else f"{path}: {str(a)[:200]} != {str(b)[:200]}"
 
 
+TIME_KEYS = {"host_assembly_s_per_step", "ckpt_write_s", "model_write_s", "disk_free_before_bytes"}
+
+
 def _drop_times(x):
-    """Long-run and checkpoint timing keys not in test_pretrained_sizing.VOLATILE, and the two keys holding the output
-    folder's path."""
-    t = {"from", "dir", "timed", "warmup", "median", "min", "max", "ckpt_write_s", "model_write_s", "disk_free_before_bytes",
-         "host_assembly_s_per_step", "mean"}
+    """Drops the timing keys test_pretrained_sizing.VOLATILE does not cover (the long run's host assembly seconds, the
+    checkpoint report's write seconds) and the free disk space before the write; nothing else."""
     if isinstance(x, dict):
-        return {k: _drop_times(v) for k, v in x.items() if k not in t}
+        return {k: _drop_times(v) for k, v in x.items() if k not in TIME_KEYS}
     if isinstance(x, list):
         return [_drop_times(v) for v in x]
     return x
@@ -487,6 +546,91 @@ def check_fit_per_card():
     print("6b ok: per-card fit: each card's largest peak against 0.9 x its own total; an oom at global batch fails the m")
 
 
+def check_direct_longrun(d, feats, wan):
+    """7. The part 1 path: ONE state file made once (a sweep process from Wan), then recorded long runs started directly
+    against it (no launcher), twice on one card and once split: equal start hashes, records equal by the section 3
+    verdict (all differences zero); the timed statistics leave out the warm-up step that holds the gradient write; a
+    missing state file stops the process before anything is recorded."""
+    env = {**os.environ, "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "PYTHONPATH": str(HERE)}
+    common = ["--feats", str(feats), "--wan-dir", str(wan), "--keep", "0-1", "--hidden", "48", "--action-hidden", "16",
+              "--heads", "2", "--head-dim", "24", "--global-batch", "4", "--sanity-batch", "4", "--device", "cpu",
+              "--config", "dinov3", "--out", str(d / "DL"), "--state-dir", str(d / "DL-state")]
+    sweep = [sys.executable, str(HERE / "pretrained_sizing.py"), "sweep", "--m", "1", "--from-wan", "--row-file",
+             str(d / "DL" / "rows" / "state.json"), *common]
+    r = subprocess.run(sweep, env=env, capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+    state = d / "DL-state" / "state-dinov3.pt"
+    before = state.read_bytes()
+    rows = {}
+    for name, extra in (("A1", []), ("A2", []), ("S1", ["--split-devices", "cpu,cpu", "--split-layer", "1"])):
+        cmd = [sys.executable, str(HERE / "pretrained_sizing.py"), "longrun", "--m", "2", "--long-steps", "4",
+               "--record-dir", str(d / "DLrec" / name), "--row-file", str(d / "DL" / "rows" / f"{name}.json"),
+               *common, *extra]
+        r = subprocess.run(cmd, env=env, capture_output=True, text=True)
+        assert r.returncode == 0, (name, r.stdout[-2000:] + r.stderr[-2000:])
+        rows[name] = json.loads((d / "DL" / "rows" / f"{name}.json").read_text())
+        assert rows[name]["outcome"] == "ok", rows[name]
+        assert len(rows[name]["sec_per_opt_step"]["timed"]) == 4 and len(rows[name]["sec_per_opt_step"]["warmup"]) == 1
+    assert state.read_bytes() == before
+    assert S.OPT_WARMUP >= 1
+    recs = {n: d / "DLrec" / n / "dinov3-longrun-m2" for n in rows}
+    metas = {n: step_records.load(p)["meta"] for n, p in recs.items()}
+    assert len({m["start_params_sha256"] for m in metas.values()}) == 1
+    assert all(m["state_file"] == str(state) for m in metas.values())
+    assert [len(step_records.load(p)["steps"]) for p in recs.values()] == [5, 5, 5]
+    v = step_records.verdict([recs["A1"], recs["A2"]], [recs["S1"]])
+    assert v["pass"] and v["quantities"]["hashes"] == {"start": True, "batch": True, "draws": True, "pass": True}
+    assert all(max(q["D_by_step"]) == 0 for k, q in v["quantities"].items() if "D_by_step" in q)
+    assert all(t["D"] == 0 for k in ("grads", "update") for t in v["quantities"][k]["per_tensor"].values())
+    assert rows["S1"]["placement"]["all_once_per_forward_on_plan"] and "placement" not in rows["A1"]
+    cmd = [sys.executable, str(HERE / "pretrained_sizing.py"), "longrun", "--m", "2", "--long-steps", "4",
+           "--record-dir", str(d / "DLrec" / "none"), "--row-file", str(d / "DL" / "rows" / "missing.json"),
+           *[x if x != str(d / "DL-state") else str(d / "no-state") for x in common]]
+    r = subprocess.run(cmd, env=env, capture_output=True, text=True)
+    row = json.loads((d / "DL" / "rows" / "missing.json").read_text())
+    assert r.returncode == 4 and row["outcome"] == "error" and row["error_type"] == "FileNotFoundError", row
+    assert not (d / "DLrec" / "none").exists()
+    print("7 ok: one state file made once, three recorded long runs started directly against it (two one-card, one "
+          "split): the same start hash, the state file unchanged, the section 3 verdict passes with every difference "
+          "zero (5 steps, all gradient and update tensors); 4 timed steps, the warm-up step (gradient write) left out; "
+          "a missing state file is an error row and no record folder")
+
+
+def check_copy_check(d):
+    """8. The card-to-card copy check: passes on cpu,cpu (no-op copies); a corrupted copy stops with a clear error; the
+    trainer runs it in split mode before any work, and the sizing child processes run it (the launcher's parent does
+    not)."""
+    sp = TCS.parse("cpu,cpu", 2, 4)
+    assert TCS.copy_check(sp) is True
+    orig = TCS._move
+    TCS._move = lambda x, dv: x.to(dv).clone().index_fill_(0, torch.tensor([7]), 1.0)
+    try:
+        expect(RuntimeError, TCS.copy_check, sp, contains="copy check failed")
+    finally:
+        TCS._move = orig
+    real = TCS.copy_check
+    calls = []
+
+    def fail(split):
+        calls.append(split)
+        raise RuntimeError("card-to-card copy check failed: test")
+    TCS.copy_check = fail
+    try:
+        expect(RuntimeError, run, T, argv(d, "CC", *SPLIT), contains="copy check failed")
+        assert len(calls) == 1 and not (d / "CC" / "config.json").exists()
+        rc, _ = run(T, argv(d, "CC1", "--max-steps", "1"))
+        assert rc == 0 and len(calls) == 1
+        a = S.parser().parse_args(["sweep", "--feats", "f", "--wan-dir", "w", "--out", "o", "--state-dir", "s",
+                                   "--device", "cpu", "--keep", "0-3", *SPLIT])
+        expect(RuntimeError, S.split_of_args, a, contains="copy check failed")
+        assert len(calls) == 2 and S.split_of_args(a, cards=False) == sp and len(calls) == 2
+    finally:
+        TCS.copy_check = real
+    print("8 ok: copy check passes on cpu,cpu and stops a corrupted copy with a clear error; the trainer runs it once "
+          "in split mode before any work (not in one-card mode); the sizing children run it, the launcher's parent "
+          "does not")
+
+
 def main():
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
@@ -509,6 +653,8 @@ def main():
         check_cuda_rng()
         check_sizing_split(d, feats, wan2)
         check_fit_per_card()
+        check_direct_longrun(d, feats, wan2)
+        check_copy_check(d)
     print("all checks passed")
 
 

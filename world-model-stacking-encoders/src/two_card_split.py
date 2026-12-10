@@ -49,10 +49,10 @@ def _norm_device(d):
 def parse(devices, layer, n_layers):
     """--split-devices and --split-layer to a Split, or None when both are None (the option is off). Raises ValueError
     for: only one of the two given; not exactly two devices; devices of different types or of a type other than cuda
-    and cpu; a cuda device without an index, the same card twice, a card index this process cannot see, or two cards
-    whose names differ (one comparison never mixes card types); a split
+    and cpu; a cuda device without an index or the same card twice; a split
     layer that is not an integer in 1..n_layers-1 (both cards must hold at least one layer of each expert). cpu,cpu is
-    the CPU test layout (both halves on the CPU)."""
+    the CPU test layout (both halves on the CPU). Touches no CUDA state (the sizing launcher's parent process calls it);
+    check_cards() does the checks that need CUDA, in the processes that use the cards."""
     if devices is None and layer is None:
         return None
     if devices is None or layer is None:
@@ -68,15 +68,42 @@ def parse(devices, layer, n_layers):
             raise ValueError(f"--split-devices {devices!r}: give each card's index, e.g. cuda:0,cuda:1")
         if d0 == d1:
             raise ValueError(f"--split-devices {devices!r}: the same card twice")
-        n = torch.cuda.device_count()
-        if max(d0.index, d1.index) >= n:
-            raise ValueError(f"--split-devices {devices!r}: this process sees {n} CUDA device(s)")
-        names = [torch.cuda.get_device_properties(d).name for d in (d0, d1)]
-        if names[0] != names[1]:
-            raise ValueError(f"--split-devices {devices!r}: the two cards differ ({names[0]!r}, {names[1]!r})")
     if isinstance(layer, bool) or int(layer) != layer or not 1 <= int(layer) <= n_layers - 1:
         raise ValueError(f"--split-layer {layer!r}: expected an integer in 1..{n_layers - 1} for {n_layers} layers")
     return Split(int(layer), d0, d1)
+
+
+def check_cards(split):
+    """In a process that uses the cards: raises ValueError if this process does not see both cards or their names
+    differ (one comparison never mixes card types); then copy_check(). Nothing to check on cpu,cpu but the copy check."""
+    if split.first.type == "cuda":
+        n = torch.cuda.device_count()
+        if max(split.first.index, split.second.index) >= n:
+            raise ValueError(f"split devices {split.first},{split.second}: this process sees {n} CUDA device(s)")
+        names = [torch.cuda.get_device_properties(d).name for d in (split.first, split.second)]
+        if names[0] != names[1]:
+            raise ValueError(f"split devices {split.first},{split.second}: the two cards differ "
+                             f"({names[0]!r}, {names[1]!r})")
+    copy_check(split)
+
+
+def copy_check(split, numel=1 << 20):
+    """Copies a fixed non-trivial fp32 tensor (seeded normal values plus 0, -0, inf and -inf) first card -> second -> first,
+    and second -> first -> second, with the transfer the split uses, and raises RuntimeError unless every copy is
+    bit-equal to its source (some hosts corrupt card-to-card copies without an error). On cpu,cpu the copies are
+    no-ops and the check passes."""
+    g = torch.Generator().manual_seed(12345)
+    host = torch.randn(numel, generator=g)
+    host[:4] = torch.tensor([0.0, -0.0, float("inf"), -float("inf")])
+    for a, b in ((split.first, split.second), (split.second, split.first)):
+        x = host.to(a)
+        y = _move(x, b)
+        z = _move(y, a)
+        if not (torch.equal(y.cpu(), host) and torch.equal(z, x)
+                and torch.equal(torch.signbit(y.cpu()), torch.signbit(host))):
+            raise RuntimeError(f"card-to-card copy check failed: {a} -> {b} -> {a} did not return the same bits; "
+                               f"this host's copies between the two cards cannot be trusted")
+    return True
 
 
 def check_device(device, split):

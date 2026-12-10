@@ -70,7 +70,18 @@ command line, row or file changes.
 them (host draws from (seed, step), forward_backward, the clip, AdamW) and step_records.Recorder writes into
 DIR/<config>-longrun-m<m> the hash of the starting parameters, each step's loss, parts, pre-clip gradient norm, clip
 flag and batch and draw hashes, the first step's gradients and the final update as full fp32 tensors (about 14 GB per
-run at 8 layers); step_records.py compares such records offline.
+run at 8 layers); step_records.py compares such records offline. The start hash is taken after the state is loaded and
+before the first step; batch and draw hashes are taken before each step's timed window, and the gradient write falls
+in the warm-up step, which the timed statistics leave out. Several recorded runs start from ONE state file made once,
+by one sweep process, and each run is a longrun process started directly (not through the launcher, which would make
+a new state), with or without the split flags:
+  python pretrained_sizing.py sweep --config dinov3 --m 1 --from-wan --row-file O/rows/state.json --feats F \
+      --wan-dir W --keep 0-7 --out O --state-dir SD
+  python pretrained_sizing.py longrun --config dinov3 --m 4 --long-steps 4 --record-dir REC/A1 \
+      --row-file O/rows/A1.json --feats F --wan-dir W --keep 0-7 --out O --state-dir SD \
+      [--split-devices cuda:0,cuda:1 --split-layer 4]
+--long-steps 4 records 5 optimizer steps (the warm-up step and 4 timed ones) at a constant learning rate of 1e-4 (the
+loaded AdamW state's). If the state file is missing, the process stops before anything is recorded (an error row).
 
 Example (inside the 3,600 s inner limit, as the Modal app runs it):
   timeout --signal=TERM --kill-after=60 3600 python pretrained_sizing.py launch --feats /vol/data/sizing-slice \
@@ -602,12 +613,16 @@ def device_info(device, split=None):
     return info
 
 
-def split_of_args(args):
-    """The Split of --split-devices / --split-layer, or None (option off). Raises ValueError on bad values."""
+def split_of_args(args, cards=True):
+    """The Split of --split-devices / --split-layer, or None (option off). Raises ValueError on bad values. cards=True
+    (the child processes) also runs TCS.check_cards (both cards visible, same name, copy check); the launcher's parent
+    process passes False and touches no CUDA state."""
     if args.split_devices is None and args.split_layer is None:
         return None
     split = TCS.parse(args.split_devices, args.split_layer, len(parse_keep(args.keep)))
     TCS.check_device(args.device, split)
+    if cards:
+        TCS.check_cards(split)
     return split
 
 
@@ -789,6 +804,9 @@ def _child_longrun(args, row, phases, log):
     phases["data"] = time.time() - t
     if args.record_dir:
         import step_records
+        if not state_path(args.state_dir, args.config).exists():
+            raise FileNotFoundError(f"saved state {state_path(args.state_dir, args.config)} missing; --record-dir "
+                                    f"needs an existing state file (nothing recorded)")
         rec_dir = Path(args.record_dir) / f"{args.config}-longrun-m{m}"
         recorder = step_records.Recorder(rec_dir, {
             "layout": "split" if split is not None else "one card", "device": str(dev),
@@ -798,7 +816,9 @@ def _child_longrun(args, row, phases, log):
             "draws": "pretrained_train.draw_step(seed, step) for the global batch, on the host",
             "step": "pretrained_train.forward_backward (micro-batches of m, each scaled by its share), then the clip "
                     "and AdamW of opt_update, lr from the loaded optimizer state",
-            "repo_commit": git_commit(), "fastwam_commit": FASTWAM_COMMIT})
+            "repo_commit": git_commit(), "fastwam_commit": FASTWAM_COMMIT,
+            "state_file": str(state_path(args.state_dir, args.config)),
+            "state_file_bytes": state_path(args.state_dir, args.config).stat().st_size})
         row["record_dir"] = str(rec_dir)
 
     t = time.time()
@@ -828,6 +848,7 @@ def _child_longrun(args, row, phases, log):
         hbs = [data.assemble(b, {data.episodes[ei][:2]: cache[data.episodes[ei][:2]] for ei in np.unique(b[:, 0])})
                for b in plan[s * k:(s + 1) * k]]
         asm.append(time.time() - ta)
+        rin = _record_inputs(model, hbs, data, args.seed, s) if args.record_dir else None
         probe = TCS.PlacementProbe(model) if split is not None and s == 0 else None
         _sync(dev, split)
         t1 = time.perf_counter()
@@ -836,7 +857,7 @@ def _child_longrun(args, row, phases, log):
             ls = [micro_step(model, hb, data, dev, amp, scale=1.0 / k) for hb in hbs]
             opt_update(model, opt)
         else:
-            ls = _record_step(recorder, model, opt, hbs, data, args.seed, s, m, dev)
+            ls = _record_step(recorder, model, opt, rin, data, s, m, dev)
         _sync(dev, split)
         if probe is not None:
             row.update(placement=probe.report(k), **TCS.params_per_card(model))
@@ -893,21 +914,29 @@ def _child_longrun(args, row, phases, log):
             f"model.pt {row['checkpoint']['model_bytes'] / 1e9:.2f} GB in {row['checkpoint']['model_write_s']:.1f} s")
 
 
-def _record_step(recorder, model, opt, hbs, data, seed, s, m, dev):
-    """--record-dir: one optimizer step of the global batch as pretrained_train.optimizer_step runs it (host draws from
-    (seed, step), forward_backward over micro-batches of m, the clip of opt_update, AdamW), recording the loss and its
-    parts, the pre-clip gradient norm, the batch and draw hashes, and after the first step's backward every gradient.
-    Returns [loss tensor] for the caller's loss list. The record writes on the first step fall inside its timed window."""
+def _record_inputs(model, hbs, data, seed, s):
+    """--record-dir, before the step's timed window (with the host assembly): the global batch of step s, its draws
+    (pretrained_train.draw_step from (seed, step), on the host) and the sha256 of both."""
     import pretrained_train as T
     import step_records
     hb = {key: np.concatenate([b[key] for b in hbs]) for key in hbs[0]}
     draws = T.draw_step(model, seed, s, len(hb["task"]), T.lat_shape_of(data))
+    return hb, draws, step_records.batch_hash(hb), step_records.tensors_hash(draws)
+
+
+def _record_step(recorder, model, opt, rin, data, s, m, dev):
+    """--record-dir: one optimizer step of the global batch as pretrained_train.optimizer_step runs it (forward_backward
+    over micro-batches of m, the clip of opt_update, AdamW), recording the loss and its parts and the pre-clip gradient
+    norm, and on step 0 every gradient after the backward. Step 0 is the warm-up step (OPT_WARMUP), which the timed
+    statistics leave out, so the gradient write is never in a timed step. Returns [loss tensor]."""
+    import pretrained_train as T
+    hb, draws, batch_sha, draws_sha = rin
     opt.zero_grad(set_to_none=True)
     loss, parts = T.forward_backward(model, hb, data, draws, m, dev)
     if s == 0:
         recorder.grads(model)
     gn = float(opt_update(model, opt))
-    recorder.step(s + 1, loss, parts, gn, step_records.batch_hash(hb), step_records.tensors_hash(draws))
+    recorder.step(s + 1, loss, parts, gn, batch_sha, draws_sha)
     return [torch.tensor(loss)]
 
 
@@ -1073,7 +1102,7 @@ def child_main(args):
            "keep": parse_keep(args.keep), "keep_tag": args.keep_tag, "seed": args.seed, "pid": os.getpid()}
     phases, err = {}, None
     try:
-        row.update(device_info(args.device, split_of_args(args)))
+        row.update(device_info(args.device, split_of_args(args, cards=False)))
         (_child_longrun if args.mode == "longrun" else _child)(args, row, phases, log)
     except BaseException as e:          # noqa: BLE001 - every ending is classified and written
         err = e
@@ -1144,7 +1173,7 @@ def launch(args):
     split = None
     if args.split_devices is not None or args.split_layer is not None:
         try:
-            split = split_of_args(args)
+            split = split_of_args(args, cards=False)
         except ValueError as e:
             raise SystemExit(str(e))
     signal.signal(signal.SIGTERM, _on_term)
