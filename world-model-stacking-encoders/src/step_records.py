@@ -30,8 +30,8 @@ Verdict (verdict(one_card, split), or --one-card A1 A2 A3 --split S1 S2): the pa
   "Updates after 5 steps, per parameter tensor: relative L2 difference of the update, with the same kind of
   denominator floor, max(||u_A1||, 1e-10 x sqrt(number of elements)), at most max(2 x F, 1e-3)."
   "Clipping coverage: the report says whether clipping was active in any of the 5 steps."
-Read as written: F and D per step for the scalars; "the same rule" for the gradient norm uses the same floor,
-1e-6 x |loss of A1| at that step; F and D per tensor for gradients and updates, F with each pair's second run as the
+Clarified by the planning lead, 2026-12-10: for the gradient norm the floor is 1e-6 times the A1 gradient norm at that
+step (the same form of rule, on the quantity's own scale). F and D per step for the scalars; F and D per tensor for gradients and updates, F with each pair's second run as the
 reference. The verdict is per quantity (loss, each part, gradient norm, gradients, updates, hashes) and overall (all
 pass); the clip coverage is reported, not judged. RULES and FLOOR hold the numbers.
 
@@ -224,13 +224,15 @@ def verdict(one_card, split):
     ds = [compare(s, one_card[0]) for s in split]
     n = min(c["steps_compared"] for c in pairs + ds)
     loss_a1 = [abs(s["loss"]) for s in a1["steps"][:n]]
+    gn_a1 = [abs(s["grad_norm_pre_clip"]) for s in a1["steps"][:n]]
     out = {"one_card": [str(x) for x in one_card], "split": [str(x) for x in split], "steps": n, "rules": dict(RULES),
            "quantities": {}}
     fp, dp = [_per_step(c) for c in pairs], [_per_step(c) for c in ds]
     for q in fp[0]:
         f = _max_lists([x[q][:n] for x in fp])
         d = _max_lists([x[q][:n] for x in dp])
-        thr = [max(RULES["factor"] * fv, RULES["loss_floor"] * la) for fv, la in zip(f, loss_a1)]
+        scale = gn_a1 if q == "grad_norm_pre_clip" else loss_a1
+        thr = [max(RULES["factor"] * fv, RULES["loss_floor"] * sv) for fv, sv in zip(f, scale)]
         out["quantities"][q] = {"F_by_step": f, "D_by_step": d, "rule_by_step": thr,
                                 "pass": all(dv <= tv for dv, tv in zip(d, thr))}
     for kind, floor in (("grads", RULES["grads_floor"]), ("update", RULES["update_floor"])):

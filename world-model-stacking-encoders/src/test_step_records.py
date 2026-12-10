@@ -67,20 +67,25 @@ def check_rel_and_compare(d):
 def check_verdict(d):
     make_run(d / "A3", loss_shift=2e-7)
     ones = [d / "A1", d / "A2", d / "A3"]
-    make_run(d / "S1", loss_shift=5e-7, grad_scale={"1.weight": 1 + 1e-6}, update_scale={"0.weight": 1 + 1e-4})
+    make_run(d / "S1", loss_shift=5e-7, gn_shift=1.5e-6, grad_scale={"1.weight": 1 + 1e-6},
+             update_scale={"0.weight": 1 + 1e-4})
     make_run(d / "S2")
     v = R.verdict(ones, [d / "S1", d / "S2"])
     assert v["pass"] and v["steps"] == 5, {q: x["pass"] for q, x in v["quantities"].items()}
     ql = v["quantities"]["loss"]
     assert all(abs(f - 2e-7) < 1e-12 for f in ql["F_by_step"]) and all(abs(x - 5e-7) < 1e-12 for x in ql["D_by_step"])
     assert abs(ql["rule_by_step"][0] - 1e-6) < 1e-15 and abs(ql["rule_by_step"][4] - 5e-6) < 1e-15
+    qg = v["quantities"]["grad_norm_pre_clip"]
+    assert qg["pass"] and all(abs(x - 1.5e-6) < 1e-12 for x in qg["D_by_step"])
+    assert all(abs(r - 1e-6 * (2.0 + s)) < 1e-15 for s, r in enumerate(qg["rule_by_step"]))
     assert v["quantities"]["grads"]["per_tensor"]["1.weight"]["rule"] == 1e-5
     assert v["quantities"]["update"]["per_tensor"]["0.weight"]["rule"] == 1e-3
     assert v["clip"]["active_in_any_run"]
     print("3 ok: a split run within every rule passes (loss D 5e-7 under max(2 x F, 1e-6 x |loss|) = 1e-6 at step 1; "
+          "pre-clip norm D 1.5e-6 under 1e-6 x |norm of A1| = 2e-6 at step 1, its own scale, not the loss's; "
           "gradients 1e-6 under 1e-5; updates 1e-4 under 1e-3; hashes equal)")
     fails = {"loss": dict(loss_shift=1.5e-6), "parts/action": dict(part_shift=1.5e-6),
-             "grad_norm_pre_clip": dict(gn_shift=1.5e-6), "grads": dict(grad_scale={"1.weight": 1 + 2e-5}),
+             "grad_norm_pre_clip": dict(gn_shift=2.5e-6), "grads": dict(grad_scale={"1.weight": 1 + 2e-5}),
              "update": dict(update_scale={"0.bias": 1.002}), "hashes:start": dict(start_seed=1),
              "hashes:batch": dict(batch_tag=1), "hashes:draws": dict(draws_seed=9)}
     for name, kw in fails.items():
@@ -104,8 +109,8 @@ def check_verdict(d):
     v = R.verdict([d / "A1c", d / "A2c"], [d / "S1c"])
     assert v["pass"] and not v["clip"]["active_in_any_run"]
     assert not any(s["clip_active"] for s in R.load(d / "A1c")["steps"])
-    print("4 ok: one failure per rule, each caught alone: loss, a part, the pre-clip norm (each 1.5e-6 over the 1e-6 "
-          "floor), one gradient tensor (2e-5 over 1e-5), one update tensor (2e-3 over 1e-3), the start, batch and "
+    print("4 ok: one failure per rule, each caught alone: loss and a part (each 1.5e-6 over the 1e-6 floor), the "
+          "pre-clip norm (2.5e-6 over 1e-6 x the A1 norm of 2), one gradient tensor (2e-5 over 1e-5), one update tensor (2e-3 over 1e-3), the start, batch and "
           "draw hashes; a large noise floor raises the rule to 2 x F; clip coverage reported, not judged")
     out = d / "cmp.json"
     assert R.main(["--one-card", *map(str, ones), "--split", str(d / "S1"), str(d / "S2"), "--out", str(out)]) == 0
