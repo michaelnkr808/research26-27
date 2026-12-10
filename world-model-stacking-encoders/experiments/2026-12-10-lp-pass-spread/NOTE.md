@@ -99,7 +99,7 @@ Each pass behaves like one fixed draw of the policy's noise rather than 10,030 i
 - Q3 by shard, node, card, attempt, date and position: the PLAN planned per-group Cochran's Q on episodes. An episode's three passes usually sit in different shards (the job shuffle spreads them), so these groupings are done on records instead: each record's outcome minus its episode mean, one pass-by-group interaction test per grouping with permutation p-values (docstring of `record_groups`). Category, suite and task stay episode-level Cochran's Q as planned; their heterogeneity also gets a permutation p-value.
 - Q4: the PLAN named the correlation of per-category McNemar differences; the script correlates each group's three pass rates minus their mean, per category and per task, and adds the episode-level same-seed agreement comparison. Both were chosen after the records were open (verified that they were not in the PLAN).
 - The share of the overall difference per group was not printed as such; the per-group pass effects are printed instead.
-- Sections A to D were added after the records were open, at the reviewer's request (PLAN amendment).
+- Sections A to D were added after the records were open: A to C at the reviewer's suggestion, D at the planning lead's request (PLAN amendment).
 
 ## Not checked, and why
 
