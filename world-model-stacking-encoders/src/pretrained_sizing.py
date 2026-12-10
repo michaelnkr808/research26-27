@@ -50,6 +50,28 @@ files as before (test_pretrained_sizing.py check 11 compares with the file befor
                           line from the total memory torch reports (the verdict's) with nvidia-smi's total beside it,
                           and the frame counts of the slice (per suite and in all).
 
+Two-card split (off by default; two_card_split.py): --split-devices cuda:0,cuda:1 --split-layer K measures the same
+model with layer pairs K.. of both experts and both output heads on the second card, the embeddings and layer pairs
+0..K-1 on the first (--device); K = layers / 2 is the even split. Every child process gets both flags; the two cards
+must have the same name (checked at the start of every process). The optstep and longrun rows also get placement
+(a counter per block of both experts and per head, read after the first global-batch step: each must have run once per
+forward, only on its planned card) and params_per_card (parameter elements on each card by the plan). Each row then
+has the per-card figures beside the usual ones: peak_reserved_bytes_by_device and
+peak_allocated_bytes_by_device ([first, second]), static_allocated_bytes_by_device, the per-step list
+peak_reserved_after_each_step_by_device and reserved_after_last_step_bytes_by_device (longrun), nvidia_smi_used_mib_by_gpu
+(every GPU nvidia-smi lists, in its order) and split_cards (name and total memory of each card). The single-number
+fields keep their names and hold the larger of the two cards (the card that binds), total_memory_bytes the smaller
+card's total, so the one-number fit verdict reads the fuller card against the smaller card; measure-<config>.json
+also gets fit_per_card (each card's peak against 0.9 x its own torch total). Seconds per step are timed after
+synchronizing both cards. GPU utilization is not sampled by this script (it never was). With the option off no child
+command line, row or file changes.
+
+--record-dir DIR (longrun only, off by default, one-card or split): the steps run as pretrained_train.optimizer_step runs
+them (host draws from (seed, step), forward_backward, the clip, AdamW) and step_records.Recorder writes into
+DIR/<config>-longrun-m<m> the hash of the starting parameters, each step's loss, parts, pre-clip gradient norm, clip
+flag and batch and draw hashes, the first step's gradients and the final update as full fp32 tensors (about 14 GB per
+run at 8 layers); step_records.py compares such records offline.
+
 Example (inside the 3,600 s inner limit, as the Modal app runs it):
   timeout --signal=TERM --kill-after=60 3600 python pretrained_sizing.py launch --feats /vol/data/sizing-slice \
       --wan-dir /vol/wan/Wan2.2-TI2V-5B --configs none,dinov3 --out /vol/results/run1 --state-dir /tmp/sizing-state
@@ -70,6 +92,7 @@ import numpy as np
 import torch
 
 import proxy_wam as P
+import two_card_split as TCS
 from diagnostics import git_commit
 
 FASTWAM_COMMIT = "7faa71108368fbb3b6885649f112af607427a2d4"
@@ -480,18 +503,63 @@ def fit_summary(rows, opt_rows, total_mem, mstar):
     return out
 
 
-def _sync(device):
+def fit_per_card(rows, opt_rows):
+    """Two-card split: the fit rule of fit_summary applied to EACH card. At each m, a card's peak is the largest of its
+    sweep micro-step peak, its sweep full-step peak and its peak in any ok global-batch run at m; it is compared with
+    FIT_FRACTION x that card's own torch total (split_cards in the rows, read in the run). m fits only if every card is
+    under its line and no global-batch run at m ended in oom."""
+    totals = None
+    for r in list(rows) + list(opt_rows):
+        cards = r.get("split_cards")
+        if cards and all("total_memory_bytes" in c for c in cards):
+            totals = [c["total_memory_bytes"] for c in cards]
+            break
+    if totals is None:
+        return {"note": "no CUDA memory figures per card"}
+    lines = [FIT_FRACTION * x for x in totals]
+    by_m = {}
+    for r in rows:
+        if r.get("outcome") == "ok" and r.get("peak_reserved_bytes_by_device") is not None:
+            by_m.setdefault(r["m"], []).append(r["peak_reserved_bytes_by_device"])
+            if r.get("full_step_peak_reserved_bytes_by_device") is not None:
+                by_m[r["m"]].append(r["full_step_peak_reserved_bytes_by_device"])
+    oom = {o["m"] for o in opt_rows if o.get("outcome") == "oom"}
+    for o in opt_rows:
+        if o.get("outcome") == "ok" and o.get("peak_reserved_bytes_by_device") is not None and o["m"] in by_m:
+            by_m[o["m"]].append(o["peak_reserved_bytes_by_device"])
+    out, fits = {}, []
+    for m, cands in sorted(by_m.items()):
+        peak = [max(c[i] for c in cands) for i in range(len(totals))]
+        above = [p > ln for p, ln in zip(peak, lines)]
+        ok = not any(above) and m not in oom
+        out[m] = {"peak_reserved_bytes": peak, "line_bytes": lines, "margin_bytes": [ln - p for p, ln in zip(peak, lines)],
+                  "above_line": above, "global_batch_oom": m in oom, "fits": ok}
+        if ok:
+            fits.append(m)
+    return {"total_memory_bytes": totals, "fit_fraction": FIT_FRACTION, "by_m": out,
+            "largest_m_that_fits": max(fits, default=None)}
+
+
+def _sync(device, split=None):
+    if split is not None:
+        return TCS.synchronize(split)
     if torch.device(device).type == "cuda":
         torch.cuda.synchronize()
 
 
-def _reset_peaks(device):
+def _reset_peaks(device, split=None):
+    if split is not None:
+        return TCS.reset_peaks(split, empty_cache=True)
     if torch.device(device).type == "cuda":
         torch.cuda.empty_cache()
         torch.cuda.reset_peak_memory_stats()
 
 
-def _mem(device):
+def _mem(device, split=None):
+    if split is not None:
+        a, r = TCS.peaks(split, "allocated"), TCS.peaks(split, "reserved")
+        return {"peak_allocated_bytes": TCS.larger(a), "peak_reserved_bytes": TCS.larger(r),
+                "peak_allocated_bytes_by_device": a, "peak_reserved_bytes_by_device": r}
     if torch.device(device).type != "cuda":
         return {"peak_allocated_bytes": None, "peak_reserved_bytes": None}
     return {"peak_allocated_bytes": torch.cuda.max_memory_allocated(),
@@ -507,14 +575,40 @@ def nvidia_smi(fields="memory.used,driver_version"):
         return None
 
 
-def device_info(device):
+def nvidia_smi_all(field="memory.used"):
+    """One float per GPU that nvidia-smi lists (its order), or None."""
+    try:
+        r = subprocess.run(["nvidia-smi", f"--query-gpu={field}", "--format=csv,noheader,nounits"],
+                           capture_output=True, text=True, timeout=30)
+        return [float(x.strip()) for x in r.stdout.strip().splitlines()] if r.returncode == 0 else None
+    except Exception:
+        return None
+
+
+def device_info(device, split=None):
     info = {"device": str(device), "torch": torch.__version__, "cuda": torch.version.cuda,
             "fastwam_commit": FASTWAM_COMMIT, "repo_commit": git_commit()}
     if torch.device(device).type == "cuda":
         pr = torch.cuda.get_device_properties(0)
         smi = nvidia_smi("driver_version")
         info.update(card=pr.name, total_memory_bytes=pr.total_memory, driver=smi[0] if smi else None)
+    if split is not None:
+        cards = [{"device": str(d), **({"card": torch.cuda.get_device_properties(d).name,
+                                        "total_memory_bytes": torch.cuda.get_device_properties(d).total_memory}
+                                       if d.type == "cuda" else {})} for d in TCS.devices(split)]
+        info.update(split={"layer": split.layer, "devices": [str(d) for d in TCS.devices(split)]}, split_cards=cards)
+        if all("total_memory_bytes" in c for c in cards):
+            info["total_memory_bytes"] = min(c["total_memory_bytes"] for c in cards)
     return info
+
+
+def split_of_args(args):
+    """The Split of --split-devices / --split-layer, or None (option off). Raises ValueError on bad values."""
+    if args.split_devices is None and args.split_layer is None:
+        return None
+    split = TCS.parse(args.split_devices, args.split_layer, len(parse_keep(args.keep)))
+    TCS.check_device(args.device, split)
+    return split
 
 
 def make_opt(model):
@@ -531,7 +625,10 @@ def micro_step(model, hb, data, device, amp, scale=1.0):
 
 
 def opt_update(model, opt):
-    gn = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+    if TCS.split_of(model) is None:
+        gn = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+    else:
+        gn = TCS.clip_grad_norm_(model, 1.0)
     opt.step()
     return gn
 
@@ -673,6 +770,7 @@ def _child_longrun(args, row, phases, log):
     before it, outside the timed window; the step is the same code as the 'optstep' mode's."""
     dev, keep, out = args.device, parse_keep(args.keep), Path(args.out)
     amp = torch.device(dev).type == "cuda"
+    split = split_of_args(args)
     t = time.time()
     data, suites = load_data(args.feats, args.config, args.t5, args.suites.split(",") if args.suites else None)
     data.context_dev = data.context.to(dev)
@@ -689,10 +787,25 @@ def _child_longrun(args, row, phases, log):
     plan = plan_batches(data, m, n_steps * k, args.seed)
     row["accumulation"] = k
     phases["data"] = time.time() - t
+    if args.record_dir:
+        import step_records
+        rec_dir = Path(args.record_dir) / f"{args.config}-longrun-m{m}"
+        recorder = step_records.Recorder(rec_dir, {
+            "layout": "split" if split is not None else "one card", "device": str(dev),
+            "split": {"layer": split.layer, "devices": [str(d) for d in TCS.devices(split)]} if split else None,
+            "cards": row.get("split_cards") or row.get("card"), "config": args.config, "m": m, "accumulation": k,
+            "seed": args.seed, "global_batch": args.global_batch, "keep": keep, "steps_planned": n_steps,
+            "draws": "pretrained_train.draw_step(seed, step) for the global batch, on the host",
+            "step": "pretrained_train.forward_backward (micro-batches of m, each scaled by its share), then the clip "
+                    "and AdamW of opt_update, lr from the loaded optimizer state",
+            "repo_commit": git_commit(), "fastwam_commit": FASTWAM_COMMIT})
+        row["record_dir"] = str(rec_dir)
 
     t = time.time()
     model = build(data.in_dim, dev, len(keep), model_kw_of(args), args.seed)
     model.train()
+    if split is not None:
+        TCS.apply(model, split)
     opt = make_opt(model)
     phases["build"] = time.time() - t
     sp = state_path(args.state_dir, args.config)
@@ -701,10 +814,13 @@ def _child_longrun(args, row, phases, log):
         raise FileNotFoundError(f"saved state {sp} missing (the first process did not finish)")
     load_state(sp, model, opt)
     phases["load_state"] = time.time() - t
-    _reset_peaks(dev)
+    if args.record_dir:
+        recorder.start(model)
+    _reset_peaks(dev, split)
 
     t = time.time()
     steps, losses, peaks, asm = [], [], [], []
+    peaks_by_device = []
     budget = args.long_budget_s or 0
     stopped_by_budget = False
     for s in range(n_steps):
@@ -712,15 +828,23 @@ def _child_longrun(args, row, phases, log):
         hbs = [data.assemble(b, {data.episodes[ei][:2]: cache[data.episodes[ei][:2]] for ei in np.unique(b[:, 0])})
                for b in plan[s * k:(s + 1) * k]]
         asm.append(time.time() - ta)
-        _sync(dev)
+        probe = TCS.PlacementProbe(model) if split is not None and s == 0 else None
+        _sync(dev, split)
         t1 = time.perf_counter()
-        opt.zero_grad(set_to_none=True)
-        ls = [micro_step(model, hb, data, dev, amp, scale=1.0 / k) for hb in hbs]
-        opt_update(model, opt)
-        _sync(dev)
+        if not args.record_dir:
+            opt.zero_grad(set_to_none=True)
+            ls = [micro_step(model, hb, data, dev, amp, scale=1.0 / k) for hb in hbs]
+            opt_update(model, opt)
+        else:
+            ls = _record_step(recorder, model, opt, hbs, data, args.seed, s, m, dev)
+        _sync(dev, split)
+        if probe is not None:
+            row.update(placement=probe.report(k), **TCS.params_per_card(model))
         steps.append(time.perf_counter() - t1)
         losses.append(float(torch.stack(ls).mean()))
-        peaks.append(_mem(dev)["peak_reserved_bytes"])
+        peaks.append(_mem(dev, split)["peak_reserved_bytes"])
+        if split is not None:
+            peaks_by_device.append(_mem(dev, split)["peak_reserved_bytes_by_device"])
         del hbs, ls
         if s == 0 or (s + 1) % 10 == 0:
             log(f"[longrun] step {s + 1}/{n_steps}: {steps[-1]:.3f} s, loss {losses[-1]:.4f}"
@@ -732,6 +856,13 @@ def _child_longrun(args, row, phases, log):
             break
     phases["measure"] = time.time() - t
     del cache
+    if args.record_dir:
+        t = time.time()
+        start = torch.load(sp, map_location="cpu", mmap=True, weights_only=True)["model"]
+        recorder.finish(model, start)
+        del start
+        phases["record_finish"] = time.time() - t
+        log(f"[record] {len(recorder.rec['steps'])} steps recorded in {rec_dir}")
     if not all(math.isfinite(x) for x in losses):
         raise SanityError(f"non-finite loss in optimizer steps: {losses}")
     timed = steps[OPT_WARMUP:]
@@ -745,9 +876,14 @@ def _child_longrun(args, row, phases, log):
                timing_note="each optimizer step includes the host->device copies of its micro-batches, backward, grad "
                            "clipping and the AdamW update; its micro-batches are assembled before it, outside the timed "
                            "window; peaks since the state load (cumulative), read after every step",
-               **_mem(dev))
+               **_mem(dev, split))
     smi = nvidia_smi("memory.used") if amp else None
     row["nvidia_smi_used_mib"] = float(smi[0]) if smi else None
+    if split is not None:
+        rsv = TCS.current(split, "reserved")
+        row.update(peak_reserved_after_each_step_by_device=peaks_by_device, reserved_after_last_step_bytes=TCS.larger(rsv),
+                   reserved_after_last_step_bytes_by_device=rsv,
+                   nvidia_smi_used_mib_by_gpu=nvidia_smi_all("memory.used") if amp else None)
     if args.ckpt_dir:
         t = time.time()
         row["checkpoint"] = write_checkpoints(args.ckpt_dir, model, opt, len(steps), args, data.in_dim, keep,
@@ -755,6 +891,24 @@ def _child_longrun(args, row, phases, log):
         phases["checkpoint"] = time.time() - t
         log(f"[ckpt] state {row['checkpoint']['ckpt_bytes'] / 1e9:.2f} GB in {row['checkpoint']['ckpt_write_s']:.1f} s, "
             f"model.pt {row['checkpoint']['model_bytes'] / 1e9:.2f} GB in {row['checkpoint']['model_write_s']:.1f} s")
+
+
+def _record_step(recorder, model, opt, hbs, data, seed, s, m, dev):
+    """--record-dir: one optimizer step of the global batch as pretrained_train.optimizer_step runs it (host draws from
+    (seed, step), forward_backward over micro-batches of m, the clip of opt_update, AdamW), recording the loss and its
+    parts, the pre-clip gradient norm, the batch and draw hashes, and after the first step's backward every gradient.
+    Returns [loss tensor] for the caller's loss list. The record writes on the first step fall inside its timed window."""
+    import pretrained_train as T
+    import step_records
+    hb = {key: np.concatenate([b[key] for b in hbs]) for key in hbs[0]}
+    draws = T.draw_step(model, seed, s, len(hb["task"]), T.lat_shape_of(data))
+    opt.zero_grad(set_to_none=True)
+    loss, parts = T.forward_backward(model, hb, data, draws, m, dev)
+    if s == 0:
+        recorder.grads(model)
+    gn = float(opt_update(model, opt))
+    recorder.step(s + 1, loss, parts, gn, step_records.batch_hash(hb), step_records.tensors_hash(draws))
+    return [torch.tensor(loss)]
 
 
 def load_state(path, model, opt):
@@ -781,6 +935,7 @@ def _child(args, row, phases, log):
     """One process: a sweep point (mode sweep) or the full optimizer steps (mode optstep). Fills row and phases."""
     dev, keep, out = args.device, parse_keep(args.keep), Path(args.out)
     amp = torch.device(dev).type == "cuda"
+    split = split_of_args(args)
     t = time.time()
     data, suites = load_data(args.feats, args.config, args.t5, args.suites.split(",") if args.suites else None)
     data.context_dev = data.context.to(dev)
@@ -805,13 +960,15 @@ def _child(args, row, phases, log):
     t = time.time()
     model = build(data.in_dim, dev, len(keep), model_kw_of(args), args.seed)
     model.train()
+    if split is not None:
+        TCS.apply(model, split)
     opt = make_opt(model)
     phases["build"] = time.time() - t
     sp = state_path(args.state_dir, args.config)
     t = time.time()
     if args.from_wan:
         rep = load_wan(model, args.wan_dir, keep, log=log)
-        rep.update(config=args.config, keep_tag=args.keep_tag, seed=args.seed, **device_info(dev))
+        rep.update(config=args.config, keep_tag=args.keep_tag, seed=args.seed, **device_info(dev, split))
         _write_json(out / f"load-{args.config}.json", rep)
         phases["load_wan"] = time.time() - t
         log(f"[load] {rep['counts']}")
@@ -827,44 +984,50 @@ def _child(args, row, phases, log):
             raise FileNotFoundError(f"saved state {sp} missing (the first process did not finish)")
         load_state(sp, model, opt)
         phases["load_state"] = time.time() - t
-    _reset_peaks(dev)
+    _reset_peaks(dev, split)
 
     if args.mode == "sweep":
         # one full optimizer step at m: allocates gradients (and AdamW states, unless loaded)
         t = time.time()
         loss = micro_step(model, hbs[0], data, dev, amp)
         opt_update(model, opt)
-        _sync(dev)
+        _sync(dev, split)
         row["first_step_loss"] = float(loss)
         if not math.isfinite(row["first_step_loss"]):
             raise SanityError(f"non-finite loss {row['first_step_loss']}")
         phases["first_opt_step"] = time.time() - t
         # peak of this full optimizer step at m (weights, gradients, both AdamW moments and the update's own
         # temporaries), read before the reset below; peaks were reset just before the step
-        fs = _mem(dev)
+        fs = _mem(dev, split)
         row["full_step_peak_reserved_bytes"] = fs["peak_reserved_bytes"]
         row["full_step_peak_allocated_bytes"] = fs["peak_allocated_bytes"]
+        if split is not None:
+            row["full_step_peak_reserved_bytes_by_device"] = fs["peak_reserved_bytes_by_device"]
+            row["full_step_peak_allocated_bytes_by_device"] = fs["peak_allocated_bytes_by_device"]
         if args.from_wan:
             t = time.time()
             save_state(sp, model, opt)
             phases["save_state"] = time.time() - t
         opt.zero_grad(set_to_none=False)
-        _reset_peaks(dev)
+        _reset_peaks(dev, split)
         row["static_allocated_bytes"] = torch.cuda.memory_allocated() if amp else None
+        if split is not None:
+            row["static_allocated_bytes_by_device"] = TCS.current(split, "allocated")
+            row["static_allocated_bytes"] = TCS.larger(row["static_allocated_bytes_by_device"])
         t = time.time()
         for hb in hbs[1:1 + WARMUP]:
             micro_step(model, hb, data, dev, amp)
-        _sync(dev)
+        _sync(dev, split)
         times = []
         for hb in hbs[1 + WARMUP:]:
             # host -> device copy outside the timed window (PLAN: step time is GPU time only)
             bt_dev = P.to_device(hb, data, dev)
-            _sync(dev)
+            _sync(dev, split)
             t1 = time.perf_counter()
             with torch.autocast(device_type=torch.device(dev).type, dtype=torch.bfloat16, enabled=amp):
                 loss, _ = P.training_loss(model, bt_dev, data.channel_slices())
             loss.backward()
-            _sync(dev)
+            _sync(dev, split)
             times.append(time.perf_counter() - t1)
             del bt_dev, loss
         phases["measure"] = time.time() - t
@@ -872,17 +1035,20 @@ def _child(args, row, phases, log):
         row.update(sec_per_micro_step={"median": med, "min": float(min(times)), "max": float(max(times)),
                                        "q25": float(np.percentile(times, 25)), "q75": float(np.percentile(times, 75)),
                                        "all": times},
-                   sec_per_sample=med / m, warmup_micro_steps=WARMUP, timed_micro_steps=TIMED, **_mem(dev))
+                   sec_per_sample=med / m, warmup_micro_steps=WARMUP, timed_micro_steps=TIMED, **_mem(dev, split))
     else:
         t = time.time()
         steps, losses = [], []
         for s in range(OPT_WARMUP + OPT_TIMED):
-            _sync(dev)
+            probe = TCS.PlacementProbe(model) if split is not None and s == 0 else None
+            _sync(dev, split)
             t1 = time.perf_counter()
             opt.zero_grad(set_to_none=True)
             ls = [micro_step(model, hb, data, dev, amp, scale=1.0 / k) for hb in hbs[s * k:(s + 1) * k]]
             opt_update(model, opt)
-            _sync(dev)
+            _sync(dev, split)
+            if probe is not None:
+                row.update(placement=probe.report(k), **TCS.params_per_card(model))
             steps.append(time.perf_counter() - t1)
             losses.append(float(torch.stack(ls).mean()))
         phases["measure"] = time.time() - t
@@ -893,9 +1059,11 @@ def _child(args, row, phases, log):
                    global_batch=args.global_batch, losses=losses,
                    timing_note="each optimizer step includes the host->device copies of its micro-batches, "
                                "backward, grad clipping and the AdamW update; peaks since the state load",
-                   **_mem(dev))
+                   **_mem(dev, split))
     smi = nvidia_smi("memory.used") if amp else None
     row["nvidia_smi_used_mib"] = float(smi[0]) if smi else None
+    if split is not None:
+        row["nvidia_smi_used_mib_by_gpu"] = nvidia_smi_all("memory.used") if amp else None
 
 
 def child_main(args):
@@ -905,7 +1073,7 @@ def child_main(args):
            "keep": parse_keep(args.keep), "keep_tag": args.keep_tag, "seed": args.seed, "pid": os.getpid()}
     phases, err = {}, None
     try:
-        row.update(device_info(args.device))
+        row.update(device_info(args.device, split_of_args(args)))
         (_child_longrun if args.mode == "longrun" else _child)(args, row, phases, log)
     except BaseException as e:          # noqa: BLE001 - every ending is classified and written
         err = e
@@ -945,6 +1113,10 @@ def _child_cmd(args, mode, config, m, from_wan, row_file):
             cmd += ["--long-budget-s", str(args.long_budget_s)]
         if args.ckpt_dir:
             cmd += ["--ckpt-dir", str(args.ckpt_dir)] + (["--keep-ckpt"] if args.keep_ckpt else [])
+    if args.split_devices is not None:
+        cmd += ["--split-devices", str(args.split_devices), "--split-layer", str(args.split_layer)]
+    if mode == "longrun" and args.record_dir:
+        cmd += ["--record-dir", str(args.record_dir)]
     return cmd + (["--from-wan"] if from_wan else [])
 
 
@@ -969,6 +1141,12 @@ def run_process(args, mode, config, m, from_wan=False):
 
 
 def launch(args):
+    split = None
+    if args.split_devices is not None or args.split_layer is not None:
+        try:
+            split = split_of_args(args)
+        except ValueError as e:
+            raise SystemExit(str(e))
     signal.signal(signal.SIGTERM, _on_term)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -984,6 +1162,8 @@ def launch(args):
                "repo_commit": git_commit(), "model_id": WAN_ID, "model_kw": {**model_kw_of(args)},
                "global_batch": args.global_batch, "sweep_ms": ms, "fit_fraction": FIT_FRACTION,
                "rows": [], "optimizer_steps": [], "started_unix": time.time()}
+        if split is not None:
+            res["split"] = {"layer": split.layer, "devices": [str(d) for d in TCS.devices(split)]}
         path = out / f"measure-{config}.json"
         # Never overwrite results (_standards/03): refuse an existing file
         if path.exists():
@@ -1039,6 +1219,8 @@ def launch(args):
                 res["optimizer_steps"].append(run_process(args, "optstep", config, mstar // 2))
                 write()
         res["fit"] = fit_summary(res["rows"], res["optimizer_steps"], total, mstar)
+        if split is not None:
+            res["fit_per_card"] = fit_per_card(res["rows"], res["optimizer_steps"])
         if args.long_steps and not _current["stop"]:
             lm = long_run_m(res["fit"], res["optimizer_steps"], total)
             if lm is None:
@@ -1101,6 +1283,15 @@ def parser():
     p.add_argument("--keep-ckpt", action="store_true", help="longrun: keep the written checkpoint and model.pt")
     p.add_argument("--report-extras", action="store_true",
                    help="launch: parameter count, the two 0.9 lines and the slice's frame counts in measure-*.json")
+    p.add_argument("--split-devices", default=None,
+                   help="two-card split (off by default): two devices of one node, e.g. cuda:0,cuda:1 (the first is "
+                        "--device); layer pairs --split-layer.. and both heads go on the second (two_card_split.py)")
+    p.add_argument("--split-layer", type=int, default=None,
+                   help="with --split-devices: the first layer pair on the second device, 1..layers-1 (layers/2: the "
+                        "even split)")
+    p.add_argument("--record-dir", default=None,
+                   help="longrun: record every step's loss, parts, pre-clip gradient norm, batch and draw hashes, the "
+                        "first step's gradients and the final update into <dir>/<config>-longrun-m<m> (step_records.py)")
     # child
     p.add_argument("--config", default=None)
     p.add_argument("--m", type=int, default=None)

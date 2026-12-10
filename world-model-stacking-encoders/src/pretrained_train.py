@@ -37,6 +37,14 @@ A resume whose checkpoint is at or past the end of this run (--max-steps or the 
 checkpoint write the projection is logged again with the measured write time times the number of writes.
 A non-finite loss or gradient norm stops the run (exit 2) before the optimizer step; nothing is checkpointed from it.
 
+Two-card split (off by default; two_card_split.py): --split-devices cuda:0,cuda:1 --split-layer K trains the same model
+with layer pairs K.. of both experts and both output heads on the second card, the embeddings and layer pairs 0..K-1 on
+the first (--device); K = layers / 2 is the even split (8 at 16 layers, 4 at 8). Same draws, operations, precision,
+AdamW and checkpoint layout; the clip is one global norm over both cards (two_card_split.clip_grad_norm_). A checkpoint
+resumes in either layout. In split mode each step record also has peak_reserved_bytes_by_device ([first, second]),
+peak_reserved_bytes is the larger of the two, and s_step is timed after synchronizing both cards. config.json records
+split_devices and split_layer only when the option is on.
+
 Example (the full run):
   python pretrained_train.py --feats /mnt/proxy/feats --t5 /mnt/proxy/feats/t5 \
       --wan-dir /mnt/proxy/models/Wan-AI/Wan2.2-TI2V-5B --micro-batch 8 --ckpt-every 700 --first-batch-report \
@@ -59,6 +67,7 @@ import torch
 import action_expert_init as AEI
 import pretrained_sizing as S
 import proxy_wam as P
+import two_card_split as TCS
 from diagnostics import git_commit
 
 SUITES = "libero_spatial,libero_object,libero_goal,libero_10"
@@ -149,7 +158,10 @@ def optimizer_step(model, opt, hb, data, draws, micro, device, lr):
     loss, parts = forward_backward(model, hb, data, draws, micro, device)
     if not (math.isfinite(loss) and all(math.isfinite(v) for v in parts.values())):
         raise NonFiniteLoss(f"non-finite loss {loss} {parts}")
-    gn = float(torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0))
+    if TCS.split_of(model) is None:
+        gn = float(torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0))
+    else:
+        gn = float(TCS.clip_grad_norm_(model, 1.0))
     if not math.isfinite(gn):
         raise NonFiniteLoss(f"non-finite gradient norm {gn} (loss {loss})")
     opt.step()
@@ -363,21 +375,34 @@ def train(model, opt, data, plan, args, device, log, ckpt, start, stop, micro_hi
 
 def _train_loop(model, opt, data, plan, args, device, log, ckpt, start, stop, micro_hist, hist, hist_file, total,
                 t_run, loader, times, ckpt_logged, wd):
+    sp = TCS.split_of(model)
     tw = time.time()
     for s, hb in zip(range(start, stop), loader):
         wait = time.time() - tw
         t = time.time()
-        _peak_reset(device)
+        if sp is None:
+            _peak_reset(device)
+        else:
+            TCS.reset_peaks(sp)
         draws = draw_step(model, args.seed, s, len(hb["task"]), lat_shape_of(data))
         lr = P.lr_at(s, total)
         loss, parts, gn = optimizer_step(model, opt, hb, data, draws, args.micro_batch, device, lr)
         if _amp(device):
-            torch.cuda.synchronize()
+            if sp is None:
+                torch.cuda.synchronize()
+            else:
+                TCS.synchronize(sp)
         dt = time.time() - t
         times.append(dt)
-        pk = _peak(device)
+        if sp is None:
+            pk = _peak(device)
+        else:
+            pkd = TCS.peaks(sp)
+            pk = TCS.larger(pkd)
         rec = {"step": s, "lr": lr, "loss": loss, **{f"loss/{k}": v for k, v in parts.items()}, "grad_norm": gn,
                "s_step": dt, "data_wait_s": wait, "peak_reserved_bytes": pk, "micro_batch": args.micro_batch}
+        if sp is not None:
+            rec["peak_reserved_bytes_by_device"] = pkd
         hist.append(rec)
         log(json.dumps({k: (round(v, 5) if isinstance(v, float) else v) for k, v in rec.items()}))
         if len(times) == PROJECT_AFTER:
@@ -487,9 +512,21 @@ def parser():
                    help="all (default, every run before 2026-11-30): action attends to all video tokens (FastWAMJoint); "
                         "first_frame: only the first latent frame's (Fast-WAM base; proxy_wam._mask)")
     p.add_argument("--allow-any-micro-batch", action="store_true", help="tests: allow micro-batches other than 8, 4")
+    p.add_argument("--split-devices", default=None,
+                   help="two-card split (off by default): two devices of one node, e.g. cuda:0,cuda:1 (the first is "
+                        "--device); layer pairs --split-layer.. and both heads go on the second (two_card_split.py)")
+    p.add_argument("--split-layer", type=int, default=None,
+                   help="with --split-devices: the first layer pair on the second device, 1..layers-1 (layers/2: the "
+                        "even split)")
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     p.add_argument("--out", required=True)
     return p
+
+
+def _set_cuda_rng(states):
+    """torch.cuda.set_rng_state_all for the devices this process sees: a checkpoint written where more cards were
+    visible (a two-card pod) resumes on fewer."""
+    torch.cuda.set_rng_state_all(list(states)[:torch.cuda.device_count()])
 
 
 def run_identity(args, keep, data, plan, model_kw):
@@ -540,6 +577,13 @@ def _main(args, t0, log, wd):
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     keep = S.parse_keep(args.keep)
+    sp = None
+    if args.split_devices is not None or args.split_layer is not None:
+        try:
+            sp = TCS.parse(args.split_devices, args.split_layer, len(keep))
+            TCS.check_device(device, sp)
+        except ValueError as e:
+            raise SystemExit(str(e))
 
     data = P.Data(args.feats, args.suites.split(","), P.config_sources(args.config), args.t5)
     data.context_dev = data.context.to(device)
@@ -551,6 +595,8 @@ def _main(args, t0, log, wd):
     mk = model_kw_of(args, keep)
     # --action-mask is written only when it is not the default, so a default run's config is byte for byte as before
     skip = {"horizon"} | ({"action_mask"} if getattr(args, "action_mask", "all") == "all" else set())
+    if sp is None:
+        skip |= {"split_devices", "split_layer"}
     cfg = {**{k: v for k, v in vars(args).items() if k not in skip}, "sources": [P.VAE] + data.sources,
            "dims": data.dims, "in_dim": data.in_dim, "n_episodes": len(data.episodes), "n_frames": int(sum(lengths)),
            "steps": total, "steps_this_run": stop, "tasks": data.tasks, "model_kw": mk["model_kw"],
@@ -568,6 +614,8 @@ def _main(args, t0, log, wd):
     if args.overfit_steps:
         model, rep = build_and_init(data, args, device, log)
         model.train()
+        if sp is not None:
+            TCS.apply(model, sp)
         opt = S.make_opt(model)
         w = plan[0][:args.overfit_batch]
         keys = {data.episodes[ei][:2] for ei in np.unique(w[:, 0])}
@@ -601,12 +649,16 @@ def _main(args, t0, log, wd):
         _write_json(out / f"config-resume-step{start}.json", cfg)
         micro_hist = list(state.get("micro_batch_history", micro_hist))
         model = S.build(data.in_dim, device, len(keep), mk["_build"], args.seed)
+        if sp is not None:
+            TCS.apply(model, sp)
+            log(f"[split] layer pairs {sp.layer}-{len(keep) - 1} and both heads on {sp.second}, the rest on {sp.first}: "
+                f"{TCS.params_per_card(model)}")
         model.load_state_dict(state["model"])
         opt = S.make_opt(model)
         opt.load_state_dict(state["opt"])
         torch.set_rng_state(state["rng_cpu"])
         if torch.cuda.is_available() and state.get("rng_cuda") is not None:
-            torch.cuda.set_rng_state_all(state["rng_cuda"])
+            _set_cuda_rng(state["rng_cuda"])
         del state
         log(f"resuming from {ckpt} at step {start}")
         if micro_hist[-1]["micro_batch"] != args.micro_batch:
@@ -619,6 +671,10 @@ def _main(args, t0, log, wd):
         model, rep = build_and_init(data, args, device, log)
         _write_json(out / "load.json", rep)
         log(f"[load] {rep['counts_by_tag']}")
+        if sp is not None:
+            TCS.apply(model, sp)
+            log(f"[split] layer pairs {sp.layer}-{len(keep) - 1} and both heads on {sp.second}, the rest on {sp.first}: "
+                f"{TCS.params_per_card(model)}")
         opt = S.make_opt(model)
     model.train()
 
