@@ -258,6 +258,48 @@ def pick_even_indices(sample_step, wanted: set, per_episode: int, max_scan: int)
     return picks, seen
 
 
+def read_steps_file(path) -> list:
+    rows, seen = [], set()
+    for r in C.read_jsonl(path):
+        for k in ("episode", "step", "set"):
+            if k not in r:
+                raise ValueError(f"{path}: a row without {k!r}")
+        key = (str(r["episode"]), int(r["step"]))
+        if key in seen:
+            raise ValueError(f"{path}: {key} listed twice")
+        seen.add(key)
+        rows.append({"episode": key[0], "step": key[1], "set": str(r["set"])})
+    if not rows:
+        raise ValueError(f"{path}: no rows")
+    return rows
+
+
+def listed_indices(sample_step, n: int, wanted: list) -> dict:
+    want = set(wanted)
+    got = {}
+    for i in range(int(n)):
+        key, step = sample_step(i)
+        k = (key, int(step))
+        if k in want and k not in got:
+            got[k] = i
+            if len(got) == len(want):
+                break
+    missing = sorted(want - set(got))
+    if missing:
+        raise RuntimeError(f"{len(missing)} listed steps have no dataset index within {n} indices, e.g. {missing[:5]}")
+    return got
+
+
+def decode_nav_delta(a_norm, norm: dict):
+    if list(norm.get("channel_order", []))[:3] != ["dx_m", "dy_m", "dyaw_rad"]:
+        raise ValueError(f"unexpected channel order {norm.get('channel_order')}")
+    if norm.get("normalization_mode") != "q99":
+        raise ValueError(f"unexpected normalization mode {norm.get('normalization_mode')}")
+    a = np.asarray(a_norm, dtype=np.float64)[..., :3]
+    q01, q99 = np.asarray(norm["q01"], dtype=np.float64), np.asarray(norm["q99"], dtype=np.float64)
+    return (((a + 1.0) * 0.5) * (q99 - q01) + q01) / float(norm["nav_action_scale"])
+
+
 def config_value(cfg: dict, key: str):
     """A dotted key of the config (a dict value is refused: only leaves are read by the block scripts)."""
     d = cfg
@@ -491,10 +533,57 @@ def replace_overrides(overrides: list, extra: list) -> list:
     return [o for o in overrides if o.split("=", 1)[0].lstrip("+") not in keys] + list(extra)
 
 
+def eval_mixture_kwargs(cfg) -> dict:
+    from omegaconf import OmegaConf
+    mk = OmegaConf.to_container(cfg.train_dataset.mixture_kwargs, resolve=True)
+    mk["training"] = False
+    return mk
+
+
+def apply_training_metadata(H, path) -> dict:
+    from gammanav.vln.data.schema import DatasetMetadata
+    md = json.loads(Path(path).read_text(encoding="utf-8"))
+    rep = {"file": str(path), "sha256": C.sha256_file(path), "datasets": []}
+    merged = getattr(H.dataset, "merged_metadata", {}) or {}
+    for ds in H.dataset.datasets:
+        tag = ds.tag.value
+        if tag not in md:
+            raise RuntimeError(f"{path} has no metadata for {tag}")
+        try:
+            own = merged[tag].model_dump(mode="json")["statistics"]["action"]
+        except Exception as exc:
+            own = {"error": repr(exc)}
+        applied = md[tag]["statistics"]["action"]
+        ds.set_transforms_metadata(DatasetMetadata.model_validate(md[tag]))
+        rep["datasets"].append({"tag": tag, "own_action_statistics": own, "applied_action_statistics": applied,
+                                "own_equals_applied": own == applied})
+    return rep
+
+
+def set_transform_mode(H, mode) -> None:
+    if mode is None:
+        return
+    for ds in H.dataset.datasets:
+        getattr(ds.transforms, mode)()
+
+
+def prepare_listed(H, a) -> tuple:
+    rows = read_steps_file(a.steps_file)
+    set_transform_mode(H, a.listed_transforms)
+    meta = apply_training_metadata(H, a.metadata) if a.metadata else None
+    n = len(H.dataset) if a.index_mode == "eval" else int(a.max_scan)
+    t0 = time.time()
+    idx = listed_indices(lambda i: H.key_of(i), n, [(r["episode"], r["step"]) for r in rows])
+    rep = {"steps_file": str(a.steps_file), "steps_file_sha256": C.sha256_file(a.steps_file), "n_listed": len(rows),
+           "index_mode": a.index_mode, "transforms": a.listed_transforms or "as built", "indices_scanned": n,
+           "index_map_s": time.time() - t0, "metadata": meta}
+    return rows, idx, rep
+
+
 class Harness:
     """The released model, dataset and collator, built once on one GPU."""
 
-    def __init__(self, a, extra_overrides=None):
+    def __init__(self, a, extra_overrides=None, eval_dataset=False):
         import torch
         import torch.distributed as dist
         from types import SimpleNamespace
@@ -520,7 +609,8 @@ class Harness:
         self.store = P.AudioStore(audio_dir, P.store_format(self.scfg)) if audio_dir else None
         if self.store is not None:
             P.install_data_hook(LR.LeRobotMixtureDataset, self.store, 0.0, 0, with_swapped=True)
-        self.dataset = instantiate(self.cfg.train_dataset)
+        kw = {"mixture_kwargs": eval_mixture_kwargs(self.cfg)} if eval_dataset else {}
+        self.dataset = instantiate(self.cfg.train_dataset, **kw)
         self.collator = instantiate(self.cfg.data_collator)
 
     def key_of(self, index):
@@ -685,25 +775,38 @@ def cmd_zeroinit(a) -> int:
 
 def cmd_losses(a) -> int:
     extra = [f"interiorgs_data_root={a.data_root}"] if a.data_root else []
-    H = Harness(a, extra)
+    H = Harness(a, extra, eval_dataset=(a.pick == "listed" and a.index_mode == "eval"))
     scfg = H.scfg
     seed = int(scfg["measure"]["seed"])
     meta = Path(a.data_root or H.cfg.interiorgs_data_root)
     if not meta.is_absolute():
         meta = Path(a.wnm3d_root) / meta
     keys = [r["key"] for r in C.converted_episodes(meta / "meta")]
-    wanted = set(keys) if not a.episodes else {x for x in Path(a.episodes).read_text().split() if x}
+    listed, lrep = None, None
+    if a.pick == "listed":
+        if not a.steps_file:
+            raise SystemExit("--pick listed needs --steps-file")
+        listed, idx, lrep = prepare_listed(H, a)
+        wanted = {r["episode"] for r in listed}
+    else:
+        wanted = set(keys) if not a.episodes else {x for x in Path(a.episodes).read_text().split() if x}
     t_scan = time.time()
-    if a.pick == "even":
+    if a.pick == "listed":
+        picks, seen = None, None
+    elif a.pick == "even":
         picks, seen = pick_even_indices(lambda i: H.key_of(i), wanted, int(a.per_episode), int(a.max_scan))
     else:
         picks, seen = pick_indices(lambda i: H.key_of(i), wanted, int(a.per_episode), int(a.max_scan)), None
     t_scan = time.time() - t_scan
+    if lrep is not None:
+        t_scan = lrep["index_map_s"]
     print(f"[losses] index scan ({a.pick}, up to {a.max_scan} indices): {t_scan:.1f} s")   # untimed before (RUN-train.md)
     rep = {"overrides": H.overrides, "episodes": sorted(wanted), "per_episode": int(a.per_episode), "pick": a.pick,
            "max_scan": int(a.max_scan), "index_scan_s": t_scan}
     if seen is not None:
         rep["distinct_steps_seen"] = seen
+    if lrep is not None:
+        rep["listed"] = lrep
     if a.trained and a.weights:
         raise SystemExit("give --trained or --weights, not both")
     if a.released:
@@ -714,19 +817,27 @@ def cmd_losses(a) -> int:
         rep["weights"] = H.load_weights(a.weights) if a.weights else None
         conds = list(a.conditions.split(",")) if a.conditions else default_conditions(scfg)
         rep["report_only_conditions"] = [c for c in conds if c in REPORT_ONLY_CONDITIONS]
+    if listed is not None:
+        samples = [(r["episode"], idx[(r["episode"], r["step"])], r) for r in listed]
+    else:
+        samples = [(ep, i, None) for ep in sorted(picks) for i in picks[ep]]
     rows = []
     out_path = Path(a.out) / "losses.jsonl"
     with open(out_path, "w", encoding="utf-8") as fh:
-        for ep in sorted(picks):
-            for i in picks[ep]:
-                item = H.dataset[i]
-                _, step = H.key_of(i)
-                for c in conds:
-                    o = H.forward_cond(item, c, seed + i)
-                    r = {"episode": ep, "index": i, "step": step, "condition": c,
-                         **{k: float(_np(o[k])) for k in LOSS_KEYS}}
-                    rows.append(r)
-                    fh.write(json.dumps(r) + "\n")
+        for ep, i, lr in samples:
+            item = H.dataset[i]
+            key, step = H.key_of(i)
+            tag = {}
+            if lr is not None:
+                if (key, step) != (lr["episode"], lr["step"]):
+                    raise RuntimeError(f"index {i} gives {(key, step)}, listed {(lr['episode'], lr['step'])}")
+                tag = {"set": lr["set"]}
+            for c in conds:
+                o = H.forward_cond(item, c, seed + i)
+                r = {"episode": ep, "index": i, "step": step, **tag, "condition": c,
+                     **{k: float(_np(o[k])) for k in LOSS_KEYS}}
+                rows.append(r)
+                fh.write(json.dumps(r) + "\n")
     rep["summary_action"] = summarize_losses(rows, "intact", "swapped", "action_loss")
     rep["summary_total"] = summarize_losses(rows, "intact", "swapped", "loss")
     if a.overfit_outcome:
@@ -738,6 +849,56 @@ def cmd_losses(a) -> int:
         if not a.overfit_outcome:
             raise SystemExit("--overfit-exit needs --overfit-outcome")
         return 0 if rep["plan_overfit_outcome"]["intact_below_exchanged"] else 6
+    return 0
+
+
+def cmd_actions(a) -> int:
+    extra = [f"interiorgs_data_root={a.data_root}"] if a.data_root else []
+    H = Harness(a, extra, eval_dataset=(a.index_mode == "eval"))
+    seed = int(H.scfg["measure"]["seed"])
+    norm = json.loads(Path(a.action_normalization).read_text(encoding="utf-8"))
+    listed, idx, lrep = prepare_listed(H, a)
+    chosen = [r for r in listed if r["set"] == a.set]
+    if not chosen:
+        raise SystemExit(f"no listed steps in set {a.set!r}")
+    conds = list(a.conditions.split(","))
+    rep = {"overrides": H.overrides, "listed": lrep, "set": a.set, "n": len(chosen), "conditions": conds,
+           "action_normalization": {"file": str(a.action_normalization), "sha256": C.sha256_file(a.action_normalization)},
+           "inference_seed": "measure.seed + index, set as the action head's seed for each call"}
+    rep["trainable"] = H.install()
+    rep["weights"] = H.load_weights(a.weights)
+    head = H.model.action_head
+    seed0 = getattr(head, "seed", None)
+    rep["release_head_seed"] = seed0
+    t0 = time.time()
+    n_calls = 0
+    with open(Path(a.out) / "actions.jsonl", "w", encoding="utf-8") as fh:
+        for lr in chosen:
+            i = idx[(lr["episode"], lr["step"])]
+            item = H.dataset[i]
+            key, step = H.key_of(i)
+            if (key, step) != (lr["episode"], lr["step"]):
+                raise RuntimeError(f"index {i} gives {(key, step)}, listed {(lr['episode'], lr['step'])}")
+            batch = H.collator([condition_item(item, "intact")])
+            if "action" not in batch:
+                raise RuntimeError(f"the collated batch has no 'action' key: {sorted(batch.keys())}")
+            ref = decode_nav_delta(_np(batch["action"])[0][:8], norm)
+            for c in conds:
+                try:
+                    head.seed = seed + i
+                    out = H.action_block([condition_item(item, c)], seed + i)
+                finally:
+                    head.seed = seed0
+                n_calls += 1
+                pred = decode_nav_delta(_np(out["action_pred"])[0][:8], norm)
+                r = {"episode": lr["episode"], "index": i, "step": step, "set": lr["set"], "condition": c,
+                     "inference_seed": seed + i, "actions": pred.tolist(), "net_dyaw_rad": float(pred[:, 2].sum()),
+                     "ref_actions": ref.tolist(), "ref_net_dyaw_rad": float(ref[:, 2].sum())}
+                fh.write(json.dumps(r) + "\n")
+    rep["seconds"] = time.time() - t0
+    rep["calls"] = n_calls
+    C.write_json(Path(a.out) / "actions_summary.json", rep)
+    print(f"[actions] {len(chosen)} samples x {len(conds)} conditions, {n_calls} calls, {rep['seconds']:.1f} s")
     return 0
 
 
@@ -918,8 +1079,13 @@ def cmd_preflight(a) -> int:
     if not audio_dir:
         raise SystemExit("no audio store: give --audio-dir or set audio.store.dir")
     store = P.AudioStore(audio_dir, P.store_format(scfg))
-    only_env = R.read_ids(a.only) if a.only else None
-    only, held = R.restriction(scfg, only_env)
+    if a.ids_file and a.only:
+        raise SystemExit("give --ids-file or --only, not both")
+    if a.ids_file:
+        only, held = R.read_ids(a.ids_file), None
+    else:
+        only_env = R.read_ids(a.only) if a.only else None
+        only, held = R.restriction(scfg, only_env)
     lengths, in_data = {}, set()
     for root in a.data_root:
         for r in C.converted_episodes(Path(root) / "meta"):
@@ -952,6 +1118,14 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
+    def listed_args(p):
+        p.add_argument("--index-mode", choices=("eval", "train"), default="eval",
+                       help="eval: the dataset built with training false, every step once; train: the sampler's "
+                            "indices up to --max-scan")
+        p.add_argument("--listed-transforms", choices=("eval", "train"), default=None,
+                       help="set the dataset transforms to this mode (default: as the dataset was built)")
+        p.add_argument("--metadata", default=None, help="the training run's experiment_cfg/metadata.json, applied")
+
     def model_args(p):
         p.add_argument("--config", default=None)
         p.add_argument("--wnm3d-root", required=True)
@@ -975,9 +1149,22 @@ def build_parser() -> argparse.ArgumentParser:
     l.add_argument("--overfit-outcome", action="store_true", help="item 5: also write the plan's overfit outcome")
     l.add_argument("--overfit-exit", action="store_true",
                    help="with --overfit-outcome: exit 6 unless the plan's outcome is 'intact below exchanged'")
-    l.add_argument("--pick", choices=("first", "even"), default="first",
+    l.add_argument("--pick", choices=("first", "even", "listed"), default="first",
                    help="first: the first --per-episode indices per episode (stop A); even: --per-episode kept frames "
-                        "evenly spaced over the distinct steps seen within --max-scan (M0, RUN-train.md)")
+                        "evenly spaced over the distinct steps seen within --max-scan (M0, RUN-train.md); listed: the "
+                        "(episode, step) rows of --steps-file, each at its first dataset index (RUN-targeted.md)")
+    l.add_argument("--steps-file", default=None, help="--pick listed: jsonl rows {episode, step, set}")
+    listed_args(l)
+    ac = sub.add_parser("actions", help="the first action block, intact and exchanged, on listed steps")
+    model_args(ac)
+    ac.add_argument("--data-root", default=None)
+    ac.add_argument("--weights", required=True, help="one saved trainable safetensors file, loaded strictly")
+    ac.add_argument("--steps-file", required=True, help="jsonl rows {episode, step, set}")
+    ac.add_argument("--set", default="decision", help="the rows of this set only")
+    ac.add_argument("--conditions", default="intact,swapped")
+    ac.add_argument("--action-normalization", required=True, help="the training run's action_normalization.json")
+    ac.add_argument("--max-scan", type=int, default=200000)
+    listed_args(ac)
     f = sub.add_parser("fits")
     f.add_argument("--config", default=None)
     f.add_argument("--runs-dir", required=True)
@@ -1027,15 +1214,16 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--audio-dir", default=None, help="the audio store; default audio.store.dir of the config")
     q.add_argument("--data-root", action="append", required=True, help="a converted dataset (repeatable)")
     q.add_argument("--only", default=None, help="the overfit list (STOPA_ONLY_EPISODES of the run)")
+    q.add_argument("--ids-file", default=None, help="check exactly these episodes (held-out ids; no restriction)")
     q.add_argument("--out", default=None, help="report json")
     return ap
 
 
 def main(argv=None) -> int:
     a = build_parser().parse_args(argv)
-    if getattr(a, "out", None) and a.cmd in ("zeroinit", "losses"):
+    if getattr(a, "out", None) and a.cmd in ("zeroinit", "losses", "actions"):
         Path(a.out).mkdir(parents=True, exist_ok=False)
-    return {"zeroinit": cmd_zeroinit, "losses": cmd_losses, "fits": cmd_fits, "adapter": cmd_adapter,
+    return {"zeroinit": cmd_zeroinit, "losses": cmd_losses, "actions": cmd_actions, "fits": cmd_fits, "adapter": cmd_adapter,
             "budget": cmd_budget, "preflight": cmd_preflight, "value": cmd_value, "steps-for": cmd_steps_for,
             "poses-check": cmd_poses_check, "zeroinit-rule": cmd_zeroinit_rule,
             "keys-check": cmd_keys_check, "ids-check": cmd_ids_check}[a.cmd](a)
