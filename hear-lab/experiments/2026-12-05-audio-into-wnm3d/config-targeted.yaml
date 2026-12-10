@@ -27,14 +27,14 @@ targeted:
     resamples: 10000
     seed: 20261207
     level: 0.95
-  secondary: pending
+  secondary: true
   secondary_conditions: [intact, swapped]
   sign_check:
     min_abs_yaw_deg: 5.0
     min_agreement: 0.95
 
 machine:
-  stop_hours: pending
+  stop_hours: 7
   grace_after_done_min: 45
 
 schedule:
