@@ -1,0 +1,13 @@
+seed 41: channels 48 vs 58: action noise equal True; first 48 video channels equal True (largest absolute difference 0); video shape (58, 3, 14, 28)
+seed 41: channels 48 vs 64: action noise equal True; first 48 video channels equal True (largest absolute difference 0); video shape (64, 3, 14, 28)
+seed 41: channels 48 vs 68: action noise equal True; first 48 video channels equal True (largest absolute difference 0); video shape (68, 3, 14, 28)
+seed 41: channels 48 vs 74: action noise equal True; first 48 video channels equal True (largest absolute difference 0); video shape (74, 3, 14, 28)
+seed 42: channels 48 vs 58: action noise equal True; first 48 video channels equal True (largest absolute difference 0); video shape (58, 3, 14, 28)
+seed 42: channels 48 vs 64: action noise equal True; first 48 video channels equal True (largest absolute difference 0); video shape (64, 3, 14, 28)
+seed 42: channels 48 vs 68: action noise equal True; first 48 video channels equal True (largest absolute difference 0); video shape (68, 3, 14, 28)
+seed 42: channels 48 vs 74: action noise equal True; first 48 video channels equal True (largest absolute difference 0); video shape (74, 3, 14, 28)
+seed 43: channels 48 vs 58: action noise equal True; first 48 video channels equal True (largest absolute difference 0); video shape (58, 3, 14, 28)
+seed 43: channels 48 vs 64: action noise equal True; first 48 video channels equal True (largest absolute difference 0); video shape (64, 3, 14, 28)
+seed 43: channels 48 vs 68: action noise equal True; first 48 video channels equal True (largest absolute difference 0); video shape (68, 3, 14, 28)
+seed 43: channels 48 vs 74: action noise equal True; first 48 video channels equal True (largest absolute difference 0); video shape (74, 3, 14, 28)
+seed 41 vs 42 at 48 channels: video noise equal False
