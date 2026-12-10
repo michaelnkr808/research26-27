@@ -2,10 +2,16 @@ ok test_base_name
 ok test_binom
 ok test_by_group
 ok test_chi2_sf
+ok test_clean_and_step_limit
 ok test_cochran_q
-ok test_gate
+ok test_gate_reads_the_file
+ok test_node_effect_on_all_passes_is_not_a_pass_effect
+ok test_null_b_ratio_calibration
 ok test_null_b_sd_by_simulation
+ok test_null_group_tests_average_their_df
+ok test_parse_logged
+ok test_record_groups_realistic_node_effect
 ok test_records_and_record_groups
 ok test_refusals
 ok test_spread_null_and_shift
-all ok 10
+all ok 16

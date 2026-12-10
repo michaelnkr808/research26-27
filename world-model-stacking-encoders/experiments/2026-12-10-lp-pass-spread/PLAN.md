@@ -52,3 +52,7 @@ For one checkpoint, let i = 1..N index the episodes present in all three passes 
 ## Limits
 
 One training seed per model; three passes per checkpoint. A pass-level effect, if found, is measured on these checkpoints only. Code reading can show what the seed feeds; it cannot by itself show how much each shared draw moves the success rate (that would need new rollouts, which are out of scope).
+
+## Amendment (2026-12-10)
+
+Written after the records were open, after an independent review of the first note. The four questions, the nulls and the threshold above are unchanged. The review found that the chance baseline for "SD / Null B" was too small (the expected sample SD of three passes under Null B is the square root of 1.5 times a single pass's variance, because the three totals sum to a constant); the script now uses the corrected baseline and reads the logged rates from the LOG and README files at run time. Added at the reviewer's request, descriptive only and not part of the four questions: (A) the same gate, the Q1 statistics and the per-task test on the three clean LIBERO passes of the four first-frame checkpoints; (B) whether every failure ran to the step limit; (C) the number of mixed episodes beside each task's Q; (D) per checkpoint the mean of the three passes, and per evaluation seed the differences DINOv3 minus none, C-RADIOv4 minus none and DINOv3+C-RADIOv4 minus none, for the joint and the first-frame mask, with their mean. NOTE.md marks these sections as added after the records were open.
