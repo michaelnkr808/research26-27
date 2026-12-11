@@ -58,7 +58,7 @@ with the called script's own argparse, `test_train_blocks.parse_with_real_parser
 | timer | `train_blocks/timer.sh <RUN> <CREATED> <HOURS> <GRACE>` before anything else; refuses a pending or past stop | step order (`timer 2a`, `timer 2b` before `main block setup`); `test_train_blocks.TestRefusals` | armed first; refusals pass |
 | setup | `train_blocks/setup.sh` (env_wnm, env_gn0, dl_wnm, dl_gn0, unchanged) | markers `ENV_*`, `DL_*`, `SETUP_ENVS_DONE` in the walk | pass |
 | setup | conda inside the blocks: `cact`/`cdeact`/`cconda` (`set +u` around activate and install) | from `common.sh` (departure 1) | reused unchanged |
-| setup_check | `stopa_measure.py value` on config-train.yaml and config-targeted.yaml (`val`, `tval`) | the walk reads every value | pass; committed file (pending) refuses: `SETUP_FAILED` (`test_committed_config_refuses_until_set`) |
+| setup_check | `stopa_measure.py value` on config-train.yaml and config-targeted.yaml (`val`, `tval`) | the walk reads every value | pass; committed file (pending) refuses: `SETUP_FAILED` (`test_pending_config_refuses_until_set`) |
 | setup_check | `sha256sum -c` of config-train.yaml, the split, the 85 store lines, kept poses, sets, train-v1 files | logged (stub) | in order |
 | setup_check | `python -m unittest test_stopa test_train_m0 test_targeted.TestRead test_targeted.TestMeasureHelpers` | module files exist | pass |
 | data | `export_poses.py --step2-config ... --order heldout_ids.txt --n 85 --out $EXPORT` | parsed by its argparse | pass |
