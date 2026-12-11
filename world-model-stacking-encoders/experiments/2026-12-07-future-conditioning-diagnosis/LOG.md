@@ -492,6 +492,6 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 - **Job (verified):** the Job's pod failure policy ignores disruptions, so no index failed; replacement pods `-0-z8pp4`, `-2-8s6k6`, `-8-6shxh` were created at about 02:33Z. At 02:34Z: 16 Pending, 0 Running, 0 complete.
 - **Records:** written to the volume as each episode ends (`/mnt/proxy/rollouts/fcd/none-s0/td1/lp-td1-shard<i>of16-try1.jsonl`); a replacement pod resumes from them (`rollout.py`, "N already in"). Shard 0 had run 5.0 h at about 300 episodes/h (its progress line at 23:05Z: 393 done), so most of its 1,881 should be on the volume (speculative until the replacement's "already in" line is read).
 - **Logs:** "unable to retrieve container logs" for all three (the containers are gone); the saved `.log` files hold only that sentence. Kept from shard 0: its first 148 log lines (`...-0-mm479.partial-2158Z.log`) and a tail read at 23:22Z (`...partial-tail-2322Z.log`). Shards 2 and 8 have no log. The final logs with the records between "=== FILE" and "=== END" come from the pods that finish each shard.
-- **Ledger:** three rows in this commit (queue 2.17 h, 5.67 h, 5.90 h; run 5.03 h, 1.51 h, 1.28 h; from the pod JSON).
+- **Ledger:** three rows in this commit (queue 2.15 h, 5.67 h, 5.90 h; run 5.03 h, 1.51 h, 1.28 h; from the pod JSON).
 - **Test-set use:** no outcome read.
 - **Next step:** watcher restarted; on each replacement's start read its "already in" line; the rest as in the hand-off above.
