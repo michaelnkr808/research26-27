@@ -1,12 +1,13 @@
 #!/bin/bash
 # The in-pod driver of the two-card check: experiments/2026-12-02-full-depth-sizing/PLAN.md, amendment 2026-12-10,
-# sections 3 and 5; the steps around it in RUN-two-card-check.md (this folder).
+# sections 3 and 5, and its 2026-12-11 clarification (two Jobs); the steps around it in RUN-two-card-check.md.
+# PART (1 or 2, required) picks the Job: 1 runs preflight and part 1, 2 runs preflight and part 2.
 #   preflight  two cards of one name, torch totals, the /src hashes (checked by the manifest before this script), the
 #              Wan files and the slice staged on pod-local disk and checked against their sha256
 #   part 1     dinov3 then none, 8 layers, split 0-3 | 4-7: one state, A1 A2 A3 on card 0, S1 S2 on the split pair,
 #              the verdict, the harness resume runs, the model.pt check, the trainer resume across layouts
 #   part 2     dinov3 then none, 16 layers, split 0-7 | 8-15: the launcher in split mode as fd16-run1 ran it
-# Part 2 runs whatever part 1 gives; the SUMMARY names a part 1 failure first.
+# Each part is its own Job with its own SUMMARY; Job 2 is asked for only after Job 1 passes and the lead has read it.
 # Exit: 0 every check passed; 1 a check failed or a step did not finish; 10 the environment or an argument is wrong;
 # 11 the results folder exists; 12 staging failed; 13 a staged file differs from its sha256; 14 too little disk;
 # 15 the Python setup failed; 21 the two cards differ, or are not the card type rendered; 143 stopped by a signal.
@@ -14,6 +15,7 @@ set -euo pipefail
 
 T0=$(date +%s)
 DRY=${SPLIT_CHECK_DRY_RUN:-0}
+PART=${PART:-}
 DECLARED=0
 SAMPLER=""
 STATE=preflight
@@ -27,6 +29,7 @@ phase() {
 
 DRY_VARS="DEVICES KEEP8 SPLIT8 KEEP16 SPLIT16 MS16 M8 LONG_STEPS8 LONG_STEPS16 BUDGET16 HARNESS_EXTRA TRAIN_EXTRA
  WAN_PINS_FILE SKIP_PIP SKIP_CARDS NEED_WORK_GB CONFIGS"
+case "$PART" in 1|2) ;; *) die 10 "PART must be 1 or 2, got '$PART'";; esac
 if [ "$DRY" = 1 ]; then
   echo "DRY RUN (SPLIT_CHECK_DRY_RUN=1): sizes and devices may come from the environment; refused on CUDA devices"
   case "${DEVICES:-}" in *cuda*|"") die 10 "a dry run needs DEVICES set to non-CUDA devices, got '${DEVICES:-}'";; esac
@@ -53,7 +56,7 @@ HARNESS_EXTRA=${HARNESS_EXTRA:-}
 TRAIN_EXTRA=${TRAIN_EXTRA:-}
 SKIP_PIP=${SKIP_PIP:-0}
 SKIP_CARDS=${SKIP_CARDS:-0}
-NEED_WORK_GB=${NEED_WORK_GB:-110}
+if [ "$PART" = 1 ]; then NEED_WORK_GB=${NEED_WORK_GB:-110}; else NEED_WORK_GB=${NEED_WORK_GB:-62}; fi
 CONFIGS=${CONFIGS:-dinov3 none}
 KEEP_TAG="first 16 (mentor 2026-12-07)"
 PY=${PY:-python}
@@ -79,7 +82,7 @@ done
 
 mkdir -p "$(dirname "$RES")"
 mkdir "$RES" 2> /dev/null || die 11 "results folder $RES exists (or cannot be made); a new try needs a new TRY"
-mkdir -p "$RES/logs" "$RES/p1" "$RES/p2" "$WORK"
+mkdir -p "$RES/logs" "$RES/p$PART" "$WORK"
 CHECKS=$RES/checks.txt
 GPUCSV=$RES/gpu.csv
 : > "$CHECKS"
@@ -137,7 +140,7 @@ finish() {
   echo "[cgroup] $(grep -E '^anon ' /sys/fs/cgroup/memory.stat 2> /dev/null || echo 'anon n/a') (bytes, at exit); $(grep -E '^file ' /sys/fs/cgroup/memory.stat 2> /dev/null || echo 'file n/a') (page cache)"
   echo "[disk] peak use of $WORK: $(cat "$RES/disk-peak.txt" 2> /dev/null || echo n/a)"
   file_blocks
-  "$PY" "$SRC/split_check_tools.py" summary --checks "$CHECKS" --res "$RES" --configs "$CONFIGS"
+  "$PY" "$SRC/split_check_tools.py" summary --part "$PART" --checks "$CHECKS" --res "$RES" --configs "$CONFIGS"
   if [ $rc = 0 ] && grep -qv ' pass ' "$CHECKS"; then rc=1; fi
   if [ $rc = 0 ] && [ "$STATE" != done ]; then rc=1; fi
   echo "[checks] $(grep -c ' pass ' "$CHECKS") pass, $(grep -vc ' pass ' "$CHECKS") not pass"
@@ -159,7 +162,7 @@ disk_mark() {
 }
 
 phase preflight
-echo "SRC_GIT_COMMIT=$SRC_GIT_COMMIT RES=$RES SLICE_SRC=$SLICE_SRC WAN_SRC=$WAN_SRC EXPECT_CARD='$EXPECT_CARD' DEVICES=$DEVICES"
+echo "PART=$PART SRC_GIT_COMMIT=$SRC_GIT_COMMIT RES=$RES SLICE_SRC=$SLICE_SRC WAN_SRC=$WAN_SRC EXPECT_CARD='$EXPECT_CARD' DEVICES=$DEVICES"
 echo "sizes: 8 layers $KEEP8 split $SPLIT8 micro-batch $M8 long-steps $LONG_STEPS8; 16 layers $KEEP16 split $SPLIT16 ms $MS16 long-steps $LONG_STEPS16 budget $BUDGET16 s; configs $CONFIGS"
 echo "cores $(getconf _NPROCESSORS_ONLN)"
 for f in $(cd "$SRC" && ls); do [ -f "$SRC/$f" ] && echo "[src] $(sha256sum < "$SRC/$f" | cut -d' ' -f1)  $f"; done
@@ -410,13 +413,16 @@ part2() {
   return 0
 }
 
-STATE=part1
-for c in $CONFIGS; do
-  part1 "$c" || { echo "part 1 $c stopped early"; rm -rf "$WORK/p1/$c"; record "p1-$c-complete" fail "stopped early"; }
-done
-STATE=part2
-for c in $CONFIGS; do
-  part2 "$c"
-done
+if [ "$PART" = 1 ]; then
+  STATE=part1
+  for c in $CONFIGS; do
+    part1 "$c" || { echo "part 1 $c stopped early"; rm -rf "$WORK/p1/$c"; record "p1-$c-complete" fail "stopped early"; }
+  done
+else
+  STATE=part2
+  for c in $CONFIGS; do
+    part2 "$c"
+  done
+fi
 STATE=done
 phase done

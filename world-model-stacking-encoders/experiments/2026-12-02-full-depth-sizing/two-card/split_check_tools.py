@@ -18,7 +18,7 @@ scripts wrote and writes one JSON; none changes a src file or trains anything.
   p2-checks       --report R --config C --checks K        part 2's pass lines from the report, appended to K
   gpu-summary     --csv G --start T0 --end T1             GPU use per card between two Unix times
   verdict-table   --verdict V [--top N]                   the worst tensors of a part 1 verdict, as text
-  summary         --checks K --res R --configs "a b"      the SUMMARY block
+  summary         --part P --checks K --res R --configs "a b"   the SUMMARY block of Job P
 """
 
 import argparse
@@ -409,20 +409,21 @@ def cmd_summary(a):
             checks.append((parts[0], parts[1], parts[2] if len(parts) > 2 else ""))
     configs = a.configs.split()
     res = Path(a.res)
-    lines = []
+    lines = [f"Job {a.part} (part {a.part}) of the two-card check"]
     p1_fail = {}
-    for c in configs:
-        mine = [x for x in checks if x[0].startswith(f"p1-{c}-")]
-        bad = [x[0] for x in mine if x[1] != "pass"]
-        if not mine or bad or not any(x[0] == f"p1-{c}-complete" and x[1] == "pass" for x in mine):
-            p1_fail[c] = bad or ["part 1 did not run to its end"]
-    if p1_fail:
-        lines.append("PART 1 FAILED (decision item 1: part 2 is not used for any run): " +
-                     "; ".join(f"{c}: {', '.join(v)}" for c, v in p1_fail.items()))
+    if a.part == 1:
+        for c in configs:
+            mine = [x for x in checks if x[0].startswith(f"p1-{c}-")]
+            bad = [x[0] for x in mine if x[1] != "pass"]
+            if not mine or bad or not any(x[0] == f"p1-{c}-complete" and x[1] == "pass" for x in mine):
+                p1_fail[c] = bad or ["part 1 did not run to its end"]
+        if p1_fail:
+            lines.insert(0, "PART 1 FAILED (decision item 1; Job 2 is not asked for): " +
+                         "; ".join(f"{c}: {', '.join(v)}" for c, v in p1_fail.items()))
     pre = [x for x in checks if x[0].startswith("pre-") and x[1] != "pass"]
     if pre:
-        lines.append("PREFLIGHT FAILED: " + ", ".join(x[0] for x in pre))
-    for c in configs:
+        lines.insert(0, "PREFLIGHT FAILED: " + ", ".join(x[0] for x in pre))
+    for c in (configs if a.part == 1 else []):
         mine = [x for x in checks if x[0].startswith(f"p1-{c}-")]
         lines.append(f"part 1 {c}: {'FAIL' if c in p1_fail else 'PASS'} ({sum(x[1] == 'pass' for x in mine)} of "
                      f"{len(mine)} checks pass)")
@@ -432,7 +433,7 @@ def cmd_summary(a):
             lines.append(f"part 1 {c} verdict: {'PASS' if v['pass'] else 'FAIL'}; " +
                          ", ".join(f"{q} {'pass' if x['pass'] else 'FAIL'}" for q, x in v["quantities"].items()) +
                          f"; clip active in any run: {v['clip']['active_in_any_run']}")
-    for c in configs:
+    for c in (configs if a.part == 2 else []):
         rf = res / "p2" / c / f"p2-report-{c}.json"
         mine = [x for x in checks if x[0].startswith(f"p2-{c}-")]
         bad = [x[0] for x in mine if x[1] != "pass"]
@@ -507,6 +508,7 @@ def main(argv=None):
     s.add_argument("--verdict", required=True)
     s.add_argument("--top", type=int, default=10)
     s = sub.add_parser("summary")
+    s.add_argument("--part", type=int, required=True, choices=[1, 2])
     s.add_argument("--checks", required=True)
     s.add_argument("--res", required=True)
     s.add_argument("--configs", required=True)

@@ -1,47 +1,48 @@
-# Two-card check of the 16-layer split: Job steps
+# Two-card check of the 16-layer split: two Jobs, step by step
 
-Written 2026-12-10 by a vis-experiment worker from `../PLAN.md`, amendment "2026-12-10, planning lead" (line 171 onward), sections 3, 5 and 6. Nothing here has been rendered for submission, created on the cluster or submitted. The Job needs the user's go typed in the vis-experiment window, with the card type named, the GPU gate question asked and the 2.5 h pod limit stated (step 5). Labels: verified (read in the file and line named, or run this session), relayed (passed on by the lead), recalled (memory, not re-read today), speculative (arithmetic or a guess). Paths are from this folder unless they say otherwise.
+Written 2026-12-10 and restructured 2026-12-11 by a vis-experiment worker from `../PLAN.md`, amendment "2026-12-10, planning lead" (line 171 onward), sections 3, 5 and 6, and its 2026-12-11 clarification (PLAN line 210: two Jobs, each on the user's own go). Nothing here has been rendered for submission, created on the cluster or submitted. Labels: verified (read in the file and line named, or run this session), relayed (passed on by the lead), recalled (memory, not re-read today), speculative (arithmetic or a guess). Paths are from this folder unless they say otherwise.
 
-## Time against the 2.5 h pod limit (read this first)
+**The order.** Job 1 is part 1: the 8-layer equality runs, the harness item and the trainer legs. Job 2 is part 2: the 16-layer measurement with the placement check. Job 2 is asked for only after Job 1 has passed, its verdict JSON and raw comparison tables have gone to the planning lead, and the lead has read them. Decision item 1 (PLAN line 238) is read after Job 1; items 2 to 7 (lines 239 to 244) after Job 2; item 8 (line 245) applies to each Job. If Job 1 fails, Job 2 is not asked for. The driver runs one part per Job (`PART` 1 or 2, required; anything else stops it with exit 10).
 
-In plain words: on two L40S the check should take a bit under two hours, which leaves room under the 2.5 h limit. It can run past the limit if the runs volume is in one of its slow spells while part 2 writes its two large checkpoints, and on two L40 cards the margin is thinner still. If the limit is reached, the pod stops in the middle of part 2 (most likely during `none`), and the driver still prints what it has and the SUMMARY (the TERM path, not tested on the Mac). The design is not trimmed for this; the choice is the lead's (reading 2).
+## Time and disk per Job
 
-Estimate per phase on two L40S (all speculative arithmetic; the sources are measured):
+In plain words: each Job now fits well inside its own 2.5 h pod limit, even at the slow end. All figures are speculative arithmetic from the measured sources below, for two L40S.
 
-| Phase | Typical | Slow end | Basis |
-|---|---|---|---|
-| card check, pip | 1 min | 1 min | pip 25 s: `../../2026-11-15-pretrained-start-pairings/results/train/dinov3-s0/stacking-encoders-pairings-train-dinov3-s0-2cflk.log` lines 39 and 41 (verified) |
-| Wan staging and sha256, 3 shards (20.0 GB) | 3.5 min | 4 min | 2 shards (about 10 GB) staged in 60 s and checked by 98 s, same log lines 46 and 53 (verified), doubled |
-| slice copy and MANIFEST check (3.8 GB) | 1 min | 3 min | the runs volume read a 6.83 GB file in 4 min 34 s on a bad day (`../../2026-11-15-pretrained-start-pairings/LOG.md` line 502, verified), about 25 MB/s |
-| part 1, per configuration | 22 min | 34 min | below |
-| part 2, per configuration | 17 min | 37 min | below |
-| FILE blocks and SUMMARY | 1 min | 1 min | small files only |
-| **Total, both configurations** | **about 1 h 25 min to 1 h 55 min** | **about 2 h 35 min** | the 2.5 h limit is 150 min |
+| | Job 1 (part 1) | Job 2 (part 2) |
+|---|---|---|
+| setup: card check, pip, Wan, slice | 5.5 min typical, 8 slow | the same |
+| the part, both configurations | 44 min typical, 68 slow | 34 min typical, 74 slow |
+| FILE blocks and SUMMARY | 1 min | 1 min |
+| **total, against 150 min** | **about 50 min, slow end about 77 min** | **about 41 min, slow end about 83 min** |
+| peak pod-local disk | about 113 GB (105 GiB); request 128Gi, limit 150Gi, /work 140Gi | about 63 GB (59 GiB); request 72Gi, limit 86Gi, /work 80Gi |
+| on the runs volume | a few MB | about 52.5 GB while part 2's checkpoint exists, then deleted |
 
-Part 1 per configuration (8 layers, one card or the split pair, micro-batch 4, global batch 128): the state process (8-layer sweep from Wan, 40 to 59 s on one L40S, read this session from `../../2026-11-12-pretrained-start-sizing/results/run1/run.log` lines 25 to 63, whose launcher took 371 s for both configurations, `../../2026-11-12-pretrained-start-sizing/LOG.md` line 26, verified); five recorded runs of 5 steps at about 5 s per step (3.907 and 3.994 s at micro-batch 8, sizing `LOG.md` line 37, verified, times 1.29 for micro-batch 4, PLAN line 227) plus process start, the state load and about 14 GB of records each, about 1 to 1.5 min each, plus 27 GB of local checkpoint for A1 and S1 (fd16-run1 wrote 52.5 GB in 76 s to local disk, `../LOG.md` line 134, verified); four resume runs of 2 steps, about 0.5 to 1 min each; the model.pt check, 1 to 2 min; the verdict reading 68 GB of records from local disk, 3 to 6 min (no measurement); five trainer runs at 1 to 2 min each (a Wan load like the state process, 3 steps, a 20.5 GB checkpoint for the first legs, a 20.5 GB load into RAM for the second legs); two trainer compares at 1.5 to 2 min each (a rebuild of the start plus two model.pt reads).
+On two L40 cards (8-layer step 6.211 s against 3.9 s on an L40S, PLAN line 227): Job 1 about 60 min typical and 87 at the slow end; Job 2 about 46 and 88, its long run cut by the 600 s budget to about 35 of 50 steps (reported as `long_steps_run`). A6000 and A40: no step time measured for this model.
 
-Part 2 per configuration (16 layers on the split pair), from fd16-run1 on one A100 (`../results/fd16-run1/train.log` in the main checkout, gitignored, lines 1 to 63, read this session: the dinov3 long run's checkpoint line came at 525 s, line 30, and the launcher took 1,631 s for both configurations, line 63): the sweep from Wan and three more sweep points, 2 to 3.5 min; the global-batch steps at 8 (if it ran), 4 and 2, 3 to 4.5 min at the PLAN's predicted 10.1 to 11.3 s per step on two L40S (PLAN line 227, speculative there); the long run of 50 timed steps, 8.4 to 9.4 min under the 600 s budget; the checkpoint of about 52.5 GB to the runs volume, about 1.6 min at the usual 20.48 GB in 34 to 39 s (`../../2026-11-15-pretrained-start-pairings/results/train/dinov3-c-radiov4-s0/stacking-encoders-pairings-train-dinov3-c-radiov4-s0-dj992.log` lines 239, 373 and 506, verified), or 16 to 22 min in a slow spell (the same volume wrote 20.48 GB in 380 to 505 s, `../../2026-12-04-first-frame-mask-pair/results/train-logs/stacking-encoders-afm-train-dinov3-c-radiov4-s0-27w72.log` lines 1210, 1362 and 1512 in the main checkout, read this session).
+Sources, per phase:
+- Setup. pip 25 s (`../../2026-11-15-pretrained-start-pairings/results/train/dinov3-s0/stacking-encoders-pairings-train-dinov3-s0-2cflk.log` lines 39 and 41, verified); two Wan shards (about 10 GB) staged in 60 s and checked by 98 s (same log, lines 46 and 53, verified), doubled for three shards (20.0 GB); the slice (3.8 GB) copied at the runs volume's slow single-stream speed of about 25 MB/s (a 6.83 GB read took 4 min 34 s, `../../2026-11-15-pretrained-start-pairings/LOG.md` line 502, verified).
+- Part 1, per configuration, 22 min typical and 34 slow. The state process, 40 to 59 s (the 8-layer sweep from Wan on one L40S, read this session in `../../2026-11-12-pretrained-start-sizing/results/run1/run.log` lines 25 to 63; that launcher took 371 s for both configurations, `../../2026-11-12-pretrained-start-sizing/LOG.md` line 26, verified). Five recorded runs of 5 steps at about 5 s per step (3.907 and 3.994 s at micro-batch 8, sizing LOG line 37, verified, times 1.29 for micro-batch 4, PLAN line 227), with process start, the state load and about 14 GB of records each: 1 to 1.5 min each. A1's and S1's local checkpoints, 27 GB each (fd16-run1 wrote 52.5 GB in 76 s to local disk, `../LOG.md` line 134, verified). Four resume runs of 2 steps, 0.5 to 1 min each. The model.pt check, 1 to 2 min. The verdict reading 68 GB of records from local disk, 3 to 6 min (not measured). Five trainer runs, 1 to 2 min each. Two trainer compares, 1.5 to 2 min each.
+- Part 2, per configuration, 17 min typical and 37 slow, from fd16-run1 on one A100 (`../results/fd16-run1/train.log` in the main checkout, gitignored, read this session: the dinov3 checkpoint line at 525 s into its long run, line 30; the launcher took 1,631 s for both configurations, line 63). Sweep from Wan and three more sweep points, 2 to 3.5 min. Global-batch steps at 8 (if it ran), 4 and 2, 3 to 4.5 min at the PLAN's predicted 10.1 to 11.3 s per step on two L40S (PLAN line 227, speculative there). The long run, 8.4 to 9.4 min under its 600 s budget. The checkpoint, about 52.5 GB to the runs volume: about 1.6 min at the usual 20.48 GB in 34 to 39 s (`../../2026-11-15-pretrained-start-pairings/results/train/dinov3-c-radiov4-s0/stacking-encoders-pairings-train-dinov3-c-radiov4-s0-dj992.log` lines 239, 373 and 506, verified), or 16 to 22 min in a slow spell (20.48 GB in 380 to 505 s, `../../2026-12-04-first-frame-mask-pair/results/train-logs/stacking-encoders-afm-train-dinov3-c-radiov4-s0-27w72.log` lines 1210, 1362 and 1512 in the main checkout, read this session).
+- Disk, Job 1. Wan 20.0 GB (`../../../data/README.md` line 79, verified) and the slice (3,794,624 KiB, `../LOG.md` line 84, verified) stay for the whole Job. The peak per configuration: the 8-layer state 20.5 GB (`../../2026-11-15-pretrained-start-pairings/LOG.md` line 658, verified, 20.48 GB for the 8-layer ckpt.pt) plus five record sets of about 13.65 GB (relayed, PLAN line 217), or, earlier, two record sets, one harness checkpoint pair of 27.3 GB (ckpt 20.5 GB and model.pt 6.8 GB, the same LOG line) and one resume record set. The driver keeps one checkpoint pair at a time, deletes each resume run's shards once its record.json is saved, deletes the records and the state before the trainer runs (about 61 GB), and empties the configuration's folder at its end.
+- Disk, Job 2. Wan and the slice, plus the 16-layer state, 39.4 GB (`../LOG.md` line 134, verified), on pod-local disk; part 1's records are never there. The checkpoint and model.pt go to the runs volume, are timed and are deleted by the harness.
 
-On two L40 cards (8-layer step 6.211 s against 3.9 s on an L40S, PLAN line 227): part 1 grows by about 10 min in total, and part 2's long run is cut by its 600 s budget (about 35 of 50 steps, reported as `long_steps_run`), so the total is about 1 h 35 min to 2 h 10 min typical and over 2.5 h at the slow end (speculative). A6000 and A40: no step time measured for this model.
+The driver writes the measured peak to `disk-peak.txt` and prints it in its exit lines.
 
-## Disk
+**Host memory at 16 layers is unmeasured** (at the lead's request). Both Jobs ask for 32Gi / 38Gi, the 8-layer resume value (`../../2026-11-30-action-first-frame-mask/jobs/job-train.template.yaml` lines 77 and 78); no run has measured host memory at 16 layers (`../LOG.md` line 68, reading 11). If the pod is killed for running out of memory, that is read as "the check failed" (decision item 8), not as a result about the split. Each Job's exit lines print `memory.peak`, and Job 2's is the first reading at 16 layers.
 
-Pod-local (`/work`, emptyDir 140Gi, ephemeral request 128Gi, limit 150Gi): Wan 20.0 GB (`../../../data/README.md` line 79, verified) and the slice 3.8 GB (3,794,624 KiB, `../LOG.md` line 84, verified) stay for the whole run. Part 1's peak per configuration is about 113 GB (105 GiB, speculative): the state 20.5 GB (`../../2026-11-15-pretrained-start-pairings/LOG.md` line 658, verified, 20.48 GB for the 8-layer ckpt.pt) plus five record sets of about 13.65 GB each (relayed, PLAN line 217, "about 14 GB per run"), or, earlier, two record sets plus one harness checkpoint pair (27.3 GB: ckpt 20.5 GB and model.pt 6.8 GB, the same LOG line) plus one resume record set. The driver orders the runs to keep only one checkpoint pair at a time, deletes each resume run's shards as soon as its record.json is saved, deletes the records and the state before the trainer runs, and empties the configuration's folder at its end. The trainer part holds about 61 GB (two checkpoints and three model.pt). Part 2 holds the 16-layer state, 39.4 GB (`../LOG.md` line 134, verified), on pod-local disk. The driver writes the measured peak to `disk-peak.txt` and prints it in the exit lines.
+## Pinned inputs (both Jobs)
 
-Runs volume (`/mnt/runs/sizing/fd16-split-check-try<N>/`): part 2's checkpoint and model.pt, about 52.5 GB while they exist, written, timed and deleted by the harness; the rest is JSON, text and per-command logs, a few MB.
+- Source commit `$C`: a commit on main (or this branch) that holds this folder and the split code of PR #205 (merged as `bfef2da`). The renderer reads the 11 ConfigMap keys from `$C` (`render_split_check.py` `KEYS`: 9 src files plus `split_check.sh` and `split_check_tools.py`); each pod checks every key's sha256 against its manifest (exit 19). One ConfigMap serves both Jobs if `$C` is the same.
+- Image `pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime` and `setup_env.sh` (pip pins, Fast-WAM `7faa711`).
+- Wan 2.2 TI2V-5B at `/mnt/proxy/models/Wan-AI/Wan2.2-TI2V-5B`: three shards, index and config, checked against the sha256 values in `split_check.sh` (from `../vast/stage_wan.py` lines 28 to 30 and `../../2026-11-30-action-first-frame-mask/jobs/job-train.template.yaml` lines 283 to 286, verified).
+- Slice `/mnt/runs/sizing/fd16-slice`, checked against its own `MANIFEST.sha256` (69 lines, `../LOG.md` line 84, verified).
+- Card types and the torch name each pod expects (`EXPECT_CARD`): l40 "NVIDIA L40", l40s "NVIDIA L40S", a6000 "NVIDIA RTX A6000", a40 "NVIDIA A40" (strings seen in `../../2026-10-16-fastwam-step-bench/results/job.log` for the A6000, torch's name; `../../2026-10-27-proxy-calibration/results/logs/train-wave1c-dinov3-s0-a40-bj6bf.log` for the A40, nvidia-smi's; the pairing logs for L40 and L40S; that torch names the A40 as nvidia-smi does is recalled).
+- Jobs `stacking-encoders-fd16-split-check-p1-<card>` and `stacking-encoders-fd16-split-check-p2-<card>`, label `experiment=stacking-fd16` and `part`. Results `/mnt/runs/sizing/fd16-split-check-p<part>-<card>-try<N>/`; the driver refuses a folder that exists (exit 11). ConfigMap `stacking-encoders-fd16-split-check-src`.
+- Each Job: pod deadline 9,000 s (2.5 h) from the pod's start, Job deadline 172,800 s (48 h) from creation, backoffLimit 0, ttl 86,400 s.
 
-## Pinned inputs
+## Job 1: part 1 (8-layer equality, harness item, trainer legs)
 
-- Source commit `$C`: the commit that holds this folder and the split code (two_card_split.py, step_records.py and the harness and trainer changes of PR #205). The renderer reads every ConfigMap key from `$C` (`render_split_check.py` `KEYS`, 11 keys: the 9 src files plus `split_check.sh` and `split_check_tools.py`), and the pod checks each key's sha256 against the manifest (exit 19).
-- Image `pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime` and `setup_env.sh` (pip pins, Fast-WAM `7faa711`), as every training Job.
-- Wan 2.2 TI2V-5B at `/mnt/proxy/models/Wan-AI/Wan2.2-TI2V-5B`: three shards, index and config, each checked against its sha256 in `split_check.sh` (the values of `../vast/stage_wan.py` lines 28 to 30 and `../../2026-11-30-action-first-frame-mask/jobs/job-train.template.yaml` lines 283 to 286, verified). Sixteen layers read all three shards.
-- Slice `/mnt/runs/sizing/fd16-slice`, checked in the pod against its own `MANIFEST.sha256` (69 lines, `../LOG.md` line 84, verified).
-- Card types and the torch name each pod expects (`EXPECT_CARD`): l40 "NVIDIA L40", l40s "NVIDIA L40S", a6000 "NVIDIA RTX A6000", a40 "NVIDIA A40". Seen as strings in saved logs (`../../2026-10-16-fastwam-step-bench/results/job.log`, torch's name for the A6000; `../../2026-10-27-proxy-calibration/results/logs/train-wave1c-dinov3-s0-a40-bj6bf.log`, nvidia-smi's for the A40; the L40 and L40S names in the pairing logs; verified as strings, that torch gives the A40 the same name as nvidia-smi is recalled).
-- Results `/mnt/runs/sizing/fd16-split-check-try<N>/`; the driver refuses a folder that exists (exit 11). ConfigMap `stacking-encoders-fd16-split-check-src`. Job `stacking-encoders-fd16-split-check-try<N>`, label `experiment=stacking-fd16`.
-
-## Steps
-
-### 1. Mac checks
+### 1.1 Mac checks
 
 From this folder, one at a time:
 
@@ -49,111 +50,174 @@ From this folder, one at a time:
     /opt/homebrew/bin/python3.11 test_render_split_check.py
     bash -n split_check.sh
 
-and from `world-model-stacking-encoders/src`, one at a time, `test_two_card_split.py` and `test_step_records.py` with the same python. `test_render_split_check.py` reads `HEAD`, so it runs after the commit.
+and from `world-model-stacking-encoders/src`, one at a time, `test_two_card_split.py` and `test_step_records.py` with the same python. The render test reads `HEAD`, so it runs after the commit. The Mac dry run covers both Jobs (one run each).
 
-### 2. ConfigMap from the commit, with read-back
+### 1.2 ConfigMap from the commit, with read-back
 
     C=<the 40-hex commit>
     python3.11 render_split_check.py configmap --commit $C --dir <scratchpad>/cm-$C
 
-It writes the 11 files from `git show $C:<path>`, prints each sha256 and the kubectl commands. Run the create with `--dry-run=server -o yaml` first, then without. If a ConfigMap of that name exists from an earlier try (made by this session), delete it first; nothing else may be touched. Read back:
+It writes the 11 files from `git show $C:<path>`, prints each sha256 and the kubectl commands. Create with `--dry-run=server -o yaml` first, then without. If a ConfigMap of that name exists from an earlier try made by this session, delete it first; nothing else may be touched. Read back:
 
     kubectl -n aria-world get configmap stacking-encoders-fd16-split-check-src -o json > <scratchpad>/cm.json
     python3.11 render_split_check.py readback --commit $C --json <scratchpad>/cm.json
 
 It must print `READBACK OK: all 11 keys equal commit $C`.
 
-### 3. Render
+### 1.3 Render
 
-    python3.11 render_split_check.py job --card <l40|l40s|a6000|a40> --commit $C --try <N>
+    python3.11 render_split_check.py job --part 1 --card <l40|l40s|a6000|a40> --commit $C --try <N>
 
-It writes `rendered/job-fd16-split-check-<card>-try<N>.yaml` and refuses an existing file. The four card types differ only in the gpu.product line, the GPU resource name and `EXPECT_CARD` (check 3 of `test_render_split_check.py`).
+It writes `rendered/job-fd16-split-check-p1-<card>-try<N>.yaml` and refuses an existing file.
 
-### 4. Server dry run
+### 1.4 Server dry run
 
-    kubectl apply --dry-run=server -f rendered/job-fd16-split-check-<card>-try<N>.yaml
+    kubectl apply --dry-run=server -f rendered/job-fd16-split-check-p1-<card>-try<N>.yaml
 
 No error and no admission warning. Limits against requests: memory 38/32, cpu 2.4/2, ephemeral 150/128, all within 1.2 times.
 
-### 5. The ask to the owner (vis-experiment window)
+### 1.5 The ask to the owner (vis-experiment window)
 
 One message, with:
 - the card type and why (the PLAN leaves it to the user, line 195 onward; L40S has the measured 8-layer fit and the fastest measured step);
-- the GPU gate: the direction's GPUs and Jobs in `aria-world` counted from kubectl at that moment, plus 2 GPUs and 1 Job for this check, against 16 GPUs and 20 Jobs (`../../../STANDARDS.md` line 50; PLAN line 252). If the count goes over, the question to go over is in the same message;
-- the limits: 2.5 h pod deadline from the pod's start, 48 h Job deadline from creation, and the plain statement from "Time against the 2.5 h pod limit" that the slow end can run past 2.5 h;
-- the queue: a two-card pod may wait a day or more (PLAN decision item 8, line 245); at 24 h the session tells the user, nothing is cancelled automatically;
-- that a failed or lost pod is not rerun without the user's word (backoffLimit 0).
+- the gate: the Part A Job holds 16 GPUs (relayed by the lead) and this Job adds 2, so 18 against the 16-GPU line (`../../../STANDARDS.md` line 50; PLAN line 252), plus the Job count against 20; the session reads both counts from kubectl at that moment and asks to go over in the same message;
+- the limits: 2.5 h pod deadline from the pod's start, 48 h Job deadline from creation; the estimate (about 50 min, about 77 at the slow end);
+- the queue: a two-card pod may wait a day or more (PLAN line 245); at 24 h the session tells the user, nothing is cancelled automatically;
+- that a failed or lost pod is not rerun without the user's word (backoffLimit 0), and that an out-of-memory kill counts as a failed check;
+- that Job 2 is a separate ask, after Job 1 passes and the lead has read it.
 
 Only the user's own go in that window counts; an OK relayed by another agent does not.
 
-### 6. Submit
+### 1.6 Submit
 
-    kubectl create -f rendered/job-fd16-split-check-<card>-try<N>.yaml
+    kubectl create -f rendered/job-fd16-split-check-p1-<card>-try<N>.yaml
 
 Write the time in `../LOG.md`. Look at the queue at most every 20 to 30 minutes, no loop.
 
-### 7. First-minutes check
+### 1.7 First-minutes check
 
-As soon as the pod runs, read its log once (`kubectl -n aria-world logs job/stacking-encoders-fd16-split-check-try<N> | head -80`):
-- `=== FD16 SPLIT CHECK`, then 11 `OK` lines for `/src`;
+As soon as the pod runs, read its log once (`kubectl -n aria-world logs job/stacking-encoders-fd16-split-check-p1-<card> | head -80`):
+- `=== FD16 SPLIT CHECK part 1`, then 11 `OK` lines for `/src`, and `PART=1` in the settings line;
 - the nvidia-smi table with two cards of one name, the two `[cards]` lines with the torch totals and the 0.9 lines, `[check] pre-cards: pass two '<name>' cards`, all within the first minute (`first-minute card check done at t=...`);
 - a few minutes later: `[check] pre-disk`, `pre-wan` (5 files), `pre-slice` (69 lines), then `=== PHASE p1-dinov3-state`.
 
-Stops in these minutes and what they mean: exit 19 the ConfigMap changed after the render (redo steps 2 to 4); 21 the cards differ or are not the type rendered; 11 the results folder exists (a new try number); 10 an environment fault in the manifest; 12 or 13 staging or a sha256 mismatch on the volumes; 14 the node's disk; 15 pip. Each is a stop and a report to the user, no rerun without the user's word.
+Stops and what they mean: exit 19 the ConfigMap changed after the render (redo 1.2 to 1.4); 21 the cards differ or are not the type rendered; 11 the results folder exists (a new try number); 10 an environment fault in the manifest (PART included); 12 or 13 staging or a sha256 mismatch on the volumes; 14 the node's disk; 15 pip. Each is a stop and a report to the user, no rerun without the user's word.
 
-During part 2, read DCGM utilization per card for the pod from NRP's public Prometheus (`DCGM_FI_DEV_GPU_UTIL`, `_standards/08-compute-nautilus.md` line 54) over the timed window the driver writes (`p2/<cfg>/timed-start.txt` plus `window_s` in `p2-report-<cfg>.json`); a node with no DCGM series is named as such (the same file, line 62). The pod's own nvidia-smi figure is in the report beside it.
+### 1.8 What to read, in this order
 
-### 8. What to read, in this order
+1. The last line, `=== exit N`: 0 every check passed; 1 a check failed or a step did not finish; 143 a deadline or a signal; other codes, 1.7. An out-of-memory kill shows as the pod's `OOMKilled` reason in `pod-status.yaml`, with no exit line: decision item 8.
+2. `=== SUMMARY`. Its first line says `PART 1 FAILED (decision item 1; Job 2 is not asked for)` if any part 1 check failed.
+3. `checks.txt`: one line per check.
+4. Per configuration: `p1/<cfg>/verdict-table-<cfg>.txt` (each quantity's D, F and rule by step, and the ten worst tensors of the gradients and of the updates), then `verdict-<cfg>.json`; `resume-compare-A1.json` and `resume-compare-S1.json` (the harness item, reading 1); `model-check-S1.json`; `trainer-compare-a.json` and `trainer-compare-b.json` (the judged step 3, the resume step printed, the ten worst tensors); `records/*.json` (per-step scalars and hashes of every run).
+5. The exit lines: `[gpu-summary]` per phase and card, `[cgroup] memory.peak`, `[disk] peak use`.
+6. Decision item 1, then item 8 if the Job failed or never ran.
 
-1. The last line, `=== exit N`. 0: every check passed. 1: a check failed or a step did not finish. 143: a deadline or signal stopped it. Other codes: step 7.
-2. `=== SUMMARY`. Its first line says `PART 1 FAILED` when any part 1 check failed; then, by PLAN decision item 1 (line 238), part 2 is not used for any run, and the rest is read for the report only.
-3. `checks.txt` (a FILE block): one line per check, pass or fail.
-4. Part 1, per configuration: `p1/<cfg>/verdict-table-<cfg>.txt` (each quantity, D, F and the rule by step, the ten worst tensors of the gradients and the updates), then `verdict-<cfg>.json`; `resume-compare-A1.json` and `resume-compare-S1.json` (reading 1); `model-check-S1.json`; `trainer-compare-a.json` and `trainer-compare-b.json` (the judged step 3, the resume step printed, the ten worst tensors); `records/*.json` (per-step scalars and hashes of every run).
-5. Part 2, per configuration: `p2/<cfg>/p2-report-<cfg>.json` (per card: peak reserved by micro-batch against 0.9 of that card's torch total, margins in GB, the under-1.5 GB flag, the largest micro-batch that fits both cards; the global-batch steps; the long run's seconds per step and steps run; the checkpoint and model.pt write times and sizes; placement; parameters per card, for dinov3 against 1,693,031,424 and 1,591,248,071 from PLAN line 180; GPU use per card over the timed steps); the first-batch loss beside fd16-run1's `sanity-dinov3.json` (main checkout, `../results/fd16-run1/`), for information only; then `measure-<cfg>.json`.
-6. The exit lines: `[gpu-summary]` per phase and card, `[cgroup] memory.peak` (the first host-memory reading at 16 layers), `[disk] peak use`.
-7. Then the decision rule (PLAN lines 232 to 245), in its order.
+### 1.9 Copy-off and checks
 
-### 9. Copy-off and checks
+Into the main checkout's `experiments/2026-12-02-full-depth-sizing/results/split-check-p1-<card>-try<N>/` (gitignored):
 
-Into the main checkout's `experiments/2026-12-02-full-depth-sizing/results/split-check-try<N>/` (gitignored):
+    kubectl -n aria-world logs job/stacking-encoders-fd16-split-check-p1-<card> > pod.log
+    kubectl -n aria-world get job stacking-encoders-fd16-split-check-p1-<card> -o yaml > job-status.yaml
+    kubectl -n aria-world get pod -l job-name=stacking-encoders-fd16-split-check-p1-<card> -o yaml > pod-status.yaml
 
-    kubectl -n aria-world logs job/stacking-encoders-fd16-split-check-try<N> > pod.log
-    kubectl -n aria-world get job stacking-encoders-fd16-split-check-try<N> -o yaml > job-status.yaml
-    kubectl -n aria-world get pod -l job-name=stacking-encoders-fd16-split-check-try<N> -o yaml > pod-status.yaml
+Split the FILE blocks out of `pod.log` and check each against the sha256 and byte count in its header (a few lines of python3.11: for each `=== FILE <name> sha256 <h> bytes <n>` take the lines up to `=== END <name>`, drop the one newline the driver adds, compare). Every block must match. A mismatch means the log was cut; the folder on the runs volume is the fallback, copied by a pod-to-destination Job (exec copies have failed before), which needs its own go.
 
-Split the FILE blocks out of `pod.log` into files and check each against the sha256 and byte count in its header line (a few lines of python3.11: for each `=== FILE <name> sha256 <h> bytes <n>` take the lines up to `=== END <name>`, drop the one newline the driver adds after the file, compare). Every block must match. A mismatch means the log was cut; the folder on the runs volume is then the fallback, copied by a pod-to-destination Job (exec copies have failed before), which needs its own go. The per-command logs are in the pod log and in `/mnt/runs/sizing/fd16-split-check-try<N>/logs/`.
+**Then, before anything about Job 2:** send the planning lead both `verdict-<cfg>.json`, both `verdict-table-<cfg>.txt`, the resume, model and trainer compare JSONs, `checks.txt` and the SUMMARY, and wait for the lead's reading.
 
-### 10. Ledger row
+### 1.10 Ledger row
 
-Append to `../../../compute/nautilus-job-times.csv` (header, line 1: `pod,job,experiment,gpus,node,created_utc,container_started_utc,ended_utc,queue_wait_h,run_h,phase,note`): the pod name, the Job, `2026-12-02-full-depth-sizing`, 2, the node, the Job's creation time, the container's `startedAt` and `finishedAt` from `pod-status.yaml`, the queue wait and run time in hours from those, the pod phase, and a note with the card type and the exit code. All read from kubectl, nothing estimated (`../../../CLAUDE.md`, "Ledger").
+Append to `../../../compute/nautilus-job-times.csv` (header, line 1: `pod,job,experiment,gpus,node,created_utc,container_started_utc,ended_utc,queue_wait_h,run_h,phase,note`): the pod, the Job, `2026-12-02-full-depth-sizing`, 2, the node, the Job's creation time, the container's `startedAt` and `finishedAt` from `pod-status.yaml`, the queue wait and run time in hours from those, the pod phase, and a note with "part 1", the card type and the exit code. All read from kubectl, nothing estimated (`../../../CLAUDE.md`, "Ledger").
 
-### 11. Delete
+### 1.11 Delete
 
-    kubectl -n aria-world delete job stacking-encoders-fd16-split-check-try<N>
+    kubectl -n aria-world delete job stacking-encoders-fd16-split-check-p1-<card>
+
+Only after 1.9's checks pass. Keep the ConfigMap if Job 2 will use the same commit; otherwise delete it. The results folder on the runs volume is small and stays. No GPU pod is left running.
+
+## Job 2: part 2 (16-layer measurement)
+
+Only after Job 1 passed and the planning lead has read its results.
+
+### 2.1 Mac checks
+
+As 1.1, on the commit Job 2 will use (if it is still `$C`, the earlier run stands).
+
+### 2.2 ConfigMap with read-back
+
+If `$C` is unchanged and the ConfigMap still exists, read it back again (1.2's read-back) and go on. Otherwise as 1.2.
+
+### 2.3 Render
+
+    python3.11 render_split_check.py job --part 2 --card <the card type> --commit $C --try <N>
+
+It writes `rendered/job-fd16-split-check-p2-<card>-try<N>.yaml`. Against the part 1 manifest of the same card, only the Job name, the part label, `PART`, `RES`, the ephemeral-storage request and limit and the `/work` limit differ (check 4 of `test_render_split_check.py`).
+
+### 2.4 Server dry run
+
+    kubectl apply --dry-run=server -f rendered/job-fd16-split-check-p2-<card>-try<N>.yaml
+
+Limits against requests: memory 38/32, cpu 2.4/2, ephemeral 86/72, all within 1.2 times.
+
+### 2.5 The ask to the owner (vis-experiment window)
+
+As 1.5: the card type (the same type as Job 1 unless the user says otherwise; a fit holds only for the card type measured, PLAN line 230), the gate (the Part A Job holds 16 GPUs; this Job adds 2; counts read from kubectl at that moment), the 2.5 h pod limit and 48 h Job deadline, the estimate (about 41 min, about 83 at the slow end), the queue, no rerun without the user's word, and that host memory at 16 layers is unmeasured, an out-of-memory kill counting as a failed check.
+
+### 2.6 Submit
+
+    kubectl create -f rendered/job-fd16-split-check-p2-<card>-try<N>.yaml
+
+Time in `../LOG.md`; queue looks at most every 20 to 30 minutes.
+
+### 2.7 First-minutes check
+
+As 1.7, with `=== FD16 SPLIT CHECK part 2` and `PART=2`, and after staging `=== PHASE p2-dinov3` and the launcher's first `=== launcher: sweep config=dinov3 m=1 (from Wan)` line.
+
+During the long runs, read DCGM utilization per card for the pod from NRP's public Prometheus (`DCGM_FI_DEV_GPU_UTIL`, `_standards/08-compute-nautilus.md` line 54) over the timed window the driver writes (`p2/<cfg>/timed-start.txt` plus `window_s` in `p2-report-<cfg>.json`); a node with no DCGM series is named as such (the same file, line 62). The pod's own nvidia-smi figure is in the report beside it.
+
+### 2.8 What to read, in this order
+
+1. `=== exit N`, as in 1.8.
+2. `=== SUMMARY` and `checks.txt`.
+3. Per configuration, `p2/<cfg>/p2-report-<cfg>.json`: per card, peak reserved by micro-batch against 0.9 of that card's torch total, margins in GB, the under-1.5 GB flag, the largest micro-batch that fits both cards; the global-batch steps; the long run's seconds per step and steps run; the checkpoint and model.pt write times and sizes on the runs volume; placement; parameters per card (dinov3 against 1,693,031,424 and 1,591,248,071, PLAN line 180); GPU use per card over the timed steps. Beside it, the first-batch loss against fd16-run1's `sanity-dinov3.json` (main checkout, `../results/fd16-run1/`), for information only. Then `measure-<cfg>.json`.
+4. The exit lines: `[gpu-summary]`, `[cgroup] memory.peak` (the first host-memory reading at 16 layers), `[disk] peak use`.
+5. Decision items 2 to 7 (PLAN lines 239 to 244) in their order, and item 8 if the Job failed or never ran.
+
+### 2.9 Copy-off and checks
+
+As 1.9, with `p2` in the names, into `results/split-check-p2-<card>-try<N>/`. The results go to the lead with the decision item they point to.
+
+### 2.10 Ledger row
+
+As 1.10, note "part 2".
+
+### 2.11 Delete
+
+    kubectl -n aria-world delete job stacking-encoders-fd16-split-check-p2-<card>
     kubectl -n aria-world delete configmap stacking-encoders-fd16-split-check-src
 
-Only after step 9's checks pass. The results folder on the runs volume is small and stays as the record. No GPU pod is left running.
+Only after 2.9's checks pass. No GPU pod is left running.
 
-## What this check does not cover
+## What the check does not cover
 
 - A resume after a real preemption hours into a run (PLAN line 216).
-- The harness resume against an uninterrupted run's step 6 (reading 1): the check compares the split pair with one card from the same saved state instead.
-- The 16-layer trainer path: part 2 runs the harness only, as fd16-run1 did.
-- Any card type other than the one measured (PLAN prediction 5, line 230), and memory creep past 50 steps.
-- DCGM readings, which come from Prometheus outside the pod, read by the session.
+- The harness resume against an uninterrupted run's step 6 (reading 1).
+- The 16-layer trainer path: Job 2 runs the harness only, as fd16-run1 did.
+- Any card type other than the one measured (PLAN line 230), and memory creep past 50 steps.
+- DCGM readings, which come from Prometheus outside the pod.
 - What the Mac dry run cannot show, printed at the end of `test_split_check_mac.py` (CUDA, the real sizes and times, the real inputs, the cluster, the pod-deadline path).
 
 ## Implementation readings for the lead
 
-1. **The harness resume (PLAN line 213) cannot be run as written with the merged code.** `src/pretrained_sizing.py` `longrun` always starts its batch plan and its draws at step 0 (lines 801 and 802, `plan_batches(data, m, n_steps * k, args.seed)`, verified) and has no step offset or resume mode, so a run that loads the state saved after step 5 trains on the batches and draws of steps 1 and 2, not step 6, and no uninterrupted run reaches the same batch. What is built (no code change): A1 and S1 keep their checkpoint (`--ckpt-dir`, `--keep-ckpt`); each checkpoint serves as the state of two more runs of 2 recorded steps (the warm-up and 1 timed), one on the split pair and one on card 0; `resume-compare` judges the split one against the one-card one, both steps, by part 1's loss rule with F from part 1's verdict (largest over its steps), plus the batch, draw and start hashes. This shows that a state saved on either layout loads and steps the same on both, not that it continues a run exactly. Options: (a) accept this reading; (b) add a step offset to `longrun` in its own reviewed PR and a 6-step uninterrupted reference run; (c) drop the harness resume and rely on the trainer resume legs, which do test a resume against a straight run.
-2. **Time.** The slow end of the estimate is past the 2.5 h pod limit (section above). Options: keep the design and accept the risk of losing the end of part 2; run part 2 as a second Job; or raise the pod limit, which narrows the margin to NRP's 180-minute idle look (PLAN line 221).
-3. **Records stay on pod-local disk only.** The PLAN allows `/mnt/runs` when the node cannot give the local disk (line 217); the driver has no such path, because reading 68 GB of records per configuration from the runs volume at its slow single-stream speed (about 25 MB/s, see the time table) would take most of an hour. The ephemeral request is 128Gi, which some 48 GB nodes may not offer; the pod then stays pending.
-4. **The trainer compare's start.** The trainer saves no start, so the update rule's start is rebuilt by `pretrained_train.build_and_init` from the straight run's config.json on its device (card 0). If the rebuild differed from the real start, the rule would be looser, never tighter; the report also gives the count of bit-equal tensors and the largest parameter difference per tensor.
-5. **F for the trainer compare** comes from part 1's verdict, which used a constant learning rate; the trainer runs its own schedule (warm-up, lr 3e-5 at step 0 in the dry run). The loss and parts are judged at step 3 only; the gradient norm is reported, not judged (the PLAN names the loss and parts). The trainer runs use its defaults (global batch 128, 10 epochs, 16 buffer episodes, 32 read threads) with `--micro-batch 4 --seed 0 --keep 0-7`.
-6. **Host memory** 32Gi / 38Gi is the 8-layer resume value (`../../2026-11-30-action-first-frame-mask/jobs/job-train.template.yaml` lines 77 and 78); no 16-layer run measured host memory (`../LOG.md` line 68, reading 11). The exit lines print `memory.peak`.
-7. **One state per configuration, made once** by the sweep from Wan at micro-batch 1 on card 0; A1, A2, A3, S1, S2 and the resume runs are fresh processes. `--long-steps 4` records 5 steps (`OPT_WARMUP + long_steps`, `src/pretrained_sizing.py` line 801, verified; the dry run's verdict compares 5 steps).
-8. **Wan staging** copies all three shards to pod-local disk for both parts (8 layers need fewer), for one code path.
+1. **The harness item (PLAN line 213): settled.** The harness cannot run "step 6 against an uninterrupted run": `src/pretrained_sizing.py` `longrun` always starts its batches and draws at step 0 (lines 801 and 802, verified on main `bfef2da`). The item is as built: the states A1 and S1 saved after step 5 each start two runs of 2 recorded steps, one split and one on card 0, judged by part 1's loss rule with F from part 1 (largest over its steps), plus the batch, draw and start hashes. Settled on the user's word ("yes to both") in the planning lead's window, relayed by the lead on 2026-12-11, and written into the PLAN as line 210.
+2. **Two Jobs: settled** at the same time (PLAN line 210). The driver's path where part 2 ran after a failed part 1 is removed; each Job has its own SUMMARY and its own disk request.
+3. **Records stay on pod-local disk only.** The PLAN allows `/mnt/runs` when the node cannot give the local disk (line 217); the driver has no such path, because reading 68 GB of records per configuration back from the runs volume at about 25 MB/s would take most of an hour. Job 1 asks for 128Gi of ephemeral storage, which some 48 GB nodes may not offer; the pod then stays pending.
+4. **The trainer compare's start.** The trainer saves no start, so the update rule's start is rebuilt by `pretrained_train.build_and_init` from the straight run's config.json on its device (card 0). If the rebuild differed from the real start, the rule would be looser, never tighter; the report gives the count of bit-equal tensors and the largest parameter difference per tensor.
+5. **F for the trainer compare** comes from part 1's verdict, which used a constant learning rate; the trainer runs its own schedule (warm-up, lr 3e-5 at step 0 in the dry run). The loss and parts are judged at step 3; the gradient norm is reported, not judged. The trainer runs use its defaults (global batch 128, 10 epochs, 16 buffer episodes, 32 read threads) with `--micro-batch 4 --seed 0 --keep 0-7`.
+6. **Host memory** at 16 layers is unmeasured; both Jobs ask for the 8-layer 32Gi / 38Gi, and an out-of-memory kill is a failed check under item 8 (see "Time and disk per Job").
+7. **One state per configuration, made once** by the sweep from Wan at micro-batch 1 on card 0; A1, A2, A3, S1, S2 and the resume runs are fresh processes. `--long-steps 4` records 5 steps (`OPT_WARMUP + long_steps`, `src/pretrained_sizing.py` line 801; the dry run's verdict compares 5 steps).
+8. **Wan staging** copies all three shards to pod-local disk in both Jobs (8 layers need fewer), for one code path.
 9. **GPU sampler** is nvidia-smi's own loop (`-l 5`) in the background, no `sleep`; the timed window starts at the `[longrun] step 1/` line (the end of the warm-up step) and lasts the sum of the timed steps plus the median assembly time per step.
-10. **Retries:** backoffLimit 0 and no pod failure policy, so a preempted pod ends the Job instead of starting again (PLAN item 8). A twin Job on a second card type is not built; it would need another Job name and the claim guard of PR #165.
-11. **Part 2's flags** are fd16-run1's with `--ms 1,2,4,8` (fd16-run1 also ran 16; the PLAN's part 2 names 1 to 8, line 219), one launcher per configuration, and the split flags.
+10. **Retries:** backoffLimit 0 and no pod failure policy, so a preempted pod ends its Job instead of starting again (PLAN item 8). A twin Job on a second card type is not built; it would need the claim guard of PR #165.
+11. **Job 2's flags** are fd16-run1's with `--ms 1,2,4,8` (fd16-run1 also ran 16; the PLAN's part 2 names 1 to 8, line 219), one launcher per configuration, and the split flags.
 12. **`EXPECT_CARD`** stops a pod on a card name other than the rendered type in its first minute; the names come from saved logs (pinned inputs), and a wrong name costs one queue wait.
+13. **Job names carry no try number** (as asked: `...-p1-<card>`, `...-p2-<card>`); the results folder does. A second try of the same part and card needs the earlier Job deleted first (1.11, 2.11).

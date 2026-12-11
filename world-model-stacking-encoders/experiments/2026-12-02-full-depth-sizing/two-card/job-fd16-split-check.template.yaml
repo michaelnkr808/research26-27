@@ -1,6 +1,8 @@
 # Two-card check of the 16-layer split: experiments/2026-12-02-full-depth-sizing/PLAN.md, amendment 2026-12-10,
-# sections 3 and 5. Steps around it: RUN-two-card-check.md. Render with render_split_check.py; never apply this file.
-# One pod, two cards of one type on one node; the driver is split_check.sh from the ConfigMap.
+# sections 3 and 5, and its 2026-12-11 clarification: two Jobs, part 1 (8-layer equality, harness item, trainer legs)
+# and part 2 (16-layer measurement), each on the user's own go; Job 2 only after Job 1 passes and the lead has read it.
+# Steps around it: RUN-two-card-check.md. Render with render_split_check.py --part 1|2; never apply this file.
+# One pod, two cards of one type on one node; the driver is split_check.sh from the ConfigMap, run with PART.
 # Requests and their sources:
 #   cards      2 of the rendered type; L40 and L40S by nvidia.com/gpu with gpu.product affinity, RTX A6000 and A40
 #              only by name (_standards/08-compute-nautilus.md lines 77 and 78; PLAN amendment 2026-12-10 section 3).
@@ -9,27 +11,30 @@
 #   memory     32Gi / 38Gi: the 8-layer trainer's resume holds its 20.48 GB ckpt.pt in RAM (2026-11-15-pretrained-start-
 #              pairings LOG.md line 658; job-train.template.yaml lines 77 and 78, "none and resume", 32Gi / 38Gi); the
 #              harness loads its state with mmap (src/pretrained_sizing.py load_state). The 16-layer harness never had
-#              its host memory measured (2026-12-02-full-depth-sizing LOG.md line 68, reading 11): a reading for the lead.
-#   disk       ephemeral 128Gi / 150Gi, /work emptyDir 140Gi: Wan 20.0 GB + slice 3.8 GB + part 1's state 20.5 GB +
-#              five record sets of about 14 GB (or two sets, one harness checkpoint pair of 27.3 GB and one resume
-#              set), about 113 GB at the peak (RUN-two-card-check.md, "Disk"; speculative arithmetic).
-#   deadlines  pod 9,000 s (2.5 h) from the pod's start; Job 172,800 s (48 h) from the Job's start, Pending included
-#              (PLAN amendment 2026-12-10 section 3, "Run limits").
+#              its host memory measured (2026-12-02-full-depth-sizing LOG.md line 68, reading 11): the same request
+#              for both parts is unmeasured at 16 layers, and an OOM kill of the pod reads as "the check failed".
+#   disk       part 1: ephemeral 128Gi / 150Gi, /work emptyDir 140Gi: Wan 20.0 GB + slice 3.8 GB + the 8-layer state
+#              20.5 GB + five record sets of about 14 GB (or two sets, one harness checkpoint pair of 27.3 GB and one
+#              resume set), about 113 GB at the peak. part 2: ephemeral 72Gi / 86Gi, /work emptyDir 80Gi: Wan + slice +
+#              the 16-layer state 39.4 GB, about 63 GB; its checkpoint goes to /mnt/runs. (RUN-two-card-check.md,
+#              "Disk"; speculative arithmetic.)
+#   deadlines  each Job: pod 9,000 s (2.5 h) from the pod's start; Job 172,800 s (48 h) from the Job's start, Pending
+#              included (PLAN amendment 2026-12-10 section 3, "Run limits"; 2026-12-11 clarification).
 #   retries    backoffLimit 0 and no pod failure policy: a lost or failed pod ends the Job, and a rerun needs the
 #              user's word (PLAN decision item 8). The results folder refuses a second pod (exit 11) as a second guard.
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: stacking-encoders-fd16-split-check-try__TRY__
+  name: stacking-encoders-fd16-split-check-p__PART__-__CARD__
   namespace: aria-world
-  labels: {experiment: stacking-fd16, kind: split-check}
+  labels: {experiment: stacking-fd16, kind: split-check, part: "__PART__"}
 spec:
   backoffLimit: 0
   activeDeadlineSeconds: 172800
   ttlSecondsAfterFinished: 86400
   template:
     metadata:
-      labels: {experiment: stacking-fd16, kind: split-check}
+      labels: {experiment: stacking-fd16, kind: split-check, part: "__PART__"}
     spec:
       restartPolicy: Never
       activeDeadlineSeconds: 9000
@@ -50,7 +55,7 @@ spec:
         args:
         - |
           set -euo pipefail
-          echo "=== FD16 SPLIT CHECK try $TRY, cards $EXPECT_CARD, results $RES"; date -u
+          echo "=== FD16 SPLIT CHECK part $PART try $TRY, cards $EXPECT_CARD, results $RES"; date -u
           [[ "$SRC_GIT_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "ABORT: SRC_GIT_COMMIT is not a 40-hex commit (not rendered?)"; exit 10; }
           echo "/src = ConfigMap stacking-encoders-fd16-split-check-src at $SRC_GIT_COMMIT; checking its 11 keys against the hashes rendered here:"
           ( cd /src && sha256sum -c - <<'EOF'
@@ -70,9 +75,10 @@ spec:
           exec bash /src/split_check.sh
         env:
         - {name: SRC_GIT_COMMIT, value: FILL_AT_SUBMIT}
+        - {name: PART, value: "__PART__"}
         - {name: TRY, value: "__TRY__"}
         - {name: EXPECT_CARD, value: "__EXPECT_CARD__"}
-        - {name: RES, value: /mnt/runs/sizing/fd16-split-check-try__TRY__}
+        - {name: RES, value: /mnt/runs/sizing/fd16-split-check-p__PART__-__CARD__-try__TRY__}
         - {name: SLICE_SRC, value: /mnt/runs/sizing/fd16-slice}
         - {name: WAN_SRC, value: /mnt/proxy/models/Wan-AI/Wan2.2-TI2V-5B}
         - {name: SPLIT_CHECK_DRY_RUN, value: "0"}
@@ -86,8 +92,8 @@ spec:
         - {name: OMP_NUM_THREADS, value: "3"}
         - {name: MALLOC_ARENA_MAX, value: "2"}
         resources:
-          requests: {cpu: "2", memory: 32Gi, __GPU_RESOURCE__: "2", ephemeral-storage: 128Gi}
-          limits:   {cpu: "2400m", memory: 38Gi, __GPU_RESOURCE__: "2", ephemeral-storage: 150Gi}
+          requests: {cpu: "2", memory: 32Gi, __GPU_RESOURCE__: "2", ephemeral-storage: __EPH_REQ__}
+          limits:   {cpu: "2400m", memory: 38Gi, __GPU_RESOURCE__: "2", ephemeral-storage: __EPH_LIM__}
         volumeMounts:
         - {name: work, mountPath: /work}
         - {name: src, mountPath: /src, readOnly: true}
@@ -96,7 +102,7 @@ spec:
         - {name: dshm, mountPath: /dev/shm}
       volumes:
       - name: work
-        emptyDir: {sizeLimit: 140Gi}
+        emptyDir: {sizeLimit: __WORK_LIMIT__}
       - name: src
         configMap: {name: stacking-encoders-fd16-split-check-src}
       - name: proxy

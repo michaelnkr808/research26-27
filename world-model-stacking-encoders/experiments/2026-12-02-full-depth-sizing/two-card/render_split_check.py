@@ -1,7 +1,7 @@
 """Renders job-fd16-split-check.template.yaml for one card type and one try, and writes the ConfigMap's files from a
 commit. Never contacts the cluster: it prints the kubectl commands for RUN-two-card-check.md and runs none of them.
 
-  python3.11 render_split_check.py job --card l40s --commit <40 hex> --try 1 [--out FILE]
+  python3.11 render_split_check.py job --part 1|2 --card l40s --commit <40 hex> --try 1 [--out FILE]
   python3.11 render_split_check.py configmap --commit <40 hex> --dir DIR
   python3.11 render_split_check.py readback --commit <40 hex> --json cm.json
 
@@ -39,6 +39,10 @@ CARDS = {
     "a6000": {"product": None, "resource": "nvidia.com/rtxa6000", "name": "NVIDIA RTX A6000"},
     "a40": {"product": None, "resource": "nvidia.com/a40", "name": "NVIDIA A40"},
 }
+PARTS = {
+    1: {"EPH_REQ": "128Gi", "EPH_LIM": "150Gi", "WORK_LIMIT": "140Gi"},
+    2: {"EPH_REQ": "72Gi", "EPH_LIM": "86Gi", "WORK_LIMIT": "80Gi"},
+}
 PRODUCT_LINE = "              - {key: nvidia.com/gpu.product, operator: In, values: [__GPU_PRODUCT__]}\n"
 
 
@@ -73,7 +77,9 @@ def key_hashes(commit):
     return {k: hashlib.sha256(git_bytes(commit, p)).hexdigest() for k, p in KEYS.items()}
 
 
-def render(card, commit, try_n, template=None):
+def render(part, card, commit, try_n, template=None):
+    if part not in PARTS:
+        raise SystemExit(f"--part must be 1 or 2, got {part!r}")
     if card not in CARDS:
         raise SystemExit(f"--card must be one of {sorted(CARDS)}, got {card!r}")
     if try_n < 1:
@@ -87,22 +93,27 @@ def render(card, commit, try_n, template=None):
         text = rep(text, "__GPU_PRODUCT__", c["product"], 1)
     text = rep(text, "__GPU_RESOURCE__", c["resource"], 2)
     text = rep(text, "__EXPECT_CARD__", c["name"], 1)
-    text = rep(text, "__TRY__", str(try_n), 3)
+    text = rep(text, "__PART__", str(part), 5)
+    text = rep(text, "__CARD__", card, 2)
+    text = rep(text, "__TRY__", str(try_n), 2)
+    for k, v in PARTS[part].items():
+        text = rep(text, f"__{k}__", v, 1)
     text = rep(text, "value: FILL_AT_SUBMIT}", f"value: {commit}}}", 1)
     for k, h in key_hashes(commit).items():
         text = rep(text, f"FILL_SHA_{k}  {k}", f"{h}  {k}", 1)
     left = sorted(set(re.findall(r"__[A-Z_]+__|FILL_[A-Za-z_.]+", text)))
     if left:
         raise SystemExit(f"placeholders left after the render: {left}")
-    head = f"# RENDERED by render_split_check.py from {TEMPLATE.name} at commit {commit}; card {card}; try {try_n}\n"
+    head = (f"# RENDERED by render_split_check.py from {TEMPLATE.name} at commit {commit}; part {part}; card {card}; "
+            f"try {try_n}\n")
     return head + text
 
 
 def cmd_job(a):
-    out = Path(a.out) if a.out else HERE / "rendered" / f"job-fd16-split-check-{a.card}-try{a.try_n}.yaml"
+    out = Path(a.out) if a.out else HERE / "rendered" / f"job-fd16-split-check-p{a.part}-{a.card}-try{a.try_n}.yaml"
     if out.exists():
         raise SystemExit(f"{out} exists; a new try needs a new --try")
-    text = render(a.card, a.commit, a.try_n)
+    text = render(a.part, a.card, a.commit, a.try_n)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text)
     print(f"wrote {out}")
@@ -153,6 +164,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("job")
+    s.add_argument("--part", required=True, type=int, choices=sorted(PARTS))
     s.add_argument("--card", required=True, choices=sorted(CARDS))
     s.add_argument("--commit", required=True)
     s.add_argument("--try", dest="try_n", type=int, required=True)
