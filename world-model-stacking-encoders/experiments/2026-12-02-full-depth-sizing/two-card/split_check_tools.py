@@ -16,6 +16,10 @@ scripts wrote and writes one JSON; none changes a src file or trains anything.
   p2-report       --measure M --config C --gpu-csv G --timed-start T --sanity J --out F
                   part 2's figures per card from measure-<config>.json, GPU use per card over the timed steps
   p2-checks       --report R --config C --checks K        part 2's pass lines from the report, appended to K
+  layout-checks   --records D --verdict V --steps N --resume-steps K --trainer T --split-devices X --split-layer L
+                  --prefix P --checks K --out F
+                  each part 1 run's layout from what the run recorded (record.json meta, the trainer's config.json and
+                  config-resume-step2.json), the verdict's step count; pass lines appended to K; exit 4 if one fails
   gpu-summary     --csv G --start T0 --end T1             GPU use per card between two Unix times
   verdict-table   --verdict V [--top N]                   the worst tensors of a part 1 verdict, as text
   summary         --part P --checks K --res R --configs "a b"   the SUMMARY block of Job P
@@ -173,6 +177,71 @@ def _rebuild_start(cfg):
     data = P.Data(args.feats, args.suites.split(","), P.config_sources(args.config), args.t5)
     model, _ = T.build_and_init(data, args, args.device, lambda m: print(f"[trainer-compare] {m}", flush=True))
     return {n: p.detach().float().cpu() for n, p in model.named_parameters()}
+
+
+def _record_layout_row(name, rec, want, split_layer, devices, n_steps):
+    meta = rec["meta"]
+    sp = meta.get("split")
+    got_split = None if sp is None else {"layer": sp.get("layer"), "devices": sp.get("devices")}
+    want_split = {"layer": split_layer, "devices": devices} if want == "split" else None
+    ok = meta.get("layout") == want and got_split == want_split and len(rec["steps"]) == n_steps
+    return {"run": name, "layout_wanted": want, "layout_recorded": meta.get("layout"), "split_recorded": got_split,
+            "split_wanted": want_split, "steps_recorded": len(rec["steps"]), "steps_wanted": n_steps,
+            "state_file": meta.get("state_file"), "pass": ok}
+
+
+def _trainer_layout_row(path, want_split, devices, split_layer):
+    p = Path(path)
+    if not p.exists():
+        return {"file": str(p), "pass": False, "note": "missing"}
+    cfg = _load(p)
+    got = ({"split_devices": cfg.get("split_devices"), "split_layer": cfg.get("split_layer")}
+           if ("split_devices" in cfg or "split_layer" in cfg) else None)
+    want = {"split_devices": devices, "split_layer": split_layer} if want_split else None
+    return {"file": str(p), "split_recorded": got, "split_wanted": want, "pass": got == want}
+
+
+def cmd_layout_checks(a):
+    devices = [d.strip() for d in a.split_devices.split(",")]
+    rec = Path(a.records)
+    plan = [("A1", "one card", a.steps), ("A2", "one card", a.steps), ("A3", "one card", a.steps),
+            ("S1", "split", a.steps), ("S2", "split", a.steps),
+            ("RA1split", "split", a.resume_steps), ("RA1one", "one card", a.resume_steps),
+            ("RS1split", "split", a.resume_steps), ("RS1one", "one card", a.resume_steps)]
+    runs = []
+    for name, want, n in plan:
+        f = rec / f"{name}-record.json"
+        if not f.exists():
+            runs.append({"run": name, "layout_wanted": want, "pass": False, "note": "no record.json"})
+            continue
+        row = _record_layout_row(name, _load(f), want, a.split_layer, devices, n)
+        if name.startswith("R"):
+            st = name[1:3]
+            row["state_from"] = f"/rs{st}/"
+            row["pass"] = row["pass"] and f"/rs{st}/" in (row["state_file"] or "")
+        runs.append(row)
+    v = _load(a.verdict) if Path(a.verdict).exists() else None
+    vsteps = v.get("steps") if v else None
+    tr = Path(a.trainer)
+    trainer = [_trainer_layout_row(tr / "straight" / "config.json", False, a.split_devices, a.split_layer),
+               _trainer_layout_row(tr / "a" / "config.json", True, a.split_devices, a.split_layer),
+               _trainer_layout_row(tr / "a" / "config-resume-step2.json", False, a.split_devices, a.split_layer),
+               _trainer_layout_row(tr / "b" / "config.json", False, a.split_devices, a.split_layer),
+               _trainer_layout_row(tr / "b" / "config-resume-step2.json", True, a.split_devices, a.split_layer)]
+    rows = [(f"{a.prefix}-layouts", all(r["pass"] for r in runs),
+             "each record's own meta: A1 A2 A3 and RA1one RS1one one card, S1 S2 and RA1split RS1split split at "
+             f"layer {a.split_layer} on {a.split_devices}; {a.steps} steps (resume runs {a.resume_steps}); "
+             "resume runs from the saved state"),
+            (f"{a.prefix}-verdict-steps", vsteps == a.steps, f"the verdict compared {vsteps} steps, {a.steps} wanted"),
+            (f"{a.prefix}-trainer-layouts", all(r["pass"] for r in trainer),
+             "the trainer's own configs: straight one card; leg a split then one card; leg b one card then split")]
+    _write(a.out, {"records": runs, "verdict_steps": vsteps, "verdict_steps_wanted": a.steps, "trainer": trainer,
+                   "pass": all(ok for _, ok, _ in rows)})
+    with open(a.checks, "a") as f:
+        for name, ok, what in rows:
+            f.write(f"{name} {'pass' if ok else 'fail'} {what}\n")
+            print(f"[check] {name}: {'pass' if ok else 'fail'} {what}")
+    return 0 if all(ok for _, ok, _ in rows) else 4
 
 
 def cmd_trainer_compare(a):
@@ -350,7 +419,7 @@ def cmd_p2_report(a):
                         "checkpoint": {k: (lr.get("checkpoint") or {}).get(k) for k in
                                        ("dir", "ckpt_write_s", "ckpt_bytes", "model_write_s", "model_bytes", "kept")}},
            "params_per_card_expected": expected,
-           "params_per_card_equal_expected": (ppc["params_per_card"] == expected) if (ppc and expected) else None,
+           "params_per_card_equal_expected": ([int(x) for x in ppc] == expected) if (ppc is not None and expected) else None,
            "first_batch_loss": (sanity or {}).get("loss_at_start") if sanity else None,
            "extras": m.get("extras"), "gpu_utilization_timed_steps": gpu,
            "complete": bool(m.get("rows")) and lr.get("outcome") == "ok"}
@@ -504,6 +573,17 @@ def main(argv=None):
     s.add_argument("--report", required=True)
     s.add_argument("--config", required=True)
     s.add_argument("--checks", required=True)
+    s = sub.add_parser("layout-checks")
+    s.add_argument("--records", required=True)
+    s.add_argument("--verdict", required=True)
+    s.add_argument("--steps", type=int, required=True)
+    s.add_argument("--resume-steps", type=int, required=True)
+    s.add_argument("--trainer", required=True)
+    s.add_argument("--split-devices", required=True)
+    s.add_argument("--split-layer", type=int, required=True)
+    s.add_argument("--prefix", required=True)
+    s.add_argument("--checks", required=True)
+    s.add_argument("--out", required=True)
     s = sub.add_parser("verdict-table")
     s.add_argument("--verdict", required=True)
     s.add_argument("--top", type=int, default=10)
@@ -515,7 +595,7 @@ def main(argv=None):
     a = p.parse_args(argv)
     fn = {"cards": cmd_cards, "resume-compare": cmd_resume_compare, "model-check": cmd_model_check,
           "trainer-compare": cmd_trainer_compare, "gpu-summary": cmd_gpu_summary, "p2-report": cmd_p2_report, "p2-checks": cmd_p2_checks,
-          "verdict-table": cmd_verdict_table, "summary": cmd_summary}[a.cmd]
+          "layout-checks": cmd_layout_checks, "verdict-table": cmd_verdict_table, "summary": cmd_summary}[a.cmd]
     return fn(a)
 
 

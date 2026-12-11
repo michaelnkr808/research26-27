@@ -108,7 +108,7 @@ def main():
         for (part, card), t in texts.items():
             req, lim, work = DISK[part]
             for s in ("backoffLimit: 0\n", "activeDeadlineSeconds: 172800\n", "      activeDeadlineSeconds: 9000\n",
-                      "ttlSecondsAfterFinished: 86400\n",
+                      "ttlSecondsAfterFinished: 604800\n",
                       f'labels: {{experiment: stacking-fd16, kind: split-check, part: "{part}"}}',
                       f"  name: stacking-encoders-fd16-split-check-p{part}-{card}\n", "restartPolicy: Never\n",
                       "configMap: {name: stacking-encoders-fd16-split-check-src}",
@@ -120,7 +120,7 @@ def main():
                 assert s in t, (part, card, s)
             assert "podFailurePolicy" not in t and "parallelism" not in t and "completions" not in t
             assert t.count("ephemeral-storage") == 2
-        print("5. all 8: deadlines 9000 s (pod) and 172800 s (Job), ttl 86400, backoffLimit 0, one pod, labels, 11 keys, "
+        print("5. all 8: deadlines 9000 s (pod) and 172800 s (Job), ttl 604800, backoffLimit 0, one pod, labels, 11 keys, "
               "volumes; part 1 128Gi / 150Gi with /work 140Gi, part 2 72Gi / 86Gi with /work 80Gi")
 
         e0 = expect_exit(lambda: R.render(3, "l40", c, 1), "a bad part")

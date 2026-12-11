@@ -20,6 +20,9 @@
 #              "Disk"; speculative arithmetic.)
 #   deadlines  each Job: pod 9,000 s (2.5 h) from the pod's start; Job 172,800 s (48 h) from the Job's start, Pending
 #              included (PLAN amendment 2026-12-10 section 3, "Run limits"; 2026-12-11 clarification).
+#   ttl        604,800 s (7 days) after the Job ends: neither _standards/08 nor the PLAN sets one; the pod log and pod
+#              status are still saved the same day the pod ends (RUN-two-card-check.md, copy-off), and the session
+#              deletes the Job by hand after the copy-off.
 #   retries    backoffLimit 0 and no pod failure policy: a lost or failed pod ends the Job, and a rerun needs the
 #              user's word (PLAN decision item 8). The results folder refuses a second pod (exit 11) as a second guard.
 apiVersion: batch/v1
@@ -31,7 +34,7 @@ metadata:
 spec:
   backoffLimit: 0
   activeDeadlineSeconds: 172800
-  ttlSecondsAfterFinished: 86400
+  ttlSecondsAfterFinished: 604800
   template:
     metadata:
       labels: {experiment: stacking-fd16, kind: split-check, part: "__PART__"}

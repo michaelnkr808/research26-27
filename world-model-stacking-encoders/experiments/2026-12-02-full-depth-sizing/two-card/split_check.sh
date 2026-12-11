@@ -10,7 +10,8 @@
 # Each part is its own Job with its own SUMMARY; Job 2 is asked for only after Job 1 passes and the lead has read it.
 # Exit: 0 every check passed; 1 a check failed or a step did not finish; 10 the environment or an argument is wrong;
 # 11 the results folder exists; 12 staging failed; 13 a staged file differs from its sha256; 14 too little disk;
-# 15 the Python setup failed; 21 the two cards differ, or are not the card type rendered; 143 stopped by a signal.
+# 15 the Python setup failed; 21 the two cards differ, or are not the card type rendered; 22 nvidia-smi or the torch
+# card read did not answer in time; 143 stopped by a signal (the running step's process group is stopped first).
 set -euo pipefail
 
 T0=$(date +%s)
@@ -18,6 +19,7 @@ DRY=${SPLIT_CHECK_DRY_RUN:-0}
 PART=${PART:-}
 DECLARED=0
 SAMPLER=""
+CHILD=""
 STATE=preflight
 
 die() { echo "ABORT: $2"; DECLARED=$1; exit $1; }
@@ -28,7 +30,7 @@ phase() {
 }
 
 DRY_VARS="DEVICES KEEP8 SPLIT8 KEEP16 SPLIT16 MS16 M8 LONG_STEPS8 LONG_STEPS16 BUDGET16 HARNESS_EXTRA TRAIN_EXTRA
- WAN_PINS_FILE SKIP_PIP SKIP_CARDS NEED_WORK_GB CONFIGS"
+ WAN_PINS_FILE SKIP_PIP SKIP_CARDS NEED_WORK_GB CONFIGS NVSMI CARD_TIMEOUT_S TORCH_CARD_TIMEOUT_S EXPECT_PPC"
 case "$PART" in 1|2) ;; *) die 10 "PART must be 1 or 2, got '$PART'";; esac
 if [ "$DRY" = 1 ]; then
   echo "DRY RUN (SPLIT_CHECK_DRY_RUN=1): sizes and devices may come from the environment; refused on CUDA devices"
@@ -58,6 +60,10 @@ SKIP_PIP=${SKIP_PIP:-0}
 SKIP_CARDS=${SKIP_CARDS:-0}
 if [ "$PART" = 1 ]; then NEED_WORK_GB=${NEED_WORK_GB:-110}; else NEED_WORK_GB=${NEED_WORK_GB:-62}; fi
 CONFIGS=${CONFIGS:-dinov3 none}
+NVSMI=${NVSMI:-nvidia-smi}
+CARD_TIMEOUT_S=${CARD_TIMEOUT_S:-120}
+TORCH_CARD_TIMEOUT_S=${TORCH_CARD_TIMEOUT_S:-300}
+EXPECT_PPC=${EXPECT_PPC:-dinov3=1693031424,1591248071}
 KEEP_TAG="first 16 (mentor 2026-12-07)"
 PY=${PY:-python}
 SRC=${SRC:-/src}
@@ -68,7 +74,10 @@ for v in RES SLICE_SRC WAN_SRC SRC_GIT_COMMIT EXPECT_CARD; do
 done
 [[ "$SRC_GIT_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die 10 "SRC_GIT_COMMIT is not a 40-hex commit: '$SRC_GIT_COMMIT'"
 [[ "$M8" =~ ^[0-9]+$ && "$LONG_STEPS8" =~ ^[0-9]+$ && "$LONG_STEPS16" =~ ^[0-9]+$ && "$SPLIT8" =~ ^[0-9]+$ \
-   && "$SPLIT16" =~ ^[0-9]+$ && "$NEED_WORK_GB" =~ ^[0-9]+$ ]] || die 10 "a size setting is not a whole number"
+   && "$SPLIT16" =~ ^[0-9]+$ && "$NEED_WORK_GB" =~ ^[0-9]+$ && "$CARD_TIMEOUT_S" =~ ^[0-9]+$ \
+   && "$TORCH_CARD_TIMEOUT_S" =~ ^[0-9]+$ ]] || die 10 "a size or time setting is not a whole number"
+[[ "$EXPECT_PPC" =~ ^[a-z0-9_-]+=[0-9]+,[0-9]+( [a-z0-9_-]+=[0-9]+,[0-9]+)*$ ]] \
+  || die 10 "EXPECT_PPC must read 'config=card0,card1 ...', got '$EXPECT_PPC'"
 for f in pretrained_sizing.py pretrained_train.py two_card_split.py step_records.py proxy_wam.py \
          action_expert_init.py diagnostics.py t5_cache.py setup_env.sh split_check_tools.py; do
   [ -f "$SRC/$f" ] || die 10 "$SRC/$f missing"
@@ -96,12 +105,30 @@ jpass() {
   "$PY" -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1])).get("pass") is True else 1)' "$1"
 }
 
+with_timeout() {
+  local secs=$1 pid i=0 rc=0
+  shift
+  "$@" &
+  pid=$!
+  while kill -0 "$pid" 2> /dev/null; do
+    if [ $i -ge "$secs" ]; then kill -KILL "$pid" 2> /dev/null; return 124; fi
+    sleep 1
+    i=$((i + 1))
+  done
+  wait "$pid" || rc=$?
+  return $rc
+}
+
 run() {
   local name=$1 rc=0
   shift
   echo "=== RUN $name $(now): $*"
-  ( set -o pipefail; "$@" 2>&1 | tee "$RES/logs/$name.log" ) &
-  wait $! || rc=$?
+  set -m
+  ( set +m; set -o pipefail; "$@" 2>&1 | tee "$RES/logs/$name.log" ) &
+  CHILD=$!
+  set +m
+  wait "$CHILD" || rc=$?
+  CHILD=""
   echo "=== RUN $name exit $rc ($(( $(date +%s) - T0 ))s)"
   return $rc
 }
@@ -124,17 +151,40 @@ gpu_phase_summary() {
     END{for (k in n) printf "[gpu-summary] %s: %d samples, mean %.1f%%\n", k, n[k], s[k]/n[k]}' "$GPUCSV" | LC_ALL=C sort
 }
 
+stop_children() {
+  local i=0 p
+  if [ -n "$CHILD" ]; then
+    echo "[stop] stopping the running step, process group $CHILD"
+    kill -TERM -- "-$CHILD" 2> /dev/null
+    while kill -0 -- "-$CHILD" 2> /dev/null && [ $i -lt 30 ]; do sleep 1; i=$((i + 1)); done
+    if kill -0 -- "-$CHILD" 2> /dev/null; then
+      echo "[stop] process group $CHILD still running after 30 s: KILL"
+      kill -KILL -- "-$CHILD" 2> /dev/null
+    fi
+    wait "$CHILD" 2> /dev/null
+    echo "[stop] the running step ended after $i s"
+    CHILD=""
+  fi
+  for p in $(jobs -p); do kill "$p" 2> /dev/null; done
+  [ -n "$SAMPLER" ] && kill "$SAMPLER" 2> /dev/null
+}
+
 finish() {
   local rc=$?
   set +e
   trap - EXIT TERM INT
-  case $rc in 10|11|12|13|14|15|21) [ "$DECLARED" = "$rc" ] || { echo "[exit] code $rc came from a tool, not this script; reporting 1"; rc=1; } ;; esac
-  for p in $(jobs -p); do kill "$p" 2> /dev/null; done
-  [ -n "$SAMPLER" ] && kill "$SAMPLER" 2> /dev/null
+  case $rc in 10|11|12|13|14|15|21|22) [ "$DECLARED" = "$rc" ] || { echo "[exit] code $rc came from a tool, not this script; reporting 1"; rc=1; } ;; esac
+  stop_children
   phase end
   echo "=== PHASE cleanup: state $STATE"
   rm -rf "$WORK/p1" "$WORK/p2state" "$WORK/wan" "$WORK/slice"
-  for c in $CONFIGS; do if [ -d "$RES/p2/$c/ckpt" ]; then ls -la "$RES/p2/$c/ckpt"; rm -rf "$RES/p2/$c/ckpt"; fi; done
+  for c in $CONFIGS; do
+    if [ -d "$RES/p2/$c/ckpt" ]; then
+      ls -la "$RES/p2/$c/ckpt"
+      rm -rf "$RES/p2/$c/ckpt"
+      echo "[cleanup] removed $RES/p2/$c/ckpt, a checkpoint folder this Job left on the runs volume"
+    fi
+  done
   gpu_phase_summary
   echo "[cgroup] memory.peak $(cat /sys/fs/cgroup/memory.peak 2> /dev/null || echo n/a) bytes, memory.current $(cat /sys/fs/cgroup/memory.current 2> /dev/null || echo n/a) bytes"
   echo "[cgroup] $(grep -E '^anon ' /sys/fs/cgroup/memory.stat 2> /dev/null || echo 'anon n/a') (bytes, at exit); $(grep -E '^file ' /sys/fs/cgroup/memory.stat 2> /dev/null || echo 'file n/a') (page cache)"
@@ -167,25 +217,37 @@ echo "sizes: 8 layers $KEEP8 split $SPLIT8 micro-batch $M8 long-steps $LONG_STEP
 echo "cores $(getconf _NPROCESSORS_ONLN)"
 for f in $(cd "$SRC" && ls); do [ -f "$SRC/$f" ] && echo "[src] $(sha256sum < "$SRC/$f" | cut -d' ' -f1)  $f"; done
 
+command -v "$NVSMI" > /dev/null || die 21 "nvidia-smi missing"
+NV=$RES/nvidia-smi-cards.csv
+rc=0
+with_timeout "$CARD_TIMEOUT_S" "$NVSMI" --query-gpu=index,name,memory.total,pci.bus_id --format=csv,noheader \
+  > "$NV" 2> "$RES/logs/nvidia-smi-cards.err" || rc=$?
+[ $rc != 124 ] || die 22 "nvidia-smi did not answer within $CARD_TIMEOUT_S s (a faulty GPU node)"
+[ $rc = 0 ] || { cat "$RES/logs/nvidia-smi-cards.err"; die 21 "nvidia-smi failed with exit $rc (a faulty GPU node)"; }
+echo "index, name, memory.total, pci.bus_id"
+cat "$NV"
+N=$(wc -l < "$NV" | tr -d ' ')
+[ "$N" = 2 ] || die 21 "nvidia-smi lists $N cards, not 2"
+NAMES=$(cut -d, -f2 "$NV" | sort -u | wc -l | tr -d ' ')
+[ "$NAMES" = 1 ] || die 21 "the two cards differ in name: $(cut -d, -f2 "$NV" | tr '\n' ';')"
+SMINAME=$(head -1 "$NV" | cut -d, -f2 | sed 's/^ *//; s/ *$//')
 if [ "$SKIP_CARDS" = 1 ]; then
   [ "$DRY" = 1 ] || die 10 "SKIP_CARDS outside a dry run"
-  record pre-cards pass "skipped (dry run)"
+  record pre-cards pass "nvidia-smi lists two '$SMINAME' cards; the torch read skipped (dry run, no CUDA)"
 else
-  command -v nvidia-smi > /dev/null || die 21 "nvidia-smi missing"
-  nvidia-smi --query-gpu=index,name,memory.total,pci.bus_id --format=csv || die 21 "nvidia-smi failed (a faulty GPU node)"
-  N=$(nvidia-smi --query-gpu=name --format=csv,noheader | wc -l | tr -d ' ')
-  [ "$N" = 2 ] || die 21 "nvidia-smi lists $N cards, not 2"
-  NAMES=$(nvidia-smi --query-gpu=name --format=csv,noheader | sort -u | wc -l | tr -d ' ')
-  [ "$NAMES" = 1 ] || die 21 "the two cards differ in name: $(nvidia-smi --query-gpu=name --format=csv,noheader | tr '\n' ';')"
   rc=0
-  "$PY" "$SRC/split_check_tools.py" cards --devices "$DEVICES" --out "$RES/cards.json" || rc=$?
+  with_timeout "$TORCH_CARD_TIMEOUT_S" "$PY" "$SRC/split_check_tools.py" cards --devices "$DEVICES" --out "$RES/cards.json" \
+    > "$RES/logs/cards.log" 2>&1 || rc=$?
+  cat "$RES/logs/cards.log"
+  [ $rc != 124 ] || die 22 "torch did not read the cards within $TORCH_CARD_TIMEOUT_S s"
   [ $rc = 0 ] || die 21 "torch reads two different cards, or fails to read them (exit $rc)"
   GOT=$("$PY" -c 'import json, sys; print(json.load(open(sys.argv[1]))["cards"][0]["name"])' "$RES/cards.json")
   [ "$GOT" = "$EXPECT_CARD" ] || die 21 "the cards are '$GOT', the manifest was rendered for '$EXPECT_CARD'"
   record pre-cards pass "two '$GOT' cards"
-  nvidia-smi --query-gpu=timestamp,index,utilization.gpu,memory.used --format=csv,noheader -l 5 >> "$GPUCSV" &
-  SAMPLER=$!
 fi
+"$NVSMI" --query-gpu=timestamp,index,utilization.gpu,memory.used --format=csv,noheader -l 5 >> "$GPUCSV" \
+  2> "$RES/logs/nvidia-smi-sampler.err" &
+SAMPLER=$!
 echo "first-minute card check done at t=$(( $(date +%s) - T0 ))s"
 
 phase setup
@@ -373,6 +435,21 @@ part1() {
     cp "$TO/$leg/history.jsonl" "$R1/history-$leg.txt" 2> /dev/null || true
   done
   cp "$TO/straight/history.jsonl" "$R1/history-straight.txt" 2> /dev/null || true
+  phase "p1-$c-model-check-trainer-b"
+  if [ -f "$TO/b/model.pt" ]; then
+    rc=0
+    run "p1-$c-model-check-trainer-b" "$PY" "$TOOLS" model-check --model-pt "$TO/b/model.pt" --device "$D0" \
+      --out "$R1/model-check-trainer-b.json" || rc=$?
+    if [ $rc = 0 ] && jpass "$R1/model-check-trainer-b.json"; then
+      record "p1-$c-model-check-trainer-b" pass "leg b's model.pt, written on the split layout, loads on one card"
+    else record "p1-$c-model-check-trainer-b" fail "leg b's model.pt"; ok=0; fi
+  else record "p1-$c-model-check-trainer-b" fail "leg b wrote no model.pt"; ok=0; fi
+  phase "p1-$c-layouts"
+  rc=0
+  "$PY" "$TOOLS" layout-checks --records "$R1/records" --verdict "$R1/verdict-$c.json" --steps $((LONG_STEPS8 + 1)) \
+    --resume-steps 2 --trainer "$TO" --split-devices "$DEVICES" --split-layer "$SPLIT8" --prefix "p1-$c" \
+    --checks "$CHECKS" --out "$R1/layout-checks.json" || rc=$?
+  case $rc in 0) ;; 4) ok=0;; *) record "p1-$c-layouts" fail "layout-checks exit $rc"; ok=0;; esac
   disk_mark "p1-$c-trainer"
   rm -rf "$P"
   if [ $ok = 1 ]; then record "p1-$c-complete" pass; else record "p1-$c-complete" fail "a part 1 check failed"; fi
@@ -385,16 +462,21 @@ part2() {
   phase "p2-$c"
   : > "$R2/timed-start.txt"
   echo "=== RUN p2-$c-launch $(now)"
-  ( set -o pipefail
+  set -m
+  ( set +m; set -o pipefail
     "$PY" "$H" launch --feats "$SLICE" --wan-dir "$WAN" --configs "$c" --keep "$KEEP16" --keep-tag "$KEEP_TAG" \
       --ms "$MS16" --sweep-stop-above-line --optstep-every-ok --optstep-min-m 2 --long-steps "$LONG_STEPS16" \
       --long-budget-s "$BUDGET16" --ckpt-dir "$R2/ckpt" --report-extras --out "$R2" --state-dir "$S2" \
       --device "$D0" --seed 0 --split-devices "$DEVICES" --split-layer "$SPLIT16" $HARNESS_EXTRA 2>&1 \
     | tee "$RES/logs/p2-$c-launch.log" \
     | while IFS= read -r line; do
+        printf '%s\n' "$line"
         case "$line" in *"[longrun] step 1/"*) [ -s "$R2/timed-start.txt" ] || date +%s > "$R2/timed-start.txt";; esac
       done ) &
-  wait $! || rc=$?
+  CHILD=$!
+  set +m
+  wait "$CHILD" || rc=$?
+  CHILD=""
   echo "=== RUN p2-$c-launch exit $rc ($(( $(date +%s) - T0 ))s)"
   if [ $rc = 0 ]; then record "p2-$c-launch" pass; else record "p2-$c-launch" fail "exit $rc"; fi
   disk_mark "p2-$c"
@@ -405,7 +487,7 @@ part2() {
   [ -f "$R2/measure-$c.json" ] || { record "p2-$c-report" fail "no measure-$c.json"; return 0; }
   rc=0
   EXPECT=""
-  if [ "$DRY" = 0 ] && [ "$c" = dinov3 ]; then EXPECT="--expect-params-per-card 1693031424,1591248071"; fi
+  for e in $EXPECT_PPC; do case "$e" in "$c="*) EXPECT="--expect-params-per-card ${e#*=}";; esac; done
   "$PY" "$TOOLS" p2-report --measure "$R2/measure-$c.json" --config "$c" --gpu-csv "$GPUCSV" \
     --timed-start "$R2/timed-start.txt" --sanity "$R2/sanity-$c.json" --out "$R2/p2-report-$c.json" $EXPECT || rc=$?
   [ $rc = 0 ] || { record "p2-$c-report" fail "p2-report exit $rc"; return 0; }
