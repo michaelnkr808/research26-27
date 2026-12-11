@@ -213,8 +213,9 @@ class TestRead(unittest.TestCase):
 
     def test_main_writes_and_refuses_overwrite(self):
         rows, steps = both([-0.002] * 36, [0.0] * 6)
-        cfg = (EXP / "config-targeted.yaml").read_text().replace("secondary: pending", "secondary: false").replace(
-            "stop_hours: pending", "stop_hours: 6")
+        cfg = (EXP / "config-targeted.yaml").read_text()
+        cfg = re.sub(r"(?m)^(  secondary: ).*$", lambda m: m.group(1) + "false", cfg, count=1)
+        cfg = re.sub(r"(?m)^(  stop_hours: ).*$", lambda m: m.group(1) + "6", cfg, count=1)
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
             (d / "c.yaml").write_text(cfg)
@@ -415,7 +416,7 @@ class TestRefusalsAndSwitch(unittest.TestCase):
     def test_pending_config_refuses_until_set(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            t_rc, m_rc, out, text, _ = dry_walk(root, dry_cfg(root, secondary="pending", hours="6"))
+            t_rc, m_rc, out, text, _ = dry_walk(root, dry_cfg(root, secondary="pending", hours="pending"))
             self.assertEqual(m_rc, 1)
             self.assertTrue((out / "SETUP_FAILED").exists())
             self.assertFalse((out / "SETUP_DONE").exists())

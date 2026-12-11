@@ -509,7 +509,7 @@ scenes. Without the most influential sample: [-0.000204739, -1.52022e-05]. Leave
 **Reading: step 5, "at decision steps the model uses the sound's direction (open loop, held-out scenes of our run, which
 the released model trained on)".** Beside it, no bar: intact minus off -6.29681e-05 [-0.000128975, -1.53941e-06];
 intact minus features zeroed -4.73296e-05 [-0.000101322, 1.9184e-05]; intact minus t1 zeroed -7.39581e-06
-[-2.17199e-05, 2.10008e-06]; scenes below 0: 7 of 9; median -2.26272e-05; share of samples negative 0.562.
+[-2.17199e-05, 2.10008e-06]; scenes below 0: 7 of 9; median -2.26272e-05; share of samples negative 0.5625.
 
 Control set (read the same way, no consequence): mean -7.27119e-06 [-1.68279e-05, -3.95842e-07], 208 samples, 9 scenes;
 without the most influential sample [-1.67847e-05, 9.10828e-06]: **step 3, "rests on one sample"**. M0's own samples
@@ -522,8 +522,9 @@ toward the source's side: intact 0.8787 [0.8500, 0.9275]; ears exchanged 0.8346 
 
 **What it means** (speculative, beyond the rule). The rule's step 5 holds: at the steps where the source is out of
 sight and the path turns, the intact audio gives a lower action loss than the ears exchanged, in every leave-one-scene-out
-cut. The model turns toward the source in most samples even with the ears exchanged, so most of that turning does not
-come from the left-right audio; exchanging the ears shifts it by a few points. This is open loop on held-out scenes of our run, which the released model trained on. Per the PLAN, step 5 is
+cut. The difference is very small in absolute terms, and 2 of the 9 scenes lean the other way. The model turns toward
+the source in most samples even with the ears exchanged, so most of that turning may not come from the left-right audio
+(these steps were picked where the path turns toward the source); exchanging the ears shifts it by a few points. This is open loop on held-out scenes of our run, which the released model trained on. Per the PLAN, step 5 is
 the only reading that lets closed-loop evaluation be asked for; that is the owner's call, through the lead.
 
 **Files.** Committed: `results/targeted-v1/manifest.sha256`, `results/targeted-v1/targeted/summary.json`,
