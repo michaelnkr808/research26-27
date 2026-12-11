@@ -472,3 +472,63 @@ Credit went from 212.12 to 207.43. The quote was 8.8 USD (about 4.4 to 6.5 expec
 - Limit (as written): one width (64), one learning rate (1e-4), one length (4,800 updates); a larger or longer MLP could read more. The reading says only that this probe does not close the gap.
 
 **Next:** planning reads both. Nothing rented; no instance exists. Merge of PR #200 waits for the owner's word in the experiment window.
+
+## 2026-12-11 [agent, hear-experiment] (targeted-v1: train-v1's final weights at decision steps, open loop; read only by the rule of PLAN amendment "2026-12-10: targeted open-loop test of train-v1 at decision steps")
+
+**What ran** (verified, this session). The owner said yes to the quote with the secondary ("yes to rent", 2026-12-10) and
+merged PR #202 by their word. Config commit 0da48ce (`targeted.secondary: true`, `machine.stop_hours: 7`). Vast
+instance 65172705, offer 53645770 (the quoted 53645765 was gone; same host, machine 152249, same 1.27 USD/h, taken under
+the owner's fallback rule), A100 SXM4 80 GB, Poland. Created 2026-12-10T22:04:33Z, on-machine stop armed 22:06:04Z
+(create + 7 h), chain started 22:07:17Z, setup done 22:49:36Z, data done 22:56:48Z, losses 22:57:02Z to about 01:32Z
+(3,760 rows in `targeted/losses.jsonl`: 752 steps x 5 conditions), actions to 02:55:06Z, `WORK_DONE` 02:55:07Z.
+Copied off to `results/targeted-v1/` (main checkout), `make_manifest.py --check`: only `steps.log`,
+`blocks/main.log`, `blocks/finish.log` differ and `COPYING`, `WORK_DONE`, `instance.json` not listed, as
+RUN-targeted.md section 9 expects; token absent on the machine; destroyed 02:55:43Z; `vastai show instances` empty.
+GPU during the losses block: mean utilization 64.7 % over 9,256 one-second samples (`losses.nvidia-smi.csv`), bursty
+as in M0. Cost: 4.853 h, about 6.16 USD by rate; credit 182.14 before, 175.10 after (7.04 USD by credit, invoice not
+read). Ledger row added to `hear-lab/compute/vastai-rentals.csv`.
+
+**Departures from RUN-targeted.md** (verified):
+1. Section 3a: `rsync ... results/stopd-v1/export/poses/ ...:/workspace/tr/inputs/stopd/export/poses/` failed (rsync
+   does not create the parent); `mkdir -p /workspace/tr/inputs/stopd/export` first, then the same rsync. Contents
+   unchanged; setup_check's kept-poses check passed.
+2. Section 3b: the store (85 files) arrived in 1.9 min, but `UPLOAD_DONE` was not written (the uploads ran in a REPL
+   script that had returned, which cannot start new commands). setup_check waited 22:23:55Z to 22:49:36Z; I counted 85
+   files, 272,500,906 bytes on disk, and touched the marker; setup_check's own sha256 checks then passed. About 26 min
+   idle, about 0.55 USD.
+3. Section 3c: the weights took 12.0 min in one attempt (about 1.75 MB/s), not the 42 min allowed for. The losses block
+   checked their sha256 before measuring.
+4. Mac tests: `test_targeted.TestRefusalsAndSwitch` built its configs by replacing the word `pending`, so two tests
+   failed once the quote's values were committed. Fixed in this commit (values set by line; the refusal test now uses an
+   explicit pending config, renamed `test_pending_config_refuses_until_set`); `test_targeted`: "Ran 27 tests", "OK".
+   The machine's own unit tests (setup 4d) ran the unchanged classes `TestRead` and `TestMeasureHelpers` and passed.
+
+**Primary, as printed** (verified; `results/targeted-v1/targeted/summary.json`). Decision set, intact minus ears
+exchanged, action loss: mean -0.000143073, 95 % scene-bootstrap interval [-0.000286079, -1.52022e-05], 544 samples, 9
+scenes. Without the most influential sample: [-0.000204739, -1.52022e-05]. Leave-one-scene-out means below 0: 9 of 9.
+**Reading: step 5, "at decision steps the model uses the sound's direction (open loop, held-out scenes of our run, which
+the released model trained on)".** Beside it, no bar: intact minus off -6.29681e-05 [-0.000128975, -1.53941e-06];
+intact minus features zeroed -4.73296e-05 [-0.000101322, 1.9184e-05]; intact minus t1 zeroed -7.39581e-06
+[-2.17199e-05, 2.10008e-06]; scenes below 0: 7 of 9; median -2.26272e-05; share of samples negative 0.562.
+
+Control set (read the same way, no consequence): mean -7.27119e-06 [-1.68279e-05, -3.95842e-07], 208 samples, 9 scenes;
+without the most influential sample [-1.67847e-05, 9.10828e-06]: **step 3, "rests on one sample"**. M0's own samples
+inside the sets, as scored: decision n 42, mean -0.00314628, median -1.67532e-05; control n 24, mean -4.10887e-06.
+
+**Secondary, as printed** (verified; `results/targeted-v1/actions/summary.json`; descriptive, no bar). Sign check: 468
+of 474 eligible decision samples agree (0.987, needs 0.95): readable. Share of samples whose first action block turns
+toward the source's side: intact 0.8787 [0.8500, 0.9275]; ears exchanged 0.8346 [0.7960, 0.8954]; paired difference
+0.0441 [0.0181, 0.0754]; 544 samples, 9 scenes.
+
+**What it means** (speculative, beyond the rule). The rule's step 5 holds: at the steps where the source is out of
+sight and the path turns, the intact audio gives a lower action loss than the ears exchanged, in every leave-one-scene-out
+cut. The effect is small next to M0's decision-step mean, and the model turns toward the source in most samples even with
+the ears exchanged, so most of that turning does not come from the left-right audio; exchanging the ears shifts it by a
+few points. This is open loop on held-out scenes of our run, which the released model trained on. Per the PLAN, step 5 is
+the only reading that lets closed-loop evaluation be asked for; that is the owner's call, through the lead.
+
+**Files.** Committed: `results/targeted-v1/manifest.sha256`, `results/targeted-v1/targeted/summary.json`,
+`results/targeted-v1/actions/summary.json` (scanned: no episode or scene ids). Local only (main checkout):
+`losses.jsonl`, `read.json`, `actions.jsonl`, logs, `instance.json`.
+
+Next step: the lead brings the step-5 reading and the closed-loop question to the owner.

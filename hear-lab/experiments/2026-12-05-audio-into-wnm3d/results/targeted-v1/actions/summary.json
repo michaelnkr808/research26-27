@@ -1,0 +1,288 @@
+{
+  "rule": "PLAN amendment 2026-12-10 item 3: intact minus ears exchanged, action loss, mean over samples with a 95 % scene-bootstrap interval (train_m0.scene_bootstrap). Read in order: 1 the interval contains 0; 2 it lies above 0; 3 it lies below 0 but without the most influential sample its upper end is at or above 0; 4 also below without it, but some leave-one-scene-out mean is at or above 0; 5 below without it and every leave-one-scene-out mean below 0. The control set is read by the same steps, with no consequence.",
+  "bootstrap": {
+    "resamples": 10000,
+    "level": 0.95,
+    "seed": 20261207
+  },
+  "primary_set": "decision",
+  "control_set": "control",
+  "decision": {
+    "n_samples": 544,
+    "n_episodes": 34,
+    "n_scenes": 9,
+    "intact_minus_swapped": {
+      "interval": {
+        "mean": -0.00014307286353280635,
+        "lo": -0.00028607868733843134,
+        "hi": -1.5202210057858531e-05,
+        "n_samples": 544,
+        "n_scenes": 9,
+        "resamples": 10000,
+        "level": 0.95,
+        "seed": 20261207
+      },
+      "one_sample": {
+        "position": 87,
+        "diff": -0.02055454719811678,
+        "interval_without": {
+          "mean": -0.00010548267138808448,
+          "lo": -0.00020473926996247325,
+          "hi": -1.5202210057858531e-05,
+          "n_samples": 543,
+          "n_scenes": 9,
+          "resamples": 10000,
+          "level": 0.95,
+          "seed": 20261207
+        }
+      },
+      "leave_one_scene_out_means": [
+        -0.00018655118845558986,
+        -0.0001620430121700411,
+        -0.00015279601471950143,
+        -0.00015254879207742095,
+        -0.00015027040732093155,
+        -0.00014740032386774543,
+        -0.00014626734898714138,
+        -0.00011904363288134578,
+        -6.739491597574808e-05
+      ],
+      "step": 5,
+      "reading": "at decision steps the model uses the sound's direction (open loop, held-out scenes of our run, which the released model trained on)",
+      "per_scene_mean": [
+        -0.00043027938227169216,
+        -0.0004076329611909522,
+        -9.352455484643714e-05,
+        -7.265367766552971e-05,
+        -4.4043814448420616e-05,
+        -2.969340275740251e-05,
+        -1.2637888764455805e-05,
+        4.856435229232041e-05,
+        6.223892160051037e-05
+      ],
+      "n_scenes": 9,
+      "n_scenes_below_0": 7,
+      "median": -2.2627238649874926e-05,
+      "share_negative": 0.5625,
+      "largest_sample_diff": -0.02055454719811678,
+      "largest_sample_share_of_sum": 0.2640898712810164
+    },
+    "dynamics_intact_minus_swapped": {
+      "mean": -0.0013052784454296617,
+      "lo": -0.0017975617261201816,
+      "hi": -0.0005704698579333653,
+      "n_samples": 544,
+      "n_scenes": 9,
+      "resamples": 10000,
+      "level": 0.95,
+      "seed": 20261207
+    },
+    "beside": {
+      "intact_minus_off": {
+        "mean": -6.29681126022607e-05,
+        "lo": -0.00012897508324312073,
+        "hi": -1.5394076642131659e-06,
+        "n_samples": 544,
+        "n_scenes": 9,
+        "resamples": 10000,
+        "level": 0.95,
+        "seed": 20261207
+      },
+      "intact_minus_feats_zeroed": {
+        "mean": -4.7329569256629946e-05,
+        "lo": -0.00010132236671600827,
+        "hi": 1.9184047779386243e-05,
+        "n_samples": 544,
+        "n_scenes": 9,
+        "resamples": 10000,
+        "level": 0.95,
+        "seed": 20261207
+      },
+      "intact_minus_t1_zeroed": {
+        "mean": -7.395807488940002e-06,
+        "lo": -2.171993781040323e-05,
+        "hi": 2.100084870173325e-06,
+        "n_samples": 544,
+        "n_scenes": 9,
+        "resamples": 10000,
+        "level": 0.95,
+        "seed": 20261207
+      }
+    }
+  },
+  "control": {
+    "n_samples": 208,
+    "n_episodes": 21,
+    "n_scenes": 9,
+    "intact_minus_swapped": {
+      "interval": {
+        "mean": -7.271190624508633e-06,
+        "lo": -1.682787902942503e-05,
+        "hi": -3.9584247891111477e-07,
+        "n_samples": 208,
+        "n_scenes": 9,
+        "resamples": 10000,
+        "level": 0.95,
+        "seed": 20261207
+      },
+      "one_sample": {
+        "position": 0,
+        "diff": -0.000912876334041357,
+        "interval_without": {
+          "mean": -2.896286550031104e-06,
+          "lo": -1.6784688722445567e-05,
+          "hi": 9.10828464930613e-06,
+          "n_samples": 207,
+          "n_scenes": 9,
+          "resamples": 10000,
+          "level": 0.95,
+          "seed": 20261207
+        }
+      },
+      "leave_one_scene_out_means": [
+        -1.0200753246181194e-05,
+        -9.162480810286115e-06,
+        -8.393863723993e-06,
+        -7.29589286070544e-06,
+        -7.17111494579122e-06,
+        -6.851784694579995e-06,
+        -6.734874825535068e-06,
+        -6.213425854953503e-06,
+        -3.7254733730905415e-06
+      ],
+      "step": 3,
+      "reading": "rests on one sample",
+      "per_scene_mean": [
+        -0.0002262284979224205,
+        -2.04870458343397e-05,
+        -1.370698021219141e-05,
+        -1.2304061783652287e-05,
+        -8.395570308921914e-06,
+        -6.782086347811855e-06,
+        -4.2051728491464423e-07,
+        2.494018114399902e-06,
+        1.2834863975347782e-05
+      ],
+      "n_scenes": 9,
+      "n_scenes_below_0": 7,
+      "median": -3.2169100450119004e-06,
+      "share_negative": 0.5817307692307693,
+      "largest_sample_diff": 0.001103552058339119,
+      "largest_sample_share_of_sum": -0.7296657474680811
+    },
+    "dynamics_intact_minus_swapped": {
+      "mean": -0.00043863076000259473,
+      "lo": -0.0005480509200822381,
+      "hi": -0.0002308600150898799,
+      "n_samples": 208,
+      "n_scenes": 9,
+      "resamples": 10000,
+      "level": 0.95,
+      "seed": 20261207
+    },
+    "beside": {
+      "intact_minus_off": {
+        "mean": 9.036511545883303e-08,
+        "lo": -6.2999128340546245e-06,
+        "hi": 7.937881430004575e-06,
+        "n_samples": 208,
+        "n_scenes": 9,
+        "resamples": 10000,
+        "level": 0.95,
+        "seed": 20261207
+      },
+      "intact_minus_feats_zeroed": {
+        "mean": 2.744743806733123e-06,
+        "lo": -8.434624734125706e-06,
+        "hi": 1.3720938263803458e-05,
+        "n_samples": 208,
+        "n_scenes": 9,
+        "resamples": 10000,
+        "level": 0.95,
+        "seed": 20261207
+      },
+      "intact_minus_t1_zeroed": {
+        "mean": 1.771099594914351e-06,
+        "lo": -4.51756573976062e-06,
+        "hi": 9.586500680237e-06,
+        "n_samples": 208,
+        "n_scenes": 9,
+        "resamples": 10000,
+        "level": 0.95,
+        "seed": 20261207
+      }
+    },
+    "note": "read by the same five steps, reported with no consequence"
+  },
+  "m0_beside": {
+    "control": {
+      "n_samples": 24,
+      "n_scenes": 8,
+      "mean": -4.108866410964159e-06,
+      "median": 1.1278825695626438e-06,
+      "share_negative": 0.2916666666666667,
+      "min": -0.00012416299432516098,
+      "max": 7.108785212039948e-05,
+      "note": "M0's own samples, as scored by M0 (results/train-v1/m0/losses.jsonl), not re-scored"
+    },
+    "decision": {
+      "n_samples": 42,
+      "n_scenes": 9,
+      "mean": -0.003146282080879679,
+      "median": -1.675324165262282e-05,
+      "share_negative": 0.5476190476190477,
+      "min": -0.11557353334501386,
+      "max": 0.002245323732495308,
+      "note": "M0's own samples, as scored by M0 (results/train-v1/m0/losses.jsonl), not re-scored"
+    }
+  },
+  "secondary": {
+    "rule": "PLAN amendment 2026-12-10 item 4: descriptive, no bar. Sign check first: the reference block's summed dyaw agrees in sign with the poses' net yaw over the same 8 frames on at least the minimum share of decision samples whose |poses' net yaw| is at least the minimum; else not readable.",
+    "n_samples": 544,
+    "sign_check": {
+      "n_eligible": 474,
+      "n_agree": 468,
+      "share": 0.9873417721518988,
+      "min_abs_yaw_deg": 5.0,
+      "min_agreement": 0.95,
+      "readable": true
+    },
+    "share_toward_source_intact": {
+      "mean": 0.8786764705882353,
+      "lo": 0.8499979608482872,
+      "hi": 0.9274622446612238,
+      "n_samples": 544,
+      "n_scenes": 9,
+      "resamples": 10000,
+      "level": 0.95,
+      "seed": 20261207
+    },
+    "share_toward_source_exchanged": {
+      "mean": 0.8345588235294118,
+      "lo": 0.7960085222936654,
+      "hi": 0.895409964833391,
+      "n_samples": 544,
+      "n_scenes": 9,
+      "resamples": 10000,
+      "level": 0.95,
+      "seed": 20261207
+    },
+    "paired_difference_intact_minus_exchanged": {
+      "mean": 0.04411764705882353,
+      "lo": 0.018050541516245487,
+      "hi": 0.07541036602600339,
+      "n_samples": 544,
+      "n_scenes": 9,
+      "resamples": 10000,
+      "level": 0.95,
+      "seed": 20261207
+    },
+    "reading": "readable: descriptive, no bar"
+  },
+  "inputs": {
+    "losses": "/workspace/tr/out/targeted-v1/targeted/losses.jsonl",
+    "losses_sha256": "592e67a32b43e3d845dea398f4b86b404e69931f6e8263d8f813b32df1ded480",
+    "steps_sha256": "258d25fe87a21101289e8b05c321e96ab7faefbd4f01747ba01436fbffcf6c04",
+    "actions_sha256": "44bde8f1ec391141e63a6d82b0baa3a5101d26231b818dc3ae5f3b90776d6fcd"
+  }
+}
