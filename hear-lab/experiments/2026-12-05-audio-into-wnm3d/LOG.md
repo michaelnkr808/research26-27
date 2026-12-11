@@ -522,9 +522,8 @@ toward the source's side: intact 0.8787 [0.8500, 0.9275]; ears exchanged 0.8346 
 
 **What it means** (speculative, beyond the rule). The rule's step 5 holds: at the steps where the source is out of
 sight and the path turns, the intact audio gives a lower action loss than the ears exchanged, in every leave-one-scene-out
-cut. The effect is small next to M0's decision-step mean, and the model turns toward the source in most samples even with
-the ears exchanged, so most of that turning does not come from the left-right audio; exchanging the ears shifts it by a
-few points. This is open loop on held-out scenes of our run, which the released model trained on. Per the PLAN, step 5 is
+cut. The model turns toward the source in most samples even with the ears exchanged, so most of that turning does not
+come from the left-right audio; exchanging the ears shifts it by a few points. This is open loop on held-out scenes of our run, which the released model trained on. Per the PLAN, step 5 is
 the only reading that lets closed-loop evaluation be asked for; that is the owner's call, through the lead.
 
 **Files.** Committed: `results/targeted-v1/manifest.sha256`, `results/targeted-v1/targeted/summary.json`,
