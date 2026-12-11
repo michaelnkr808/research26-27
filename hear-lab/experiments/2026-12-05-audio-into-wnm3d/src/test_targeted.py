@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -212,8 +213,9 @@ class TestRead(unittest.TestCase):
 
     def test_main_writes_and_refuses_overwrite(self):
         rows, steps = both([-0.002] * 36, [0.0] * 6)
-        cfg = (EXP / "config-targeted.yaml").read_text().replace("secondary: pending", "secondary: false").replace(
-            "stop_hours: pending", "stop_hours: 6")
+        cfg = (EXP / "config-targeted.yaml").read_text()
+        cfg = re.sub(r"(?m)^(  secondary: ).*$", lambda m: m.group(1) + "false", cfg, count=1)
+        cfg = re.sub(r"(?m)^(  stop_hours: ).*$", lambda m: m.group(1) + "6", cfg, count=1)
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
             (d / "c.yaml").write_text(cfg)
@@ -286,8 +288,10 @@ class TestMeasureHelpers(unittest.TestCase):
 
 def dry_cfg(root: Path, secondary: str = "true", hours: str = "6") -> Path:
     p = root / "config-targeted-set.yaml"
-    p.write_text((EXP / "config-targeted.yaml").read_text().replace("secondary: pending", f"secondary: {secondary}")
-                 .replace("stop_hours: pending", f"stop_hours: {hours}"), encoding="utf-8")
+    text = (EXP / "config-targeted.yaml").read_text()
+    text = re.sub(r"(?m)^(  secondary: ).*$", lambda m: m.group(1) + secondary, text, count=1)
+    text = re.sub(r"(?m)^(  stop_hours: ).*$", lambda m: m.group(1) + hours, text, count=1)
+    p.write_text(text, encoding="utf-8")
     return p
 
 
@@ -409,9 +413,10 @@ class TestBlocks(unittest.TestCase):
 
 
 class TestRefusalsAndSwitch(unittest.TestCase):
-    def test_committed_config_refuses_until_set(self):
+    def test_pending_config_refuses_until_set(self):
         with tempfile.TemporaryDirectory() as d:
-            t_rc, m_rc, out, text, _ = dry_walk(Path(d), None)
+            root = Path(d)
+            t_rc, m_rc, out, text, _ = dry_walk(root, dry_cfg(root, secondary="pending", hours="pending"))
             self.assertEqual(m_rc, 1)
             self.assertTrue((out / "SETUP_FAILED").exists())
             self.assertFalse((out / "SETUP_DONE").exists())
