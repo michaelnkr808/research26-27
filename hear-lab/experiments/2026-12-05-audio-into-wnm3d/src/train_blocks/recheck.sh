@@ -14,7 +14,7 @@ OVERFIT=$(val overfit.episodes_file --path)     # absolute: the losses command c
 
 step "6a dry run of the released launcher (the overrides the measurements rebuild)"
 need_dir $WNM
-( cd $WNM && source $B/launch_env.sh && ext env DRY_RUN=true PER_DEVICE_BS=1 MAX_STEPS=60 OUTPUT_DIR=$O/runs/dryrun bash scripts/train/wnm_3d_stage2.sh ) > $O/dryrun.log 2>&1
+( cd $WNM && source $B/launch_env.sh && ext env DRY_RUN=true PER_DEVICE_BS=1 MAX_STEPS=60 OUTPUT_DIR=$O/runs/dryrun bash scripts/train/wnm_3d_stage2.sh ${HYDRA_EXTRA[@]+"${HYDRA_EXTRA[@]}"} ) > $O/dryrun.log 2>&1
 grep -o 'train_architecture=[^ ]*\|learning_rate=[^ ]*\|seed=[^ ]*\|deepspeed=[^ ]*\|bf16=[^ ]*\|pretrained_model_path=[^ ]*\|interiorgs_data_root=[^ ]*' $O/dryrun.log | tee -a $O/steps.log || true
 chk grep -q 'train_architecture=full' $O/dryrun.log
 chk grep -q "interiorgs_data_root=data/$DATA_NAME" $O/dryrun.log

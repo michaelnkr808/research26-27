@@ -26,3 +26,13 @@
 # targeted test (RUN-targeted.md section 9): summaries with no ids, one folder deeper than the patterns above
 !targeted-v1/targeted/summary.json
 !targeted-v1/actions/summary.json
+# train-fs1 (RUN-train-fs1.md section 11): train-v1's and targeted-v1's committed files and the instruction checks (no ids)
+!train-fs1/fits.json
+!train-fs1/zeroinit/zeroinit_rule.json
+!train-fs1/steps.log
+!train-fs1/config_diff.json
+!train-fs1/instruction_pre.json
+!train-fs1/instruction_post.json
+!train-fs1/instruction_targeted.json
+!train-fs1/targeted/summary.json
+!train-fs1/actions/summary.json

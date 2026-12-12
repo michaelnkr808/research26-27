@@ -14,7 +14,7 @@ TR=$WS/tr                                       # the run's own folder on the ma
 B=$REPO/hear-lab/experiments/2026-12-05-audio-into-wnm3d/src/train_blocks
 X=$REPO/hear-lab/experiments/2026-12-05-audio-into-wnm3d
 S2=$REPO/hear-lab/experiments/2026-11-26-step2-audio-check
-CFG=$X/config-train.yaml
+CFG=$X/${TRAIN_CFG_NAME:-config-train.yaml}
 # the dry walk may point at a temporary copy with the owner's values set (dry mode only; test_train_blocks.py)
 if [ "${TRAIN_DRY:-0}" = 1 ] && [ -n "${TRAIN_DRY_CFG:-}" ]; then CFG=$TRAIN_DRY_CFG; fi
 INPUTS=$X/results/train-inputs-v2              # the store and the id lists, uploaded into the archive's folder (section 3)

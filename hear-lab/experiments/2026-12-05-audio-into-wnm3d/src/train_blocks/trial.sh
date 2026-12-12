@@ -8,11 +8,11 @@ ID=$1; BS=$2; STEPS=$3; shift 3
 RUN=$O/runs/$ID; [ -e "$RUN" ] && { echo "exists: $RUN"; exit 1; }
 cact $MF wnm_3d
 need_dir $WNM
-cd $WNM && source $B/launch_env.sh
+cd $WNM && source $B/launch_env.sh || { echo "RESULT $ID batch $BS: FAILED launch_env.sh" | tee -a $O/fits.txt; exit 1; }
 mkdir -p $O/runs
 nvidia-smi --query-gpu=$SMI_FIELDS --format=csv -l 1 > "$RUN.nvidia-smi.csv" &
 SMI=$!; BGPIDS="$BGPIDS $SMI"
-ext env "$@" PER_DEVICE_BS=$BS MAX_STEPS=$STEPS OUTPUT_DIR=$RUN bash scripts/train/wnm_3d_stage2.sh 2>&1 \
+ext env "$@" PER_DEVICE_BS=$BS MAX_STEPS=$STEPS OUTPUT_DIR=$RUN bash scripts/train/wnm_3d_stage2.sh ${HYDRA_EXTRA[@]+"${HYDRA_EXTRA[@]}"} 2>&1 \
   | stdbuf -oL tr '\r' '\n' | while IFS= read -r line; do printf '%s %s\n' "$(date +%s)" "$line"; done > "$RUN.log"
 RC=${PIPESTATUS[0]}; kill $SMI 2>/dev/null; echo "exit $RC" >> "$RUN.log"
 if ! chk grep -q '\[stopa\] installed' "$RUN.log" || ! chk test -f "$RUN/stopa_trainable.json"; then R="NOT INSTALLED: stop A's change did not load (stop)"; E=3
