@@ -1871,3 +1871,24 @@ Covers the local afternoon of 2026-12-04 to the night of 2026-12-05. Numbers are
 **Next:** tomorrow the lead wants a walk-through of the whole story and where the lab stands, in the planning window; then his answer on the retraining; "merge 208"; whether planning reads the PI's slide file; a reply to the PI with the day's two results (the lead writes it; planning may draft).
 
 **Open questions:** how the benchmark's success is read once the instruction no longer names the goal; whether the retrained model is also evaluated on the benchmark's own instructions; which venue the lead wants to name to the PI; the leftover reading sentence of 2026-12-08.
+
+## 2026-12-12 [agent, lead, planning] (the walk-through given; the lead's yes to one retraining with an instruction that does not name the goal; the PI's slide file read; PR #208 merged)
+**Times are UTC (this entry covers 2026-12-12 04:45Z to 08:45Z).** Planning ran nothing and rented nothing. No Vast instance exists as far as planning knows (the experiment specialist's last report, 2026-12-11 02:56Z; planning cannot query Vast).
+
+**Goal:** give the lead the promised walk-through of the direction so far, then take his answers.
+
+**The lead's words** (planning window): "okay is the new day"; then, to planning's four numbered items (retrain with the "go to the sound" instruction; the PI's slide file; "merge 208"; a reply to the PI): "1. yes 2. its in downloads move it to eh appropariate folder 3. okay 4. sure give it to presentations i'll deal with it there".
+
+**Decided:**
+- **One retraining with one change (the lead, "1. yes").** The text instruction becomes a fixed sentence that does not name the goal object or room, at training and at inference time; same recipe, steps, start checkpoint and one seed as `train-v1`; gated by the decision-step test; then the closed-loop evaluation of that model. Why: the decision-step test of 2026-12-10 read that the trained model uses the sound's direction only weakly, and the instructions name the goal in scenes the released model trained on (second entry of 2026-12-10); the literature note of PR #199 gives the precedent (SoundSpaces AudioGoal: the sound is the only goal specification). `train-v1`'s closed-loop evaluation stays on hold, weights kept. The yes covers planning and quoting; it is not a rental OK.
+
+**Did:**
+- Sent the experiment specialist the direction above and asked for a PLAN amendment by reviewed pull request and a quote, with three points to settle or flag: the exact sentence and any episode filter; the comparison arms once the instruction no longer names the goal, including whether a matched run without audio is needed; which outcome numbers change meaning.
+- Moved the PI's slide file from the lead's Downloads into the Arbor project folder (out of this repo) and read it (`verified` as read; summary in planning's words only). Four slides: the question answering idea of 2026-11-26 (per-object separation, then spatial, semantic and temporal tokens per object into a language model), plus two mechanisms for long recordings: feeding earlier object features back to the separator, and matching present to previous objects so a source keeps its identity. **Planning's reading (`inference`):** the two mechanisms line up with the navigation tests of decision `004` part 3 (a target that goes silent and returns, a distractor, a same-class sound), so the file is a candidate for part 4 (the fix); the PI's own note says to try the lead's way first. No plan change. One caution to raise with the PI (`speculative`): a separator whose output reaches the encoder as per-ear mel power would keep the phase loss measured in stop D.
+- Asked the literature specialist for a precedent read on the two mechanisms (PR #208 did not cover them), for the PI meeting of 2026-12-18.
+- Asked the presentations specialist to draft the lead's reply to the PI (the two results of 2026-12-10, the next step, BiSA, the venue line left for the lead). The lead sends it himself; no agent writes to Slack.
+- PR #208 (the precedent read on separator blocks and per-source output) merged by the literature specialist on the lead's word, merge commit c82a419 (its report).
+
+**Open with the lead:** the rental OK for the retraining, on the experiment specialist's quote, in that window; which venue he prefers (the PI asked); the leftover reading sentence of 2026-12-08.
+
+**Next step:** read the experiment specialist's amendment PR when it is up (fresh reviewer, then merge by the lead's standing word in that window), bring the quote to the lead; bring the literature read and the draft reply before Friday 2026-12-18.
