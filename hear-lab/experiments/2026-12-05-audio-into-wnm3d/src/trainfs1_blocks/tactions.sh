@@ -15,5 +15,6 @@ step "7 secondary (PLAN amendment 2026-12-10 item 4, kept by 2026-12-12 F5): the
 python stopa_measure.py actions $W --weights $FWTS --steps-file $STEPS --set $SET --conditions $(tval targeted.secondary_conditions) --action-normalization $FNORM --index-mode $IMODE --listed-transforms $TMODE --metadata $FMETA --out $TACT
 python $FS1PY summary --summary $TACT/actions_summary.json --config $CFG | tee -a $O/steps.log
 step "7 reading. RULE (item 4, descriptive, no bar): the reference block's summed dyaw must agree in sign with the poses' net yaw over the same 8 frames on at least 95 % of decision samples with |poses' net yaw| at least 5 degrees, else not readable; then the share of samples turning toward the source's side (left = azimuth above 0), intact against exchanged, scene-bootstrap intervals, and the paired difference"
-python targeted_read.py --losses $TOUT/losses.jsonl --steps $STEPS --config $TCFG --m0-losses $(tval targeted.m0_losses_file --path) --m0-beside $(tval targeted.m0_beside_file --path) --actions $TACT/actions.jsonl --out $TACT/read.json --summary $TACT/summary.json | tee -a $O/steps.log
+beside_args
+python targeted_read.py --losses $TOUT/losses.jsonl --steps $STEPS --config $TCFG ${BES[@]+"${BES[@]}"} --actions $TACT/actions.jsonl --out $TACT/read.json --summary $TACT/summary.json | tee -a $O/steps.log
 touch $O/ACTIONS_DONE; step "actions done"

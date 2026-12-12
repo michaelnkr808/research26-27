@@ -190,6 +190,23 @@ def machine_check(saved_conf, wnm3d_root, data_root, heldout_ids, sentence: str)
     return rep
 
 
+def beside_check(m0_rows, beside_rows) -> dict:
+    import targeted_read as T
+    try:
+        out = T.m0_beside(m0_rows, beside_rows)
+    except ValueError as exc:
+        return {"passed": False, "error": str(exc)}
+    return {"passed": True, "n_samples": {k: v["n_samples"] for k, v in out.items()}}
+
+
+def cmd_beside_check(a) -> int:
+    import train_m0 as M
+    rep = beside_check(M.load_rows(a.m0_losses), M.load_rows(a.beside))
+    rep["m0_losses"] = str(a.m0_losses)
+    print(f"[beside-check] {'PASSED' if rep['passed'] else 'MISSING'}: " + json.dumps(rep, sort_keys=True))
+    return 0 if rep["passed"] else 3
+
+
 def cmd_sentence(a) -> int:
     print(expected_instruction(load_yaml(a.config)))
     return 0
@@ -270,6 +287,9 @@ def build_parser() -> argparse.ArgumentParser:
     m = sub.add_parser("summary")
     m.add_argument("--summary", required=True)
     m.add_argument("--config", required=True)
+    b = sub.add_parser("beside-check")
+    b.add_argument("--m0-losses", required=True)
+    b.add_argument("--beside", required=True)
     g = sub.add_parser("guard")
     g.add_argument("--config", required=True)
     g.add_argument("--targeted-config", required=True)
@@ -284,7 +304,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv=None) -> int:
     a = build_parser().parse_args(argv)
     return {"sentence": cmd_sentence, "overrides": cmd_overrides, "config-diff": cmd_config_diff,
-            "composed": cmd_composed, "saved": cmd_saved, "summary": cmd_summary, "guard": cmd_guard}[a.cmd](a)
+            "composed": cmd_composed, "saved": cmd_saved, "summary": cmd_summary, "guard": cmd_guard,
+            "beside-check": cmd_beside_check}[a.cmd](a)
 
 
 if __name__ == "__main__":

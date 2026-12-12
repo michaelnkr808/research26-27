@@ -46,7 +46,7 @@ trap gets `RUN_FAILED` from `main.sh`. The timer stops the machine 45 min (`mach
 ## 0. On the Mac, before renting
 
 **The one commit (`<COMMIT>`) sets exactly one value: `machine.stop_hours` in `config-train-fs1.yaml`**, the hours
-of the quote the owner says yes to (see "Time" for why the quoted 25 h is tight for the guard). Nothing else is
+of the quote the owner says yes to: **27 h is quoted** (the lead's decision of 2026-12-12; "Time" says why not F6's 25 h). Nothing else is
 hand-edited; `config-train.yaml` and `config-targeted.yaml` stay as train-v1 and targeted-v1 ran them (sha256
 9173522d...7a02 and a8d8f765...b0e5, both checked on the machine).
 
@@ -55,11 +55,10 @@ hand-edited; `config-train.yaml` and `config-targeted.yaml` stay as train-v1 and
     /opt/homebrew/bin/python3.11 trainfs1_blocks/instruction.py config-diff --config ../config-train-fs1.yaml --base ../config-train.yaml
     shasum -a 256 ../config-train.yaml ../config-targeted.yaml   # 9173522d5a84773d7be8fdf3048d807ac41d37982a72197c70cf3f3763367a02, a8d8f765cb29329c674f877429bd8f3ffbcc7fc8099dc432a96c576faeffb0e5
     /private/tmp/claude-501/s/505337267111/scratchpad/venv-train/bin/python -m unittest test_train_fs1 test_targeted test_train_blocks
-    cd .. && (cd results/train-inputs-v2 && shasum -a 256 -c --quiet manifest.sha256) && (cd results/train-split-v2-h20 && shasum -a 256 -c --quiet manifest.sha256) && shasum -a 256 results/targeted-sets-v1/steps.jsonl results/targeted-sets-v1/m0_beside.jsonl results/train-v1/m0/losses.jsonl && echo INPUTS-OK
+    cd .. && (cd results/train-inputs-v2 && shasum -a 256 -c --quiet manifest.sha256) && (cd results/train-split-v2-h20 && shasum -a 256 -c --quiet manifest.sha256) && shasum -a 256 results/targeted-sets-v1/steps.jsonl results/targeted-sets-v1/m0_beside.jsonl && echo INPUTS-OK
     vastai show user                                   # the HEAR Lab team account
 
-The three sha256 printed must be config-targeted.yaml's `targeted.steps_sha256`, `m0_beside_sha256` and
-`m0_losses_sha256`. Gated access with the saved token as RUN-train.md section 0 (VGGT-Omega and InteriorGS answer 302
+The two sha256 printed must be config-targeted.yaml's `targeted.steps_sha256` and `m0_beside_sha256`. Gated access with the saved token as RUN-train.md section 0 (VGGT-Omega and InteriorGS answer 302
 to a HEAD request). Tokens never go into the repo or a command line on the machine.
 
 **Dry run on the Mac, 2026-12-12, command by command** (`test_train_fs1.TestWalk` and `TestRefusals`: `TRAIN_DRY=1`
@@ -74,7 +73,7 @@ the called script's own argparse, `test_train_blocks.parse_with_real_parser`):
 | timer | `train_blocks/timer.sh train-fs1 <CREATED> <HOURS> <GRACE>` before anything else | step order: `timer 2 hard stop`, `2a`, `2b`, `timer armed` before `main block setup`; refusals of a pending or past stop in `test_train_blocks.TestRefusals` | armed first |
 | setup, setup_check, data | `train_blocks/setup.sh`, `setup_check.sh`, `data.sh` unchanged (462 ids, `--n 462`) | markers and steps in the walk | pass |
 | setup_check | every `val` on `config-train-fs1.yaml` refuses while `stop_hours` is pending | `TestRefusals.test_pending_stop_refuses` | `SETUP_FAILED`, no launch |
-| fs1_check | `run_name` against the timer's run; `config-train.yaml` and `config-targeted.yaml` sha256; `instruction.py config-diff` (run for real in the walk); `instruction.py overrides > $TR/fs1_overrides.txt` (two lines); sets and train-v1's M0 losses against their manifests; `python -m unittest test_train_fs1.TestInstruction test_targeted.TestRead test_targeted.TestMeasureHelpers` | `test_overrides_file`; `test_config_without_the_instruction_refuses`, `test_another_changed_key_refuses` (`train.max_steps` 2000), `test_run_name_mismatch_refuses` | pass; each refusal `SETUP_FAILED` before any launch |
+| fs1_check | `run_name` against the timer's run; `config-train.yaml` and `config-targeted.yaml` sha256; `instruction.py config-diff` (run for real in the walk); `instruction.py overrides > $TR/fs1_overrides.txt` (two lines); the step lists against their manifest; `python -m unittest test_train_fs1.TestInstruction test_targeted.TestRead test_targeted.TestMeasureHelpers` | `test_overrides_file`; `test_config_without_the_instruction_refuses`, `test_another_changed_key_refuses` (`train.max_steps` 2000), `test_run_name_mismatch_refuses` | pass; each refusal `SETUP_FAILED` before any launch |
 | recheck | `train_blocks/recheck.sh` unchanged except the launcher line: `env DRY_RUN=true ... bash scripts/train/wnm_3d_stage2.sh <two overrides>` | `test_overrides_on_every_launch`: the last two arguments of each launch are exactly the two override strings | pass |
 | recheck, train | `trial.sh` launches `fit12`, `timed`, `overfit`, `train`, each ending in the two overrides | same test (six launches: `dryrun`, `fit12`, `timed`, `overfit`, `train`, `dryrun-targeted`) | pass |
 | launch_env | the overrides file read by `/bin/bash` 3.2 under `set -u`; unset: no extra argument; missing or empty: return 1 | `TestQuoting.test_launch_env_reads_the_file_in_bash_3` | pass |
@@ -83,17 +82,17 @@ the called script's own argparse, `test_train_blocks.parse_with_real_parser`):
 | train | `train_blocks/train.sh` unchanged | walk | pass |
 | instr_post | check (ii): `instruction.py saved --conf $O/runs/train/experiment_cfg/conf.yaml`; check (iii): `FS1_SAVED_CONF=... python -m unittest test_train_fs1.TestMachineInstruction`, then `grep -qx OK` (a skipped test prints `OK (skipped=1)` and is refused) | parsed; the class skips on the Mac (no release code) | pass |
 | m0 | `train_blocks/m0.sh` unchanged: `losses --weights $O/runs/train/model.safetensors --dry-run-log $O/dryrun.log --pick even --per-episode 4 ...`, `train_m0.py` | `test_measure_lines` | pass |
-| aside | `instruction.py summary` on `m0/losses_summary.json` (M0's composition had both overrides); `mv` of the 462-id export, its converted dataset and the data reports | `test_measure_lines` (four `mv`, the export and dataset first) | pass |
+| aside | `instruction.py summary` on `m0/losses_summary.json` (M0's composition had both overrides); `M0_DONE` checked, then `sha256sum m0/losses.jsonl > env/m0-losses.sha256`; `instruction.py beside-check` (every beside sample in train-fs1's M0, else the readings run without the beside: `M0_BESIDE_OK` absent); `mv` of the 462-id export, its converted dataset and the data reports | `test_measure_lines` (the sha256 after `train_m0.py`, before `beside-check`; four `mv`, the export and dataset first); `TestBeside.test_beside_check` | pass |
 | tdata | `targeted_blocks/data.sh` unchanged: `export_poses.py ... --order heldout_ids.txt --n 85`, `poses-check`, converter, `keys-check`, `preflight --ids-file` | step order, `--n 85` | pass; the converter line is skipped as in test_train_blocks |
-| tlosses | `budget --step losses`; sha256 of the new weights, metadata and normalisation on record; launcher dry run with the two overrides into `dryrun-targeted.log`; check (iv): `instruction.py composed` on that log; `stopa_measure.py losses ... --dry-run-log $O/dryrun-targeted.log --weights $O/runs/train/model.safetensors --pick listed --steps-file ... --index-mode eval --listed-transforms train --metadata $O/runs/train/experiment_cfg/metadata.json --conditions intact,swapped,off,feats_zeroed,t1_zeroed --out $O/targeted`; `instruction.py summary` on its `losses_summary.json`; `targeted_read.py --config config-targeted.yaml --m0-losses results/train-v1/m0/losses.jsonl ...` | `test_measure_lines`, `test_command_order` | pass |
+| tlosses | `budget --step losses`; sha256 of the new weights, metadata and normalisation on record; launcher dry run with the two overrides into `dryrun-targeted.log`; check (iv): `instruction.py composed` on that log; `stopa_measure.py losses ... --dry-run-log $O/dryrun-targeted.log --weights $O/runs/train/model.safetensors --pick listed --steps-file ... --index-mode eval --listed-transforms train --metadata $O/runs/train/experiment_cfg/metadata.json --conditions intact,swapped,off,feats_zeroed,t1_zeroed --out $O/targeted`; `instruction.py summary` on its `losses_summary.json`; `sha256sum -c env/m0-losses.sha256`, then `targeted_read.py --config config-targeted.yaml --m0-losses $O/m0/losses.jsonl --m0-beside ... --m0-note "train-fs1's own M0 samples, ..."` | `test_measure_lines` (the check before each reading; never train-v1's M0 file), `test_command_order`; `TestBeside.test_reading_labels_the_beside_as_train_fs1s` (the summary's `m0_beside` note) | pass |
 | tactions | `budget --step actions` (skip semantics as targeted-v1); `stopa_measure.py actions ... --action-normalization $O/runs/train/action_normalization.json`; `instruction.py summary`; `targeted_read.py ... --actions` | same | pass |
 | finish | three config copies and their sha256, three `vars.sh` copies, the overrides file, listings, `make_manifest.py $O` | parsed | pass |
 | main | unknown start block refused; start at `fs1_check` skips setup; start at `tlosses` without the overrides file: the launcher's dry run refuses (`missing or empty`), `RUN_FAILED`, no loss computed | `TestRefusals.test_start_block` | pass |
 
 Unit tests, 2026-12-12, `/private/tmp/claude-501/s/505337267111/scratchpad/venv-train/bin/python -m unittest ...` in
-`src/`: `test_train_fs1 test_targeted test_train_blocks` "Ran 72 tests", "OK (skipped=1)" (the skip is
-`TestMachineInstruction`, machine only); `discover` "Ran 336 tests", "OK (skipped=1)" (the 19 errors of 2026-12-10,
-missing scipy and msgpack, no longer occur in this venv). `test_train_fs1` alone: "Ran 33 tests", "OK (skipped=1)".
+`src/`: `test_train_fs1 test_targeted test_train_blocks` "Ran 74 tests", "OK (skipped=1)" (the skip is
+`TestMachineInstruction`, machine only); `discover` "Ran 338 tests", "OK (skipped=1)" (the 19 errors of 2026-12-10,
+missing scipy and msgpack, no longer occur in this venv). `test_train_fs1` alone: "Ran 35 tests", "OK (skipped=1)".
 
 **The override path, checked on the Mac** (the pinned release's config files, `gammanav/vln/configs/data/wnm_3d/interiorgs_wan22.yaml`
 and `model/wnm_3d/transform/wnm_3d_cotrain.yaml` at 7fe2d5f). The four WNM3DTransform nodes of train-v1's saved
@@ -141,8 +140,7 @@ once.**
 
 ## 3. Upload
 
-**3a, before setup** (small): the code of one commit, the id lists, the step lists, train-v1's M0 losses (for the
-targeted reading's "M0 beside", as targeted-v1), stop D's kept poses, the token; then the chain. The `mkdir -p` before
+**3a, before setup** (small): the code of one commit, the id lists, the step lists, stop D's kept poses, the token; then the chain. The `mkdir -p` before
 the poses is targeted-v1's departure 1 (rsync does not create the parent; LOG 2026-12-11).
 
     cd <MAIN> && git archive --format=tar <COMMIT> hear-lab/src $X hear-lab/experiments/2026-11-26-step2-audio-check \
@@ -154,8 +152,7 @@ the poses is targeted-v1's departure 1 (rsync does not create the parent; LOG 20
     rsync -av --exclude store --exclude manifest.sha256 --exclude counts.json -e "ssh -p <port>" results/train-inputs-v2/ root@<host>:$R/train-inputs-v2/
     rsync -av --exclude manifest.sha256 --exclude counts.json -e "ssh -p <port>" results/train-split-v2-h20/ root@<host>:$R/train-split-v2-h20/
     rsync -av --exclude manifest.sha256 --exclude counts.json -e "ssh -p <port>" results/targeted-sets-v1/ root@<host>:$R/targeted-sets-v1/
-    ssh -p <port> root@<host> mkdir -p $R/train-v1/m0 /workspace/tr/inputs/stopd/export
-    rsync -av -e "ssh -p <port>" results/train-v1/m0/losses.jsonl root@<host>:$R/train-v1/m0/
+    ssh -p <port> root@<host> mkdir -p /workspace/tr/inputs/stopd/export
     rsync -av -e "ssh -p <port>" results/stopd-v1/export/poses/ root@<host>:/workspace/tr/inputs/stopd/export/poses/
     ssh -p <port> root@<host> 'umask 077 && cat > /dev/shm/hft' < ~/.cache/huggingface/token    # tmpfs only; setup deletes it
     ssh -p <port> root@<host> "nohup bash $F/main.sh > /workspace/tr/out/train-fs1/blocks/main.log 2>&1 < /dev/null &"
@@ -181,8 +178,7 @@ apply, with `$F/main.sh setup_check` as the restart (never `$TRB/main.sh`: it wo
 config-diff`: the config differs from `config-train.yaml` only in `run_name`, `instruction` and
 `machine.stop_hours`, the switch is `true` and the sentence holds no character the override cannot carry
 (`config_diff.json`); the two override lines written to `/workspace/tr/fs1_overrides.txt` and printed in `steps.log`;
-`steps.jsonl`, `m0_beside.jsonl` and train-v1's `m0/losses.jsonl` against their manifests and
-`config-targeted.yaml`; the pure unit tests (`env/unit-tests-fs1.txt`). Look from the Mac about 45 minutes in:
+`steps.jsonl` and `m0_beside.jsonl` against their manifest and `config-targeted.yaml`; the pure unit tests (`env/unit-tests-fs1.txt`). Look from the Mac about 45 minutes in:
 `tail -5 $O/steps.log; ls $O/*_FAILED $O/*DONE`.
 
 ## 5. Data (block `data`)
@@ -239,7 +235,11 @@ test is the gate).
 ## 10. The targeted test (blocks `aside`, `tdata`, `tlosses`, `tactions`)
 
 **aside** (ours): first `instruction.py summary` on `m0/losses_summary.json` (M0's composed overrides held both
-strings). Then the 462-id export (`/workspace/tr/export` to `export-train`), its converted dataset
+strings). Then train-fs1's own M0 losses for the readings' "M0 beside" (the lead's decision of 2026-12-12: the reading
+says "M0's own samples"): with `M0_DONE` present, their sha256 is written to `env/m0-losses.sha256` (it cannot be pinned
+before the run), and `instruction.py beside-check` confirms every row of `m0_beside.jsonl` is among this M0's samples
+(`M0_BESIDE_OK`; M0 picks the same steps as train-v1's when the sampler and dataset are the same, `speculative`; if not,
+both readings run without the beside, which has no consequence, and `steps.log` says so). Then the 462-id export (`/workspace/tr/export` to `export-train`), its converted dataset
 (`data/interiorgs_lerobot_train` to `...-train`) and the data block's reports and logs (to `$O/data-train/`) are moved
 aside, so targeted-v1's data block runs unchanged into the same names: the dataset of the 85 held-out ids only, indexed
 as targeted-v1 indexed it (F5: the noise is seed + index), under the folder name the launcher's overrides already carry.
@@ -258,13 +258,14 @@ rule as check (i) (`instruction_targeted.json`); then
       --pick listed --steps-file results/targeted-sets-v1/steps.jsonl --index-mode eval --listed-transforms train \
       --metadata $O/runs/train/experiment_cfg/metadata.json --conditions intact,swapped,off,feats_zeroed,t1_zeroed --out $O/targeted
 
-and `instruction.py summary` on its `losses_summary.json` (the measure's own composed overrides). The reading
-(`targeted_read.py`, `config-targeted.yaml`, the PLAN's five steps printed first) is targeted-v1's; "the model" is
+and `instruction.py summary` on its `losses_summary.json` (the measure's own composed overrides). Before the reading, `sha256sum -c env/m0-losses.sha256` (a changed M0 file refuses). The reading (`targeted_read.py`,
+`config-targeted.yaml`, the PLAN's five steps printed first) is targeted-v1's, with `--m0-losses $O/m0/losses.jsonl` and
+`--m0-note` labelling the beside in `read.json` and `summary.json` as train-fs1's own M0 samples; "the model" is
 train-fs1 (F5). Only reading 5 lets the closed-loop evaluation be asked for.
 
 **tactions** (RUN-targeted.md section 7): the secondary as targeted-v1 (`targeted.secondary: true` in
-config-targeted.yaml, F5 "the secondary included"), with train-fs1's `action_normalization.json` and metadata, and the
-same `summary` check on `actions_summary.json`.
+config-targeted.yaml, F5 "the secondary included"), with train-fs1's `action_normalization.json` and metadata, the
+same `summary` check on `actions_summary.json`, and the same M0 check and label before its reading.
 
 ## 11. Finish, copy-off with the weights, end
 
@@ -286,22 +287,23 @@ and `WORK_DONE`. If the machine stopped itself, `vastai start instance <id>` fir
 for ids (`results/.gitignore` needs `train-fs1` lines first, as it has for train-v1 and targeted-v1): `fits.json`,
 `zeroinit/zeroinit_rule.json`, `steps.log`, `manifest.sha256`, `config_diff.json`, `instruction_pre.json`,
 `instruction_post.json`, `instruction_targeted.json`, `targeted/summary.json`, `actions/summary.json`; never
-`instruction_unit.json`, `m0/m0.json`, `losses.jsonl`, `read.json`, `actions.jsonl`, poses, videos or weights.
+`instruction_unit.json`, `beside_check.txt`, `env/m0-losses.sha256`, `m0/m0.json`, `losses.jsonl`, `read.json`, `actions.jsonl`, poses, videos or weights.
 
 ## Choices made here (the lead's to confirm before the quote)
 
-1. **Overrides on the source node, not index paths.** The brief named index paths for the three list entries; with this
-   release they would replace the interpolations by bare dicts ("The override path" in section 0). Overriding
-   `model_specific_transform` reaches all four, and checks (i), (ii) and (iv) verify all four.
+1. **Overrides on the source node, not index paths** (accepted by the lead, 2026-12-12). The three list entries are
+   interpolations of `model_specific_transform`; an index-path override replaces each by a bare dict without `_target_`
+   (OmegaConf 2.3.1, "The override path" in section 0), while overriding the source node gives both values on all four
+   resolved nodes. Checks (i), (ii) and (iv) verify all four nodes, and refuse a node that is no longer a WNM3DTransform.
 2. **The config is chosen by an exported variable** (`TRAIN_CFG_NAME`), so train-v1's blocks run unchanged on it; every
    fs1 block refuses a config other than `config-train-fs1.yaml`, and `fs1_check` refuses a run name other than the
    config's.
-3. **M0 beside in the targeted reading: train-v1's M0 samples** (`--m0-losses results/train-v1/m0/losses.jsonl`), exactly
-   as targeted-v1 ran it (F4: train-v1's figures reported beside). train-fs1's own M0 is in `m0/`; a "beside" from it
-   would change targeted-v1's command line.
+3. **M0 beside: train-fs1's own M0 samples** (the lead's decision, 2026-12-12), checked by the sha256 taken after
+   `M0_DONE` and labelled in the summaries (`targeted_read.py --m0-note`, a new optional argument; without it the label
+   is targeted-v1's). train-v1's M0 file is not uploaded.
 4. **train-fs1's own metadata and action normalisation** (as targeted-v1 used the trained run's own), with equality to
    train-v1's recorded.
-5. **The targeted data block's budget, 15 min** (ours; targeted-v1 measured 7.2 min).
+5. **The targeted data block's budget, 15 min** (ours, accepted by the lead: about twice targeted-v1's measured 7.2 min).
 6. **Aside instead of new folder names**, so targeted-v1's data block and the launcher's overrides stay unchanged.
 
 ## Time (each figure names its measured run; sums and scalings are `speculative`)
@@ -325,15 +327,19 @@ for ids (`results/.gitignore` needs `train-fs1` lines first, as it has for train
 **From create: about 22.2 h** at train-v1's and targeted-v1's pace (the measured rows sum to 1,321.0 min, 22.0 h, as F6;
 about 10 more minutes for the new checks and the copy-off). A slower host stretches mostly the training row.
 
-**The stop and the guard.** The guard runs about 3.4 h after create at train-v1's pace (29.7 + 65.4 + 105.0 min plus
-about 2) and needs 800.4 min of training at 21.830 s, plus 120 + 15 + 180 + 150 min of budgets, plus the 30 min reserve:
-1,295.4 min. So the guard passes only with a stop of at least about 24.96 h after create at train-v1's pace. **With the
-quoted 25 h it has about 2.5 min of slack**: a timed median about 0.3 % slower, or a few minutes more in setup, makes it
-refuse before training (by its design, F5), after about 3.4 h, about 3.6 USD at 1.0689 USD/h. A stop of 27 h passes a
-median up to about 25.2 s (about 15 % slower) and costs at most 27 x 1.0689 = 28.86 USD plus downloads, about 29.1 USD
-(the expected cost is unchanged: about 22.2 x 1.0689 = 23.7 USD plus about 0.21 USD of downloads). The budgets are
-targeted-v1's and train-v1's (the measured blocks took 68.5, 155.6 and 82.7 min against 120, 180 and 150). The stop is
-the owner's, from the quote; `machine.stop_hours` stays pending until then.
+**The stop and the guard: 27 h quoted** (the lead's decision, 2026-12-12). The guard runs about 3.4 h after create at
+train-v1's pace (29.7 + 65.4 + 105.0 min plus about 2) and needs 800.4 min of training at 21.830 s, plus 120 + 15 + 180
++ 150 min of budgets, plus the 30 min reserve: 1,295.4 min. So it passes only with a stop of at least about 24.96 h
+after create at train-v1's pace. F6's 25 h would leave it about 2.5 min of slack: a timed median about 0.3 % slower, or
+a few minutes more in setup, would make it refuse before training (by its design, F5), after about 3.4 h, about 3.6 USD.
+At 27 h it passes a median up to about 25.2 s (about 15 % slower than train-v1's) or that much extra time elsewhere
+before training. The budgets are targeted-v1's and train-v1's (the measured blocks took 68.5, 155.6 and 82.7 min against
+120, 180 and 150). `machine.stop_hours` stays pending until the owner's yes; the commit then sets 27.
+
+**Quote** (offer 65208261, machine 126194, one A100 SXM4 80 GB, 32 cores, reliability 0.9979, 1.0689 USD/h with the 200
+GB disk, download 2.67 USD/TB, PLAN F6 at 2026-12-12 08:38Z; a new search before the rental may find it gone): **expected
+about 23.7 USD** (about 22.2 h x 1.0689) plus about 0.21 USD of downloads (77 GB); **at most 27 x 1.0689 = 28.86 USD plus
+about 0.21 USD, about 29.1 USD**, by the on-machine stop.
 
 ## Disk (200 GB, as train-v1)
 
@@ -346,5 +352,5 @@ five of 1.25 GB at once).
 
 About 77 GB (train-v1's invoice: 76.9 GB, LOG 2026-12-08, with the same environments, checkpoints and 72 scenes and a
 re-run part of setup), at 2.67 USD/TB about 0.21 USD (F6). Upload from the Mac about 1.33 GB plus the code (store 1.28 GB,
-kept poses 0.05 GB, train-v1's M0 losses 318 KB, the step lists 234 KB). Copy-off about 1.3 GB (the weights 1.25 GB, logs and
+kept poses 0.05 GB, the step lists 234 KB). Copy-off about 1.3 GB (the weights 1.25 GB, logs and
 json).

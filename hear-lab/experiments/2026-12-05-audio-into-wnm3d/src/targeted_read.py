@@ -279,6 +279,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--config", required=True, help="config-targeted.yaml")
     ap.add_argument("--m0-losses", default=None, help="train-v1/m0/losses.jsonl")
     ap.add_argument("--m0-beside", default=None, help="targeted-sets-v1/m0_beside.jsonl")
+    ap.add_argument("--m0-note", default=None, help="the label of the M0 beside samples (default: train-v1's M0)")
     ap.add_argument("--actions", default=None, help="actions.jsonl of stopa_measure.py actions (the secondary)")
     ap.add_argument("--out", required=True, help="the reading, json (not overwritten)")
     ap.add_argument("--summary", default=None, help="the reading without ids, json (not overwritten)")
@@ -294,12 +295,17 @@ def main(argv=None) -> int:
             raise SystemExit(f"{p} exists; not overwritten")
     if (a.m0_losses is None) != (a.m0_beside is None):
         raise SystemExit("give --m0-losses and --m0-beside together")
+    if a.m0_note is not None and a.m0_losses is None:
+        raise SystemExit("--m0-note needs --m0-losses")
     t = cfg["targeted"]
     res = analyse(M.load_rows(a.losses), M.load_rows(a.steps), boot_of(cfg),
                   M.load_rows(a.m0_losses) if a.m0_losses else None,
                   M.load_rows(a.m0_beside) if a.m0_beside else None,
                   M.load_rows(a.actions) if a.actions else None, t.get("sign_check"),
                   t.get("primary_set", "decision"), t.get("control_set", "control"))
+    if a.m0_note is not None:
+        for v in (res.get("m0_beside") or {}).values():
+            v["note"] = a.m0_note
     res["inputs"] = {"losses": str(a.losses), "losses_sha256": C.sha256_file(a.losses),
                      "steps_sha256": C.sha256_file(a.steps),
                      "actions_sha256": C.sha256_file(a.actions) if a.actions else None}

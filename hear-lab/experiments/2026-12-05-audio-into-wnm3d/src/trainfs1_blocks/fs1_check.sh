@@ -14,8 +14,6 @@ step "4e the two Hydra overrides given to the trainer and to every measure: $(tr
 ( cd $X/results/targeted-sets-v1 && awk '$3 == "steps.jsonl" || $3 == "m0_beside.jsonl" {print $1 "  " $3}' manifest.sha256 | sha256sum -c --quiet ) > $O/env/sets-check.txt 2>&1
 echo "$(tval targeted.steps_sha256)  $(tval targeted.steps_file --path)" | sha256sum -c --quiet
 echo "$(tval targeted.m0_beside_sha256)  $(tval targeted.m0_beside_file --path)" | sha256sum -c --quiet
-echo "$(tval targeted.m0_losses_sha256)  $(tval targeted.m0_losses_file --path)" | sha256sum -c --quiet
-( cd $X/results/train-v1 && awk '$3 == "m0/losses.jsonl" {print $1 "  " $3}' manifest.sha256 | sha256sum -c --quiet ) > $O/env/train-v1-check.txt 2>&1
 step "4e tests on the machine"
 cact $MF wnm_3d
 ( cd $X/src && python -m unittest test_train_fs1.TestInstruction test_targeted.TestRead test_targeted.TestMeasureHelpers ) > $O/env/unit-tests-fs1.txt 2>&1

@@ -13,6 +13,16 @@ FWTS=$O/runs/train/model.safetensors
 FMETA=$O/runs/train/experiment_cfg/metadata.json
 FNORM=$O/runs/train/action_normalization.json
 FCONF=$O/runs/train/experiment_cfg/conf.yaml
+FM0=$O/m0/losses.jsonl
+FM0SHA=$O/env/m0-losses.sha256
+M0NOTE="train-fs1's own M0 samples, as scored by this run's M0 block (m0/losses.jsonl, its sha256 taken after M0_DONE in env/m0-losses.sha256 and checked before this reading), not re-scored"
+beside_args() {
+  BES=()
+  if [ -f $O/M0_BESIDE_OK ]; then
+    sha256sum -c --quiet $FM0SHA
+    BES=(--m0-losses $FM0 --m0-beside "$(tval targeted.m0_beside_file --path)" --m0-note "$M0NOTE")
+  fi
+}
 fs1py() {
   if [ "$DRY" = 1 ]; then
     dlog python $FS1PY "$@"

@@ -150,6 +150,50 @@ class TestInstruction(unittest.TestCase):
         self.assertEqual(g["reserve_min"], 30)
 
 
+class TestBeside(unittest.TestCase):
+    def rows(self):
+        from test_targeted import both
+        rows, steps = both([-0.001] * 9, [0.0] * 3)
+        beside = [{"episode": s["episode"], "step": s["step"], "set": s["set"]} for s in steps[:5] + steps[-2:]]
+        return rows, steps, beside
+
+    def test_beside_check(self):
+        rows, steps, beside = self.rows()
+        rep = I.beside_check(rows, beside)
+        self.assertTrue(rep["passed"], rep)
+        self.assertEqual(rep["n_samples"], {"control": 2, "decision": 5})
+        rep = I.beside_check(rows, beside + [{"episode": "9999_849999_1", "step": 3, "set": "decision"}])
+        self.assertFalse(rep["passed"])
+        self.assertIn("not in M0's losses", rep["error"])
+        with tempfile.TemporaryDirectory() as d:
+            m0, bp = Path(d) / "m0.jsonl", Path(d) / "b.jsonl"
+            m0.write_text("".join(json.dumps(r) + "\n" for r in rows))
+            bp.write_text("".join(json.dumps(r) + "\n" for r in beside))
+            self.assertEqual(I.main(["beside-check", "--m0-losses", str(m0), "--beside", str(bp)]), 0)
+            bp.write_text("".join(json.dumps(r) + "\n" for r in beside + [{"episode": "9999_849999_1", "step": 3, "set": "decision"}]))
+            self.assertEqual(I.main(["beside-check", "--m0-losses", str(m0), "--beside", str(bp)]), 3)
+
+    def test_reading_labels_the_beside_as_train_fs1s(self):
+        import targeted_read as T
+        rows, steps, beside = self.rows()
+        note = "train-fs1's own M0 samples, test"
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            for name, rr in (("l.jsonl", rows), ("s.jsonl", steps), ("b.jsonl", beside)):
+                (d / name).write_text("".join(json.dumps(r) + "\n" for r in rr))
+            base = ["--losses", str(d / "l.jsonl"), "--steps", str(d / "s.jsonl"), "--config", str(EXP / "config-targeted.yaml"),
+                    "--m0-losses", str(d / "l.jsonl"), "--m0-beside", str(d / "b.jsonl")]
+            self.assertEqual(T.main(base + ["--m0-note", note, "--out", str(d / "r.json"), "--summary", str(d / "s1.json")]), 0)
+            s = json.loads((d / "s1.json").read_text())
+            self.assertEqual({v["note"] for v in s["m0_beside"].values()}, {note})
+            self.assertEqual(T.main(base + ["--out", str(d / "r2.json"), "--summary", str(d / "s2.json")]), 0)
+            s2 = json.loads((d / "s2.json").read_text())
+            self.assertTrue(all("train-v1" in v["note"] for v in s2["m0_beside"].values()))
+            with self.assertRaises(SystemExit):
+                T.main(["--losses", str(d / "l.jsonl"), "--steps", str(d / "s.jsonl"), "--config",
+                        str(EXP / "config-targeted.yaml"), "--m0-note", note, "--out", str(d / "r3.json")])
+
+
 class TestCommitted(unittest.TestCase):
     def test_targeted_config_is_targeted_v1s(self):
         vars_text = (F / "vars.sh").read_text()
@@ -380,10 +424,26 @@ class TestWalk(unittest.TestCase):
         for s in (f"--weights {o}/runs/train/model.safetensors ", "--set decision", "--conditions intact,swapped",
                   f"--action-normalization {o}/runs/train/action_normalization.json ", f"--dry-run-log {o}/dryrun-targeted.log "):
             self.assertIn(s, ac + " ")
-        for i, l in enumerate(self.flat):
-            if "targeted_read.py" in l:
-                self.assertIn("--config " + str(EXP / "config-targeted.yaml"), l)
-                self.assertIn("results/train-v1/m0/losses.jsonl", l)
+        reads = [f for f in self.lines if f[3] == "python" and len(f) > 4 and f[4] == "targeted_read.py"]
+        self.assertEqual([f[1] for f in reads], ["tlosses", "tactions"])
+        for f in reads:
+            l = " ".join(f[3:])
+            self.assertIn("--config " + str(EXP / "config-targeted.yaml"), l)
+            self.assertIn(f"--m0-losses {o}/m0/losses.jsonl ", l)
+            self.assertNotIn("train-v1/m0/losses.jsonl", l)
+            self.assertIn("targeted-sets-v1/m0_beside.jsonl", l)
+            note = f[f.index("--m0-note") + 1]
+            self.assertTrue(note.startswith("train-fs1's own M0 samples"), note)
+            self.assertIn("env/m0-losses.sha256", note)
+        sha_take = self.first(f"sha256sum {o}/m0/losses.jsonl")
+        self.assertLess(self.first("train_m0.py"), sha_take)
+        self.assertLess(sha_take, self.first("instruction.py beside-check"))
+        for blk in ("tlosses", "tactions"):
+            chk = [i for i, f in enumerate(self.lines) if f[1] == blk and f[3] == "sha256sum" and f"{o}/env/m0-losses.sha256" in f]
+            rd = [i for i, f in enumerate(self.lines) if f[1] == blk and len(f) > 4 and f[4] == "targeted_read.py"]
+            self.assertEqual(len(chk), 1, blk)
+            self.assertLess(chk[0], rd[0], blk)
+        self.assertTrue((self.out / "M0_BESIDE_OK").exists())
         g = self.flat[self.first("instruction.py guard")]
         for s in (f"--config {cfg} ", "--targeted-config " + str(EXP / "config-targeted.yaml"), "--plus-steps 2200",
                   "--tdata-min 15", f"--fits {o}/fits.json", "--run timed"):
