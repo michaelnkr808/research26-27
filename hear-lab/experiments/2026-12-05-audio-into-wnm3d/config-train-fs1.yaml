@@ -1,0 +1,178 @@
+# The training build (PLAN.md S3-2 to S3-8, S3-18, O8, and the amendment "2026-12-07: audio input and the M2 reading",
+# Part A: F2 with S2). config-stopa.yaml's schema plus audio.features and audio.store, stop D's frozen gain in place of
+# stop A's provisional one, and the training run's own values. Read by src/stopa_*.py (stopa_common.load_config).
+# config-stopa.yaml stays as stop A ran it (stop E pins its sha256). Without audio.features the code is stop A's.
+# "ours" = not from a paper or the release. A value "pending" refuses every machine command until it is set.
+plan_confirmed: 2026-12-05            # PLAN.md status: confirmed 2026-12-05 (the owner's "yes to all 8", planning's reading)
+amendment_confirmed: 2026-12-07       # A2 = F2 with S2: the owner's "yes to all is fine" (planning window, relayed)
+run_name: train-fs1
+
+model:                                # wan22 (WNM-3D 7fe2d5f, the stage 3 release); checked against the loaded model
+  dim: 3072
+  num_heads: 24
+  num_layers: 30
+
+lora:                                 # S3-2 as settled by the planning lead 2026-12-05
+  rank: 128
+  alpha: 128                          # from the paper: TalkVerse (arXiv 2512.14938) Sec. 4.1.4, LoRA rank 128, alpha 128
+                                      # (literature/survey/2026-12-05-audio-cross-attention-placement-and-size.md)
+  init: kaiming                       # the release's add_lora_to_model maps it to peft init_lora_weights=True (B = 0)
+  targets: [self_attn.q, self_attn.k, self_attn.v, self_attn.o, cross_attn.q, cross_attn.k, cross_attn.v, cross_attn.o]
+  expected_n_modules: 240             # 8 x 30 blocks; the released LoRA option (rank 4, + ffn.0, ffn.2) is not used
+
+# The owner's decision (2026-12-05, PLAN amendment "owner decisions on S3-3 and S3-2"): the parts the released LoRA
+# mode trains (state encoder, action encoder, action decoder, VGGT geometry adapter = 3D Scene-to-Token Adapter) stay
+# FROZEN; our own LoRA goes on after the stage 3 load instead of the release's deferred switch.
+train_released_lora_extras: false
+
+audio:
+  order_file: src/stopa_episode_order.txt     # stop A's 46 (stopa_audio.py's order); the training build does not read
+                                              # it: its audio comes from the store below
+  order_sha256: 9828f7e984997d6a1e5cdd6da988e48c6f825cc326b9c38712c42d26bb33fca9
+  video_fps: 10.0                     # Step 2's collector (and route A check 2's renders)
+  source_frame_stride: 3              # the converter keeps range(0, n, 3)
+  window_s: 10.08                     # S3-4: one E1 chunk
+  window_end: frame_step_end          # ours: the window ends after the kept frame's own 0.1 s step; alternative frame_start
+  t1_frames: 252                      # 10.08 s x 25 frames per second
+  n_tokens: 10                        # S3-5: 10 bins of 25 frames, oldest 2 frames dropped, newest last
+  frames_per_token: 25
+  feature_dim: 768                    # T1
+  gain:                               # S3-6's fixed gain, frozen by stop D (results/stopd-v1/gain.json, main checkout,
+                                      # written 2026-12-06T05:42:20Z; the same value and hash as config-stope.yaml).
+                                      # The store's T1 and features were computed by stop D with this gain (A1).
+    gain_db: -13.395361248929643
+    gain_file: results/stopd-v1/gain.json
+    gain_file_sha256: 62d1159788cedb9e16fc53aaacbbd9cf71314aaf21faf3fd8d93820d20e1e4e4
+  drop_rate: 0.10                     # O8 (a)
+  drop_seed: 20261205
+  render_workers: 16
+  projector: {hidden: null}           # null = the backbone width
+  features:                           # amendment 2026-12-07 A1/A2: stop D's ref/ild_ipd, [ILD | cos IPD | sin IPD] x 64
+    dim: 192                          # mel bands, binned to 10 like T1 (newest last); F2: its own projector of S3-3's form
+    n_tokens: 10                      # the audio context is T1's 10 projected tokens, then these 10 (20 tokens)
+    projector: {hidden: null}         # null = the backbone width (F2: 192 -> 3072 -> 3072, tanh GELU, own position embedding)
+    standardize:                      # S2: fixed per-value mean and std, applied inside the model to the raw features
+      stats_file: from_split          # resolved by load_config from splits.<train.split> ({"mean": [192], "std": [192]},
+      stats_sha256: from_split        # over the TRAINED ids of that split only: a stated departure, PLAN note 2026-12-07)
+      min_std: 1.0e-8                 # readout.Standardizer's guard (../2026-12-03-encoder-check/src/readout.py line 201)
+  store:                              # one <episode_id>.npz per episode: tokens, tokens_swapped (n, 10, 768) and feats,
+    dir: null                         # feats_swapped (n, 10, 192), float32, raw; dir given on the command line or by
+    format: 2                         # STOPA_AUDIO_DIR on the machine (stopa_patch.AudioStore, preflight_store)
+  cross_attn:
+    qk_norm: true
+    zero_init_output: true            # ours, kept for stop A's step-0 check (MusicInfuser states it; TalkVerse's paper
+                                      # states it, Sec. 4.1.4, but its released 5B config does not apply it)
+    blocks: [0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 29]   # the owner's decision 2026-12-05: TalkVerse's 11 of 30
+                                      # (arXiv 2512.14938 Sec. 5.1 and Table 3), full width; "all" = every block
+
+sampling:
+  mode: as_they_come                  # the owner's, 2026-12-07 ("yeah leave it as it comes"): as_they_come or rebalance_visibility
+                                      # (needs visibility_file)
+  visibility_file: null
+
+train:                                # S3-18
+  learning_rate: 1.0e-4
+  seed: 0
+  batch: 12                           # stop A's training batch (README: batch 12 fit); F2's fit is re-checked (A4)
+  max_steps: 2200                     # the owner's yes to the two-pass run, 2026-12-07: two passes over the 13,168 trained
+                                      # windows of h20 at batch 12 are 2,195 steps, rounded up (PLAN note 2026-12-07 run values)
+  split: h20                          # the OWNER's, 2026-12-07 ("yeah sure 20% is fine") (PLAN note 2026-12-07, item 3): h10 or h20. load_config copies the
+                                      # chosen entry of "splits" below into the five from_split values here, the two
+                                      # under audio.features.standardize and m0.frames_per_episode, so ONE value picks
+                                      # the ids, the scaling numbers and M0's sample count together; while it is
+                                      # pending every machine command refuses.
+  heldout_share: from_split
+  train_ids_file: from_split          # the run samples only these ids (stopa_runtime.restriction)
+  train_ids_sha256: from_split
+  heldout_ids_file: from_split        # never sampled; an id in both files is refused
+  heldout_ids_sha256: from_split
+  save_trainable_only: true           # base.py save_model with save_lora_only: parameters with requires_grad only
+  threads: 8                          # ours: OMP/MKL/OPENBLAS/NUMEXPR/RAYON/OPENCV caps (the launcher's default is 1)
+  dataloader_workers: 4               # the launcher's default
+  fit_batches: [1, 2, 4, 8, 12]
+  fit_steps: 3                        # ours: past the first optimizer step, where check 2 ran out of memory
+  timed_warmup: 10
+  timed_steps: 50
+
+overfit:                              # _standards/07 sanity check 1; A4: re-checked with the new input, its rule unchanged
+  episodes_file: split                # the OWNER's, 2026-12-07 ("yeah new ones is fine") (PLAN note item 6): "split" = the chosen split's overfit_ids.txt (8 of
+                                      # its trained ids; load_config resolves the path and checks its sha256). Stop A's 8
+                                      # (src/stopa_overfit_episodes.txt) are not among stop D's rendered ids, so the
+                                      # store has no features for them; the list must lie inside the train ids
+  # outcome: the plan's rule (intact action loss below ears exchanged; no margin), stopa_measure.overfit_outcome
+  cap_minutes: 30
+  per_episode_eval: 8                 # samples per episode for the intact / swapped / off losses after training
+
+measure:
+  param_dtype: bfloat16               # as DeepSpeed's bf16 casts the model in training (recalled)
+  seed: 1234
+  zeroinit_batch: 2
+  zeroinit_noise_factor: 2.0          # ours, fixed before the run: used only if the released model's own repeat is not
+                                      # bit-identical; then every compared value may differ from the release by at most
+                                      # 2 x the repeat's own largest difference, and the live checks must exceed that
+
+schedule:                             # ours (PR #167 review): RUN-stopa.md section 7 runs the decisive steps first
+  reserve_min: 30                     # kept free before the hard stop for the manifest, copy-off and slack
+  timed_cap_min: 35                   # the timed run at the training batch stops after this long (TimeCap): 60 steps at
+                                      # check 2's 34.57 s per step would take 34.6 min, so it cannot eat the overfit check
+  budgets_min:                        # optional steps, in this order; each skipped by stopa_measure.py budget if its
+    released_losses: 12               # budget + reserve_min no longer fit before the stop (RUN-stopa.md "Time")
+    timed1: 20
+    extra_fit: 10                     # per batch size
+    m0: 120                           # ours (RUN-train.md "Time", speculative): M0's losses on the held-out ids, about
+                                      # 1,760 forwards (44 x 8 samples x 5 conditions; 1,700 at 85 x 4) at stop A's 2.0
+                                      # to 3.5 s per forward (192 forwards in 11.1 min with the build) is 59 to 103 min,
+                                      # plus the build and the index scan (untimed); the training guard (RUN-train.md
+                                      # section 7) needs this plus the training steps plus reserve_min before the stop
+
+machine:
+  stop_hours: pending
+  grace_after_done_min: 45            # ours: the end step stops the instance this long after the last step ends
+  gpu_check_after_min: 5              # ours (hear-lab CLAUDE.md "a few minutes into any new kind of run"): the training
+                                      # block reads the GPU use this long after the first logged step
+  gpu_check_min_util: 50              # ours: the mean utilisation over the minute before the check must be at least
+                                      # this (stop A's timed run: mean 96.9 % at batch 12, fits.json); else RUN_FAILED
+
+instruction:
+  always_use_default_instruction: true
+  default_instruction: "Go to the sound."
+
+save:                                 # ours (RUN-train.md section 7): the trainable weights during training
+  every_steps: 160                    # 160 x stop A's 22.225 s median at batch 12 (timed12) = 59 min, so a crash loses
+                                      # at most about an hour of training; stopa_runtime.make_save_callback
+  keep_last: 2                        # older saves are deleted; the release's own final save (model.safetensors) stays
+
+m0:                                   # RUN-train.md section 8; PLAN S3-14 (the gate) and A5 (two conditions, report only)
+  frames_per_episode: from_split      # 8 at 10 % (44 ids, 352 samples), 4 at 20 % (85 ids, 340 samples); PLAN note item 5
+  noise_draws: 1                      # one noise draw and timestep per sample, the same for every condition (seed + index)
+  conditions: [intact, swapped, "off", feats_zeroed, t1_zeroed]   # "off" quoted: bare, YAML reads it as false
+  pick: even                          # ours: the kept frames evenly spaced over the distinct steps the release's sampler
+                                      # reaches for each held-out id within max_scan indices (stopa_measure.pick_even_indices)
+  max_scan: 200000                    # stopa_measure losses' default
+  bootstrap:                          # stop D's lr_block resampling over held-out scenes (train_m0.scene_bootstrap)
+    resamples: 10000
+    seed: 20261207
+    level: 0.95
+
+# The two held-out splits built on the Mac (src/train_data.py splitrun on results/train-inputs-v2: the 462 pool ids with
+# kept features and at least 9 kept frames; counts and manifests committed under results/train-split-v2-*/, the id
+# lists local and uploaded with the store). train.split names one; nothing else in this file is edited to switch.
+splits:
+  h10:                                # S3-14 as written: 7 of 72 scenes held out (44 episodes); 418 trained
+    heldout_share: 0.10
+    dir: results/train-split-v2-h10
+    train_ids_sha256: eb73b3a166b91baa317a2963e1b341a7adf545fd9440a612b140a052f9981f61
+    heldout_ids_sha256: 97bb71a4f4e80a886e3e4ed425ed30528a41557ff137df00be12bfe608b5edd2
+    overfit_ids_sha256: b56f183adb9fdb02163ca56dfdfec972995689c7aa5ceb71943ba7d38fcff7a0
+    stats_file: src/train_feature_stats_h10.json
+    stats_sha256: a27849565709b1472944d73ceb70bdc4d218fc8f1e7c057fb3a1aefa034121d1
+    m0_frames_per_episode: 8
+  h20:                                # 14 of 72 scenes held out (85 episodes); 377 trained
+    heldout_share: 0.20
+    dir: results/train-split-v2-h20
+    train_ids_sha256: 8566951b8d836af1675213a664747d49bbc9c0f2f87709903855871e3cc21581
+    heldout_ids_sha256: b23448e15552e964334f03d85d8c7e2c8fa1c763db346413d48af9be98308c70
+    overfit_ids_sha256: 7a8a2d34d6eeeb5a93cde1484dc0a88508d8d28a68cc2f5264b4941b8685c4b7
+    stats_file: src/train_feature_stats_h20.json
+    stats_sha256: f97eee69b0acf8b4607dbbf1c1bc41caddfdb23558998504e6f07673864cb46b
+    m0_frames_per_episode: 4
