@@ -1057,3 +1057,5 @@ Append only: no line above is edited. **State when written:** train-v1 and its t
 **For the owner** (via the lead): (1) the sentence (recommended `Go to the sound.`); (2) no episode filter (recommended), or a count first; (3) the matched no-audio run now or later (recommended later); (4) yes or no to the quote, after the build PR is merged and dry-run.
 
 Nothing else in the plan is changed by this note.
+
+**The owner's answers** (2026-12-12, planning window, relayed by hear-planning; his words "1. yes 2. yes 3. later"): (1) the sentence `Go to the sound.`; (2) no episode filter; (3) the matched no-audio run later, not part of this rental (after a passing gate, on its own quote and its own yes). The build follows by its own reviewed PR; the rental needs the owner's own words in the experiment window.
