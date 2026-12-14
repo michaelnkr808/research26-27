@@ -123,8 +123,17 @@ def cmd_check_config(a, cfg) -> int:
     if sha256_file(sa) != cfg["server"]["stopa_config_sha256"]:
         raise SystemExit("REFUSED: config-stopa.yaml differs from config-stope.yaml server.stopa_config_sha256")
     ids = read_ids(a.ids)
-    if len(ids) != int(cfg["episodes"]["n"]):
-        raise SystemExit(f"REFUSED: {len(ids)} ids, config says {cfg['episodes']['n']}")
+    n = int(cfg["episodes"]["n"])
+    counts = {n} | ({int(cfg["episodes"]["recheck_n"])} if cfg["episodes"].get("recheck_n") is not None else set())
+    if getattr(a, "subset_of", None):
+        whole = read_ids(a.subset_of)
+        if len(whole) != n:
+            raise SystemExit(f"REFUSED: the --subset-of file holds {len(whole)} ids, config says {n}")
+        extra = [i for i in ids if i not in whole]
+        if not ids or extra:
+            raise SystemExit(f"REFUSED: {len(ids)} ids, {len(extra)} of them not in the --subset-of file")
+    elif len(ids) not in counts:
+        raise SystemExit(f"REFUSED: {len(ids)} ids, config says {' or '.join(str(c) for c in sorted(counts, reverse=True))}")
     if a.candidates:
         if sha256_file(a.candidates) != cfg["episodes"]["candidates_sha256"]:
             raise SystemExit("REFUSED: the candidates file differs from config-stope.yaml episodes.candidates_sha256")
@@ -251,6 +260,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("check-config")
     p.add_argument("--ids", type=Path, required=True)
     p.add_argument("--candidates", type=Path, default=None)
+    p.add_argument("--subset-of", type=Path, default=None)
     p = sub.add_parser("end-record")
     p.add_argument("--variant-dir", type=Path, required=True)
     p.add_argument("--launch-id", required=True)

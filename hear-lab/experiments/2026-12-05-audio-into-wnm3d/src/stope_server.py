@@ -38,6 +38,7 @@ import sys
 import time
 from pathlib import Path
 
+import stope_instruction as SI
 import stope_lib as L
 
 _TAG = "stope server"
@@ -140,17 +141,25 @@ def inject(action_input, item: dict, device=None, features: bool = False) -> Non
 
 
 class Runtime:
-    def __init__(self, scfg: dict, variant: str, run_dir, weights: dict = None):
+    def __init__(self, scfg: dict, variant: str, run_dir, weights: dict = None, instruction: dict = None):
         self.scfg, self.variant, self.weights = scfg, variant, weights
+        self.instruction = instruction
         self.features = bool((scfg.get("audio") or {}).get("features"))    # stopa_patch.features_configured
         self.box = Mailbox()
         self.out = Path(run_dir)
         self.out.mkdir(parents=True, exist_ok=True)
         self.log = open(self.out / "stope_server_queries.jsonl", "a", encoding="utf-8", buffering=1)
         self.report = {}
+        self.watch = SI.Watch(instruction, self.out, lambda: self.box.session) if instruction else None
+        self.probe_log = (open(self.out / SI.PROBE_LOG_NAME, "a", encoding="utf-8", buffering=1)
+                          if instruction else None)
 
     def close(self) -> None:
         self.log.close()
+        if self.watch is not None:
+            self.watch.close()
+        if self.probe_log is not None:
+            self.probe_log.close()
 
     # unpackb wrapper body
     def on_request(self, obs):
@@ -191,7 +200,8 @@ class Runtime:
                "time_unix": time.time()}
         if "feats" in item:
             row.update({"feats_sha_sent": item["feats_sha_sent"], "feats_sha_received": item["feats_sha_received"]})
-        self.log.write(json.dumps(row) + "\n")
+        log = self.probe_log if (self.probe_log is not None and sess == SI.PROBE_SESSION) else self.log
+        log.write(json.dumps(row) + "\n")
         if not consumed:
             raise RuntimeError("stop A's branch did not take the audio")
         return out
@@ -232,7 +242,11 @@ def install(rt: Runtime):
         module.unpackb = unpackb
         _say("openpi_client.msgpack_numpy.unpackb wrapped")
 
-    return ih.arm({"gammanav.vln.model.wnm_3d.model": on_model, "openpi_client.msgpack_numpy": on_msgpack}, _TAG)
+    hooks = {"gammanav.vln.model.wnm_3d.model": on_model, "openpi_client.msgpack_numpy": on_msgpack}
+    if rt.watch is not None:
+        hooks.update(SI.targets(rt.watch, _say))
+        _say(f"instruction hooks armed for variant {rt.variant}: {rt.instruction['sentence']!r}")
+    return ih.arm(hooks, _TAG)
 
 
 def runtime_from_env() -> Runtime:
@@ -249,7 +263,8 @@ def runtime_from_env() -> Runtime:
     if SC.sha256_file(scfg_path) != cfg["server"]["stopa_config_sha256"]:
         raise RuntimeError("config-stopa.yaml differs from the sha256 in config-stope.yaml")
     scfg = SC.load_config(scfg_path)
-    return Runtime(scfg, variant, os.environ["STOPE_RUN_DIR"], weights=eval_weights(cfg, scfg, variant, p.parent))
+    return Runtime(scfg, variant, os.environ["STOPE_RUN_DIR"], weights=eval_weights(cfg, scfg, variant, p.parent),
+                   instruction=SI.settings(cfg, variant, VARIANTS))
 
 
 def eval_weights(cfg: dict, scfg: dict, variant: str, base: Path):

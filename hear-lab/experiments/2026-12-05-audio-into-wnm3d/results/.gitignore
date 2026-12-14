@@ -36,3 +36,4 @@
 !train-fs1/instruction_targeted.json
 !train-fs1/targeted/summary.json
 !train-fs1/actions/summary.json
+!eval-fs1-dryrun/dryrun-mac.txt

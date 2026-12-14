@@ -6,6 +6,7 @@
 #
 #   bash stope_run.sh --variant R|Z0|Z|T|R2 --run-root DIR --ids FILE --repo-commit SHA [--config FILE]
 #                     [--scenes-root S --rlr-root R --hrtf H --sound W --e1-model-dir M --gain-file G]   (Z0, Z, T)
+#                     [--condition intact|swapped|off|one_channel] [--subset-of FILE]
 #
 # --config: default config-stope.yaml (stop E, unchanged); config-eval.yaml for the training build's closed loop
 # (the second audio stream; T = the trained model, CODE.md "Training build: closed loop with the second stream").
@@ -32,7 +33,7 @@ PY="$(dirname "$CONDA_SH")/../../envs/bae/bin/python"
 die() { echo "ERROR: $*" >&2; exit 1; }
 
 VARIANT=""; RUN_ROOT=""; IDS=""; REPO_COMMIT=""
-SCENES=""; RLR=""; HRTF=""; SOUND=""; E1DIR=""; GAIN=""
+SCENES=""; RLR=""; HRTF=""; SOUND=""; E1DIR=""; GAIN=""; CONDITION_ARG=""; SUBSET=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --variant) VARIANT="$2"; shift 2 ;;
@@ -46,6 +47,8 @@ while [[ $# -gt 0 ]]; do
         --e1-model-dir) E1DIR="$2"; shift 2 ;;
         --gain-file) GAIN="$2"; shift 2 ;;
         --config) CONFIG="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
+        --condition) CONDITION_ARG="$2"; shift 2 ;;
+        --subset-of) SUBSET="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
         *) die "unknown argument: $1" ;;
     esac
 done
@@ -55,10 +58,19 @@ case "$VARIANT" in R|R2) AUDIO=0 ;; Z0|Z|T) AUDIO=1 ;; *) die "--variant must be
 if [[ "$AUDIO" == 1 ]]; then
     for v in SCENES RLR HRTF SOUND E1DIR GAIN; do [[ -n "${!v}" ]] || die "$v is required for $VARIANT"; done
 fi
+if [[ -n "$CONDITION_ARG" ]]; then
+    [[ "$AUDIO" == 1 ]] || die "--condition is for the audio variants (Z0, Z, T)"
+    case "$CONDITION_ARG" in intact|swapped|off|one_channel) ;; *) die "--condition must be intact, swapped, off or one_channel" ;; esac
+fi
+[[ -z "$SUBSET" || -f "$SUBSET" ]] || die "--subset-of $SUBSET is not a file"
 [[ "$(uname -s)" == "Linux" ]] || die "run mode needs the rented Linux machine"
 
 # The stop E config: confirmed, nothing pending, Step 1's config at its committed sha256, the ids file as picked.
-"$PY" "$SRC_DIR/stope_analyze.py" --config "$CONFIG" check-config --ids "$IDS" || die "config-stope.yaml refused (see above)"
+if [[ -z "$SUBSET" ]]; then
+    "$PY" "$SRC_DIR/stope_analyze.py" --config "$CONFIG" check-config --ids "$IDS" || die "config-stope.yaml refused (see above)"
+else
+    "$PY" "$SRC_DIR/stope_analyze.py" --config "$CONFIG" check-config --ids "$IDS" --subset-of "$SUBSET" || die "the config refused this subset (see above)"
+fi
 
 read_nul_array() {   # as Step 1's run_eval.sh (bash 3.2 compatible)
     local __name="$1"; shift
@@ -88,7 +100,9 @@ READY_TIMEOUT="$(yq "$S1_CONFIG" server ready_timeout_s)"
 HOOK_WAIT="$(yq "$S1_CONFIG" client hook_wait_s)"
 RPORT="$(yq "$CONFIG" services render_port)"
 EPORT="$(yq "$CONFIG" services encoder_port)"
-CONDITION="$(yq "$CONFIG" variants condition)"
+CONDITION="${CONDITION_ARG:-$(yq "$CONFIG" variants condition)}"
+SHOST="$(yq "$S1_CONFIG" server host)"
+SPORT="$(yq "$S1_CONFIG" server base_port)"
 
 if curl -sf -o /dev/null "$HEALTH_URL"; then die "something already answers at $HEALTH_URL"; fi
 if env -u PYTHONPATH "$PY" -c 'import sitecustomize' 2>/dev/null; then die "the bae environment already has a sitecustomize module"; fi
@@ -208,6 +222,12 @@ if [[ "$AUDIO" == 1 ]]; then
     [[ -s "$VDIR/stope_server_install.json" ]] || die "no stope_server_install.json"
 elif grep -q "\[stope server\]" "$LAUNCH_DIR/server.log"; then
     die "a stope hook line in a released-model server log"
+fi
+if [[ "$AUDIO" == 1 ]]; then
+    log "condition $CONDITION; check (v) before the first episode"
+    "$PY" "$SRC_DIR/stope_probe.py" --config "$CONFIG" --variant "$VARIANT" --run-dir "$VDIR" --host "$SHOST" \
+        --port "$SPORT" --out "$VDIR/instruction_probe.json" 2>&1 | tee -a "$LAUNCH_DIR/stope_run.log" \
+        || die "check (v) refused: no episode is run (see $VDIR/instruction_probe.json)"
 fi
 
 # ---- client
