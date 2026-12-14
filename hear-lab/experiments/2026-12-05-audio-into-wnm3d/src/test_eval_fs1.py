@@ -43,6 +43,18 @@ EXPECTED_CHANGED = ["episodes.candidates_first_n", "episodes.n", "episodes.reche
                     "server.stopa_config_sha256", "server.trained_weights.file", "server.trained_weights.sha256"]
 
 
+RUN_COMMIT_FIELDS = ["plan_confirmed", "rental.disk_gb", "rental.machine", "rental.quote_usd", "rental.stop_after_create_h"]
+
+
+def pending_copy() -> Path:
+    c = copy.deepcopy(FS1)
+    c["plan_confirmed"] = "pending"
+    c["rental"].update({"machine": "pending", "disk_gb": "pending", "quote_usd": "pending", "stop_after_create_h": "pending"})
+    p = Path(tempfile.mkdtemp()) / "config-eval-fs1.yaml"
+    p.write_text(yaml.safe_dump(c, sort_keys=False), encoding="utf-8")
+    return p
+
+
 def confirmed_copy(cfg: dict = None) -> Path:
     c = copy.deepcopy(cfg or FS1)
     c["plan_confirmed"] = "2026-12-14"
@@ -130,7 +142,7 @@ class ConfigEvalFs1(unittest.TestCase):
     def test_differs_from_config_eval_only_where_named(self):
         rep = SI.config_diff(FS1, BASE)
         self.assertTrue(rep["passed"], rep)
-        self.assertEqual(rep["changed"], EXPECTED_CHANGED)
+        self.assertEqual([k for k in rep["changed"] if k not in RUN_COMMIT_FIELDS], EXPECTED_CHANGED)
         self.assertEqual(AN.main(["--config", str(FS1_PATH), "init-run", str(Path(tempfile.mkdtemp()) / "r")]), 0)
 
     def test_other_changes_refused(self):
@@ -176,9 +188,10 @@ class ConfigEvalFs1(unittest.TestCase):
         self.assertEqual(AN.sha256_file(MAIN_EXP / "results/train-fs1/runs/train/model.safetensors"), WEIGHTS_SHA)
 
     def test_pending_refuses(self):
+        pend = pending_copy()
         with self.assertRaises(SystemExit):
-            AN.load_config(FS1_PATH)
-        self.assertIn("instruction", AN.load_config(FS1_PATH, allow_pending=True))
+            AN.load_config(pend)
+        self.assertIn("instruction", AN.load_config(pend, allow_pending=True))
         self.assertIn("instruction", AN.load_config(confirmed_copy()))
 
     def test_settings_refusals(self):
@@ -457,7 +470,7 @@ class Probe(unittest.TestCase):
         self.assertEqual(SP.main(argv, client_factory=None), 0)
         self.assertFalse(json.loads(out.read_text())["sent"])
         with self.assertRaises(SystemExit):
-            SP.main(["--config", str(FS1_PATH), "--variant", "T", "--run-dir", "x", "--port", "8000", "--out",
+            SP.main(["--config", str(pending_copy()), "--variant", "T", "--run-dir", "x", "--port", "8000", "--out",
                      str(self.tmp / "o.json")], client_factory=srv)
 
 
@@ -484,7 +497,7 @@ class CheckConfig(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.check(p, self.ids(3), "--subset-of", str(self.ids(299)))
         with self.assertRaises(SystemExit):
-            self.check(FS1_PATH, self.ids(300))
+            self.check(pending_copy(), self.ids(300))
 
     def test_stop_e_config_unchanged(self):
         self.assertEqual(self.check(EXP / "config-stope.yaml", self.ids(10)), 0)

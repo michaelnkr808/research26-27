@@ -1,4 +1,4 @@
-plan_confirmed: pending
+plan_confirmed: 2026-12-14
 episodes:
   candidates_file: results/stopb-v1/dev_set_ids.txt
   candidates_sha256: 1611d36c7b4f4ea2f6a7653616c932b3eff44a355074913f5a88c0c4210d57fb
@@ -104,9 +104,9 @@ timing:
   host_check_h: [0.05, 0.1]
   copy_off_h: [0.2, 0.3]
 rental:
-  machine: pending
-  disk_gb: pending
-  quote_usd: pending
-  stop_after_create_h: pending
+  machine: "A100 SXM4 80 GB, >= 32 cores, >= 64 GB RAM, 200 GB disk, CUDA 12.9 driver"
+  disk_gb: 200
+  quote_usd: 67.5
+  stop_after_create_h: 50
   end_grace_min: 20
   run_name: eval-fs1
