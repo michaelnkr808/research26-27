@@ -15,8 +15,8 @@
   <key>RunAtLoad</key>
   <true/>
   <key>StandardOutPath</key>
-  <string>@DEST_LOGDIR@/launchd.out</string>
+  <string>@STATE@/launchd.out</string>
   <key>StandardErrorPath</key>
-  <string>@DEST_LOGDIR@/launchd.err</string>
+  <string>@STATE@/launchd.err</string>
 </dict>
 </plist>

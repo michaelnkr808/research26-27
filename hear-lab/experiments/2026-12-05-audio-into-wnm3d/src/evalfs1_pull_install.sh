@@ -1,31 +1,44 @@
 #!/bin/bash
 set -euo pipefail
-ID=$1; HOST=$2; PORT=$3; CREATED_UNIX=$4; E_DIR=$5; MANIFEST_SRC=$6
-: "${LAUNCHCTL_BIN:=launchctl}" "${CAFFEINATE_BIN:=/usr/bin/caffeinate}" "${AWAKE_S:=180000}"
+ID=$1; HOST=$2; PORT=$3; CREATED_UNIX=$4; MANIFEST_SRC=$5
+: "${LAUNCHCTL_BIN:=launchctl}" "${WAIT_S:=60}"
 SRC=$(cd "$(dirname "$0")" && pwd)
-APP="$HOME/Library/Application Support/hearlab-evalfs1-pull"
+BASE="$HOME/Library/Application Support/hearlab-evalfs1-pull/$ID"
 AGENTS="$HOME/Library/LaunchAgents"
 LABEL=hearlab.evalfs1.pull
-mkdir -p "$APP" "$AGENTS" "$E_DIR/results/eval-fs1-pull"
-cp "$SRC/evalfs1_pull.sh" "$APP/evalfs1_pull.sh"
-cp "$MANIFEST_SRC" "$APP/make_manifest.py"
-cat > "$APP/pull.env" <<EOF
-INSTANCE_ID=$ID
-HOST=$HOST
-PORT=$PORT
-RUN=eval-fs1
-REMOTE_BASE=/workspace/evalfs1
-E_DIR=$E_DIR
-CREATED_UNIX=$CREATED_UNIX
-START_AFTER_S=72000
-PY=/opt/homebrew/bin/python3.11
-MANIFEST_PY=$APP/make_manifest.py
-EOF
-sed -e "s|@PULL_SH@|$APP/evalfs1_pull.sh|" -e "s|@ENV_FILE@|$APP/pull.env|" -e "s|@DEST_LOGDIR@|$E_DIR/results/eval-fs1-pull|" \
+AWAKE=hearlab.evalfs1.awake
+STATE="$BASE/results/eval-fs1-pull"
+if [ -e "$BASE" ]; then echo "REFUSED: $BASE exists from an earlier install; remove it first"; exit 2; fi
+mkdir -p "$STATE" "$AGENTS"
+cp "$SRC/evalfs1_pull.sh" "$BASE/evalfs1_pull.sh"
+cp "$MANIFEST_SRC" "$BASE/make_manifest.py"
+{
+  printf 'INSTANCE_ID=%q\n' "$ID"
+  printf 'HOST=%q\n' "$HOST"
+  printf 'PORT=%q\n' "$PORT"
+  printf 'RUN=%q\n' eval-fs1
+  printf 'REMOTE_BASE=%q\n' /workspace/evalfs1
+  printf 'BASE=%q\n' "$BASE"
+  printf 'CREATED_UNIX=%q\n' "$CREATED_UNIX"
+  printf 'START_AFTER_S=%q\n' 0
+  printf 'PY=%q\n' /opt/homebrew/bin/python3.11
+  printf 'MANIFEST_PY=%q\n' "$BASE/make_manifest.py"
+} > "$BASE/pull.env"
+esc() { printf '%s' "$1" | sed -e 's/[&|\\]/\\&/g'; }
+sed -e "s|@PULL_SH@|$(esc "$BASE/evalfs1_pull.sh")|" -e "s|@ENV_FILE@|$(esc "$BASE/pull.env")|" -e "s|@STATE@|$(esc "$STATE")|" \
   "$SRC/evalfs1_pull.plist.template" > "$AGENTS/$LABEL.plist"
-/usr/bin/plutil -lint "$AGENTS/$LABEL.plist"
-FORCE_CHECK=1 /bin/bash "$APP/evalfs1_pull.sh" "$APP/pull.env"
-tail -n 1 "$E_DIR/results/eval-fs1-pull/pull.log"
+sed -e "s|@STATE@|$(esc "$STATE")|" "$SRC/evalfs1_awake.plist.template" > "$AGENTS/$AWAKE.plist"
+/usr/bin/plutil -lint "$AGENTS/$LABEL.plist" "$AGENTS/$AWAKE.plist"
+touch "$STATE/FORCE_ONCE"
 "$LAUNCHCTL_BIN" bootstrap "gui/$(id -u)" "$AGENTS/$LABEL.plist"
-"$LAUNCHCTL_BIN" submit -l hearlab.evalfs1.awake -- "$CAFFEINATE_BIN" -s -t "$AWAKE_S"
-echo "installed $LABEL for instance $ID"
+for _ in $(seq 1 "$WAIT_S"); do [ -e "$STATE/FORCE_ONCE" ] || break; sleep 1; done
+sleep 2
+last=$(tail -n 1 "$STATE/pull.log" 2>/dev/null || echo "no log")
+echo "first launchd round: $last"
+case "$last" in
+  *"not done"*|*"markers:"*|*pulled*) ;;
+  *) "$LAUNCHCTL_BIN" bootout "gui/$(id -u)/$LABEL" || true
+     echo "FAILED: the launchd round did not reach the machine; job unloaded; fix before leaving it"; exit 3 ;;
+esac
+"$LAUNCHCTL_BIN" bootstrap "gui/$(id -u)" "$AGENTS/$AWAKE.plist"
+echo "installed $LABEL for instance $ID; results land in $BASE/results/eval-fs1"
