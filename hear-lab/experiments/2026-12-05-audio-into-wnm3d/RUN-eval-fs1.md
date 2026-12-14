@@ -118,7 +118,7 @@ server and policy, GN0, RLR, E1, the GPU.
 episode's target (`label_info["ins_id"]` from GN-Bench's episode, built from GN-Matrix's pinned
 `InteriorGS_test_unseen.parquet`) in the scene's `labels.json` (`RLRBackend.scene_mesh`, which also leaves that box
 out of the mesh). A target with no box raises; the client stops on any failure (`stope_client.py`), so: among the first
-10 ids it fails the recheck (`RECHECK_FAILED`, no T pass); later it ends that T pass early, the next condition stops at
+10 ids Z0's client exits non-zero, which ends `run.sh` by its ERR trap (`RUN_FAILED`, no T pass); later it ends that T pass early, the next condition stops at
 the same id, and the one resume per condition stops there again, so every id after it in the list is left without an
 outcome in all three conditions (rule (b) then drops them all). stope-v1 started 10 of these episodes (the first 10)
 without this error; the other 269 are not checked. **Cheapest check first:** the parquet alone (5,182,640 bytes, public,
@@ -482,7 +482,7 @@ fewer than the 279, or a second rental would be needed.
 
 Disk 200 GB, as stope-v1 (Step 1's checkpoint and the 839 test_unseen scene folders, the wnm_3d, bae, step2audio and
 midasheng environments, the E1 snapshot), plus the weights (1.25 GB). Run outputs: stope-v1's Z folder holds 864 KB for 10
-episodes (du on the Mac), so about 24 MB per 279-episode condition (scaled). Downloads: as stope-v1's 99.9 GB (the same setup). Upload
+episodes (du on the Mac), so about 24 MB per 279-episode condition (scaled). Downloads: about 101 GB (eval-fs1's invoice, 2026-12-14, the same setup; stope-v1 had 99.9 GB). Upload
 from the Mac: the code, the inputs (under 1 MB) and the weights.
 
 ## Choices made here (the lead's to confirm before the quote)
