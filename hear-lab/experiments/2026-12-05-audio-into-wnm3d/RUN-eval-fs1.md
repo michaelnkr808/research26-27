@@ -239,6 +239,7 @@ RUN-stope.md section 3.
     for C in intact swapped off; do
       step "P pass T $C (one server load). RULE (F1, check (v)): before its first episode the running server, sent a request whose instruction names an object, logs the text it passes on as the config's sentence; else CHECK_V_REFUSED, RUN_FAILED, no episode"
       set +e; bash stope_run.sh --variant T --condition $C --run-root $R/$C --ids $R/$C/ids.txt --repo-commit $COMMIT --config $CFG $AUD; rc=$?; set -e
+      [ -f $R/$C/runs/T/instruction_probe.json ] || fail RUN_FAILED "pass T $C: stope_run.sh exited $rc before check (v) wrote instruction_probe.json; no episode was run"
       python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))["passed"] else 1)' $R/$C/runs/T/instruction_probe.json \
         || fail CHECK_V_REFUSED "CHECK (v) REFUSED in $C: no episode was run (instruction_probe.json)"
       step "pass T $C ended with exit $rc"
@@ -413,9 +414,11 @@ from the Mac: the code, the inputs (under 1 MB) and the weights.
    the released model) stops the run before any T pass. About 34 min.
 2. **The override applies to T only** (`instruction.variants: [T]`), so R-E's Z0 against R compares the same text.
 3. **The probe:** the sentence `Go to the sofa.` (ours; any sentence naming an object would do), a black frame, zero
-   audio with `present` 0. It is one extra forward per T pass before its first episode, the same in every condition;
-   whether it shifts later random draws depends on how the action head seeds (Step 1's config: seed 1140 "hard-coded in
-   the action head"), not checked.
+   audio with `present` 0. It is one extra forward per T pass before its first episode, the same in every condition.
+   It cannot shift later random draws or leave state behind: the action head builds a fresh generator seeded with 1140
+   on every sampling call, and the server resets the causal state and the cached language when the session changes and
+   when a connection closes (review of PR #215, https://github.com/michaelnkr808/research26-27/pull/215#issuecomment-7685113883,
+   checked against WNM-3D at 7fe2d5f).
 4. **`config-eval-fs1.yaml` also differs from `config-eval.yaml` in the episodes block** (`n` 300,
    `candidates_first_n` 300, `recheck_n` 10), which the evaluation needs and which `config-eval.yaml` said would change.
    The stop A config stays `config-train.yaml` (now final, sha256 9173522d...7a02): `config-train-fs1.yaml` on main still

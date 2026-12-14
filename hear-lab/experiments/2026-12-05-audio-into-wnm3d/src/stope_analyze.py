@@ -211,11 +211,10 @@ def cmd_report(a, cfg) -> int:
             summ["comparisons"]["R_vs_step1"] = L.compare_outcomes(s1, outs["R"], ids, labels=("Step1", "R"))
     if "Z0_vs_R" in summ["comparisons"]:
         summ["proposed_rule"] = L.proposed_rule(summ["comparisons"]["Z0_vs_R"], summ["comparisons"].get("R2_vs_R"))
-    # the audio variants the config's order lists (stop E: Z0 and Z; the evaluation config: Z0 and T)
-    want = [v for v in cfg["variants"]["order"] if v in ("Z0", "Z", "T")]
-    plumbing = all(summ["variants"][v]["finished"]["pass"] and summ["variants"][v]["audio"]["pass"]
-                   for v in want if v in summ["variants"])
-    summ["plumbing_pass"] = bool(plumbing and all(v in summ["variants"] for v in want))
+    want = [v for v in cfg["variants"]["order"] if v in ("Z0", "Z", "T") and v in summ["variants"]]
+    summ["plumbing_variants"] = want
+    summ["plumbing_pass"] = bool(want) and all(summ["variants"][v]["finished"]["pass"] and summ["variants"][v]["audio"]["pass"]
+                                               for v in want)
     # The run's own summary.json is written on the machine and listed in its manifest; a reading again elsewhere (the
     # Mac, with --step1-outcomes) writes beside it with --summary-out (stope-v1: the Mac re-report rewrote summary.json
     # and the manifest check failed until the machine's copy was put back).

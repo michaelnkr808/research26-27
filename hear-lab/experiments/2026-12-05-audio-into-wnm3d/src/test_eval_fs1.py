@@ -542,6 +542,123 @@ class RunSh(unittest.TestCase):
         self.assertEqual((a.variant, a.port, a.host), ("T", 8000, "127.0.0.1"))
 
 
+def report_root(variants, bad_query=False):
+    run = Path(tempfile.mkdtemp())
+    ids = [f"id{i}" for i in range(3)]
+    (run / "ids.txt").write_text("".join(i + "\n" for i in ids), encoding="utf-8")
+    for v in variants:
+        d = run / "runs" / v
+        (d / "gn0" / "log").mkdir(parents=True)
+        (d / "rung1_episodes.jsonl").write_text("".join(json.dumps({"id": i, "wall_s": 1.0}) + "\n" for i in ids),
+                                                encoding="utf-8")
+        if v == "R":
+            continue
+        cq, sq = [], []
+        for i in ids:
+            c = {"episode_id": i, "query_index": 0, "tokens_sha256": "a", "frame_index": 5, "frame_is_step": True,
+                 "frames_match": True, "feats_sha256": "f", "t_window_s": 0.1, "t_encode_call_s": 0.1,
+                 "t_request_s": 0.1, "t_ref_s": 0.1}
+            s = {"session_id": i, "query_index": 0, "sha_sent": "a", "sha_received": "a", "consumed": True,
+                 "frame_index": 5, "feats_sha_sent": "f", "feats_sha_received": "f"}
+            if bad_query and i == ids[0]:
+                s["consumed"] = False
+            cq.append(c)
+            sq.append(s)
+        (d / "stope_client_queries.jsonl").write_text("".join(json.dumps(r) + "\n" for r in cq), encoding="utf-8")
+        (d / "stope_server_queries.jsonl").write_text("".join(json.dumps(r) + "\n" for r in sq), encoding="utf-8")
+    return run
+
+
+class ReportPlumbing(unittest.TestCase):
+    def report(self, run):
+        out = subprocess.run([sys.executable, str(HERE / "stope_analyze.py"), "--config", str(FS1_PATH), "report",
+                              "--run", str(run)], cwd=HERE, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        return out.stdout, json.loads((run / "summary.json").read_text(encoding="utf-8"))
+
+    def test_t_root_clean_passes(self):
+        text, s = self.report(report_root(["T"]))
+        self.assertIn("[plumbing] pass", text)
+        self.assertEqual(s["plumbing_variants"], ["T"])
+        self.assertTrue(s["plumbing_pass"])
+
+    def test_recheck_root_clean_passes(self):
+        text, s = self.report(report_root(["R", "Z0"]))
+        self.assertIn("[plumbing] pass", text)
+        self.assertEqual(s["plumbing_variants"], ["Z0"])
+
+    def test_t_root_with_a_problem_fails(self):
+        text, s = self.report(report_root(["T"], bad_query=True))
+        self.assertIn("[plumbing] FAIL", text)
+        self.assertFalse(s["plumbing_pass"])
+
+    def test_root_without_audio_variant_fails(self):
+        text, s = self.report(report_root(["R"]))
+        self.assertIn("[plumbing] FAIL", text)
+        self.assertEqual(s["plumbing_variants"], [])
+
+
+STUB_RUN = "\n".join([
+    "while [ $# -gt 0 ]; do case $1 in --run-root) RR=$2; shift 2;; *) shift;; esac; done",
+    "mkdir -p $RR/runs/T",
+    "case $STUB_PROBE in pass) echo '{\"passed\": true}' > $RR/runs/T/instruction_probe.json;;",
+    "  refused) echo '{\"passed\": false}' > $RR/runs/T/instruction_probe.json;; esac",
+    "exit $STUB_RC",
+    ""])
+
+STUBS = "\n".join([
+    "set -eEuo pipefail",
+    "step() { echo \"STEP $*\"; }",
+    "fail() { echo \"MARKER $1: $2\"; exit 1; }",
+    "cact() { :; }; cdeact() { :; }",
+    "python() { :; }",
+    ""])
+
+
+def sheet_t_loop():
+    text = (EXP / "RUN-eval-fs1.md").read_text(encoding="utf-8")
+    body = text.split("cat > /workspace/evalfs1/run.sh <<'EOF'\n", 1)[1].split("\n    EOF\n", 1)[0]
+    lines = [x[4:] for x in body.splitlines()]
+    start = lines.index("for C in intact swapped off; do")
+    end = lines.index("done", start)
+    return "\n".join(lines[start:end + 1]) + "\n"
+
+
+class SheetCheckV(unittest.TestCase):
+    def run_loop(self, rc, probe):
+        work = Path(tempfile.mkdtemp())
+        (work / "stope_run.sh").write_text(STUB_RUN, encoding="utf-8")
+        run = work / "out"
+        for c in ("intact", "swapped", "off"):
+            (run / c).mkdir(parents=True)
+        script = STUBS + f"R={run}; COMMIT=c; CFG=cfg; AUD=\n" + sheet_t_loop()
+        return subprocess.run(["bash", "-c", script], cwd=work, capture_output=True, text=True,
+                              env={"PATH": "/usr/bin:/bin:/opt/homebrew/bin", "STUB_RC": str(rc), "STUB_PROBE": probe})
+
+    def test_no_probe_file_is_run_failed_with_the_exit_code(self):
+        out = self.run_loop(3, "none")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("MARKER RUN_FAILED: pass T intact: stope_run.sh exited 3 before check (v)", out.stdout)
+        self.assertNotIn("MARKER CHECK_V_REFUSED", out.stdout)
+
+    def test_refused_probe_is_check_v_refused(self):
+        out = self.run_loop(5, "refused")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("MARKER CHECK_V_REFUSED: CHECK (v) REFUSED in intact", out.stdout)
+
+    def test_passed_probe_runs_every_condition(self):
+        out = self.run_loop(0, "pass")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertNotIn("MARKER", out.stdout)
+        for c in ("intact", "swapped", "off"):
+            self.assertIn(f"STEP pass T {c} ended with exit 0", out.stdout)
+
+    def test_crashed_client_after_a_passed_probe_goes_on(self):
+        out = self.run_loop(1, "pass")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("STEP pass T off ended with exit 1", out.stdout)
+
+
 class NoComments(unittest.TestCase):
     def test_new_files_have_no_comments(self):
         for name in ("stope_instruction.py", "stope_probe.py", "test_eval_fs1.py", "evalfs1_dryrun.py"):
