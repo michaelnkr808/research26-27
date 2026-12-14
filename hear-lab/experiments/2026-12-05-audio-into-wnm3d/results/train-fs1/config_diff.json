@@ -1,0 +1,17 @@
+{
+ "allowed": [
+  "run_name",
+  "instruction",
+  "machine.stop_hours"
+ ],
+ "changed": [
+  "instruction.always_use_default_instruction",
+  "instruction.default_instruction",
+  "machine.stop_hours",
+  "run_name"
+ ],
+ "not_allowed": [],
+ "passed": true,
+ "run_name": "train-fs1",
+ "sentence": "Go to the sound."
+}

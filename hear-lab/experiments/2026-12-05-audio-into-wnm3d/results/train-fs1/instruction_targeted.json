@@ -1,0 +1,45 @@
+{
+ "dry_run_log": "/workspace/tr/out/train-fs1/dryrun-targeted.log",
+ "n_found": 4,
+ "nodes": [
+  {
+   "always_use_default_instruction": true,
+   "default_instruction": "Go to the sound.",
+   "is_transform": true,
+   "ok": true,
+   "path": "model_specific_transform"
+  },
+  {
+   "always_use_default_instruction": true,
+   "default_instruction": "Go to the sound.",
+   "is_transform": true,
+   "ok": true,
+   "path": "train_dataset.all_transforms.interiorgs.transforms.10"
+  },
+  {
+   "always_use_default_instruction": true,
+   "default_instruction": "Go to the sound.",
+   "is_transform": true,
+   "ok": true,
+   "path": "transform_interiorgs.transforms.10"
+  },
+  {
+   "always_use_default_instruction": true,
+   "default_instruction": "Go to the sound.",
+   "is_transform": true,
+   "ok": true,
+   "path": "transforms.interiorgs.transforms.10"
+  }
+ ],
+ "overrides": {
+  "missing": [],
+  "passed": true,
+  "wanted": [
+   "model_specific_transform.always_use_default_instruction=true",
+   "model_specific_transform.default_instruction='Go to the sound.'"
+  ]
+ },
+ "passed": true,
+ "sentence": "Go to the sound.",
+ "unexpected_paths": []
+}
