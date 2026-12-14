@@ -357,7 +357,7 @@ setup).
 - **Czechia 32125912:** about 43 to 45 USD in the middle case (x 1.1333 plus about 2.7 USD); at most 50 x 1.1333 = 56.7
   plus 2.7, about 59.3 USD.
 
-**Recommendation: Poland 53645776**, about 5 USD more at the expected hours: the higher reliability matters on a run of
+**Recommendation: Poland 53645776**, about 6 USD more in the middle case: the higher reliability matters on a run of
 more than a day, and the Poland hosts of this provider ran stope-v1, train-v1 and targeted-v1 with this setup (a
 different machine, 152337; its speed is not measured, and the host check and R-E (a) refuse a host that does not repeat
 the released model). If the offer is gone at rental time, the owner's fallback rule applies (an A100 80 GB, at least 32
