@@ -313,8 +313,8 @@ disk only, about 0.06 USD/h at 200 GB); the risk is that results sit on a machin
 
 Options (all ours; none tested here):
 
-- **(a) A Mac job that pulls by itself.** A launchd job on the owner's Mac, loaded once by the owner, every 30 min from the
-  expected end (create + section 10's lower figure): over ssh it looks for `WORK_DONE` or a failure marker; if one is there
+- **(a) A Mac job that pulls by itself.** A launchd job on the owner's Mac, loaded once by the owner, every 5 min from
+  create + 20 h (below section 10's all-successes case, about 21.9 h), so at least three tries fall inside the 20 min grace: over ssh it looks for `WORK_DONE` or a failure marker; if one is there
   it runs section 7's commands unchanged (`COPYING` first, the two rsyncs, `--check`, the token check, `COPYING` removed)
   and writes `results/eval-fs1/PULLED` with the check's output; it never destroys (that stays with the lead after reading
   the check). Holding `COPYING` keeps the timer from stopping the machine mid-copy, never past the hard stop, as now.
@@ -345,22 +345,23 @@ least 32 cores, reliability at least 0.99, 200 GB disk (price with the disk, `dp
 | 53645776 | Poland | 152337 | 0.998 | 1.3230 | 13.65 |
 | 32125912 | Czechia | 39959 | 0.9932 | 1.1333 | 26.67 |
 
-Hours (section 10, `speculative`): about 31.7 h from create, 33.4 h with the feature stream at the Mac's per-query time,
-33.6 h if R2 runs. **Stop at 38 h** (`rental.stop_after_create_h: 38`): about 4.4 h above the highest figure, for T's
-episodes running longer than Z's and one resume per condition; `end_grace_min` stays 20. Downloads about 100 GB
-(stope-v1's 99.9 GB with the same setup).
+Hours (section 10, `speculative`): about 31.7 h from create if every condition runs as Z, about 35.8 to 37.7 h if
+audio off fails 9 times in 10, about 48.4 h if every episode fails. **Stop at 50 h** (`rental.stop_after_create_h: 50`),
+sized to the last case (section 10); `end_grace_min` stays 20. Downloads about 100 GB (stope-v1's 99.9 GB with the same
+setup).
 
-- **Poland 53645776:** expected about 41.9 to 44.5 USD plus about 1.4 USD of downloads, **about 43 to 46 USD**; **at most
-  38 x 1.323 = 50.3 plus 1.4, about 51.7 USD**, by the on-machine stop.
-- **Czechia 32125912:** expected about 35.9 to 38.1 USD plus about 2.7 USD, **about 39 to 41 USD**; at most 38 x 1.1333 =
-  43.1 plus 2.7, about 45.7 USD.
+- **Poland 53645776:** **about 49 to 51 USD** in the middle case (35.8 to 37.7 h x 1.323 plus about 1.4 USD of downloads),
+  about 43.3 USD as Z, about 65.4 USD if every episode fails; **at most 50 x 1.323 = 66.2 plus 1.4, about 67.5 USD**, by the
+  on-machine stop.
+- **Czechia 32125912:** about 43 to 45 USD in the middle case (x 1.1333 plus about 2.7 USD); at most 50 x 1.1333 = 56.7
+  plus 2.7, about 59.3 USD.
 
 **Recommendation: Poland 53645776**, about 5 USD more at the expected hours: the higher reliability matters on a run of
 more than a day, and the Poland hosts of this provider ran stope-v1, train-v1 and targeted-v1 with this setup (a
 different machine, 152337; its speed is not measured, and the host check and R-E (a) refuse a host that does not repeat
 the released model). If the offer is gone at rental time, the owner's fallback rule applies (an A100 80 GB, at least 32
 cores, reliability at least 0.99, at or under the quoted price). The `rental.*` values of `config-eval-fs1.yaml` stay
-pending until the owner's yes; the commit then sets them (machine, `disk_gb` 200, `quote_usd`, `stop_after_create_h` 38).
+pending until the owner's yes; the commit then sets them (machine, `disk_gb` 200, `quote_usd`, `stop_after_create_h` 50).
 
 ## 10. Time (each figure names its measured run; every sum and scaling is `speculative`)
 
@@ -381,6 +382,22 @@ pending until the owner's yes; the commit then sets them (machine, `disk_gb` 200
 **From create: about 31.7 h** (66.9 + 0.1 + 1.5 + 15.6 + 18.4 + 3 x 599.9 = 1,902.1 min), **about 33.4 h** with the
 feature stream at the Mac's per-query time, about 33.6 h if R2 runs too. What the table cannot carry: T's episodes may run
 longer or shorter than Z's (T was trained, Z was not), and stope-v1's 10 ids are the first 10 of the 300 candidates. PLAN 2026-12-12 F6 gave 29.8 h for the three conditions from the same 119.2 s.
+
+**Failed episodes take longer** (review of PR #215). In stope-v1's pass Z the 6 successes averaged 79.9 s and the 4
+failures 178.2 s (`results/stope-v1/runs/Z/rung1_episodes.jsonl`, first-in-launch included); in Step 1 (999 episodes,
+first-in-launch dropped) 38.6 s and 80.7 s (`2026-11-21-rung1-wnm3d-baseline/results/main/runs/main/rung1_episodes.jsonl`).
+train-fs1 with the fixed sentence may succeed less than Z, and with audio off far less (F4). Cases from Z's two means
+(`speculative`; overheads 102.5 min before T plus 3 x 3.9 min of server loads and probes = 1.90 h):
+- **all successes:** 900 x 79.9 s = 20.0 h, **about 21.9 h** from create;
+- **as Z** (6 in 10 succeed in every condition): **about 31.7 h**, as above;
+- **intact and ears exchanged as Z, audio off 1 in 10:** 2 x 9.93 h + 300 x 168.4 s = 33.9 h, **about 35.8 h**, 37.5 h with
+  the feature stream at the Mac's time, 37.7 h if R2 runs;
+- **every episode fails:** 900 x 178.2 s = 44.6 h, **about 48.4 h** with the feature stream and R2.
+
+**The stop is sized to the last case: 50 h** (section 9). The stop is a cost cap, not a planned end: the machine stops
+itself 20 min after `WORK_DONE`, so the hours above the run's own length are not billed. A stop that cut the last pass
+(audio off) would leave ids without an outcome, which rule (b) drops from every condition, so M1 and M2 would be read on
+fewer than the 300 their power was sized for, or a second rental would be needed.
 
 ## Disk and downloads
 
