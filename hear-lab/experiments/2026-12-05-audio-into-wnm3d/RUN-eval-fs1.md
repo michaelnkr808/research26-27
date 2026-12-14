@@ -2,7 +2,8 @@
 
 The closed-loop evaluation that PLAN amendment "2026-12-12" (F5) lets be asked for after targeted reading 5: train-fs1's
 final weights (`results/train-fs1/runs/train/model.safetensors`, sha256 61378d677b2721abe67b9141a31cad33e9f43169f8776882cf2006d7405119da,
-1,252,389,288 bytes; gitignored, main checkout only) run in GN-Bench on the 300 development episodes (S3-12) in three
+1,252,389,288 bytes; gitignored, main checkout only) run in GN-Bench on the 279 development episodes whose scenes build Step 2's mesh (S3-12 as amended: PLAN amendment
+"2026-12-14: eval-fs1's development set is 279 of S3-12's 300") in three
 conditions (S3-13, F3): **intact**, **ears exchanged** (`swapped`) and **audio off** (`off`), with the fixed sentence
 `Go to the sound.` given to the model in every request (F1). **Not approved: nothing here is rented or run.** The rental
 needs the owner's own words in the experiment window on the quote (section 9). This sheet only says how the
@@ -10,9 +11,9 @@ PLAN's rules are run; it changes none of them. M1 and M2 are read afterwards by 
 2026-12-08 grid, F4); that reading is not part of this build.
 
 What runs, in order, on one machine: stop E's setup (`RUN-stope.md` section 3, unchanged but for names); the host check;
-the scene check of the 300 development ids; **R-E (a)** (amendment 2026-12-07, confirmed): R and Z0 on the first 10
+the scene check of the 279 development ids; **R-E (a)** (amendment 2026-12-07, confirmed): R and Z0 on the first 10
 picked ids, read by stop E's rules 1 and 2, the run stopping unless both pass; then **T** (train-fs1) once per condition
-on the 300 ids, each pass one server load with **check (v)** (F1) before its first episode; then one resume per
+on the 279 ids, each pass one server load with **check (v)** (F1) before its first episode; then one resume per
 condition for ids without an outcome (rule (b), 2026-12-07); the reports.
 
 **The instruction (F1).** The release's server builds its transform from the stage 3 release folder's `conf.yaml`, so
@@ -75,31 +76,56 @@ owner's yes) and `rental.machine`, `rental.disk_gb`, `rental.quote_usd`, `rental
     ( cd $C && $P stope_instruction.py config-diff --config ../config-eval-fs1.yaml --base ../config-eval.yaml )   # PASSED
     ( cd $C && $P stope_instruction.py training-instruction --config ../config-eval-fs1.yaml --train-config ../config-train-fs1.yaml )   # PASSED
     shasum -a 256 <REPO>/$E/results/train-fs1/runs/train/model.safetensors    # 61378d677b2721abe67b9141a31cad33e9f43169f8776882cf2006d7405119da
-    shasum -a 256 <REPO>/$E/results/stopb-v1/dev_set_ids.txt                 # 1611d36c...57fb (episodes.candidates_sha256), 300 lines
+    D=<REPO>/$E/results/eval-fs1-devset
+    shasum -a 256 $D/dev_set_279.txt                                          # 96d18eec...c3c1 (episodes.candidates_sha256), 279 lines
     I=<REPO>/$E/results/evalfs1-inputs && mkdir -p $I/poses/poses
-    cp <REPO>/$E/results/stopb-v1/dev_set_ids.txt $I/candidates.txt          # all 300 (episodes.candidates_first_n 300)
-    cp <REPO>/$E/results/stopb-v1/dev_set_ids.txt $I/
+    cp $D/dev_set_279.txt $I/candidates.txt                                   # all 279 (episodes.candidates_first_n 279)
+    cp $D/dev_set_279.txt $I/dev_set_ids.txt                                  # run.sh's check-config --candidates
     cp <REPO>/$E/results/stopd-inputs/poses/poses/0710_841546_440.json $I/poses/poses/   # the host check's pose file
     cp <REPO>/$E/results/stopd-v1/gain.json $I/                              # sha256 62d11597...e4e4 (audio.gain_file_sha256)
     shasum -a 256 <REPO>/$S1/results/episode_order.txt                      # 25366209...2728 (Step 1's setup.sh verify reads it)
     vastai show user                                                         # the HEAR Lab team account
 
+**The scene files for the Mac scene check** (InteriorGS is gated: the Mac's own Hugging Face login; each scene's
+`structure.json` and `labels.json` at Step 1's pinned revision, read from Step 1's `setup.sh`; about 30 s; local,
+gitignored), and the material table at the pin `setup.sh` checks:
+
+    ( cd $C && $P fetch_scene_json.py --ids $D/dev_set_279.txt --dest $D/scenes )   # [fetch] 224 scenes, 448 files
+    mkdir -p <SCRATCH>/rlr/RLRAudioPropagationPkg/data
+    cp <REPO>/$X/results/inputs/mp3d_material_config.json <SCRATCH>/rlr/RLRAudioPropagationPkg/data/   # sha256 77cc3b16...fb1f4
+
 **Dry run on the Mac** (`src/evalfs1_dryrun.py`; its transcript is committed on this branch as
 `results/eval-fs1-dryrun/dryrun-mac.txt`; the script refuses to write if an episode id would appear in it):
 
     cd <REPO>/$E/src   # or the branch's worktree
-    /opt/homebrew/bin/python3.11 evalfs1_dryrun.py --main <REPO> --out ../results/eval-fs1-dryrun/dryrun-mac.txt
+    /opt/homebrew/bin/python3.11 evalfs1_dryrun.py --main <REPO> --out ../results/eval-fs1-dryrun/dryrun-mac.txt \
+      --scenes-root <REPO>/$E/results/eval-fs1-devset/scenes --rlr-root <SCRATCH>/rlr
 
-It runs, with the Mac's paths: the weights' and the development set's sha256 against the config; `config-diff` and
-`training-instruction`; `check-config` on the committed config (refuses: `plan_confirmed` is not a date), then on a temporary copy with the
-pending values filled by dry-run placeholders (never committed): 300 ids with `--candidates` (ok), the first 10 (ok,
-R-E), 2 ids with `--subset-of` (ok, a resume), 299 ids (refused); `pick` on a made-up scene check that marks every scene
-as building (the machine's `check-scenes` decides; only the command and the count 300 are checked); `init-run` for the
-four run roots; every `stope_run.sh` line of section 5 (R, Z0, T in each condition, a resume): each passes the argument
-checks and stops at "run mode needs the rented Linux machine"; a bad condition and `--condition` with R are refused;
-`bash -n`; `stope_probe.py` for Z0 (sends nothing) and `--help`; that the section 3 archive paths exist; the hook and
-check (v) with a stub transform and a stub server (`test_eval_fs1.StubHook`, `test_eval_fs1.Probe`, verbose); the three
-test modules. Not reachable on the Mac: the real server and policy, GN0, RLR, E1, the GPU.
+It runs, with the Mac's paths: the weights', the development set's and the material table's sha256 against the config
+and the setup pin; `config-diff` and `training-instruction`; `check-config` on the committed config (refuses:
+`plan_confirmed` is not a date), then on a temporary copy with the pending values filled by dry-run placeholders (never
+committed): 279 ids with `--candidates` (ok), the first 10 (ok, R-E), 2 ids with `--subset-of` (ok, a resume), 278 ids
+(refused); **the machine's own `check-scenes` on the 279 ids with the fetched scene files** (must print "279 of 279
+build"), `pick` on its output (must pass with 0 skipped and 0 other failures), and `pick` on the same output with one row
+marked as failing (refused, exit 6); `init-run` for the four run roots; every `stope_run.sh` line of section 5 (R, Z0, T
+in each condition, a resume): each passes the argument checks and stops at "run mode needs the rented Linux machine"; a
+bad condition and `--condition` with R are refused; `bash -n`; `stope_probe.py` for Z0 (sends nothing) and `--help`;
+that the section 3 archive paths exist; the hook and check (v) with a stub transform and a stub server
+(`test_eval_fs1.StubHook`, `test_eval_fs1.Probe`, verbose); the three test modules. Not reachable on the Mac: the real
+server and policy, GN0, RLR, E1, the GPU.
+
+**Not checked before renting: each episode's target box.** When an episode starts, the audio service looks up the
+episode's target (`label_info["ins_id"]` from GN-Bench's episode, built from GN-Matrix's pinned
+`InteriorGS_test_unseen.parquet`) in the scene's `labels.json` (`RLRBackend.scene_mesh`, which also leaves that box
+out of the mesh). A target with no box raises; the client stops on any failure (`stope_client.py`), so: among the first
+10 ids it fails the recheck (`RECHECK_FAILED`, no T pass); later it ends that T pass early, the next condition stops at
+the same id, and the one resume per condition stops there again, so every id after it in the list is left without an
+outcome in all three conditions (rule (b) then drops them all). stope-v1 started 10 of these episodes (the first 10)
+without this error; the other 269 are not checked. **Cheapest check first:** the parquet alone (5,182,640 bytes, public,
+not gated, at revision 50a68253, sha256 de4fd64a...1347 as Step 1's `setup.sh` pins) downloaded to the Mac, then, for
+each of the 279 ids, the target's `ins_id` read the way GN0 builds the episode and looked up in the fetched
+`labels.json` (an entry with a `bounding_box`). That needs the download (the owner's word through the lead) and the
+GN0 code path that maps a parquet row to `label_info`, which the Mac does not hold yet. Not done in this build.
 
 What the stub tests cover (`src/test_eval_fs1.py`; the stub `WNM3DTransform` is a pydantic model with the release's
 fields and `_prepare_language`'s switch, its language-key lookup and its array handling; the policy stub builds an
@@ -204,7 +230,7 @@ RUN-stope.md section 3.
       --rlr-root $RLR --hrtf $HRTF --sound $SND --workers 1; rc=$?; set -e
     [ $rc -eq 4 ] && fail HOST_MISMATCH "HOST MISMATCH: this host does not reproduce the reference render; not used (host_check.json)"
     [ $rc -eq 0 ]
-    step "S the scene check of the 300 development ids; the run needs all 300 to build Step 2's mesh"
+    step "S the scene check of the 279 development ids; the run needs all 279 to build Step 2's mesh"
     python stope_audio_service.py --config $CFG check-scenes --ids $W/inputs/candidates.txt --scenes-root $SCN --rlr-root $RLR --out $R/scenes_checked.json
     cdeact; cact bae
     python stope_analyze.py --config $CFG pick --checked $R/scenes_checked.json --out $R/ids.txt
@@ -385,73 +411,78 @@ Without `PULLED` (Mac asleep, offline or the key gone), section 7 by hand stands
 
 ## 9. Quote (for the owner's yes in the experiment window; nothing rented)
 
-Search 2026-12-14 01:52Z, account HEAR Lab, credit 148.55 USD, no instance exists; prices move. One A100 SXM4 80 GB, at
-least 32 cores, reliability at least 0.99, 200 GB disk (price with the disk, `dph_total` at `--storage 200`):
+Restated 2026-12-14 for 279 episodes per condition (the quote of the first build, 300 episodes, is in git history; its
+rental, eval-fs1 on 65764286, stopped at the scene check, LOG 2026-12-14). Search 2026-12-14 21:18Z, account HEAR Lab,
+credit 145.50 USD, no instance exists; prices move. One A100 SXM4 80 GB, at least 32 cores, reliability at least 0.99,
+200 GB disk (price with the disk, `dph_total` at `--storage 200`):
 
-| Offer | Where | Machine | Reliability | USD/h with disk | Download USD/TB |
-|---|---|---|---|---|---|
-| 53645776 | Poland | 152337 | 0.998 | 1.3230 | 13.65 |
-| 32125912 | Czechia | 39959 | 0.9932 | 1.1333 | 26.67 |
+| Offer | Where | Machine | CPU | Reliability | USD/h with disk | Download USD/TB |
+|---|---|---|---|---|---|---|
+| 53645774 | Poland | 152337 | AMD EPYC 7532 | 0.998 | 1.3230 | 13.65 |
+| 65864709 | United Arab Emirates | 144450 | AMD EPYC 7742 | 0.9972 | 1.0422 | 2.67 |
 
-Hours (section 10, `speculative`): about 31.7 h from create if every condition runs as Z, about 35.8 to 37.7 h if
-audio off fails 9 times in 10, about 48.4 h if every episode fails. **Stop at 50 h** (`rental.stop_after_create_h: 50`),
-sized to the last case (section 10); `end_grace_min` stays 20. Downloads about 100 GB (stope-v1's 99.9 GB with the same
-setup).
+Hours (section 10, `speculative`): about 29.4 h from create if every condition runs as Z, about 33.2 to 35.0 h if
+audio off fails 9 times in 10, about 44.9 h if every episode fails. **Stop at 47 h** (`rental.stop_after_create_h: 47`),
+sized to the last case; `end_grace_min` stays 20. Downloads about 101 GB (eval-fs1's invoice, the same setup).
 
-- **Poland 53645776:** **about 49 to 51 USD** in the middle case (35.8 to 37.7 h x 1.323 plus about 1.4 USD of downloads),
-  about 43.3 USD as Z, about 65.4 USD if every episode fails; **at most 50 x 1.323 = 66.2 plus 1.4, about 67.5 USD**, by the
-  on-machine stop.
-- **Czechia 32125912:** about 43 to 45 USD in the middle case (x 1.1333 plus about 2.7 USD); at most 50 x 1.1333 = 56.7
-  plus 2.7, about 59.3 USD.
+- **Poland 53645774:** **about 45 to 48 USD** in the middle case (33.2 to 35.0 h x 1.323 plus 1.35 USD of downloads, the
+  rate eval-fs1 was billed), about 40.2 USD as Z, about 60.8 USD if every episode fails; **at most 47 x 1.323 = 62.2 plus
+  1.35, about 63.5 USD**, by the on-machine stop.
+- **United Arab Emirates 65864709:** about 35 to 37 USD in the middle case (x 1.0422 plus about 0.27 USD); at most
+  47 x 1.0422 = 49.0 plus 0.27, about 49.3 USD.
 
-**Recommendation: Poland 53645776**, about 6 USD more in the middle case: the higher reliability matters on a run of
-more than a day, and the Poland hosts of this provider ran stope-v1, train-v1 and targeted-v1 with this setup (a
-different machine, 152337; its speed is not measured, and the host check and R-E (a) refuse a host that does not repeat
-the released model). If the offer is gone at rental time, the owner's fallback rule applies (an A100 80 GB, at least 32
-cores, reliability at least 0.99, at or under the quoted price). The `rental.*` values of `config-eval-fs1.yaml` stay
-pending until the owner's yes; the commit then sets them (machine, `disk_gb` 200, `quote_usd`, `stop_after_create_h` 50).
+**Recommendation: Poland 53645774**, about 11 USD more in the middle case: it is the machine eval-fs1 ran on, where
+setup passed and the host check reproduced the reference render (LOG 2026-12-14), so the host check's CPU risk
+(section 1) is settled for it and its setup time is measured. The United Arab Emirates machine is train-fs1's (it trained
+there, LOG 2026-12-14), but the audio render's host check has never run on an AMD EPYC 7742; a mismatch there stops the
+run after setup (about 1 h, about 1.2 USD). If the offer is gone at rental time, the owner's fallback rule applies (an
+A100 80 GB, at least 32 cores, reliability at least 0.99, at or under the quoted price). The `rental.*` values of
+`config-eval-fs1.yaml` are pending until the owner's yes; the commit then sets them (machine, `disk_gb` 200,
+`quote_usd`, `stop_after_create_h` 47) and `plan_confirmed`.
 
 ## 10. Time (each figure names its measured run; every sum and scaling is `speculative`)
 
 | Part | Figure | Source |
 |---|---|---|
-| Create to setup done | 66.9 min | stope-v1: created 20:26:05Z, run attempt 1 at 21:32:56Z (LOG 2026-12-06), with its departures 2 and 3 inside |
-| Weights upload, 1,252,389,288 bytes | about 12 min, during setup | targeted-v1 departure 3: train-v1's weights took 12.0 min at about 1.75 MB/s (LOG 2026-12-11) |
-| Host check | 6 s | stope-v1 `steps.log` 21:41:20Z to 21:41:26Z |
-| Scene check and pick, 300 ids | about 1.5 min | stope-v1 took 6 s for 20 candidates (21:41:26Z to 21:41:32Z), scaled by 15 |
+| Create to run start | 54.4 min | eval-fs1 on machine 152337: created 04:07:48Z, setup done 05:01:28Z, run started 05:02:11Z (LOG 2026-12-14) |
+| Weights upload, 1,252,389,288 bytes | 6.6 min, during setup | eval-fs1, same machine |
+| Host check | 6 s | eval-fs1 `steps.log` 05:02:11Z to 05:02:17Z |
+| Scene check and pick, 279 ids | about 1.2 min | eval-fs1: 300 ids from 05:02:17Z to the failure marker at 05:03:26Z |
 | Recheck R, 10 ids | 15.6 min (server ready after 191 s; 73.9 s per episode) | stope-v1 pass R, 21:41:32Z to 21:57:09Z; rule 5 (LOG 2026-12-06) |
 | Recheck Z0, 10 ids | 18.4 min (audio services 25 s, server 190 s; 88.2 s per episode) | stope-v1 pass Z0, 22:03:22Z to 22:21:47Z |
 | R2, only if Z0 differs | 15.6 min | as R |
-| T, one condition, 300 ids | about 599.9 min, 10.0 h: 300 x 119.2 s, plus 201 s server, 25 s audio services, one probe request at 6.80 s | stope-v1 pass Z (stop A's whole change at step 0, the model and branch T loads, without the feature stream): 119.2 s mean per episode over 10, server ready after 201 s, request mean 6.80 s (LOG 2026-12-06) |
-| Feature stream, not timed in the loop | 0 to 33.1 min more per condition: 12.5 queries per episode x 0.07 to 0.53 s x 300 | queries: Z's 125 on 10 episodes; per query 0.07 s derived from stop D (PLAN 2026-12-07 A4) or 0.53 s on the Mac (LOG 2026-12-07) |
+| T, one condition, 279 ids | about 558.2 min, 9.3 h: 279 x 119.2 s, plus 201 s server, 25 s audio services, one probe request at 6.80 s | stope-v1 pass Z (stop A's whole change at step 0, the model and branch T loads, without the feature stream): 119.2 s mean per episode over 10, server ready after 201 s, request mean 6.80 s (LOG 2026-12-06) |
+| Feature stream, not timed in the loop | 0 to 30.8 min more per condition: 12.5 queries per episode x 0.07 to 0.53 s x 279 | queries: Z's 125 on 10 episodes; per query 0.07 s derived from stop D (PLAN 2026-12-07 A4) or 0.53 s on the Mac (LOG 2026-12-07) |
 | Resume passes | 0 if no episode crashes | none measured |
-| Copy-off and check | a few minutes | stope-v1: 42.7 MB copied, WORK_DONE 23:04:43Z, destroyed by the lead at 23:06 (LOG 2026-12-06) |
+| Copy-off and check | a few minutes | eval-fs1: the copy job pulled 4 min after `RUN_FAILED` (LOG 2026-12-14) |
 
-**From create: about 31.7 h** (66.9 + 0.1 + 1.5 + 15.6 + 18.4 + 3 x 599.9 = 1,902.1 min), **about 33.4 h** with the
-feature stream at the Mac's per-query time, about 33.6 h if R2 runs too. What the table cannot carry: T's episodes may run
-longer or shorter than Z's (T was trained, Z was not), and stope-v1's 10 ids are the first 10 of the 300 candidates. PLAN 2026-12-12 F6 gave 29.8 h for the three conditions from the same 119.2 s.
+**From create: about 29.4 h** (54.4 + 0.1 + 1.2 + 15.6 + 18.4 + 3 x 558.2 = 1,764.3 min), **about 30.9 h** with the
+feature stream at the Mac's per-query time, about 31.2 h if R2 runs too. What the table cannot carry: T's episodes may run
+longer or shorter than Z's (T was trained, Z was not), and stope-v1's 10 ids are the first 10 of the 279 (the same first 10
+as of the 300: none of them is left out).
 
 **Failed episodes take longer** (review of PR #215). In stope-v1's pass Z the 6 successes averaged 79.9 s and the 4
 failures 178.2 s (`results/stope-v1/runs/Z/rung1_episodes.jsonl`, first-in-launch included); in Step 1 (999 episodes,
 first-in-launch dropped) 38.6 s and 80.7 s (`2026-11-21-rung1-wnm3d-baseline/results/main/runs/main/rung1_episodes.jsonl`).
 train-fs1 with the fixed sentence may succeed less than Z, and with audio off far less (F4). Cases from Z's two means
-(`speculative`; overheads 102.5 min before T plus 3 x 3.9 min of server loads and probes = 1.90 h):
-- **all successes:** 900 x 79.9 s = 20.0 h, **about 21.9 h** from create;
-- **as Z** (6 in 10 succeed in every condition): **about 31.7 h**, as above;
-- **intact and ears exchanged as Z, audio off 1 in 10:** 2 x 9.93 h + 300 x 168.4 s = 33.9 h, **about 35.8 h**, 37.5 h with
-  the feature stream at the Mac's time, 37.7 h if R2 runs;
-- **every episode fails:** 900 x 178.2 s = 44.6 h, **about 48.4 h** with the feature stream and R2.
+(`speculative`; overheads 89.7 min before T plus 3 x 3.9 min of server loads and probes = 1.69 h):
+- **all successes:** 837 x 79.9 s = 18.6 h, **about 20.3 h** from create;
+- **as Z** (6 in 10 succeed in every condition): **about 29.4 h**, as above;
+- **intact and ears exchanged as Z, audio off 1 in 10:** 2 x 9.30 h + 279 x 168.4 s = 31.7 h, **about 33.2 h**, 34.8 h
+  with the feature stream at the Mac's time, 35.0 h if R2 runs;
+- **every episode fails:** 837 x 178.2 s = 41.4 h, **about 44.9 h** with the feature stream and R2.
 
-**The stop is sized to the last case: 50 h** (section 9). The stop is a cost cap, not a planned end: the machine stops
+**The stop is sized to the last case: 47 h** (section 9). The stop is a cost cap, not a planned end: the machine stops
 itself 20 min after `WORK_DONE`, so the hours above the run's own length are not billed. A stop that cut the last pass
 (audio off) would leave ids without an outcome, which rule (b) drops from every condition, so M1 and M2 would be read on
-fewer than the 300 their power was sized for, or a second rental would be needed.
+fewer than the 279, or a second rental would be needed.
+
 
 ## Disk and downloads
 
 Disk 200 GB, as stope-v1 (Step 1's checkpoint and the 839 test_unseen scene folders, the wnm_3d, bae, step2audio and
 midasheng environments, the E1 snapshot), plus the weights (1.25 GB). Run outputs: stope-v1's Z folder holds 864 KB for 10
-episodes (du on the Mac), so about 26 MB per 300-episode condition (scaled). Downloads: as stope-v1's 99.9 GB (the same setup). Upload
+episodes (du on the Mac), so about 24 MB per 279-episode condition (scaled). Downloads: as stope-v1's 99.9 GB (the same setup). Upload
 from the Mac: the code, the inputs (under 1 MB) and the weights.
 
 ## Choices made here (the lead's to confirm before the quote)
@@ -466,14 +497,17 @@ from the Mac: the code, the inputs (under 1 MB) and the weights.
    on every sampling call, and the server resets the causal state and the cached language when the session changes and
    when a connection closes (review of PR #215, https://github.com/michaelnkr808/research26-27/pull/215#issuecomment-7685113883,
    checked against WNM-3D at 7fe2d5f).
-4. **`config-eval-fs1.yaml` also differs from `config-eval.yaml` in the episodes block** (`n` 300,
-   `candidates_first_n` 300, `recheck_n` 10), which the evaluation needs and which `config-eval.yaml` said would change.
+4. **`config-eval-fs1.yaml` also differs from `config-eval.yaml` in the episodes block** (`n` 279,
+   `candidates_first_n` 279, `recheck_n` 10, and since PLAN amendment 2026-12-14 `candidates_file` and `candidates_sha256`:
+   the frozen 279 list), which the evaluation needs and which `config-eval.yaml` said would change.
    The stop A config stays `config-train.yaml` (now final, sha256 9173522d...7a02): `config-train-fs1.yaml` on main still
    has `machine.stop_hours: pending`, which the server would refuse, and the two differ only in the run name, the
    sentence and the stop hours; the sentence comes from the evaluation config, checked equal to `config-train-fs1.yaml`'s.
    The new config has no comments.
-5. **A scene that does not build stops the run** (`pick` needs 300 of 300; stope-v1 found 20 of 20 building). Fewer
-   than 300 would change S3-12's set, so that is the lead's call.
+5. **A scene that does not build stops the run** (`pick` needs all 279 of the frozen list, `episodes.n` 279 with the
+   list as the candidates, so any failure leaves fewer than 279 and `pick` refuses, exit 6). The first build needed 300 of
+   300 and stopped at 279 (LOG 2026-12-14); PLAN amendment 2026-12-14 sets the 279. The Mac dry run now runs the same
+   scene check on the same list before any rental.
 6. **A crashed T pass does not stop the others**; one resume per condition at the end (rule (b)); check (v), the
    recheck and the host check stop everything.
 7. **Three run roots for T** (`intact`, `swapped`, `off`), because `stope_run.sh` refuses a variant folder that exists;

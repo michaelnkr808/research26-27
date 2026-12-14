@@ -35,9 +35,11 @@ BASE = yaml.safe_load((EXP / "config-eval.yaml").read_text(encoding="utf-8"))
 TRAIN_FS1 = yaml.safe_load((EXP / "config-train-fs1.yaml").read_text(encoding="utf-8"))
 SENT = "Go to the sound."
 WEIGHTS_SHA = "61378d677b2721abe67b9141a31cad33e9f43169f8776882cf2006d7405119da"
+DEV279_SHA = "96d18eec956a514db4337590a9145433a59df5f968c10062d0945f8ba2cdc3c1"
 MAIN_EXP = Path("/Users/michaelr808/Desktop/research/research26-27/hear-lab/experiments/2026-12-05-audio-into-wnm3d")
 NAMED = "Go to the red armchair in the bedroom."
-EXPECTED_CHANGED = ["episodes.candidates_first_n", "episodes.n", "episodes.recheck_n",
+EXPECTED_CHANGED = ["episodes.candidates_file", "episodes.candidates_first_n", "episodes.candidates_sha256", "episodes.n",
+                    "episodes.recheck_n",
                     "instruction.always_use_default_instruction", "instruction.default_instruction",
                     "instruction.probe_instruction", "instruction.variants", "rental.run_name",
                     "server.stopa_config_sha256", "server.trained_weights.file", "server.trained_weights.sha256"]
@@ -148,7 +150,7 @@ class ConfigEvalFs1(unittest.TestCase):
     def test_other_changes_refused(self):
         for path, value in ((("audio", "gain_db"), -13.0), (("features", "dim"), 128), (("variants", "condition"), "off"),
                             (("server", "stopa_config"), "config-train-fs1.yaml"), (("timing", "setup_h"), [1, 2]),
-                            (("episodes", "candidates_sha256"), "0" * 64)):
+                            (("episodes", "allowed_failure_text"), "anything")):
             c = copy.deepcopy(FS1)
             c[path[0]][path[1]] = value
             rep = SI.config_diff(c, BASE)
@@ -181,7 +183,23 @@ class ConfigEvalFs1(unittest.TestCase):
         self.assertEqual(w, {"file": str(EXP / "results/train-fs1/runs/train/model.safetensors"), "sha256": WEIGHTS_SHA})
         self.assertEqual(FS1["rental"]["run_name"], "eval-fs1")
         self.assertEqual((FS1["episodes"]["n"], FS1["episodes"]["recheck_n"], FS1["episodes"]["candidates_first_n"]),
-                         (300, 10, 300))
+                         (279, 10, 279))
+        self.assertEqual(FS1["episodes"]["candidates_file"], "results/eval-fs1-devset/dev_set_279.txt")
+        self.assertEqual(FS1["episodes"]["candidates_sha256"], DEV279_SHA)
+        counts = json.loads((EXP / "results/eval-fs1-devset/counts.json").read_text(encoding="utf-8"))
+        self.assertEqual(counts["dev_set_279_sha256"], DEV279_SHA)
+        self.assertEqual(counts["candidates_300_sha256"], BASE["episodes"]["candidates_sha256"])
+        self.assertEqual((counts["ids"]["kept"], counts["ids"]["left_out"], counts["scenes"]["left_out"]), (279, 21, 17))
+
+    @unittest.skipUnless((MAIN_EXP / "results/eval-fs1-devset/dev_set_279.txt").exists(), "main checkout only")
+    def test_dev_set_279_on_the_mac(self):
+        f279 = MAIN_EXP / "results/eval-fs1-devset/dev_set_279.txt"
+        self.assertEqual(AN.sha256_file(f279), DEV279_SHA)
+        kept = f279.read_text(encoding="utf-8").split()
+        whole = (MAIN_EXP / "results/stopb-v1/dev_set_ids.txt").read_text(encoding="utf-8").split()
+        left = json.loads((MAIN_EXP / "results/eval-fs1-devset/left_out.json").read_text(encoding="utf-8"))
+        self.assertEqual(kept, [i for i in whole if i not in {r["episode_id"] for r in left}])
+        self.assertEqual((len(kept), len(left), len({r["scene"] for r in left})), (279, 21, 17))
 
     @unittest.skipUnless((MAIN_EXP / "results/train-fs1/runs/train/model.safetensors").exists(), "main checkout only")
     def test_weights_on_the_mac(self):
@@ -485,19 +503,29 @@ class CheckConfig(unittest.TestCase):
 
     def test_counts_and_subset(self):
         p = confirmed_copy()
-        self.assertEqual(self.check(p, self.ids(300)), 0)
+        self.assertEqual(self.check(p, self.ids(279)), 0)
         self.assertEqual(self.check(p, self.ids(10)), 0)
-        for n in (299, 11, 0):
+        for n in (300, 278, 11, 0):
             with self.assertRaises(SystemExit):
                 self.check(p, self.ids(n))
-        whole = self.ids(300)
+        whole = self.ids(279)
         self.assertEqual(self.check(p, self.ids(3), "--subset-of", str(whole)), 0)
         with self.assertRaises(SystemExit):
             self.check(p, self.ids(3, "other"), "--subset-of", str(whole))
         with self.assertRaises(SystemExit):
-            self.check(p, self.ids(3), "--subset-of", str(self.ids(299)))
+            self.check(p, self.ids(3), "--subset-of", str(self.ids(278)))
         with self.assertRaises(SystemExit):
-            self.check(pending_copy(), self.ids(300))
+            self.check(pending_copy(), self.ids(279))
+
+    def test_pick_needs_every_frozen_id(self):
+        rows = [{"episode_id": f"id{i}", "scene": f"s{i}", "ok": True, "error": None} for i in range(279)]
+        res = L.pick_episodes(rows, FS1["episodes"]["n"], FS1["episodes"]["allowed_failure_text"])
+        self.assertTrue(res["pass"])
+        self.assertEqual(res["ids"], [r["episode_id"] for r in rows])
+        for err in ("ValueError('ear clipping failed (polygon not simple?)')", "ValueError('too many values to unpack (expected 2)')"):
+            bad = [dict(r) for r in rows]
+            bad[100].update(ok=False, error=err)
+            self.assertFalse(L.pick_episodes(bad, FS1["episodes"]["n"], FS1["episodes"]["allowed_failure_text"])["pass"])
 
     def test_stop_e_config_unchanged(self):
         self.assertEqual(self.check(EXP / "config-stope.yaml", self.ids(10)), 0)
@@ -520,7 +548,7 @@ class RunSh(unittest.TestCase):
         self.assertEqual(subprocess.run(["bash", "-n", str(HERE / "stope_run.sh")]).returncode, 0)
 
     def test_argument_checks(self):
-        ids = str(CheckConfig().ids(300))
+        ids = str(CheckConfig().ids(279))
         base = ["--run-root", tempfile.mkdtemp(), "--ids", ids, "--repo-commit", "abc", "--config", str(FS1_PATH)]
         r = self.run_sh("--variant", "T", "--condition", "sideways", *base, *self.audio_args())
         self.assertIn("--condition must be intact, swapped, off or one_channel", r.stderr)
