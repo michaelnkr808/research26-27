@@ -169,19 +169,51 @@ class PullerTest(unittest.TestCase):
         self.assertFalse((self.out / "COPYING").exists())
         self.assertNotIn("rsync", self.calls_list())
 
-    def test_after_pulled_no_contact(self):
+    def test_after_pulled_same_markers_copy_nothing(self):
         (self.out / "WORK_DONE").write_text("")
         self.run_pull()
         self.calls.unlink()
         self.run_pull()
-        self.assertEqual(self.calls_list(), [])
+        self.assertEqual(self.calls_list(), ["ssh"])
+
+    def test_a_new_marker_after_a_recovered_setup_failure_is_pulled_again(self):
+        (self.out / "SETUP_FAILED").write_text("")
+        self.run_pull()
+        self.assertIn("SETUP_FAILED", self.pulled.read_text())
+        (self.out / "SETUP_FAILED").unlink()
+        self.calls.unlink()
+        self.run_pull()
+        self.assertEqual(self.calls_list(), ["ssh"])
+        (self.out / "eval-fs1" / "intact" / "late.json").write_text("{}")
+        (self.out / "WORK_DONE").write_text("")
+        self.run_pull()
+        self.assertIn("WORK_DONE", self.pulled.read_text())
+        self.assertTrue((self.base / "results" / "eval-fs1" / "intact" / "late.json").exists())
+        self.assertFalse((self.out / "COPYING").exists())
+
+    def test_unreachable_after_pulled_is_quiet(self):
+        (self.out / "WORK_DONE").write_text("")
+        self.run_pull()
+        before = self.log()
+        (self.tmp / "DOWN").write_text("")
+        self.run_pull()
+        self.assertEqual(self.log(), before)
 
     def test_live_lock_blocks_a_second_run(self):
         (self.out / "WORK_DONE").write_text("")
         (self.state / "lock").mkdir(parents=True)
-        (self.state / "lock" / "pid").write_text(str(os.getpid()))
+        boot = subprocess.run(["/bin/bash", "-c", "sysctl -n kern.boottime | sed -e 's/^{ sec = \\([0-9]*\\).*/\\1/'"],
+                              capture_output=True, text=True).stdout.strip()
+        (self.state / "lock" / "pid").write_text("%d %s" % (os.getpid(), boot))
         self.run_pull()
         self.assertEqual(self.calls_list(), [])
+
+    def test_lock_from_an_earlier_boot_is_taken_over(self):
+        (self.out / "WORK_DONE").write_text("")
+        (self.state / "lock").mkdir(parents=True)
+        (self.state / "lock" / "pid").write_text("%d 1" % os.getpid())
+        self.run_pull()
+        self.assertTrue(self.pulled.exists())
 
     def test_stale_lock_is_taken_over(self):
         (self.out / "WORK_DONE").write_text("")
@@ -212,6 +244,31 @@ class PullerTest(unittest.TestCase):
 
 
 class InstallTest(unittest.TestCase):
+    def test_install_waits_for_a_slow_first_round(self):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            home = tmp / "home"
+            home.mkdir()
+            calls = tmp / "launchctl.log"
+            stub = tmp / "launchctl"
+            _exe(stub, "#!/bin/bash\n"
+                 "echo \"$@\" >> %s\n"
+                 "if [ \"$1\" = bootstrap ] && [[ \"$3\" == *pull.plist ]]; then\n"
+                 "  env=$(/usr/libexec/PlistBuddy -c 'Print :ProgramArguments:2' \"$3\")\n"
+                 "  ( . \"$env\"; st=\"$BASE/results/eval-fs1-pull\"; rm -f \"$st/FORCE_ONCE\"; sleep 4; echo \"t not done\" >> \"$st/pull.log\" ) &\n"
+                 "fi\n" % calls)
+            mani = tmp / "m.py"
+            mani.write_text("")
+            env = dict(os.environ, HOME=str(home), LAUNCHCTL_BIN=str(stub), WAIT_S="20")
+            r = subprocess.run(["/bin/bash", str(SRC / "evalfs1_pull_install.sh"), "9", "h", "22", "1000", str(mani)],
+                               env=env, capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("first launchd round: t not done", r.stdout)
+            self.assertIn("awake", calls.read_text())
+        finally:
+            shutil.rmtree(tmp)
+
+
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.home = self.tmp / "home"

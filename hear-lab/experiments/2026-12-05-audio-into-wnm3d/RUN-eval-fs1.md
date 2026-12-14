@@ -317,7 +317,7 @@ Options (all ours; none tested here):
 - **(a) A Mac job that pulls by itself.** A launchd job on the owner's Mac, loaded once by the owner, every 5 min from
   create + 20 h (below section 10's all-successes case, about 21.9 h), so at least three tries fall inside the 20 min grace: over ssh it looks for `WORK_DONE` or a failure marker; if one is there
   it runs section 7's commands unchanged (`COPYING` first, the two rsyncs, `--check`, the token check, `COPYING` removed)
-  and writes `results/eval-fs1/PULLED` with the check's output; it never destroys (that stays with the lead after reading
+  and writes `PULLED` with the check's output (section 8 "Decided" below says where); it never destroys (that stays with the lead after reading
   the check). Holding `COPYING` keeps the timer from stopping the machine mid-copy, never past the hard stop, as now.
   Nothing new on the machine, no credentials anywhere new. Cost: none. Fails when the Mac is asleep or offline (it was
   offline once, 2026-12-05); `pmset` can keep it awake on power. If it fails, the case is today's: the disk survives.
@@ -348,12 +348,16 @@ in the first hours is caught too): one ssh call that lists `/workspace/evalfs1/o
 `RUN_FAILED` and `SETUP_FAILED` count. Nothing found, or no answer, is logged to `pull.log` and the round ends. A
 marker found: `touch COPYING`, the out folder rsync'd (never `--delete`) and the three logs, the manifest check
 (`make_manifest.py results/eval-fs1 --check` in `BASE`), the token check, written to `COPIED`; then `COPYING`
-removed and `PULLED` written. If the removal fails, `PULLED` is not written and every later round only retries the
+removed and `PULLED` written, with the markers and their times (`SIG`). After `PULLED` each round still makes the one
+ssh call: a different set of markers or times (the lead cleared `SETUP_FAILED` after a Hub 429 and reran setup, as
+RUN-stope.md section 3 allows, and the run later wrote `WORK_DONE`) is pulled again into the same folder (never
+`--delete`); the same set ends the round; an unreachable machine after `PULLED` (stopped or destroyed) is not logged.
+If the removal fails, `PULLED` is not written and every later round only retries the
 removal, so `COPYING` is never left held while the job believes it is done. A failed rsync removes `COPYING` at once
 (the machine then stops by its timer as without the job) and the next round tries again. Every ssh and rsync call has
 `ServerAliveInterval` 15 s x 4 and rsync `--timeout=120`, so a stalled link ends the round in about a minute or two
-instead of holding `COPYING`. A lock folder with the round's pid keeps two rounds apart; a lock whose pid is gone
-(the Mac restarted mid-round) is taken over. It never stops or destroys an instance and holds no Vast key.
+instead of holding `COPYING`. A lock folder with the round's pid and the Mac's boot time keeps two rounds apart; a lock
+whose pid is gone or that dates from an earlier boot (the Mac restarted mid-round) is taken over. It never stops or destroys an instance and holds no Vast key.
 
 **Install, from the Mac, right after 2a printed "timer running"** (the instance's ssh host and port, its id, and the
 creation time as Unix seconds):
@@ -362,13 +366,16 @@ creation time as Unix seconds):
 
 It refuses if `BASE` exists from an earlier install; copies the script and `make_manifest.py` into `BASE`; writes
 `pull.env` with every value shell-quoted (`BASE` holds a space); renders both plists into `~/Library/LaunchAgents`;
-loads the job with a one-time `FORCE_ONCE` so **its first round runs under launchd at once** and must log "not done"
+loads the job with a one-time `FORCE_ONCE` so **its first round runs under launchd at once**; it waits up to 90 s for
+that round's log line, which must read "not done"
 (that proves launchd, the ssh agent and the host together; any other line unloads the job and exits 3: fix before
 leaving it); then loads `hearlab.evalfs1.awake` (`caffeinate -s -t 180000`, 50 h, `KeepAlive` false) so the Mac
 does not sleep on power. The ssh key is the Mac's passphrase-protected key held by the login session's ssh agent; a
 launchd job in the user's session sees that agent (checked 2026-12-14: `ssh-add -l` from a launchd job listed the key).
 **If the Mac restarts during the run**, the agent loses the key: run `ssh-add ~/.ssh/id_ed25519` (the owner types the
-passphrase), or the log shows "auth failed". The Mac must stay on power and online.
+passphrase), or the log shows "auth failed"; no round runs until someone logs in and does that. A restart in the
+seconds while `COPYING` is held leaves it held: the machine then bills the GPU until the hard stop or the next round
+that can reach it (which removes it). The Mac must stay on power and online.
 
 **After `PULLED`:** the lead reads it (manifest check and token check as section 7 expects), copies
 `BASE/results/eval-fs1/` and the logs into the main checkout (`rsync -a`, never `--delete`, into

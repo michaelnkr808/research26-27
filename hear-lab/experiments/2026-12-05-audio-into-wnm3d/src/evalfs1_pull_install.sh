@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 ID=$1; HOST=$2; PORT=$3; CREATED_UNIX=$4; MANIFEST_SRC=$5
-: "${LAUNCHCTL_BIN:=launchctl}" "${WAIT_S:=60}"
+: "${LAUNCHCTL_BIN:=launchctl}" "${WAIT_S:=90}"
 SRC=$(cd "$(dirname "$0")" && pwd)
 BASE="$HOME/Library/Application Support/hearlab-evalfs1-pull/$ID"
 AGENTS="$HOME/Library/LaunchAgents"
@@ -31,9 +31,11 @@ sed -e "s|@STATE@|$(esc "$STATE")|" "$SRC/evalfs1_awake.plist.template" > "$AGEN
 /usr/bin/plutil -lint "$AGENTS/$LABEL.plist" "$AGENTS/$AWAKE.plist"
 touch "$STATE/FORCE_ONCE"
 "$LAUNCHCTL_BIN" bootstrap "gui/$(id -u)" "$AGENTS/$LABEL.plist"
-for _ in $(seq 1 "$WAIT_S"); do [ -e "$STATE/FORCE_ONCE" ] || break; sleep 1; done
-sleep 2
-last=$(tail -n 1 "$STATE/pull.log" 2>/dev/null || echo "no log")
+last="no log line within $WAIT_S s"
+for _ in $(seq 1 "$WAIT_S"); do
+  if [ -s "$STATE/pull.log" ]; then last=$(tail -n 1 "$STATE/pull.log"); break; fi
+  sleep 1
+done
 echo "first launchd round: $last"
 case "$last" in
   *"not done"*|*"markers:"*|*pulled*) ;;
