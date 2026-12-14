@@ -537,7 +537,7 @@ Next step: the lead brings the step-5 reading and the closed-loop question to th
 
 **What ran** (verified, this session). The owner said yes to the quote in the experiment window (stop at 27 h, PR #213).
 Vast instance 65512158, A100 SXM4 80 GB, United Arab Emirates, machine 144450 (F6 quoted offer 65208261 on machine 126194;
-the offer taken is not recorded in the files I hold), 1.0422 USD/h with the 200 GB disk. Created
+the offer taken is not recorded in the files I hold), 1.0422 USD/h with the 200 GB disk (dph_total 1.04222 = GPU 0.98667 + disk 0.05556). Created
 2026-12-12T20:14:36Z, on-machine stop armed 20:16:19Z (STOP_AT 2026-12-13T23:14:36Z, grace 2700 s). Setup done
 21:03:50Z, fs1 check 21:03:53Z, data 21:35:40Z, the re-checks of stops A and E 23:23:39Z (zero-init PASSED by the amended
 rule, fit PASSED, timed run done, overfit PASSED with intact below exchanged), check (i) PASSED 23:23:41Z, guard passed
@@ -559,7 +559,8 @@ targeted data block 15:52:21Z; check (iv) PASSED 15:52:29Z; targeted losses done
 3. `make_manifest.py` was run from the run branch's worktree (the main checkout has no copy of
    `2026-11-26-step2-audio-check/src/`); same script, same arguments.
 
-**Copy-off** (verified). `results/train-fs1/` in the main checkout: 200 files, 1,265,858,924 bytes. The final weights'
+**Copy-off** (verified). Into `results/train-fs1/` in the main checkout, rsync transferred 200 files, 1,265,858,924 bytes
+(`instance.json` was there before). The final weights'
 sha256 61378d67...19da equals the line in `env/fs1-weights.sha256`. `make_manifest.py --check`: missing exactly the three
 excluded weights (`runs/overfit/model.safetensors`, `runs/train/stopa_saves/step-1920.safetensors` and
 `step-2080.safetensors`); differs `steps.log`, `blocks/main.log`, `blocks/finish.log`, `endstep.log`; not listed
@@ -568,10 +569,12 @@ excluded weights (`runs/overfit/model.safetensors`, `runs/train/stopa_saves/step
 
 **Cost.** 65512158: 29.110 h from create to destroy, of which 24.635 h running to the self-stop, about 3.75 h stopped,
 and at most 0.72 h from the restart request to the destroy; about 26.63 USD by rate taking that whole last stretch as
-running (upper bound). Invoice as read at 01:24Z (may not be final): GPU 20.996 (21.280 h at 0.9867/h), storage 1.409
+running (upper bound; at dph_total 1.04222 and disk 0.05556 per hour). Invoice as read at 01:24Z (may not be final): GPU 20.996 (21.280 h at 0.9867/h), storage 1.409
 (25.357 h at 0.0556/h), upload 0.004; no download line yet. Helper 65737286: invoice 0.026 USD (GPU 0.015, storage 0.011).
 Credit 175.04 USD before (2026-12-12 08:38Z, PLAN F6), 148.557 USD after both destroys (01:21Z): 26.48 USD by credit for
-both. Within the quote (at most about 28.4 USD). Ledger rows added to `hear-lab/compute/vastai-rentals.csv`.
+both. The invoice lines sum to 22.435 USD, about 4.05 USD less than the credit difference; not explained here (the
+invoice may not be final, and credit_before was read about 11.6 h before create, so other spend in that window is not
+ruled out). Within the quote (RUN-train-fs1.md: at most about 29.1 USD). Ledger rows added to `hear-lab/compute/vastai-rentals.csv`.
 
 **Gate, as printed** (verified; `results/train-fs1/targeted/summary.json`, `steps.log`). Decision set, intact minus
 ears exchanged, action loss: mean -0.00018833, 95 % scene-bootstrap interval [-0.000294492, -8.13114e-05], 544 samples,
@@ -595,8 +598,9 @@ Control set (read the same way, no consequence): mean 4.64121e-06 [-1.41006e-05,
 0.8143 [0.7633, 0.8694]; paired difference 0.0533 [0.0369, 0.0738]. targeted-v1's (LOG 2026-12-11): 0.8787, 0.8346,
 0.0441 [0.0181, 0.0754].
 
-**Beside the gate** (as planning asked): open loop, intact minus audio off is null on the decision set and in M0 (both
-intervals contain 0); the secondary is close to targeted-v1's.
+**Beside the gate** (as planning asked): open loop, intact minus audio off has an interval that contains 0 on the
+decision set (no label printed there) and in M0 (printed "null at this size"); the secondary's three figures are close to
+targeted-v1's (planning's comparison; both listed above).
 
 **Instruction checks** (F1): (i) composed, and saved for fit12, timed and overfit; (ii) saved after training; (iii) the
 release's transform on this machine; (iv) the targeted measure's composition: all PASSED, `Go to the sound.` on all four
