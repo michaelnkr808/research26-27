@@ -332,9 +332,40 @@ Options (all ours; none tested here):
 - **(d) A scheduled agent wake-up at the expected end.** Still needs the Mac and a live session; it is (a) with an agent in
   it, at a token cost.
 
-**Recommendation: (a)**, written and dry-run on the Mac by its own small PR before the rental, the owner loading it; and
-(b) only if the owner wants the stopped-and-GPU-taken case covered too. Until the owner decides, section 7 stands as the
-copy-off.
+**Recommendation: (a)**, written and dry-run on the Mac by its own small PR before the rental; and (b) only if the owner
+wants the stopped-and-GPU-taken case covered too.
+
+**Decided (the owner, experiment window, 2026-12-14: "yes to all" on building the Mac job first):** option (a), built
+as `src/evalfs1_pull.sh`, `src/evalfs1_pull.plist.template`, `src/evalfs1_pull_install.sh` and
+`src/evalfs1_pull_uninstall.sh` (tests: `src/test_evalfs1_pull.py`). (b) is not built.
+
+What it does, every 300 s under launchd (label `hearlab.evalfs1.pull`), from create + 20 h (`START_AFTER_S` 72000):
+one ssh call that lists `WORK_DONE`, `RUN_FAILED` and `SETUP_FAILED` in `/workspace/evalfs1/out`; nothing found, or no
+answer, is logged to `results/eval-fs1-pull/pull.log` and the job ends. A marker found: `touch COPYING`, the out folder
+rsync'd into `results/eval-fs1/` (never `--delete`) and the three logs into `results/eval-fs1-pull/`, the manifest
+check (`make_manifest.py results/eval-fs1 --check`), the token check, `COPYING` removed, and `results/eval-fs1-pull/PULLED`
+written with every exit code and the check's output; after `PULLED` it never contacts the machine again. A failed rsync
+removes `COPYING` at once (the machine then stops by its timer as without the job) and the next round tries again. It
+never stops or destroys an instance and holds no Vast key. A lock folder keeps two rounds from overlapping.
+
+**Install, from the Mac, right after 2a printed "timer running"** (the instance's ssh host and port, its id, and the
+creation time as Unix seconds; `<REPO>` is the main checkout, where results land):
+
+    bash <REPO-at-COMMIT>/$E/src/evalfs1_pull_install.sh <ID> <host> <port> <CREATED_UNIX> <REPO>/$E <REPO-at-COMMIT>/$S2/src/make_manifest.py
+
+It copies the script and `make_manifest.py` to `~/Library/Application Support/hearlab-evalfs1-pull/` (so a removed
+worktree does not break it), writes `pull.env` there, puts `hearlab.evalfs1.pull.plist` in `~/Library/LaunchAgents`,
+runs one round at once with `FORCE_CHECK=1` and prints its log line, which must read "not done" (that proves ssh works
+from the Mac with this host; "unreachable or auth failed" means stop and fix before leaving it), loads the job, and starts
+`caffeinate -s` for 50 h under launchd (`hearlab.evalfs1.awake`) so the Mac does not sleep on power. The ssh key is the
+Mac's passphrase-protected key held by the login session's ssh agent; a launchd job in the user's session sees the same
+agent (checked 2026-12-14: `ssh-add -l` from a launchd job listed the key). **If the Mac restarts during the run**, the
+agent loses the key: run `ssh-add ~/.ssh/id_ed25519` (the owner types the passphrase), or the log shows "auth failed".
+The Mac must stay on power and online.
+
+**After `PULLED`:** the lead reads it (the manifest check as section 7 expects), then destroys the instance as section
+7 says and removes the job: `bash <REPO-at-COMMIT>/$E/src/evalfs1_pull_uninstall.sh`. Without `PULLED` (Mac asleep,
+offline or the key gone), section 7 by hand stands, as before.
 
 ## 9. Quote (for the owner's yes in the experiment window; nothing rented)
 
