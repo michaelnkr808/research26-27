@@ -304,7 +304,7 @@ run roots sit one folder deeper than its patterns): the manifest, each root's `s
 episode ids, as stope-v1's does), `instruction_probe.json` and `stope_server_instruction.json` (the probe sentence and the
 two fields, no ids); never `stope_server_instructions.jsonl`, `ids.txt`, poses, windows or GN0's per-episode files.
 
-## 8. Copy-off without an agent awake (proposal for the owner; not built, the stop design unchanged)
+## 8. Copy-off without an agent awake (the owner chose (a), 2026-12-14; the stop design unchanged)
 
 Why: the run takes more than a day (section 10), so it will end while nobody is awake. Twice the copy-off waited for a
 person: train-v1 (the machine stopped itself, restarted for the copy-off, LOG 2026-12-08) and train-fs1 (stopped itself
@@ -315,9 +315,9 @@ disk only, about 0.06 USD/h at 200 GB); the risk is that results sit on a machin
 Options (all ours; none tested here):
 
 - **(a) A Mac job that pulls by itself.** A launchd job on the owner's Mac, loaded once by the owner, every 5 min from
-  create + 20 h (below section 10's all-successes case, about 21.9 h), so at least three tries fall inside the 20 min grace: over ssh it looks for `WORK_DONE` or a failure marker; if one is there
+  create on (the decided form below), so at least three tries fall inside the 20 min grace: over ssh it looks for `WORK_DONE` or a failure marker; if one is there
   it runs section 7's commands unchanged (`COPYING` first, the two rsyncs, `--check`, the token check, `COPYING` removed)
-  and writes `results/eval-fs1/PULLED` with the check's output; it never destroys (that stays with the lead after reading
+  and writes `PULLED` with the check's output (section 8 "Decided" below says where); it never destroys (that stays with the lead after reading
   the check). Holding `COPYING` keeps the timer from stopping the machine mid-copy, never past the hard stop, as now.
   Nothing new on the machine, no credentials anywhere new. Cost: none. Fails when the Mac is asleep or offline (it was
   offline once, 2026-12-05); `pmset` can keep it awake on power. If it fails, the case is today's: the disk survives.
@@ -332,9 +332,56 @@ Options (all ours; none tested here):
 - **(d) A scheduled agent wake-up at the expected end.** Still needs the Mac and a live session; it is (a) with an agent in
   it, at a token cost.
 
-**Recommendation: (a)**, written and dry-run on the Mac by its own small PR before the rental, the owner loading it; and
-(b) only if the owner wants the stopped-and-GPU-taken case covered too. Until the owner decides, section 7 stands as the
-copy-off.
+**Recommendation: (a)**, written and dry-run on the Mac by its own small PR before the rental; and (b) only if the owner
+wants the stopped-and-GPU-taken case covered too.
+
+**Decided (the owner, experiment window, 2026-12-14: "yes to all" on building the Mac job first):** option (a), built
+as `src/evalfs1_pull.sh`, `src/evalfs1_pull.plist.template`, `src/evalfs1_awake.plist.template`,
+`src/evalfs1_pull_install.sh` and `src/evalfs1_pull_uninstall.sh` (tests: `src/test_evalfs1_pull.py`). (b) is not built.
+
+Where it writes: `~/Library/Application Support/hearlab-evalfs1-pull/<ID>/` (`BASE`), not the main checkout: macOS
+privacy protection can refuse a launchd job writes under `~/Desktop`, where the main checkout is. Results go to
+`BASE/results/eval-fs1/`, its state and the machine's three logs to `BASE/results/eval-fs1-pull/`.
+
+What it does, every 300 s under launchd (label `hearlab.evalfs1.pull`), from create on (so a setup or recheck failure
+in the first hours is caught too): one ssh call that lists `/workspace/evalfs1/out`; only the exact names `WORK_DONE`,
+`RUN_FAILED` and `SETUP_FAILED` count. Nothing found, or no answer, is logged to `pull.log` and the round ends. A
+marker found: `touch COPYING`, the out folder rsync'd (never `--delete`) and the three logs, the manifest check
+(`make_manifest.py results/eval-fs1 --check` in `BASE`), the token check, written to `COPIED`; then `COPYING`
+removed and `PULLED` written, with the markers and their times (`SIG`). After `PULLED` each round still makes the one
+ssh call: a different set of markers or times (the lead cleared `SETUP_FAILED` after a Hub 429 and reran setup, as
+RUN-stope.md section 3 allows, and the run later wrote `WORK_DONE`) is pulled again into the same folder (never
+`--delete`); the same set ends the round; an unreachable machine after `PULLED` (stopped or destroyed) is not logged.
+If the removal fails, `PULLED` is not written and every later round only retries the
+removal, so `COPYING` is never left held while the job believes it is done. A failed rsync removes `COPYING` at once
+(the machine then stops by its timer as without the job) and the next round tries again. Every ssh and rsync call has
+`ServerAliveInterval` 15 s x 4 and rsync `--timeout=120`, so a stalled link ends the round in about a minute or two
+instead of holding `COPYING`. A lock folder with the round's pid and the Mac's boot time keeps two rounds apart; a lock
+whose pid is gone or that dates from an earlier boot (the Mac restarted mid-round) is taken over. It never stops or destroys an instance and holds no Vast key.
+
+**Install, from the Mac, right after 2a printed "timer running"** (the instance's ssh host and port, its id, and the
+creation time as Unix seconds):
+
+    bash <REPO-at-COMMIT>/$E/src/evalfs1_pull_install.sh <ID> <host> <port> <CREATED_UNIX> <REPO-at-COMMIT>/$S2/src/make_manifest.py
+
+It refuses if `BASE` exists from an earlier install; copies the script and `make_manifest.py` into `BASE`; writes
+`pull.env` with every value shell-quoted (`BASE` holds a space); renders both plists into `~/Library/LaunchAgents`;
+loads the job with a one-time `FORCE_ONCE` so **its first round runs under launchd at once**; it waits up to 90 s for
+that round's log line, which must read "not done"
+(that proves launchd, the ssh agent and the host together; any other line unloads the job and exits 3: fix before
+leaving it); then loads `hearlab.evalfs1.awake` (`caffeinate -s -t 180000`, 50 h, `KeepAlive` false) so the Mac
+does not sleep on power. The ssh key is the Mac's passphrase-protected key held by the login session's ssh agent; a
+launchd job in the user's session sees that agent (checked 2026-12-14: `ssh-add -l` from a launchd job listed the key).
+**If the Mac restarts during the run**, the agent loses the key: run `ssh-add ~/.ssh/id_ed25519` (the owner types the
+passphrase), or the log shows "auth failed"; no round runs until someone logs in and does that. A restart in the
+seconds while `COPYING` is held leaves it held: the machine then bills the GPU until the hard stop or the next round
+that can reach it (which removes it). The Mac must stay on power and online.
+
+**After `PULLED`:** the lead reads it (manifest check and token check as section 7 expects), copies
+`BASE/results/eval-fs1/` and the logs into the main checkout (`rsync -a`, never `--delete`, into
+`<REPO>/$E/results/eval-fs1/` and `<REPO>/$E/results/eval-fs1-logs/`), runs section 7's `--check` there, then destroys
+the instance as section 7 says and removes the job with `bash <REPO-at-COMMIT>/$E/src/evalfs1_pull_uninstall.sh`.
+Without `PULLED` (Mac asleep, offline or the key gone), section 7 by hand stands, as before.
 
 ## 9. Quote (for the owner's yes in the experiment window; nothing rented)
 
