@@ -119,7 +119,7 @@ class TestInstruction(unittest.TestCase):
         self.assertEqual(rep["changed"], ["instruction.always_use_default_instruction", "instruction.default_instruction",
                                           "machine.stop_hours", "run_name"])
         self.assertEqual(fs1["run_name"], "train-fs1")
-        self.assertEqual(fs1["machine"]["stop_hours"], "pending")
+        self.assertTrue(fs1["machine"]["stop_hours"] == "pending" or fs1["machine"]["stop_hours"] > 0)
 
     def test_config_diff_refuses_any_other_change(self):
         base = I.load_yaml(EXP / "config-train.yaml")
@@ -208,8 +208,9 @@ class TestCommitted(unittest.TestCase):
 
     def test_pending_stop_refuses_every_value(self):
         import stopa_common as C
-        with self.assertRaises(SystemExit):
-            C.load_config(EXP / "config-train-fs1.yaml")
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(SystemExit):
+                C.load_config(fs1_cfg(Path(d), hours="pending"))
 
     @unittest.skipUnless(TRAIN_V1_CONF.exists(), "train-v1's saved conf.yaml is in the main checkout only")
     def test_train_v1_saved_conf(self):

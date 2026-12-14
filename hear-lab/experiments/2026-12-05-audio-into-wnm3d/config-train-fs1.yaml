@@ -126,7 +126,7 @@ schedule:                             # ours (PR #167 review): RUN-stopa.md sect
                                       # section 7) needs this plus the training steps plus reserve_min before the stop
 
 machine:
-  stop_hours: pending
+  stop_hours: 27
   grace_after_done_min: 45            # ours: the end step stops the instance this long after the last step ends
   gpu_check_after_min: 5              # ours (hear-lab CLAUDE.md "a few minutes into any new kind of run"): the training
                                       # block reads the GPU use this long after the first logged step
