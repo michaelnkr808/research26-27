@@ -5,7 +5,7 @@ final weights (`results/train-fs1/runs/train/model.safetensors`, sha256 61378d67
 1,252,389,288 bytes; gitignored, main checkout only) run in GN-Bench on the 300 development episodes (S3-12) in three
 conditions (S3-13, F3): **intact**, **ears exchanged** (`swapped`) and **audio off** (`off`), with the fixed sentence
 `Go to the sound.` given to the model in every request (F1). **Not approved: nothing here is rented or run.** The rental
-needs the owner's own words in the experiment window on the quote (section 9, PENDING). This sheet only says how the
+needs the owner's own words in the experiment window on the quote (section 9). This sheet only says how the
 PLAN's rules are run; it changes none of them. M1 and M2 are read afterwards by the PLAN's rules (2026-12-07 Part B,
 2026-12-08 grid, F4); that reading is not part of this build.
 
@@ -118,7 +118,7 @@ As `RUN-stope.md` section 1 (one A100 80 GB, at least 32 effective cores, at lea
 at least 0.98 there; CUDA 12.9 or higher; image `nvidia/cuda:12.9.1-devel-ubuntu22.04`), with the host check's CPU risk
 named there (stop D's reference passed on an AMD EPYC 7713 and stope-v1's on an AMD EPYC 7532; stop C's Intel host did
 not reproduce it). T is stope-v1's Z with the trained values loaded and the feature projector (10,063,872 parameters
-more, LOG 2026-12-07). The offer, price and hours are section 9 (PENDING) and section 10.
+more, LOG 2026-12-07). The offer, price and hours are section 9 and section 10.
 
     vastai show user                                               # HEAR Lab; anything else or a 2FA prompt: stop
     vastai create instance <offer> --image nvidia/cuda:12.9.1-devel-ubuntu22.04 --disk 200 --ssh --direct
@@ -303,16 +303,64 @@ run roots sit one folder deeper than its patterns): the manifest, each root's `s
 episode ids, as stope-v1's does), `instruction_probe.json` and `stope_server_instruction.json` (the probe sentence and the
 two fields, no ids); never `stope_server_instructions.jsonl`, `ids.txt`, poses, windows or GN0's per-episode files.
 
-## 8. PENDING (hear-experiment): Copy-off without an agent awake
+## 8. Copy-off without an agent awake (proposal for the owner; not built, the stop design unchanged)
 
-PENDING (hear-experiment). The run takes more than a day (section 10), so it will end while no agent is awake; how the
-outputs leave the machine then, and how that meets the stop design above, is not designed here.
+Why: the run takes more than a day (section 10), so it will end while nobody is awake. Twice the copy-off waited for a
+person: train-v1 (the machine stopped itself, restarted for the copy-off, LOG 2026-12-08) and train-fs1 (stopped itself
+20:52Z; the restart was refused because another renter held the GPU; the queued start went through hours later, LOG
+2026-12-14). The stop design already keeps the cost low in that case (the machine stops itself after the grace and bills
+disk only, about 0.06 USD/h at 200 GB); the risk is that results sit on a machine that cannot be started.
 
-## 9. PENDING (hear-experiment): the quote
+Options (all ours; none tested here):
 
-PENDING (hear-experiment): the live offer, its billed hourly price with the 200 GB disk, the download price
-(`inet_down_cost` times about 0.1 TB: stope-v1 was billed for 99.9 GB of downloads with the same setup, LOG 2026-12-06),
-the total, and the values of section 0 (`rental.*`, including `stop_after_create_h`).
+- **(a) A Mac job that pulls by itself.** A launchd job on the owner's Mac, loaded once by the owner, every 30 min from the
+  expected end (create + section 10's lower figure): over ssh it looks for `WORK_DONE` or a failure marker; if one is there
+  it runs section 7's commands unchanged (`COPYING` first, the two rsyncs, `--check`, the token check, `COPYING` removed)
+  and writes `results/eval-fs1/PULLED` with the check's output; it never destroys (that stays with the lead after reading
+  the check). Holding `COPYING` keeps the timer from stopping the machine mid-copy, never past the hard stop, as now.
+  Nothing new on the machine, no credentials anywhere new. Cost: none. Fails when the Mac is asleep or offline (it was
+  offline once, 2026-12-05); `pmset` can keep it awake on power. If it fails, the case is today's: the disk survives.
+- **(b) Vast Cloud Sync to a storage account.** The owner connects a storage account (Google Drive, S3 or Backblaze) on
+  the Vast account page once; `vastai cloud copy` then copies the out folder to it, and Vast's documents say this works
+  **while the instance is stopped**, so no restart and no free GPU are needed. The credentials sit with Vast, not on the
+  machine. It covers the case train-fs1 hit. Costs: the account's storage and the host's upload price (tens of MB here).
+  Vast's documents advise it only on "Secure" datacenters, which the offers below may not be. A new account link is the
+  owner's decision.
+- **(c) A longer grace** (the machine idles until the hard stop): changes the stop design and bills the GPU, about 1.1 to
+  1.3 USD per idle hour. Not recommended.
+- **(d) A scheduled agent wake-up at the expected end.** Still needs the Mac and a live session; it is (a) with an agent in
+  it, at a token cost.
+
+**Recommendation: (a)**, written and dry-run on the Mac by its own small PR before the rental, the owner loading it; and
+(b) only if the owner wants the stopped-and-GPU-taken case covered too. Until the owner decides, section 7 stands as the
+copy-off.
+
+## 9. Quote (for the owner's yes in the experiment window; nothing rented)
+
+Search 2026-12-14 01:52Z, account HEAR Lab, credit 148.55 USD, no instance exists; prices move. One A100 SXM4 80 GB, at
+least 32 cores, reliability at least 0.99, 200 GB disk (price with the disk, `dph_total` at `--storage 200`):
+
+| Offer | Where | Machine | Reliability | USD/h with disk | Download USD/TB |
+|---|---|---|---|---|---|
+| 53645776 | Poland | 152337 | 0.998 | 1.3230 | 13.65 |
+| 32125912 | Czechia | 39959 | 0.9932 | 1.1333 | 26.67 |
+
+Hours (section 10, `speculative`): about 31.7 h from create, 33.4 h with the feature stream at the Mac's per-query time,
+33.6 h if R2 runs. **Stop at 38 h** (`rental.stop_after_create_h: 38`): about 4.4 h above the highest figure, for T's
+episodes running longer than Z's and one resume per condition; `end_grace_min` stays 20. Downloads about 100 GB
+(stope-v1's 99.9 GB with the same setup).
+
+- **Poland 53645776:** expected about 41.9 to 44.5 USD plus about 1.4 USD of downloads, **about 43 to 46 USD**; **at most
+  38 x 1.323 = 50.3 plus 1.4, about 51.7 USD**, by the on-machine stop.
+- **Czechia 32125912:** expected about 35.9 to 38.1 USD plus about 2.7 USD, **about 39 to 41 USD**; at most 38 x 1.1333 =
+  43.1 plus 2.7, about 45.7 USD.
+
+**Recommendation: Poland 53645776**, about 5 USD more at the expected hours: the higher reliability matters on a run of
+more than a day, and the Poland hosts of this provider ran stope-v1, train-v1 and targeted-v1 with this setup (a
+different machine, 152337; its speed is not measured, and the host check and R-E (a) refuse a host that does not repeat
+the released model). If the offer is gone at rental time, the owner's fallback rule applies (an A100 80 GB, at least 32
+cores, reliability at least 0.99, at or under the quoted price). The `rental.*` values of `config-eval-fs1.yaml` stay
+pending until the owner's yes; the commit then sets them (machine, `disk_gb` 200, `quote_usd`, `stop_after_create_h` 38).
 
 ## 10. Time (each figure names its measured run; every sum and scaling is `speculative`)
 
