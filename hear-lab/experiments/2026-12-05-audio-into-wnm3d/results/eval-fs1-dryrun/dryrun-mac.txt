@@ -1,0 +1,119 @@
+RUN-eval-fs1.md section 0, Mac dry run
+time 2026-12-14T01:51:29Z; python 3.11.14 (/opt/homebrew/opt/python@3.11/bin/python3.11)
+code: bf494b215f4a3b7a57f45af3acf2731f7a1ec018 (clean)
+inputs read from the main checkout (local, gitignored): results/stopb-v1/dev_set_ids.txt and train-fs1's final weights
+
+$ sha256 of results/train-fs1/runs/train/model.safetensors in the main checkout
+  61378d677b2721abe67b9141a31cad33e9f43169f8776882cf2006d7405119da; config 61378d677b2721abe67b9141a31cad33e9f43169f8776882cf2006d7405119da; equal
+$ sha256 of the development set file: 1611d36c7b4f4ea2f6a7653616c932b3eff44a355074913f5a88c0c4210d57fb; config 1611d36c7b4f4ea2f6a7653616c932b3eff44a355074913f5a88c0c4210d57fb
+
+$ stope_instruction.py config-diff --config ../config-eval-fs1.yaml --base ../config-eval.yaml
+  exit 0 in 0.0 s; as expected
+  | [config-diff] PASSED: {"allowed": ["plan_confirmed", "server.stopa_config_sha256", "server.trained_weights", "instruction", "episodes.n", "episodes.candidates_first_n", "episodes.recheck_n", "rental.machine", "rental.disk_gb", "rental.quote_usd", "rental.stop_after_create_h", "rental.run_name"], "changed": ["episodes.candidates_first_n", "episodes.n", "episodes.recheck_n", "instruction.always_use_default_instruction", "instruction.default_instruction", "instruction.probe_instruction", "instruction.variants", "rental.run_name", "server.stopa_config_sha256", "server.trained_weights.file", "server.trained_weights.sha256"], "not_allowed": [], "passed": true}
+$ stope_instruction.py training-instruction --config ../config-eval-fs1.yaml --train-config ../config-train-fs1.yaml
+  exit 0 in 0.0 s; as expected
+  | [training-instruction] PASSED: {"evaluation": {"always_use_default_instruction": true, "default_instruction": "Go to the sound."}, "passed": true, "training": {"always_use_default_instruction": true, "default_instruction": "Go to the sound."}}
+$ stope_analyze.py --config ../config-eval-fs1.yaml check-config --ids <dev set>   (committed config: refuses while pending)
+  exit 1 in 0.2 s; as expected
+  | /Users/michaelr808/Desktop/research/research26-27/.claude/worktrees/agent-af3614cb03c0663e7/hear-lab/experiments/2026-12-05-audio-into-wnm3d/config-eval-fs1.yaml: plan_confirmed is not a date (the stop E amendment is not confirmed)
+
+A temporary copy with plan_confirmed and the rental values filled in (dry-run placeholders, never committed):
+$ stope_analyze.py --config <copy> check-config --ids <dev set> --candidates <dev set>   (the evaluation, 300)
+  exit 0 in 0.2 s; as expected
+  | [check-config] ok: 300 ids
+$ stope_analyze.py --config <copy> check-config --ids <first 10> --candidates <dev set>   (R-E (a))
+  exit 0 in 0.1 s; as expected
+  | [check-config] ok: 10 ids
+$ stope_analyze.py --config <copy> check-config --ids <2 of them> --subset-of <dev set>   (a resume, rule (b))
+  exit 0 in 0.2 s; as expected
+  | [check-config] ok: 2 ids
+$ stope_analyze.py --config <copy> check-config --ids <299 ids>   (refused)
+  exit 1 in 0.2 s; as expected
+  | REFUSED: 299 ids, config says 300 or 10
+$ stope_analyze.py --config <copy> pick --checked <made up: every scene marked as building> --out <scratch>/ids.txt
+  exit 0 in 0.2 s; as expected
+  | [pick] 300 ids, 0 skipped (ear clipping), 0 other failures; pass True
+$ stope_analyze.py --config <copy> init-run <run>/recheck
+  exit 0 in 0.1 s; as expected
+  | [init-run] /var/folders/n9/hxq1b31x1tl59gz8t1x3j8b00000gn/T/evalfs1-dryrun-d89faoc2/run/recheck/.gitignore
+$ stope_analyze.py --config <copy> init-run <run>/intact
+  exit 0 in 0.1 s; as expected
+  | [init-run] /var/folders/n9/hxq1b31x1tl59gz8t1x3j8b00000gn/T/evalfs1-dryrun-d89faoc2/run/intact/.gitignore
+$ stope_analyze.py --config <copy> init-run <run>/swapped
+  exit 0 in 0.1 s; as expected
+  | [init-run] /var/folders/n9/hxq1b31x1tl59gz8t1x3j8b00000gn/T/evalfs1-dryrun-d89faoc2/run/swapped/.gitignore
+$ stope_analyze.py --config <copy> init-run <run>/off
+  exit 0 in 0.1 s; as expected
+  | [init-run] /var/folders/n9/hxq1b31x1tl59gz8t1x3j8b00000gn/T/evalfs1-dryrun-d89faoc2/run/off/.gitignore
+
+stope_run.sh, each line of section 5 with the Mac's paths: the arguments pass every check before the machine
+check ('run mode needs the rented Linux machine'), and the bad ones are refused:
+$ stope_run.sh --variant R  (recheck, 10 ids)
+  exit 1 in 0.0 s; as expected
+  | ERROR: run mode needs the rented Linux machine
+$ stope_run.sh --variant Z0 (recheck, 10 ids) + audio
+  exit 1 in 0.0 s; as expected
+  | ERROR: run mode needs the rented Linux machine
+$ stope_run.sh --variant T --condition intact (300 ids) + audio
+  exit 1 in 0.0 s; as expected
+  | ERROR: run mode needs the rented Linux machine
+$ stope_run.sh --variant T --condition swapped (300 ids) + audio
+  exit 1 in 0.0 s; as expected
+  | ERROR: run mode needs the rented Linux machine
+$ stope_run.sh --variant T --condition off (300 ids) + audio
+  exit 1 in 0.0 s; as expected
+  | ERROR: run mode needs the rented Linux machine
+$ stope_run.sh --variant T --condition off --subset-of <300 ids> (a resume) + audio
+  exit 1 in 0.0 s; as expected
+  | ERROR: run mode needs the rented Linux machine
+$ stope_run.sh --variant T --condition loud   (refused)
+  exit 1 in 0.0 s; as expected
+  | ERROR: --condition must be intact, swapped, off or one_channel
+$ stope_run.sh --variant R --condition swapped   (refused)
+  exit 1 in 0.0 s; as expected
+  | ERROR: --condition is for the audio variants (Z0, Z, T)
+$ bash -n stope_run.sh
+  exit 0 in 0.0 s; as expected
+$ stope_probe.py --config <copy> --variant Z0 ...   (check (v) applies to T only: nothing is sent)
+  exit 0 in 0.2 s; as expected
+  | [check (v)] not applicable: no instruction configured for this variant (Z0); nothing sent
+$ stope_probe.py --help
+  exit 0 in 0.1 s; as expected
+  |   --port PORT
+  |   --out OUT
+
+$ the git archive paths of section 3 exist in this checkout: yes
+
+Hook behaviour with a stub transform, and check (v) against a stub server (unit tests, verbose):
+$ python -m unittest -v test_eval_fs1.StubHook test_eval_fs1.Probe
+  exit 0 in 1.4 s; as expected
+  | [check (v)] PASSED: sent 'Go to the sofa.'; the server passed on 'Go to the sound.' (1 probe rows, 0 other rows, actions returned True); wanted 'Go to the sound.'
+  | [check (v)] REFUSED: sent 'Go to the sofa.'; the server passed on 'Go to the sofa.' (1 probe rows, 0 other rows, actions returned False); wanted 'Go to the sound.'
+  | [check (v)] not applicable: no instruction configured for this variant (Z0); nothing sent
+  | test_other_text_refused (test_eval_fs1.StubHook.test_other_text_refused) ... ok
+  | test_policy_init_sets_the_fields_from_the_config (test_eval_fs1.StubHook.test_policy_init_sets_the_fields_from_the_config) ... ok
+  | test_refusals_at_policy_init (test_eval_fs1.StubHook.test_refusals_at_policy_init) ... ok
+  | test_text_of (test_eval_fs1.StubHook.test_text_of) ... ok
+  | test_through_the_import_hook (test_eval_fs1.StubHook.test_through_the_import_hook) ... [stope server] instruction hooks armed for variant T: 'Go to the sound.'
+  | [stope server] instruction set on the policy's WNM3DTransform: {'always_use_default_instruction': True, 'default_instruction': 'Go to the sound.'} (was {'always_use_default_instruction': False, 'default_instruction': 'Perform the default behavior.'})
+  | ok
+  | test_values_come_from_the_config (test_eval_fs1.StubHook.test_values_come_from_the_config) ... ok
+  | test_variant_without_instruction_arms_nothing_new (test_eval_fs1.StubHook.test_variant_without_instruction_arms_nothing_new) ... ok
+  | test_check_v_passes_before_the_first_episode (test_eval_fs1.Probe.test_check_v_passes_before_the_first_episode) ... ok
+  | test_check_v_refuses_rows_from_another_session (test_eval_fs1.Probe.test_check_v_refuses_rows_from_another_session) ... ok
+  | test_check_v_refuses_when_the_fields_were_not_set (test_eval_fs1.Probe.test_check_v_refuses_when_the_fields_were_not_set) ... ok
+  | test_main_exit_codes (test_eval_fs1.Probe.test_main_exit_codes) ... ok
+  | test_not_sent_for_other_variants (test_eval_fs1.Probe.test_not_sent_for_other_variants) ... ok
+  | 
+  | ----------------------------------------------------------------------
+  | Ran 12 tests in 0.113s
+  | 
+  | OK
+$ python -m unittest test_stope test_train_closedloop test_eval_fs1
+  exit 0 in 14.2 s; as expected
+  | Ran 77 tests in 13.187s
+  | 
+  | OK
+
+Not reachable on the Mac: the real server and policy (WNM-3D), GN0, RLR, E1, the GPU; check (v) itself runs on the machine.
+RESULT: all steps as expected

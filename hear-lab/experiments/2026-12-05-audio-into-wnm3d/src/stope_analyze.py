@@ -123,8 +123,17 @@ def cmd_check_config(a, cfg) -> int:
     if sha256_file(sa) != cfg["server"]["stopa_config_sha256"]:
         raise SystemExit("REFUSED: config-stopa.yaml differs from config-stope.yaml server.stopa_config_sha256")
     ids = read_ids(a.ids)
-    if len(ids) != int(cfg["episodes"]["n"]):
-        raise SystemExit(f"REFUSED: {len(ids)} ids, config says {cfg['episodes']['n']}")
+    n = int(cfg["episodes"]["n"])
+    counts = {n} | ({int(cfg["episodes"]["recheck_n"])} if cfg["episodes"].get("recheck_n") is not None else set())
+    if getattr(a, "subset_of", None):
+        whole = read_ids(a.subset_of)
+        if len(whole) != n:
+            raise SystemExit(f"REFUSED: the --subset-of file holds {len(whole)} ids, config says {n}")
+        extra = [i for i in ids if i not in whole]
+        if not ids or extra:
+            raise SystemExit(f"REFUSED: {len(ids)} ids, {len(extra)} of them not in the --subset-of file")
+    elif len(ids) not in counts:
+        raise SystemExit(f"REFUSED: {len(ids)} ids, config says {' or '.join(str(c) for c in sorted(counts, reverse=True))}")
     if a.candidates:
         if sha256_file(a.candidates) != cfg["episodes"]["candidates_sha256"]:
             raise SystemExit("REFUSED: the candidates file differs from config-stope.yaml episodes.candidates_sha256")
@@ -202,11 +211,10 @@ def cmd_report(a, cfg) -> int:
             summ["comparisons"]["R_vs_step1"] = L.compare_outcomes(s1, outs["R"], ids, labels=("Step1", "R"))
     if "Z0_vs_R" in summ["comparisons"]:
         summ["proposed_rule"] = L.proposed_rule(summ["comparisons"]["Z0_vs_R"], summ["comparisons"].get("R2_vs_R"))
-    # the audio variants the config's order lists (stop E: Z0 and Z; the evaluation config: Z0 and T)
-    want = [v for v in cfg["variants"]["order"] if v in ("Z0", "Z", "T")]
-    plumbing = all(summ["variants"][v]["finished"]["pass"] and summ["variants"][v]["audio"]["pass"]
-                   for v in want if v in summ["variants"])
-    summ["plumbing_pass"] = bool(plumbing and all(v in summ["variants"] for v in want))
+    want = [v for v in cfg["variants"]["order"] if v in ("Z0", "Z", "T") and v in summ["variants"]]
+    summ["plumbing_variants"] = want
+    summ["plumbing_pass"] = bool(want) and all(summ["variants"][v]["finished"]["pass"] and summ["variants"][v]["audio"]["pass"]
+                                               for v in want)
     # The run's own summary.json is written on the machine and listed in its manifest; a reading again elsewhere (the
     # Mac, with --step1-outcomes) writes beside it with --summary-out (stope-v1: the Mac re-report rewrote summary.json
     # and the manifest check failed until the machine's copy was put back).
@@ -251,6 +259,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("check-config")
     p.add_argument("--ids", type=Path, required=True)
     p.add_argument("--candidates", type=Path, default=None)
+    p.add_argument("--subset-of", type=Path, default=None)
     p = sub.add_parser("end-record")
     p.add_argument("--variant-dir", type=Path, required=True)
     p.add_argument("--launch-id", required=True)
