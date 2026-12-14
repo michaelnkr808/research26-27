@@ -315,7 +315,7 @@ disk only, about 0.06 USD/h at 200 GB); the risk is that results sit on a machin
 Options (all ours; none tested here):
 
 - **(a) A Mac job that pulls by itself.** A launchd job on the owner's Mac, loaded once by the owner, every 5 min from
-  create + 20 h (below section 10's all-successes case, about 21.9 h), so at least three tries fall inside the 20 min grace: over ssh it looks for `WORK_DONE` or a failure marker; if one is there
+  create on (the decided form below), so at least three tries fall inside the 20 min grace: over ssh it looks for `WORK_DONE` or a failure marker; if one is there
   it runs section 7's commands unchanged (`COPYING` first, the two rsyncs, `--check`, the token check, `COPYING` removed)
   and writes `PULLED` with the check's output (section 8 "Decided" below says where); it never destroys (that stays with the lead after reading
   the check). Holding `COPYING` keeps the timer from stopping the machine mid-copy, never past the hard stop, as now.

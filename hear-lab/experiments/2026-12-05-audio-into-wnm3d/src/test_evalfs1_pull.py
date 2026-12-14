@@ -39,6 +39,7 @@ class PullerTest(unittest.TestCase):
              "cmd=\"${@: -1}\"\n"
              "[ -e %s/RM_FAIL ] && [[ \"$cmd\" == rm* ]] && exit 1\n"
              "[ -e %s/NOISE ] && echo 'Welcome to vast.ai, WORK_DONE soon'\n"
+             "echo 'Welcome to vast.ai. If authentication fails, try again' >&2\n"
              "HOME=%s exec bash -c \"$cmd\"\n" % (self.calls, self.tmp, self.tmp, self.tmp, self.fakehome))
         _exe(self.bin / "rsync", "#!/bin/bash\n"
              "echo rsync >> %s\n"
@@ -214,6 +215,20 @@ class PullerTest(unittest.TestCase):
         (self.state / "lock" / "pid").write_text("%d 1" % os.getpid())
         self.run_pull()
         self.assertTrue(self.pulled.exists())
+
+    def test_own_lock_holds_this_pid(self):
+        (self.out / "WORK_DONE").write_text("")
+        (self.tmp / "RSYNC_FAIL").write_text("")
+        _exe(self.bin / "rsync", "#!/bin/bash\ncat '%s/results/eval-fs1-pull/lock/pid' >> '%s'\nexit 23\n" % (self.base, self.tmp / "lockseen"))
+        self.run_pull()
+        pid, boot = (self.tmp / "lockseen").read_text().split()[:2]
+        self.assertTrue(pid.isdigit(), pid)
+        self.assertTrue(boot.isdigit(), boot)
+
+    def test_ssh_banner_stays_out_of_pull_log(self):
+        self.run_pull()
+        self.assertNotIn("Welcome", self.log())
+        self.assertIn("Welcome", (self.state / "transfer.log").read_text())
 
     def test_stale_lock_is_taken_over(self):
         (self.out / "WORK_DONE").write_text("")

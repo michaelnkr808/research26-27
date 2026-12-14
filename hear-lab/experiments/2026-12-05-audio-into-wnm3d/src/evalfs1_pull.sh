@@ -7,6 +7,7 @@ export PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
 DEST=$BASE/results/$RUN
 STATE=$BASE/results/$RUN-pull
 LOG=$STATE/pull.log
+TLOG=$STATE/transfer.log
 mkdir -p "$STATE"
 say() { echo "$(date -u +%FT%TZ) $*" >> "$LOG"; }
 force=0
@@ -20,14 +21,14 @@ if ! mkdir "$STATE/lock" 2>/dev/null; then
   if [ -n "$old" ] && [ "${oldboot:-}" = "$boot" ] && kill -0 "$old" 2>/dev/null; then say "another pull is running (pid $old)"; exit 0; fi
   say "stale lock (pid ${old:-none}) taken over"
 fi
-echo "$ $boot" > "$STATE/lock/pid"
+echo "$$ $boot" > "$STATE/lock/pid"
 trap 'rm -rf "$STATE/lock"' EXIT
 SSHO=(-o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o StrictHostKeyChecking=accept-new -p "$PORT")
 SSH=("$SSH_BIN" "${SSHO[@]}" "root@$HOST")
 RSH="$SSH_BIN ${SSHO[*]}"
 O=$REMOTE_BASE/out
 if [ -e "$STATE/COPIED" ]; then
-  if "${SSH[@]}" "rm -f $O/COPYING" 2>>"$LOG"; then
+  if "${SSH[@]}" "rm -f $O/COPYING" 2>>"$TLOG"; then
     sed -n 's/^sig //p' "$STATE/COPIED" > "$STATE/SIG"
     { cat "$STATE/COPIED"; echo "copying_removed 0 at $(date -u +%FT%TZ)"; } > "$STATE/PULLED"
     rm -f "$STATE/COPIED"
@@ -37,7 +38,7 @@ if [ -e "$STATE/COPIED" ]; then
   fi
   exit 0
 fi
-found=$("${SSH[@]}" "cd $O 2>/dev/null && for m in WORK_DONE RUN_FAILED SETUP_FAILED; do [ -f \$m ] && echo \$m \$(date -r \$m +%s); done; true" 2>>"$LOG")
+found=$("${SSH[@]}" "cd $O 2>/dev/null && for m in WORK_DONE RUN_FAILED SETUP_FAILED; do [ -f \$m ] && echo \$m \$(date -r \$m +%s); done; true" 2>>"$TLOG")
 rc=$?
 if [ $rc -ne 0 ]; then
   [ -e "$STATE/PULLED" ] || say "unreachable or auth failed (ssh exit $rc)"
@@ -48,20 +49,20 @@ if [ -z "$sig" ]; then [ -e "$STATE/PULLED" ] || say "not done"; exit 0; fi
 if [ -e "$STATE/PULLED" ] && [ "$sig" = "$(cat "$STATE/SIG" 2>/dev/null)" ]; then exit 0; fi
 marker=$sig
 say "markers: $marker; copying"
-if ! "${SSH[@]}" "touch $O/COPYING" 2>>"$LOG"; then say "COPYING not set; retry next round"; exit 0; fi
+if ! "${SSH[@]}" "touch $O/COPYING" 2>>"$TLOG"; then say "COPYING not set; retry next round"; exit 0; fi
 mkdir -p "$DEST"
-"$RSYNC_BIN" -a --timeout=120 -e "$RSH" "root@$HOST:$O/$RUN/" "$DEST/" >> "$LOG" 2>&1
+"$RSYNC_BIN" -a --timeout=120 -e "$RSH" "root@$HOST:$O/$RUN/" "$DEST/" >> "$TLOG" 2>&1
 r1=$?
-"$RSYNC_BIN" -a --timeout=120 -e "$RSH" "root@$HOST:$REMOTE_BASE/setup.log" "root@$HOST:$REMOTE_BASE/run.log" "root@$HOST:$REMOTE_BASE/timer.log" "$STATE/" >> "$LOG" 2>&1
+"$RSYNC_BIN" -a --timeout=120 -e "$RSH" "root@$HOST:$REMOTE_BASE/setup.log" "root@$HOST:$REMOTE_BASE/run.log" "root@$HOST:$REMOTE_BASE/timer.log" "$STATE/" >> "$TLOG" 2>&1
 r2=$?
 if [ $r1 -ne 0 ]; then
-  "${SSH[@]}" "rm -f $O/COPYING" 2>>"$LOG"
+  "${SSH[@]}" "rm -f $O/COPYING" 2>>"$TLOG"
   say "rsync of the out folder failed (exit $r1); COPYING removal exit $?; retry next round"
   exit 0
 fi
 check=$(cd "$BASE" && "$PY" "$MANIFEST_PY" "results/$RUN" --check 2>&1)
 rc_check=$?
-tok=$("${SSH[@]}" 'ls ~/.cache/huggingface/token /dev/shm/hft 2>&1' 2>>"$LOG")
+tok=$("${SSH[@]}" 'ls ~/.cache/huggingface/token /dev/shm/hft 2>&1' 2>>"$TLOG")
 {
   echo "sig $sig"
   echo "copied_at $(date -u +%FT%TZ)"
@@ -73,7 +74,7 @@ tok=$("${SSH[@]}" 'ls ~/.cache/huggingface/token /dev/shm/hft 2>&1' 2>>"$LOG")
   echo "token_check"
   echo "$tok"
 } > "$STATE/COPIED"
-if "${SSH[@]}" "rm -f $O/COPYING" 2>>"$LOG"; then
+if "${SSH[@]}" "rm -f $O/COPYING" 2>>"$TLOG"; then
   printf '%s' "$sig" > "$STATE/SIG"
   { cat "$STATE/COPIED"; echo "copying_removed 0 at $(date -u +%FT%TZ)"; } > "$STATE/PULLED"
   rm -f "$STATE/COPIED"
