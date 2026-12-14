@@ -1,0 +1,1330 @@
+2026-12-12T20:15:34Z timer 2 hard stop: created 1797106476 + 27 h = 1797203676 (epoch); grace 2700 s
+2026-12-12T20:15:34Z timer 2a ids, key and CLI
+2026-12-12T20:16:19Z timer 2b the timer
+2026-12-12T20:16:21Z timer timer armed: stop at epoch 1797203676, grace 2700 s
+2026-12-12T20:17:28Z main block setup
+2026-12-12T20:17:28Z setup 4 setup: env_wnm and env_gn0 side by side
+2026-12-12T20:17:47Z env_wnm 4a WNM-3D environment
+2026-12-12T20:17:47Z env_gn0 4e Miniconda (pinned), GN0, bae
+2026-12-12T20:27:25Z dl_wnm 4b downloads (route A check 2 step 4)
+2026-12-12T20:48:56Z dl_gn0 4f the parquet and the scenes of the 462 ids
+2026-12-12T20:51:49Z dl_wnm dl_wnm done
+2026-12-12T20:51:49Z env_wnm env_wnm done
+2026-12-12T20:55:04Z dl_gn0 dl_gn0 done
+2026-12-12T20:55:04Z env_gn0 env_gn0 done
+2026-12-12T20:55:04Z setup 4a environments done
+2026-12-12T20:55:04Z main block setup_check
+2026-12-12T20:55:06Z setup_check 4b the resolved split: train.split h20, held-out share 0.2; train ids 8566951b8d836af1675213a664747d49bbc9c0f2f87709903855871e3cc21581; held-out ids b23448e15552e964334f03d85d8c7e2c8fa1c763db346413d48af9be98308c70; overfit ids 7a8a2d34d6eeeb5a93cde1484dc0a88508d8d28a68cc2f5264b4941b8685c4b7; S2 stats f97eee69b0acf8b4607dbbf1c1bc41caddfdb23558998504e6f07673864cb46b; M0 frames per id 4
+2026-12-12T20:55:06Z setup_check 4c the uploaded inputs (section 3b) against the committed manifests
+2026-12-12T21:03:42Z setup_check 4d tests on the machine (real torch)
+2026-12-12T21:03:50Z setup_check setup done
+2026-12-12T21:03:50Z main block fs1_check
+2026-12-12T21:03:50Z fs1_check 4e train-fs1 on record: run train-fs1; config-train.yaml as config-targeted.yaml's train_config_sha256 9173522d5a84773d7be8fdf3048d807ac41d37982a72197c70cf3f3763367a02; config-targeted.yaml a8d8f765cb29329c674f877429bd8f3ffbcc7fc8099dc432a96c576faeffb0e5 (as targeted-v1 ran it)
+2026-12-12T21:03:50Z fs1_check 4e config-train-fs1.yaml differs from config-train.yaml only in run_name, the instruction section and machine.stop_hours
+[config-diff] PASSED: {"allowed": ["run_name", "instruction", "machine.stop_hours"], "changed": ["instruction.always_use_default_instruction", "instruction.default_instruction", "machine.stop_hours", "run_name"], "not_allowed": [], "passed": true, "run_name": "train-fs1", "sentence": "Go to the sound."}
+2026-12-12T21:03:51Z fs1_check 4e the two Hydra overrides given to the trainer and to every measure: model_specific_transform.always_use_default_instruction=true model_specific_transform.default_instruction='Go to the sound.' 
+2026-12-12T21:03:52Z fs1_check 4e tests on the machine
+2026-12-12T21:03:53Z fs1_check fs1 check done
+2026-12-12T21:03:53Z main block data
+2026-12-12T21:03:53Z data 5 the id count: N_IDS 462 against the uploaded list and its counts.json
+2026-12-12T21:03:54Z data 5a pose export with videos of the 462 ids (GN0, bae; Step 2's export_poses.py, stop D's command with our list)
+2026-12-12T21:34:37Z data 5b the exported poses against stop D's kept pose files, field by field
+2026-12-12T21:34:39Z data 5c WNM-3D's converter on the export's videos (route A check 2 step 5, paths only changed)
+[INFO] annotations=17123 matched=462 missing_videos=16661 short_videos=0 resumed=0 workers=8
+[DONE] episodes=462 tasks=250 output=data/interiorgs_lerobot_train
+2026-12-12T21:35:37Z data 5d every id converted once, none more; then the store preflight (a bad join stops here)
+2026-12-12T21:35:40Z data data done
+2026-12-12T21:35:40Z main block recheck
+2026-12-12T21:35:42Z recheck 6a dry run of the released launcher (the overrides the measurements rebuild)
+train_architecture=full
+seed=0
+learning_rate=0.0001
+deepspeed=gammanav/vln/configs/deepspeed/zero2.json
+bf16=true
+bf16=true
+interiorgs_data_root=data/interiorgs_lerobot_train
+pretrained_model_path=checkpoints/wnm_3d_stage3_release
+2026-12-12T21:35:43Z recheck 6b zero-init. RULE (PLAN amendment 2026-12-06, stop A zero-init: the owner's decision): (1) bit-identical with the audio modules alone, losses and first action block; (2) identical losses with the DiT in float32 and autocast off, read as relative difference at most 1e-6; (3) the bf16 difference of the whole change reported; and the live audio and live LoRA checks
+2026-12-12T21:40:24Z recheck stop A's original zero-init rule exit 2 (0 pass, 2 differs, 4 action block not compared): recorded only, the amended rule decides
+[zero-init rule] PLAN amendment '2026-12-06: stop A zero-init check: the owner's decision', 'equal' read as: (1) bit-identical with the audio modules alone: the three losses and the first action block (action_pred, video_pred) with and without an audio context (stopa_diag.py, bf16 build B); (2) identical losses with the DiT in float32 and autocast off (stopa_diag_followup.py (c), released against LoRA only; 'identical' read as a relative difference of at most --fp32-rel-tol on each loss: the lead's value, fixed before the run); (3) the bf16 difference of the whole change reported (zeroinit.json), no bar. Also required (ours: stop A's dead-path guard): zeroinit.json's live audio and live LoRA checks move the loss. A missing part (an error in a diagnostic, an action block not compared) fails the rule.
+[zero-init rule] (1) audio only bit-identical True; (2) float32 losses within 1e-06 True {'loss': 9.504966154716516e-08, 'action_loss': 8.513611903255401e-08, 'dynamics_loss': 0.0}; live checks True; (3) bf16 whole change {'loss_max_abs_diff': {'action_loss': 1.0207295417785645e-06, 'dynamics_loss': 0.0001385509967803955, 'loss': 0.00013753771781921387}, 'action_block_max_abs_diff': {'action_pred': 0.03125, 'video_pred': 0.0703125}, 'action_block_error': None, 'cause': "PLAN amendment 2026-12-06 (stop A zero-init), 'Likely cause' (speculative, from the code): peft 0.5.0's lora.Linear returns float32 under the release's bf16 autocast, so WanRMSNorm skips one bf16 rounding"}
+[zero-init rule] PASS
+2026-12-12T21:56:51Z recheck 6b zero-init PASSED by the amended rule
+2026-12-12T21:56:51Z recheck 6c fit at batch 12. RULE (A4): 3 steps at batch 12 end without running out of memory; peak memory recorded
+2026-12-12T22:02:42Z trial trial fit12 batch 12 steps 3: FITS
+fit12 FITS batch 12 peak alloc GiB 63.5 reserved GiB 75.7 median s 24.68 
+2026-12-12T22:02:45Z recheck 6c fit PASSED
+2026-12-12T22:02:45Z recheck 6d timed run. RULE: 10 warm-up then 50 timed steps at batch 12 (cap 35 min); the median sets the overfit steps and the training guard
+2026-12-12T22:31:48Z trial trial timed batch 12 steps 60: FITS
+fit12 FITS batch 12 peak alloc GiB 63.5 reserved GiB 75.7 median s 24.68 
+timed FITS batch 12 peak alloc GiB 63.5 reserved GiB 75.7 median s 24.34 
+2026-12-12T22:31:53Z recheck 6d timed run done
+2026-12-12T22:31:53Z recheck 6e overfit. RULE (PLAN stop A item 5, unchanged): on the 8 episodes of /workspace/tr/repo/hear-lab/experiments/2026-12-05-audio-into-wnm3d/results/train-split-v2-h20/overfit_ids.txt, the action loss with intact audio below that with the ears exchanged (mean over the episodes of intact minus exchanged negative; no margin); as many steps as 30 minutes hold at the timed median, the cap as a guard
+2026-12-12T23:06:16Z trial trial overfit batch 12 steps 73: FITS
+Skipping the standalone VGGT-Omega checkpoint; its parameters will be loaded from the full WNM-3D checkpoint
+Enabled VGGT-Omega past-observation adapter checkpoint=full-checkpoint image_resolution=512 resize_mode=square
+Skipping base component files; all WNM-3D weights will be loaded from the full checkpoint
+Tune action head projector: True
+Tune action head diffusion model: True
+Total parameters in diffusion model: 5,606,692,832
+Trainable parameters in diffusion model: 5,606,692,832
+Total parameters in diffusion model: 5,606,692,832
+Trainable parameters in diffusion model: 5,606,692,832
+Loading pretrained weights from: checkpoints/wnm_3d_stage3_release
+Loading shard: checkpoints/wnm_3d_stage3_release/model-00001-of-00006.safetensors
+Loading shard: checkpoints/wnm_3d_stage3_release/model-00002-of-00006.safetensors
+Loading shard: checkpoints/wnm_3d_stage3_release/model-00003-of-00006.safetensors
+Loading shard: checkpoints/wnm_3d_stage3_release/model-00004-of-00006.safetensors
+Loading shard: checkpoints/wnm_3d_stage3_release/model-00005-of-00006.safetensors
+Loading shard: checkpoints/wnm_3d_stage3_release/model-00006-of-00006.safetensors
+Successfully loaded pretrained weights
+WNM3DModel(
+  (backbone): IdentityBackbone()
+  (action_head): WANPolicyHead(
+    (text_encoder): WanTextEncoder(
+      (token_embedding): Embedding(256384, 4096)
+      (dropout): Dropout(p=0.1, inplace=False)
+      (blocks): ModuleList(
+        (0-23): 24 x T5SelfAttention(
+          (norm1): T5LayerNorm()
+          (attn): T5Attention(
+            (q): Linear(in_features=4096, out_features=4096, bias=False)
+            (k): Linear(in_features=4096, out_features=4096, bias=False)
+            (v): Linear(in_features=4096, out_features=4096, bias=False)
+            (o): Linear(in_features=4096, out_features=4096, bias=False)
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+          (norm2): T5LayerNorm()
+          (ffn): T5FeedForward(
+            (gate): Sequential(
+              (0): Linear(in_features=4096, out_features=10240, bias=False)
+              (1): GELU()
+            )
+            (fc1): Linear(in_features=4096, out_features=10240, bias=False)
+            (fc2): Linear(in_features=10240, out_features=4096, bias=False)
+            (dropout): Dropout(p=0.1, inplace=False)
+          )
+          (pos_embedding): T5RelativeEmbedding(
+            (embedding): Embedding(32, 64)
+          )
+        )
+      )
+      (norm): T5LayerNorm()
+    )
+    (image_encoder): WanImageEncoder(
+      (model): XLMRobertaCLIP(
+        (visual): VisionTransformer(
+          (patch_embedding): Conv2d(3, 1280, kernel_size=(14, 14), stride=(14, 14), bias=False)
+          (dropout): Dropout(p=0.0, inplace=False)
+          (pre_norm): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+          (transformer): Sequential(
+            (0): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (1): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (2): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (3): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (4): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (5): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (6): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (7): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (8): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (9): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (10): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (11): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (12): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (13): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (14): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (15): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (16): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (17): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (18): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (19): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (20): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (21): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (22): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (23): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (24): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (25): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (26): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (27): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (28): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (29): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (30): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+            (31): AttentionBlock(
+              (norm1): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (attn): SelfAttention(
+                (to_qkv): Linear(in_features=1280, out_features=3840, bias=True)
+                (proj): Linear(in_features=1280, out_features=1280, bias=True)
+              )
+              (norm2): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+              (mlp): Sequential(
+                (0): Linear(in_features=1280, out_features=5120, bias=True)
+                (1): GELU(approximate='none')
+                (2): Linear(in_features=5120, out_features=1280, bias=True)
+                (3): Dropout(p=0.0, inplace=False)
+              )
+            )
+          )
+          (post_norm): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+        )
+      )
+      (normalize): Normalize(mean=[0.48145466, 0.4578275, 0.40821073], std=[0.26862954, 0.26130258, 0.27577711])
+    )
+    (vae): WanVideoVAE38(
+      (model): VideoVAE38_(
+        (encoder): Encoder3d_38(
+          (conv1): CausalConv3d(12, 160, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+          (downsamples): Sequential(
+            (0): Down_ResidualBlock(
+              (avg_shortcut): AvgDown3D()
+              (downsamples): Sequential(
+                (0): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(160, 160, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(160, 160, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): Identity()
+                )
+                (1): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(160, 160, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(160, 160, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): Identity()
+                )
+                (2): Resample38(
+                  (resample): Sequential(
+                    (0): ZeroPad2d((0, 1, 0, 1))
+                    (1): Conv2d(160, 160, kernel_size=(3, 3), stride=(2, 2))
+                  )
+                )
+              )
+            )
+            (1): Down_ResidualBlock(
+              (avg_shortcut): AvgDown3D()
+              (downsamples): Sequential(
+                (0): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(160, 320, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(320, 320, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): CausalConv3d(160, 320, kernel_size=(1, 1, 1), stride=(1, 1, 1))
+                )
+                (1): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(320, 320, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(320, 320, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): Identity()
+                )
+                (2): Resample38(
+                  (resample): Sequential(
+                    (0): ZeroPad2d((0, 1, 0, 1))
+                    (1): Conv2d(320, 320, kernel_size=(3, 3), stride=(2, 2))
+                  )
+                  (time_conv): CausalConv3d(320, 320, kernel_size=(3, 1, 1), stride=(2, 1, 1))
+                )
+              )
+            )
+            (2): Down_ResidualBlock(
+              (avg_shortcut): AvgDown3D()
+              (downsamples): Sequential(
+                (0): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(320, 640, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(640, 640, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): CausalConv3d(320, 640, kernel_size=(1, 1, 1), stride=(1, 1, 1))
+                )
+                (1): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(640, 640, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(640, 640, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): Identity()
+                )
+                (2): Resample38(
+                  (resample): Sequential(
+                    (0): ZeroPad2d((0, 1, 0, 1))
+                    (1): Conv2d(640, 640, kernel_size=(3, 3), stride=(2, 2))
+                  )
+                  (time_conv): CausalConv3d(640, 640, kernel_size=(3, 1, 1), stride=(2, 1, 1))
+                )
+              )
+            )
+            (3): Down_ResidualBlock(
+              (avg_shortcut): AvgDown3D()
+              (downsamples): Sequential(
+                (0): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(640, 640, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(640, 640, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): Identity()
+                )
+                (1): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(640, 640, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(640, 640, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): Identity()
+                )
+              )
+            )
+          )
+          (middle): Sequential(
+            (0): ResidualBlock(
+              (residual): Sequential(
+                (0): RMS_norm()
+                (1): SiLU()
+                (2): CausalConv3d(640, 640, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                (3): RMS_norm()
+                (4): SiLU()
+                (5): Dropout(p=0.0, inplace=False)
+                (6): CausalConv3d(640, 640, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+              )
+              (shortcut): Identity()
+            )
+            (1): AttentionBlock(
+              (norm): RMS_norm()
+              (to_qkv): Conv2d(640, 1920, kernel_size=(1, 1), stride=(1, 1))
+              (proj): Conv2d(640, 640, kernel_size=(1, 1), stride=(1, 1))
+            )
+            (2): ResidualBlock(
+              (residual): Sequential(
+                (0): RMS_norm()
+                (1): SiLU()
+                (2): CausalConv3d(640, 640, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                (3): RMS_norm()
+                (4): SiLU()
+                (5): Dropout(p=0.0, inplace=False)
+                (6): CausalConv3d(640, 640, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+              )
+              (shortcut): Identity()
+            )
+          )
+          (head): Sequential(
+            (0): RMS_norm()
+            (1): SiLU()
+            (2): CausalConv3d(640, 96, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+          )
+        )
+        (conv1): CausalConv3d(96, 96, kernel_size=(1, 1, 1), stride=(1, 1, 1))
+        (conv2): CausalConv3d(48, 48, kernel_size=(1, 1, 1), stride=(1, 1, 1))
+        (decoder): Decoder3d_38(
+          (conv1): CausalConv3d(48, 1024, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+          (middle): Sequential(
+            (0): ResidualBlock(
+              (residual): Sequential(
+                (0): RMS_norm()
+                (1): SiLU()
+                (2): CausalConv3d(1024, 1024, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                (3): RMS_norm()
+                (4): SiLU()
+                (5): Dropout(p=0.0, inplace=False)
+                (6): CausalConv3d(1024, 1024, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+              )
+              (shortcut): Identity()
+            )
+            (1): AttentionBlock(
+              (norm): RMS_norm()
+              (to_qkv): Conv2d(1024, 3072, kernel_size=(1, 1), stride=(1, 1))
+              (proj): Conv2d(1024, 1024, kernel_size=(1, 1), stride=(1, 1))
+            )
+            (2): ResidualBlock(
+              (residual): Sequential(
+                (0): RMS_norm()
+                (1): SiLU()
+                (2): CausalConv3d(1024, 1024, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                (3): RMS_norm()
+                (4): SiLU()
+                (5): Dropout(p=0.0, inplace=False)
+                (6): CausalConv3d(1024, 1024, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+              )
+              (shortcut): Identity()
+            )
+          )
+          (upsamples): Sequential(
+            (0): Up_ResidualBlock(
+              (avg_shortcut): DupUp3D()
+              (upsamples): Sequential(
+                (0): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(1024, 1024, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(1024, 1024, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): Identity()
+                )
+                (1): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(1024, 1024, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(1024, 1024, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): Identity()
+                )
+                (2): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(1024, 1024, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(1024, 1024, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): Identity()
+                )
+                (3): Resample38(
+                  (resample): Sequential(
+                    (0): Upsample(scale_factor=(2.0, 2.0), mode='nearest-exact')
+                    (1): Conv2d(1024, 1024, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1))
+                  )
+                  (time_conv): CausalConv3d(1024, 2048, kernel_size=(3, 1, 1), stride=(1, 1, 1))
+                )
+              )
+            )
+            (1): Up_ResidualBlock(
+              (avg_shortcut): DupUp3D()
+              (upsamples): Sequential(
+                (0): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(1024, 1024, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(1024, 1024, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): Identity()
+                )
+                (1): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(1024, 1024, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(1024, 1024, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): Identity()
+                )
+                (2): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(1024, 1024, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(1024, 1024, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): Identity()
+                )
+                (3): Resample38(
+                  (resample): Sequential(
+                    (0): Upsample(scale_factor=(2.0, 2.0), mode='nearest-exact')
+                    (1): Conv2d(1024, 1024, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1))
+                  )
+                  (time_conv): CausalConv3d(1024, 2048, kernel_size=(3, 1, 1), stride=(1, 1, 1))
+                )
+              )
+            )
+            (2): Up_ResidualBlock(
+              (avg_shortcut): DupUp3D()
+              (upsamples): Sequential(
+                (0): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(1024, 512, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(512, 512, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): CausalConv3d(1024, 512, kernel_size=(1, 1, 1), stride=(1, 1, 1))
+                )
+                (1): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(512, 512, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(512, 512, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): Identity()
+                )
+                (2): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(512, 512, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(512, 512, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): Identity()
+                )
+                (3): Resample38(
+                  (resample): Sequential(
+                    (0): Upsample(scale_factor=(2.0, 2.0), mode='nearest-exact')
+                    (1): Conv2d(512, 512, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1))
+                  )
+                )
+              )
+            )
+            (3): Up_ResidualBlock(
+              (upsamples): Sequential(
+                (0): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(512, 256, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(256, 256, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): CausalConv3d(512, 256, kernel_size=(1, 1, 1), stride=(1, 1, 1))
+                )
+                (1): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(256, 256, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(256, 256, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): Identity()
+                )
+                (2): ResidualBlock(
+                  (residual): Sequential(
+                    (0): RMS_norm()
+                    (1): SiLU()
+                    (2): CausalConv3d(256, 256, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                    (3): RMS_norm()
+                    (4): SiLU()
+                    (5): Dropout(p=0.0, inplace=False)
+                    (6): CausalConv3d(256, 256, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+                  )
+                  (shortcut): Identity()
+                )
+              )
+            )
+          )
+          (head): Sequential(
+            (0): RMS_norm()
+            (1): SiLU()
+            (2): CausalConv3d(256, 12, kernel_size=(3, 3, 3), stride=(1, 1, 1))
+          )
+        )
+      )
+    )
+    (normalize_video): Normalize(mean=[0.5, 0.5, 0.5], std=[0.5, 0.5, 0.5], inplace=False)
+    (model): CausalWanModel(
+      (state_encoder): WNM3DMLP(
+        (layer1): WNM3DLinear()
+        (layer2): WNM3DLinear()
+      )
+      (action_encoder): WNM3DActionEncoder(
+        (W1): WNM3DLinear()
+        (W2): WNM3DLinear()
+        (W3): WNM3DLinear()
+        (pos_encoding): SinusoidalPositionalEncoding()
+      )
+      (action_decoder): WNM3DMLP(
+        (layer1): WNM3DLinear()
+        (layer2): WNM3DLinear()
+      )
+      (patch_embedding): Conv3d(48, 3072, kernel_size=(1, 2, 2), stride=(1, 2, 2))
+      (text_embedding): Sequential(
+        (0): Linear(in_features=4096, out_features=3072, bias=True)
+        (1): GELU(approximate='tanh')
+        (2): Linear(in_features=3072, out_features=3072, bias=True)
+      )
+      (time_embedding): Sequential(
+        (0): Linear(in_features=256, out_features=3072, bias=True)
+        (1): SiLU()
+        (2): Linear(in_features=3072, out_features=3072, bias=True)
+      )
+      (time_projection): Sequential(
+        (0): SiLU()
+        (1): Linear(in_features=3072, out_features=18432, bias=True)
+      )
+      (blocks): ModuleList(
+        (0-29): 30 x CausalWanAttentionBlock(
+          (norm1): WanLayerNorm((3072,), eps=1e-06, elementwise_affine=False)
+          (self_attn): CausalWanSelfAttention(
+            (q): Linear(in_features=3072, out_features=3072, bias=True)
+            (k): Linear(in_features=3072, out_features=3072, bias=True)
+            (v): Linear(in_features=3072, out_features=3072, bias=True)
+            (o): Linear(in_features=3072, out_features=3072, bias=True)
+            (norm_q): WanRMSNorm()
+            (norm_k): WanRMSNorm()
+            (attn): AttentionModule()
+            (causal_attn): AttentionModule()
+          )
+          (norm3): WanLayerNorm((3072,), eps=1e-06, elementwise_affine=True)
+          (cross_attn): WanI2VCrossAttention(
+            (q): Linear(in_features=3072, out_features=3072, bias=True)
+            (k): Linear(in_features=3072, out_features=3072, bias=True)
+            (v): Linear(in_features=3072, out_features=3072, bias=True)
+            (o): Linear(in_features=3072, out_features=3072, bias=True)
+            (norm_q): WanRMSNorm()
+            (norm_k): WanRMSNorm()
+            (k_img): Linear(in_features=3072, out_features=3072, bias=True)
+            (v_img): Linear(in_features=3072, out_features=3072, bias=True)
+            (norm_k_img): WanRMSNorm()
+          )
+          (norm2): WanLayerNorm((3072,), eps=1e-06, elementwise_affine=False)
+          (ffn): Sequential(
+            (0): Linear(in_features=3072, out_features=14336, bias=True)
+            (1): GELU(approximate='tanh')
+            (2): Linear(in_features=14336, out_features=3072, bias=True)
+          )
+        )
+      )
+      (head): CausalHead(
+        (norm): WanLayerNorm((3072,), eps=1e-06, elementwise_affine=False)
+        (head): Linear(in_features=3072, out_features=192, bias=True)
+      )
+      (img_emb): MLPProj(
+        (proj): Sequential(
+          (0): LayerNorm((1280,), eps=1e-05, elementwise_affine=True)
+          (1): Linear(in_features=1280, out_features=1280, bias=True)
+          (2): GELU(approximate='none')
+          (3): Linear(in_features=1280, out_features=3072, bias=True)
+          (4): LayerNorm((3072,), eps=1e-05, elementwise_affine=True)
+        )
+      )
+    )
+    (vggt_aggregator): Aggregator(
+      (patch_embed): DinoVisionTransformer(
+        (patch_embed): PatchEmbed(
+          (proj): Conv2d(3, 1024, kernel_size=(16, 16), stride=(16, 16))
+          (norm): Identity()
+        )
+        (rope_embed): RopePositionEmbedding()
+        (blocks): ModuleList(
+          (0-23): 24 x SelfAttentionBlock(
+            (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (attn): SelfAttention(
+              (qkv): LinearKMaskedBias(in_features=1024, out_features=3072, bias=True)
+              (attn_drop): Dropout(p=0.0, inplace=False)
+              (proj): Linear(in_features=1024, out_features=1024, bias=True)
+              (proj_drop): Dropout(p=0.0, inplace=False)
+            )
+            (ls1): LayerScale()
+            (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+            (mlp): Mlp(
+              (fc1): Linear(in_features=1024, out_features=4096, bias=True)
+              (act): GELU(approximate='none')
+              (fc2): Linear(in_features=4096, out_features=1024, bias=True)
+              (drop): Dropout(p=0.0, inplace=False)
+            )
+            (ls2): LayerScale()
+          )
+        )
+        (norm): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+        (head): Identity()
+      )
+      (rope_embed): RopePositionEmbedding()
+      (frame_blocks): ModuleList(
+        (0-23): 24 x SelfAttentionBlock(
+          (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+          (attn): SelfAttention(
+            (q_norm): LayerNorm((64,), eps=1e-05, elementwise_affine=True)
+            (k_norm): LayerNorm((64,), eps=1e-05, elementwise_affine=True)
+            (qkv): LinearKMaskedBias(in_features=1024, out_features=3072, bias=True)
+            (attn_drop): Dropout(p=0.0, inplace=False)
+            (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            (proj_drop): Dropout(p=0.0, inplace=False)
+          )
+          (ls1): LayerScale()
+          (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+          (mlp): Mlp(
+            (fc1): Linear(in_features=1024, out_features=4096, bias=True)
+            (act): GELU(approximate='none')
+            (fc2): Linear(in_features=4096, out_features=1024, bias=True)
+            (drop): Dropout(p=0.0, inplace=False)
+          )
+          (ls2): LayerScale()
+        )
+      )
+      (inter_frame_blocks): ModuleList(
+        (0-23): 24 x SelfAttentionBlock(
+          (norm1): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+          (attn): SelfAttention(
+            (q_norm): LayerNorm((64,), eps=1e-05, elementwise_affine=True)
+            (k_norm): LayerNorm((64,), eps=1e-05, elementwise_affine=True)
+            (qkv): LinearKMaskedBias(in_features=1024, out_features=3072, bias=True)
+            (attn_drop): Dropout(p=0.0, inplace=False)
+            (proj): Linear(in_features=1024, out_features=1024, bias=True)
+            (proj_drop): Dropout(p=0.0, inplace=False)
+          )
+          (ls1): LayerScale()
+          (norm2): LayerNorm((1024,), eps=1e-05, elementwise_affine=True)
+          (mlp): Mlp(
+            (fc1): Linear(in_features=1024, out_features=4096, bias=True)
+            (act): GELU(approximate='none')
+            (fc2): Linear(in_features=4096, out_features=1024, bias=True)
+            (drop): Dropout(p=0.0, inplace=False)
+          )
+          (ls2): LayerScale()
+        )
+      )
+    )
+    (vggt_geometry_adapter): VGGTOmegaGeometryAdapter(
+      (layer_fusion): MultiLayerVGGTFusion(
+        (layer_norms): ModuleList(
+          (0-3): 4 x LayerNorm((2048,), eps=1e-05, elementwise_affine=True)
+        )
+        (layer_projs): ModuleList(
+          (0-3): 4 x Linear(in_features=2048, out_features=512, bias=True)
+        )
+        (layer_gate_norms): ModuleList(
+          (0-3): 4 x LayerNorm((512,), eps=1e-05, elementwise_affine=True)
+        )
+        (layer_gates): ModuleList(
+          (0-3): 4 x Linear(in_features=512, out_features=1, bias=True)
+        )
+        (fused_norm): LayerNorm((512,), eps=1e-05, elementwise_affine=True)
+      )
+      (coord_encoder): SharedCoordEncoder(
+        (mlp): Sequential(
+          (0): Linear(in_features=36, out_features=256, bias=True)
+          (1): SiLU()
+          (2): Linear(in_features=256, out_features=512, bias=True)
+        )
+      )
+      (coarse_pool): CoarseBasePool()
+      (query_initializer): TargetQueryInitializer(
+        (base_norm): LayerNorm((512,), eps=1e-05, elementwise_affine=True)
+        (base_proj): Linear(in_features=512, out_features=512, bias=True)
+      )
+      (resampler_blocks): ModuleList(
+        (0-1): 2 x AnchoredDeformableResamplerBlock(
+          (norm_q): LayerNorm((512,), eps=1e-05, elementwise_affine=True)
+          (offset_mlp): Sequential(
+            (0): Linear(in_features=512, out_features=1024, bias=True)
+            (1): SiLU()
+            (2): Linear(in_features=1024, out_features=192, bias=True)
+          )
+          (q_proj): Linear(in_features=512, out_features=512, bias=True)
+          (k_proj): Linear(in_features=512, out_features=512, bias=True)
+          (v_proj): Linear(in_features=512, out_features=512, bias=True)
+          (out_proj): Linear(in_features=512, out_features=512, bias=True)
+          (norm_mlp): LayerNorm((512,), eps=1e-05, elementwise_affine=True)
+          (mlp): Sequential(
+            (0): Linear(in_features=512, out_features=2048, bias=True)
+            (1): GELU(approximate='none')
+            (2): Linear(in_features=2048, out_features=512, bias=True)
+          )
+          (rel_bias): RelativeOffsetBias(
+            (mlp): Sequential(
+              (0): Linear(in_features=36, out_features=128, bias=True)
+              (1): SiLU()
+              (2): Linear(in_features=128, out_features=8, bias=True)
+            )
+          )
+        )
+      )
+      (geometry_blocks): ModuleList(
+        (0-1): 2 x GeometryTemporalBlock(
+          (norm_spatial): LayerNorm((512,), eps=1e-05, elementwise_affine=True)
+          (spatial_attn): SelfAttentionWithRelativeBias(
+            (qkv): Linear(in_features=512, out_features=1536, bias=True)
+            (out_proj): Linear(in_features=512, out_features=512, bias=True)
+          )
+          (norm_temporal): LayerNorm((512,), eps=1e-05, elementwise_affine=True)
+          (temporal_attn): SelfAttentionWithRelativeBias(
+            (qkv): Linear(in_features=512, out_features=1536, bias=True)
+            (out_proj): Linear(in_features=512, out_features=512, bias=True)
+          )
+          (norm_ffn): LayerNorm((512,), eps=1e-05, elementwise_affine=True)
+          (ffn): Sequential(
+            (0): Linear(in_features=512, out_features=2048, bias=True)
+            (1): GELU(approximate='none')
+            (2): Linear(in_features=2048, out_features=512, bias=True)
+          )
+        )
+      )
+      (token_head): WanTokenHead(
+        (detail_norm): LayerNorm((512,), eps=1e-05, elementwise_affine=True)
+        (detail_proj): Linear(in_features=512, out_features=3072, bias=True)
+        (coarse_norm): LayerNorm((512,), eps=1e-05, elementwise_affine=True)
+        (coarse_proj): Linear(in_features=512, out_features=3072, bias=True)
+      )
+    )
+  )
+)
+
+Initialized dataset interiorgs_lerobot_train with EmbodimentTag.INTERIORGS
+Time taken to initialize 1 datasets: 0.01 seconds
+[losses] index scan (first, up to 200000 indices): 0.6 s
+[NOISE] Mode=STANDARD | Video+Action: Uniform mean_t=476 | Action: COUPLED
+{"rule": "PLAN.md stop A item 5: the action loss with intact audio below that with ears exchanged on those episodes; if not, training is not asked for. The plan gives no numeric margin; none is added here.", "mean_intact_minus_exchanged": -0.0017182762574066146, "sign": "negative", "episodes": 8, "episodes_intact_lower": 5, "outcome": "intact below exchanged: training may be asked for", "intact_below_exchanged": true}
+{"feats_zeroed": 0.004071239281074668, "intact": 0.003998090274762944, "off": 0.004132125649221052, "swapped": 0.005716366532169559, "t1_zeroed": 0.004014983471734013} {"a": "intact", "b": "swapped", "mean_diff": -0.0017182762574066146, "n": 8, "n_a_lower": 5, "n_equal": 0, "sign": "negative"}
+2026-12-12T23:23:39Z recheck 6e overfit PASSED (intact below exchanged)
+2026-12-12T23:23:39Z recheck re-checks done
+2026-12-12T23:23:39Z main block instr_pre
+2026-12-12T23:23:40Z instr_pre check (i). RULE (PLAN amendment 2026-12-12 F1, check (i)): before training, the configuration composed from the launcher's dry run (dryrun.log, the overrides the trainer gets: model_specific_transform.always_use_default_instruction=true model_specific_transform.default_instruction='Go to the sound.' ) has always_use_default_instruction true and default_instruction 'Go to the sound.' on all four WNM3DTransform nodes and on no other node; else the run is refused
+[composed] PASSED: {"dry_run_log": "/workspace/tr/out/train-fs1/dryrun.log", "n_found": 4, "nodes": [{"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "model_specific_transform"}, {"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "train_dataset.all_transforms.interiorgs.transforms.10"}, {"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "transform_interiorgs.transforms.10"}, {"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "transforms.interiorgs.transforms.10"}], "overrides": {"missing": [], "passed": true, "wanted": ["model_specific_transform.always_use_default_instruction=true", "model_specific_transform.default_instruction='Go to the sound.'"]}, "passed": true, "sentence": "Go to the sound.", "unexpected_paths": []}
+2026-12-12T23:23:40Z instr_pre check (i), beside: the trainer's own saved configurations of the re-check runs hold the same
+[saved] PASSED: {"conf": "/workspace/tr/out/train-fs1/runs/fit12/experiment_cfg/conf.yaml", "n_found": 4, "nodes": [{"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "model_specific_transform"}, {"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "train_dataset.all_transforms.interiorgs.transforms.10"}, {"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "transform_interiorgs.transforms.10"}, {"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "transforms.interiorgs.transforms.10"}], "passed": true, "sentence": "Go to the sound.", "unexpected_paths": []}
+[saved] PASSED: {"conf": "/workspace/tr/out/train-fs1/runs/timed/experiment_cfg/conf.yaml", "n_found": 4, "nodes": [{"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "model_specific_transform"}, {"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "train_dataset.all_transforms.interiorgs.transforms.10"}, {"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "transform_interiorgs.transforms.10"}, {"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "transforms.interiorgs.transforms.10"}], "passed": true, "sentence": "Go to the sound.", "unexpected_paths": []}
+[saved] PASSED: {"conf": "/workspace/tr/out/train-fs1/runs/overfit/experiment_cfg/conf.yaml", "n_found": 4, "nodes": [{"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "model_specific_transform"}, {"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "train_dataset.all_transforms.interiorgs.transforms.10"}, {"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "transform_interiorgs.transforms.10"}, {"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "transforms.interiorgs.transforms.10"}], "passed": true, "sentence": "Go to the sound.", "unexpected_paths": []}
+2026-12-12T23:23:41Z instr_pre check (i) PASSED
+2026-12-12T23:23:41Z main block guard
+2026-12-12T23:23:41Z guard guard. RULE (PLAN amendment 2026-12-12 F5): 2200 steps at timed's median + the M0 budget + the targeted data budget (15 min) + the targeted losses' and the secondary's budgets + the reserve must fit before the stop, else training is not started
+RUN train-fs1 to the end of the secondary: 1431 min to the stop, needs 1358 (training 893, m0 120, targeted_data 15, targeted_losses 180, secondary 150; 2200 steps at 24.344 s) + reserve 30
+2026-12-12T23:23:42Z guard guard passed
+2026-12-12T23:23:42Z main block train
+2026-12-12T23:23:43Z train 7 guard: 2200 steps at timed's median + the M0 budget + the reserve must fit before the stop
+RUN m0: 1431 min to the stop, needs 1013 (with 2200 steps at 24.344 s) + reserve 30
+2026-12-12T23:23:43Z train 7 training: 2200 steps at batch 12, saves every 160 steps (last 2 kept)
+2026-12-12T23:32:23Z train GPU check: GPU mean 94.3 % over 60 rows: PASS
+2026-12-13T14:28:07Z trial trial train batch 12 steps 2200: FITS
+2026-12-13T14:28:10Z train training done
+2026-12-13T14:28:10Z main block instr_post
+2026-12-13T14:28:11Z instr_post check (ii). RULE (F1, check (ii)): after training, the saved runs/train/experiment_cfg/conf.yaml has always_use_default_instruction true and default_instruction 'Go to the sound.' on all four WNM3DTransform nodes and on no other node; else RUN_FAILED (no M0, no targeted test; the weights are copied off)
+[saved] PASSED: {"conf": "/workspace/tr/out/train-fs1/runs/train/experiment_cfg/conf.yaml", "n_found": 4, "nodes": [{"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "model_specific_transform"}, {"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "train_dataset.all_transforms.interiorgs.transforms.10"}, {"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "transform_interiorgs.transforms.10"}, {"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "transforms.interiorgs.transforms.10"}], "passed": true, "sentence": "Go to the sound.", "unexpected_paths": []}
+2026-12-13T14:28:11Z instr_post check (iii). RULE (F1, check (iii)): a unit test with the release's code on this machine: each transform built from the saved conf.yaml returns 'Go to the sound.' for a held-out sample whose own instruction names an object, in training and in evaluation mode, and the sample's own instruction with the switch off; else RUN_FAILED
+2026-12-13T14:28:30Z instr_post checks (ii) and (iii) PASSED
+2026-12-13T14:28:30Z main block m0
+2026-12-13T14:28:32Z m0 8 M0: held-out losses with the final weights (4 frames per id, even, conditions intact,swapped,off,feats_zeroed,t1_zeroed)
+2026-12-13T15:44:35Z m0 8 M0 read-out. RULE (S3-14): the 95 % scene-bootstrap interval of intact minus swapped (action loss) contains 0: null at this size, closed-loop evaluation is not asked for; else the interval says which way. Intact minus off read the same way; A5's two conditions reported only
+[m0] intact_minus_swapped: mean -9.11502e-05 [-0.000149159, -2.32255e-05] over 340 samples, 14 scenes; 8 of 14 scenes agree in sign; intact below: the interval lies below 0 (the action loss is lower with the intact audio)
+[m0] intact_minus_off: mean -2.49151e-05 [-7.23444e-05, 1.2451e-05] over 340 samples, 14 scenes; 6 of 14 scenes agree in sign; null at this size: closed-loop evaluation is not asked for
+[m0] intact - feats_zeroed (reported only): mean -1.21352e-05 [-5.12784e-05, 2.28997e-05]
+[m0] intact - t1_zeroed (reported only): mean 1.93112e-06 [-9.19843e-06, 1.0109e-05]
+2026-12-13T15:44:35Z m0 M0 done
+2026-12-13T15:44:35Z main block aside
+2026-12-13T15:44:36Z aside M0's measure configuration carried the two overrides (m0/losses_summary.json)
+[summary] PASSED: {"missing": [], "passed": true, "summary": "/workspace/tr/out/train-fs1/m0/losses_summary.json", "wanted": ["model_specific_transform.always_use_default_instruction=true", "model_specific_transform.default_instruction='Go to the sound.'"]}
+2026-12-13T15:44:36Z aside M0 beside: train-fs1's own M0 losses, sha256 taken after M0_DONE: e41f86c0d2a062bbef8fd3c3b80d36037c650f02c95a5332211786f2adeb40b5
+[beside-check] PASSED: {"m0_losses": "/workspace/tr/out/train-fs1/m0/losses.jsonl", "n_samples": {"control": 24, "decision": 42}, "passed": true}
+2026-12-13T15:44:36Z aside aside: the 462-id export, its converted dataset and the data block's reports moved aside, so targeted-v1's data block runs unchanged into the same names
+2026-12-13T15:44:36Z aside aside done
+2026-12-13T15:44:36Z main block tdata
+2026-12-13T15:44:37Z data 5 the held-out ids: 85 distinct, sha256 as config-train.yaml's train.heldout_ids_sha256
+2026-12-13T15:44:37Z data 5a pose export with videos of the 85 held-out ids (GN0, bae; Step 2's export_poses.py, stop D's command with the held-out list)
+2026-12-13T15:52:01Z data 5b the exported poses against stop D's kept pose files, field by field
+2026-12-13T15:52:02Z data 5c WNM-3D's converter on the export's videos (route A check 2 step 5, paths only changed)
+[INFO] annotations=17123 matched=85 missing_videos=17038 short_videos=0 resumed=0 workers=8
+[DONE] episodes=85 tasks=52 output=data/interiorgs_lerobot_train
+2026-12-13T15:52:18Z data 5d every held-out id converted once, none more; then the store preflight on exactly these ids
+2026-12-13T15:52:21Z data data done
+2026-12-13T15:52:21Z main block tlosses
+2026-12-13T15:52:22Z tlosses 6 guard: the losses' budget and the reserve must fit before the stop
+RUN losses: 442 min to the stop, needs 180 + reserve 30
+2026-12-13T15:52:22Z tlosses 6a train-fs1's final weights, metadata and action normalisation on record (sha256), and whether the last two equal train-v1's
+61378d677b2721abe67b9141a31cad33e9f43169f8776882cf2006d7405119da  /workspace/tr/out/train-fs1/runs/train/model.safetensors
+16448a73069912b9f37a8beed3e1bbb6f9b75f876029afee873c00ac871b9c2f  /workspace/tr/out/train-fs1/runs/train/experiment_cfg/metadata.json
+2363314a7cce71f9b65d99766460a4a1e4ee2fbca45ae50f395d8cee4403932c  /workspace/tr/out/train-fs1/runs/train/action_normalization.json
+2026-12-13T15:52:28Z tlosses metadata as train-v1's: 1; action normalisation as train-v1's: 1
+2026-12-13T15:52:28Z tlosses 6b dry run of the released launcher with the two overrides (the configuration the measurement rebuilds)
+2026-12-13T15:52:29Z tlosses check (iv). RULE (F1, check (iv)): the targeted measure's composed configuration has always_use_default_instruction true and default_instruction 'Go to the sound.' on all four WNM3DTransform nodes; else RUN_FAILED
+[composed] PASSED: {"dry_run_log": "/workspace/tr/out/train-fs1/dryrun-targeted.log", "n_found": 4, "nodes": [{"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "model_specific_transform"}, {"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "train_dataset.all_transforms.interiorgs.transforms.10"}, {"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "transform_interiorgs.transforms.10"}, {"always_use_default_instruction": true, "default_instruction": "Go to the sound.", "is_transform": true, "ok": true, "path": "transforms.interiorgs.transforms.10"}], "overrides": {"missing": [], "passed": true, "wanted": ["model_specific_transform.always_use_default_instruction=true", "model_specific_transform.default_instruction='Go to the sound.'"]}, "passed": true, "sentence": "Go to the sound.", "unexpected_paths": []}
+2026-12-13T15:52:30Z tlosses 6c targeted losses: train-fs1's final weights, the listed steps at their first dataset index (index mode eval, transforms train, train-fs1's metadata applied), one noise draw per sample (seed + index), conditions intact,swapped,off,feats_zeroed,t1_zeroed
+[summary] PASSED: {"missing": [], "passed": true, "summary": "/workspace/tr/out/train-fs1/targeted/losses_summary.json", "wanted": ["model_specific_transform.always_use_default_instruction=true", "model_specific_transform.default_instruction='Go to the sound.'"]}
+2026-12-13T18:40:07Z tlosses 6d reading. RULE (PLAN amendment 2026-12-10 item 3, kept by amendment 2026-12-12 F5 with the model meaning train-fs1; decision set, intact minus ears exchanged, action loss, 95 % scene bootstrap, 10,000 resamples, seed 20261207): 1 the interval contains 0: no effect shown at decision steps; 2 above 0: the intact audio raises the action loss at decision steps; 3 below 0 but without the most influential sample its upper end is at or above 0: rests on one sample; 4 below without it but some leave-one-scene-out mean at or above 0: rests on one scene; 5 otherwise: at decision steps the model uses the sound's direction (open loop, held-out scenes of our run, which the released model trained on); only 5 lets the closed-loop evaluation be asked for. Control set read the same way, no consequence. M0 beside: train-fs1's own M0 samples (sha256 checked against the one taken after M0_DONE)
+[targeted] PLAN amendment 2026-12-10 item 3: intact minus ears exchanged, action loss, mean over samples with a 95 % scene-bootstrap interval (train_m0.scene_bootstrap). Read in order: 1 the interval contains 0; 2 it lies above 0; 3 it lies below 0 but without the most influential sample its upper end is at or above 0; 4 also below without it, but some leave-one-scene-out mean is at or above 0; 5 below without it and every leave-one-scene-out mean below 0. The control set is read by the same steps, with no consequence.
+[targeted] decision: intact - swapped action loss mean -0.00018833 [-0.000294492, -8.13114e-05] over 544 samples, 9 scenes; step 5: at decision steps the model uses the sound's direction (open loop, held-out scenes of our run, which the released model trained on)
+[targeted] decision: without the most influential sample [-0.000218917, -8.13114e-05]; leave-one-scene-out means below 0: 9 of 9; scenes below 0 9 of 9; median -1.6078e-05; share negative 0.544; largest sample's share of the sum 0.19453932830280735
+[targeted] decision beside, no bar: intact_minus_off mean -4.45229e-05 [-9.16321e-05, 1.04395e-05]
+[targeted] decision beside, no bar: intact_minus_feats_zeroed mean -2.31666e-05 [-7.26367e-05, 3.69948e-05]
+[targeted] decision beside, no bar: intact_minus_t1_zeroed mean -3.48346e-06 [-1.23079e-05, 1.28574e-06]
+[targeted] control: intact - swapped action loss mean 4.64121e-06 [-1.41006e-05, 2.19518e-05] over 208 samples, 9 scenes; step 1: no effect shown at decision steps
+[targeted] control: without the most influential sample [-4.11522e-05, 1.71072e-05]; leave-one-scene-out means below 0: 1 of 9; scenes below 0 6 of 9; median -1.98178e-06; share negative 0.558; largest sample's share of the sum 3.813027323951773
+[targeted] control beside, no bar: intact_minus_off mean -1.95153e-06 [-1.00827e-05, 5.32653e-06]
+[targeted] control beside, no bar: intact_minus_feats_zeroed mean 3.74237e-06 [-6.61412e-06, 1.66349e-05]
+[targeted] control beside, no bar: intact_minus_t1_zeroed mean -1.95016e-05 [-6.08363e-05, 9.85007e-06]
+[targeted] M0's own control samples (as scored): n 24, mean -3.1057e-05, median -1.48054e-06, share negative 0.625
+[targeted] M0's own decision samples (as scored): n 42, mean -0.000592024, median -0.0001318, share negative 0.667
+2026-12-13T18:40:07Z tlosses losses done
+2026-12-13T18:40:07Z main block tactions
+RUN actions: 274 min to the stop, needs 150 + reserve 30
+2026-12-13T18:40:09Z tactions 7 secondary (PLAN amendment 2026-12-10 item 4, kept by 2026-12-12 F5): the first action block on the decision set, conditions intact,swapped, the action head's inference seed measure.seed + index, train-fs1's action normalisation
+[summary] PASSED: {"missing": [], "passed": true, "summary": "/workspace/tr/out/train-fs1/actions/actions_summary.json", "wanted": ["model_specific_transform.always_use_default_instruction=true", "model_specific_transform.default_instruction='Go to the sound.'"]}
+2026-12-13T20:07:34Z tactions 7 reading. RULE (item 4, descriptive, no bar): the reference block's summed dyaw must agree in sign with the poses' net yaw over the same 8 frames on at least 95 % of decision samples with |poses' net yaw| at least 5 degrees, else not readable; then the share of samples turning toward the source's side (left = azimuth above 0), intact against exchanged, scene-bootstrap intervals, and the paired difference
+[targeted] PLAN amendment 2026-12-10 item 3: intact minus ears exchanged, action loss, mean over samples with a 95 % scene-bootstrap interval (train_m0.scene_bootstrap). Read in order: 1 the interval contains 0; 2 it lies above 0; 3 it lies below 0 but without the most influential sample its upper end is at or above 0; 4 also below without it, but some leave-one-scene-out mean is at or above 0; 5 below without it and every leave-one-scene-out mean below 0. The control set is read by the same steps, with no consequence.
+[targeted] decision: intact - swapped action loss mean -0.00018833 [-0.000294492, -8.13114e-05] over 544 samples, 9 scenes; step 5: at decision steps the model uses the sound's direction (open loop, held-out scenes of our run, which the released model trained on)
+[targeted] decision: without the most influential sample [-0.000218917, -8.13114e-05]; leave-one-scene-out means below 0: 9 of 9; scenes below 0 9 of 9; median -1.6078e-05; share negative 0.544; largest sample's share of the sum 0.19453932830280735
+[targeted] decision beside, no bar: intact_minus_off mean -4.45229e-05 [-9.16321e-05, 1.04395e-05]
+[targeted] decision beside, no bar: intact_minus_feats_zeroed mean -2.31666e-05 [-7.26367e-05, 3.69948e-05]
+[targeted] decision beside, no bar: intact_minus_t1_zeroed mean -3.48346e-06 [-1.23079e-05, 1.28574e-06]
+[targeted] control: intact - swapped action loss mean 4.64121e-06 [-1.41006e-05, 2.19518e-05] over 208 samples, 9 scenes; step 1: no effect shown at decision steps
+[targeted] control: without the most influential sample [-4.11522e-05, 1.71072e-05]; leave-one-scene-out means below 0: 1 of 9; scenes below 0 6 of 9; median -1.98178e-06; share negative 0.558; largest sample's share of the sum 3.813027323951773
+[targeted] control beside, no bar: intact_minus_off mean -1.95153e-06 [-1.00827e-05, 5.32653e-06]
+[targeted] control beside, no bar: intact_minus_feats_zeroed mean 3.74237e-06 [-6.61412e-06, 1.66349e-05]
+[targeted] control beside, no bar: intact_minus_t1_zeroed mean -1.95016e-05 [-6.08363e-05, 9.85007e-06]
+[targeted] M0's own control samples (as scored): n 24, mean -3.1057e-05, median -1.48054e-06, share negative 0.625
+[targeted] M0's own decision samples (as scored): n 42, mean -0.000592024, median -0.0001318, share negative 0.667
+[targeted] secondary sign check: 468 of 474 agree (share 0.9873417721518988, needs 0.95); readable: descriptive, no bar
+[targeted] secondary share_toward_source_intact: 0.8676 [0.8321, 0.9135]
+[targeted] secondary share_toward_source_exchanged: 0.8143 [0.7633, 0.8694]
+[targeted] secondary paired_difference_intact_minus_exchanged: 0.0533 [0.0369, 0.0738]
+2026-12-13T20:07:35Z tactions actions done
+2026-12-13T20:07:35Z main block finish
+2026-12-13T20:07:38Z finish work done (the timer stops the machine after the grace unless the Mac holds COPYING)
+2026-12-13T20:07:38Z main chain done

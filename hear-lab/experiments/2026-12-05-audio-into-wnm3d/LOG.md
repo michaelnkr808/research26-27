@@ -532,3 +532,80 @@ the only reading that lets closed-loop evaluation be asked for; that is the owne
 `losses.jsonl`, `read.json`, `actions.jsonl`, logs, `instance.json`.
 
 Next step: the lead brings the step-5 reading and the closed-loop question to the owner.
+
+## 2026-12-14 [agent, hear-experiment] (train-fs1: retraining with the fixed sentence "Go to the sound.", M0 reported and the targeted gate, read only by the rules of PLAN amendment "2026-12-12" F5)
+
+**What ran** (verified, this session). The owner said yes to the quote in the experiment window (stop at 27 h, PR #213).
+Vast instance 65512158, A100 SXM4 80 GB, United Arab Emirates, machine 144450 (F6 quoted offer 65208261 on machine 126194;
+the offer taken is not recorded in the files I hold), 1.0422 USD/h with the 200 GB disk. Created
+2026-12-12T20:14:36Z, on-machine stop armed 20:16:19Z (STOP_AT 2026-12-13T23:14:36Z, grace 2700 s). Setup done
+21:03:50Z, fs1 check 21:03:53Z, data 21:35:40Z, the re-checks of stops A and E 23:23:39Z (zero-init PASSED by the amended
+rule, fit PASSED, timed run done, overfit PASSED with intact below exchanged), check (i) PASSED 23:23:41Z, guard passed
+23:23:42Z. Training 2,200 steps at batch 12 from 23:23:42Z to 2026-12-13T14:28:10Z; GPU mean utilization 97.2 % over
+54,221 one-second samples (`runs/train.nvidia-smi.csv`). Checks (ii) and (iii) PASSED 14:28:30Z; M0 done 15:44:35Z; the
+targeted data block 15:52:21Z; check (iv) PASSED 15:52:29Z; targeted losses done 18:40:07Z; secondary done 20:07:35Z;
+`WORK_DONE` 20:07:38Z. No failure marker.
+
+**Departures from RUN-train-fs1.md** (verified):
+1. Section 11: nobody copied off within the grace after `WORK_DONE`, so the watcher stopped the machine at
+   2026-12-13T20:52:43Z (`endstep.log`), as designed. The weights and logs stayed on its disk.
+2. The restart the sheet names (`vastai start instance`, the owner's yes in the experiment window, 2026-12-14) was
+   refused at 00:38Z: "Required resources are currently unavailable, state change queued"; the host showed no free offer.
+   On a second yes from the owner I rented a helper for Vast's copy from a stopped instance: instance 65737286, offer
+   64908770, GTX 1070, South Korea, 0.08 USD/h with a 120 GB disk, created 01:01Z, `vastai copy` started 01:04Z. The queued
+   start then went through (65512158 seen running at 01:15Z, start time not recorded), so I copied straight from it by
+   section 11 and destroyed both at 01:21Z before the helper received anything. `COPYING` was not touched: no
+   watcher ran after the restart.
+3. `make_manifest.py` was run from the run branch's worktree (the main checkout has no copy of
+   `2026-11-26-step2-audio-check/src/`); same script, same arguments.
+
+**Copy-off** (verified). `results/train-fs1/` in the main checkout: 200 files, 1,265,858,924 bytes. The final weights'
+sha256 61378d67...19da equals the line in `env/fs1-weights.sha256`. `make_manifest.py --check`: missing exactly the three
+excluded weights (`runs/overfit/model.safetensors`, `runs/train/stopa_saves/step-1920.safetensors` and
+`step-2080.safetensors`); differs `steps.log`, `blocks/main.log`, `blocks/finish.log`, `endstep.log`; not listed
+`WORK_DONE`, `instance.json`. Token absent on the machine (`~/.cache/huggingface/token` and `/dev/shm/hft`).
+`vastai show instances` empty after the destroys.
+
+**Cost.** 65512158: 29.110 h from create to destroy, of which 24.635 h running to the self-stop, about 3.75 h stopped,
+and at most 0.72 h from the restart request to the destroy; about 26.63 USD by rate taking that whole last stretch as
+running (upper bound). Invoice as read at 01:24Z (may not be final): GPU 20.996 (21.280 h at 0.9867/h), storage 1.409
+(25.357 h at 0.0556/h), upload 0.004; no download line yet. Helper 65737286: invoice 0.026 USD (GPU 0.015, storage 0.011).
+Credit 175.04 USD before (2026-12-12 08:38Z, PLAN F6), 148.557 USD after both destroys (01:21Z): 26.48 USD by credit for
+both. Within the quote (at most about 28.4 USD). Ledger rows added to `hear-lab/compute/vastai-rentals.csv`.
+
+**Gate, as printed** (verified; `results/train-fs1/targeted/summary.json`, `steps.log`). Decision set, intact minus
+ears exchanged, action loss: mean -0.00018833, 95 % scene-bootstrap interval [-0.000294492, -8.13114e-05], 544 samples,
+9 scenes. Without the most influential sample [-0.000218917, -8.13114e-05]; leave-one-scene-out means below 0: 9 of 9;
+scenes below 0: 9 of 9; median -1.6078e-05; share of samples negative 0.544. **Reading: step 5, "at decision steps the
+model uses the sound's direction (open loop, held-out scenes of our run, which the released model trained on)".** Beside
+it, no bar: intact minus off -4.45229e-05 [-9.16321e-05, 1.04395e-05] (the interval contains 0); intact minus features
+zeroed -2.31666e-05 [-7.26367e-05, 3.69948e-05]; intact minus t1 zeroed -3.48346e-06 [-1.23079e-05, 1.28574e-06].
+
+Control set (read the same way, no consequence): mean 4.64121e-06 [-1.41006e-05, 2.19518e-05], 208 samples, 9 scenes:
+**step 1, "no effect shown"**. M0's own samples inside the sets, as scored: decision n 42, mean -0.000592024, median
+-0.0001318; control n 24, mean -3.1057e-05.
+
+**M0, reported only** (F4, no consequence; `steps.log`): intact minus swapped -9.11502e-05 [-0.000149159, -2.32255e-05],
+340 samples, 14 scenes, 8 of 14 scenes agree in sign, printed "intact below: the interval lies below 0"; intact minus off
+-2.49151e-05 [-7.23444e-05, 1.2451e-05], 6 of 14 scenes agree, printed "null at this size"; intact minus features zeroed
+-1.21352e-05 [-5.12784e-05, 2.28997e-05]; intact minus t1 zeroed 1.93112e-06 [-9.19843e-06, 1.0109e-05].
+
+**Secondary, as printed** (`results/train-fs1/actions/summary.json`; descriptive, no bar). Sign check 468 of 474
+(0.987, needs 0.95): readable. Share turning toward the source's side: intact 0.8676 [0.8321, 0.9135]; ears exchanged
+0.8143 [0.7633, 0.8694]; paired difference 0.0533 [0.0369, 0.0738]. targeted-v1's (LOG 2026-12-11): 0.8787, 0.8346,
+0.0441 [0.0181, 0.0754].
+
+**Beside the gate** (as planning asked): open loop, intact minus audio off is null on the decision set and in M0 (both
+intervals contain 0); the secondary is close to targeted-v1's.
+
+**Instruction checks** (F1): (i) composed, and saved for fit12, timed and overfit; (ii) saved after training; (iii) the
+release's transform on this machine; (iv) the targeted measure's composition: all PASSED, `Go to the sound.` on all four
+WNM3DTransform nodes. The summaries of M0, the targeted losses and the actions each carry the two overrides (PASSED).
+
+**Files.** Committed after a scan for ids (none found): `results/train-fs1/` `manifest.sha256`, `fits.json`,
+`zeroinit/zeroinit_rule.json`, `steps.log`, `config_diff.json`, `instruction_pre.json`, `instruction_post.json`,
+`instruction_targeted.json`, `targeted/summary.json`, `actions/summary.json`. Local only (main checkout): the final
+weights, `m0/`, `losses.jsonl`, `read.json`, `actions.jsonl`, logs, `instance.json`.
+
+**Next step:** planning reads the gate; reading 5 lets the closed-loop evaluation be asked for (F5). Its build and quote
+follow by their own PR; nothing is rented.
