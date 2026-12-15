@@ -41,9 +41,11 @@ The re-check of 2026-12-14 (PLAN.md amendment of that date, sections 4 to 6 and 
                   --split-devices X --split-layer L --prefix P --checks K --out F
                   each run's layout from what it recorded (names: A*, R*one, W one card; S*, R*split split; trainer
                   T* straight one card, a* split then one card, b* one card then split); exit 4 if one fails
-  dry-fault       --kind p2|hard --record DIR      SPLIT_CHECK_DRY_RUN=1 only: p2 moves one gradient element of DIR by
-                  one unit in the last place and rewrites its sha256 (S1 and S2 then differ, inside P3's floors);
-                  hard changes DIR's step-1 batch hash (a hard item fails)
+  dry-fault       --kind p2|hard|scale|start --record DIR
+                  SPLIT_CHECK_DRY_RUN=1 only: p2 moves one gradient element of DIR by one unit in the last place and
+                  rewrites its sha256 (S1 and S2 then differ, inside P3's floors); hard changes DIR's step-1 batch hash
+                  (a hard item fails); scale multiplies one gradient tensor of DIR by 1.01 and rewrites its sha256;
+                  start changes the start_params_sha256 in the trainer run folder DIR's load.json
   recheck-summary --checks K --res R --configs "a b" --out-json F --out-text T
                   the re-check's verdict (Outcomes (a) to (e), Sign-off 12 option (ii) and 13) and its SUMMARY text
 """
@@ -714,6 +716,13 @@ def cmd_dry_fault(a):
         print("[dry-fault] refused: SPLIT_CHECK_DRY_RUN is not 1")
         return 10
     d = Path(a.record)
+    if a.kind == "start":
+        lj = _load(d / "load.json")
+        old = lj["start_params_sha256"]
+        lj["start_params_sha256"] = ("0" if old[0] != "0" else "1") + old[1:]
+        (d / "load.json").write_text(json.dumps(lj, indent=1))
+        print(f"[dry-fault] DRY RUN ONLY: start_params_sha256 in {d / 'load.json'} changed")
+        return 0
     rec = _load(d / "record.json")
     if a.kind == "hard":
         old = rec["steps"][0]["batch_sha256"]
@@ -724,10 +733,14 @@ def cmd_dry_fault(a):
         f = d / rec["grads"]["index"][name]
         shard = torch.load(f, map_location="cpu", weights_only=True)
         x = shard[name].reshape(-1)
-        x[0] = torch.nextafter(x[0], torch.tensor(float("inf"), dtype=x.dtype))
+        if a.kind == "scale":
+            x.mul_(1.01)
+        else:
+            x[0] = torch.nextafter(x[0], torch.tensor(float("inf"), dtype=x.dtype))
         torch.save(shard, f)
         rec["grads"]["sha256"][name] = SR.tensor_sha256(shard[name])
-        what = f"gradient {name} of {d}: element 0 moved by one unit in the last place, sha256 rewritten"
+        what = (f"gradient {name} of {d}: " + ("multiplied by 1.01" if a.kind == "scale" else
+                                               "element 0 moved by one unit in the last place") + ", sha256 rewritten")
     (d / "record.json").write_text(json.dumps(rec, indent=1))
     print(f"[dry-fault] DRY RUN ONLY: {what}")
     return 0
@@ -1050,7 +1063,7 @@ def main(argv=None):
     s.add_argument("--checks", required=True)
     s.add_argument("--out", required=True)
     s = sub.add_parser("dry-fault")
-    s.add_argument("--kind", required=True, choices=["p2", "hard"])
+    s.add_argument("--kind", required=True, choices=["p2", "hard", "scale", "start"])
     s.add_argument("--record", required=True)
     s = sub.add_parser("recheck-summary")
     s.add_argument("--checks", required=True)

@@ -173,9 +173,15 @@ file_blocks() {
   find "$RES" -type f \( -name '*.json' -o -name '*.txt' -o -name '*.csv' \) ! -path '*/ckpt/*' | LC_ALL=C sort |
   while IFS= read -r f; do
     n=$(wc -c < "$f" | tr -d ' ')
-    echo "=== FILE ${f#$RES/} sha256 $(sha256sum < "$f" | cut -d' ' -f1) bytes $n"
-    cat "$f"; echo
-    echo "=== END ${f#$RES/}"
+    if [ "$PART" = recheck ] && { [ "$n" -gt 102400 ] || case $f in */records/*|*pairs-*.json) true;; *) false;; esac; }; then
+      echo "=== FILEGZ ${f#$RES/} sha256 $(sha256sum < "$f" | cut -d' ' -f1) bytes $n"
+      "$PY" -c 'import base64, gzip, sys; sys.stdout.write(base64.encodebytes(gzip.compress(open(sys.argv[1], "rb").read(), 9, mtime=0)).decode())' "$f"
+      echo "=== END ${f#$RES/}"
+    else
+      echo "=== FILE ${f#$RES/} sha256 $(sha256sum < "$f" | cut -d' ' -f1) bytes $n"
+      cat "$f"; echo
+      echo "=== END ${f#$RES/}"
+    fi
   done
 }
 
@@ -231,6 +237,7 @@ finish() {
     file_blocks
     echo "=== SUMMARY"
     cat "$RES/summary.txt" 2> /dev/null || echo "no summary was written"
+    echo "driver log: $(wc -c < "$RES/split-check.log" | tr -d ' ') bytes when this line was printed, about (the FILE and FILEGZ blocks before it included)"
     echo "=== END SUMMARY"
     OVERALL=$("$PY" -c 'import json, sys; print(json.load(open(sys.argv[1]))["overall"])' "$RES/recheck-verdict.json" \
       2> /dev/null || echo unknown)
@@ -566,6 +573,10 @@ run_g() {
   local name=$1 secs=$2 rc=0 ts el
   shift 2
   echo "=== RUN $name $(now) (run guard $secs s): $*"
+  if [ "$DRY" = 1 ] && has_fault "raise:$name"; then
+    echo "[dry-fault] DRY RUN ONLY: $name is not run and ends with exit 1, as a strict run that raises" | tee "$RES/logs/$name.log"
+    return 1
+  fi
   ts=$(date +%s)
   set -m
   ( set +m; set -o pipefail; "$@" 2>&1 | tee "$RES/logs/$name.log" ) &
@@ -609,13 +620,29 @@ time_check() {
 }
 
 rc_stop() {
-  local name=$1 code=$2 log=$RES/logs/$1.log last=""
+  local name=$1 code=$2 what=${3:-} log=$RES/logs/$1.log last=""
   if [ -f "$log" ]; then
     tail -n 40 "$log" > "$RES/stop-$name-log-tail.txt"
     last=$(tail -n 5 "$log" | tr '\n' ' ' | cut -c1-600)
   fi
-  record "$name-exit" stop "$name ended with exit $code: decision item 8, no verdict; last log lines: $last"
-  die 30 "$name ended with exit $code; the re-check stops here (decision item 8)"
+  record "$name-exit" stop "$name ended with exit $code$what: decision item 8, no verdict; last log lines: $last"
+  die 30 "$name ended with exit $code$what; the re-check stops here (decision item 8)"
+}
+
+rc_no_output() {
+  local name=$1 code=$2 what=$3
+  if [ "$code" = 0 ] || [ "$code" = 3 ]; then
+    rc_stop "$name" "$code" " but wrote no $what, which the next step needs; nothing was compared; a harness fault to find before any rerun"
+  fi
+  rc_stop "$name" "$code" " and wrote no $what, which the next step needs; nothing was compared"
+}
+
+rc_dry_fault() {
+  if [ "$DRY" = 1 ] && has_fault "$1"; then
+    shift
+    "$@"
+  fi
+  return 0
 }
 
 save_rec() {
@@ -646,8 +673,10 @@ rc_long() {
 
 rc_resume() {
   local st=$1 mode=$2 arm=$3 nm extra g rc
-  mkdir -p "$P/rs$st"
-  ln "$P/ck/$st/ckpt-$c.pt" "$P/rs$st/state-$c.pt"
+  rc_dry_fault "nockpt:$c:$st" rm -f "$P/ck/$st/ckpt-$c.pt"
+  [ -f "$P/ck/$st/ckpt-$c.pt" ] || rc_no_output "rc-$c-$st" 0 "checkpoint ckpt-$c.pt"
+  mkdir -p "$P/rs$st" || rc_stop "rc-$c-$st-resume-state" "$?" " (mkdir of the resume state folder)"
+  ln "$P/ck/$st/ckpt-$c.pt" "$P/rs$st/state-$c.pt" || rc_stop "rc-$c-$st-resume-state" "$?" " (ln of the checkpoint as the resume state)"
   for nm in "R${st}split" "R${st}one"; do
     extra=""
     [ "$nm" = "R${st}split" ] && extra=$SPL
@@ -741,6 +770,7 @@ rc_repeats_harness() {
     rc=0
     rc_long "$name" off 0 "$LONG_STEPS8" --state-dir "$P/state" $extra $ck || rc=$?
     [ $rc = 0 ] || rc_stop "rc-$c-$name" "$rc"
+    case $name in S*) rc_dry_fault "rule:$c" "$PY" "$TOOLS" dry-fault --kind scale --record "$P/rec/$name/$RECN";; esac
     record "rc-$c-rep-run-$name" pass
     if [ "$DRY" = 1 ] && [ "$name" = S1 ] && has_fault "hard:$c"; then
       "$PY" "$TOOLS" dry-fault --kind hard --record "$P/rec/S1/$RECN"
@@ -827,8 +857,9 @@ rc_trainer_repeats() {
   for leg in a1 a2 b1 b2; do
     case $leg in a*) fspl=$SPL; sspl="";; *) fspl=""; sspl=$SPL;; esac
     rc=0; rc_train "$leg-1" off "$TO/$leg" --start-hash --ckpt-every 2 --stop-after 2 $fspl || rc=$?
+    rc_dry_fault "nockpt:$c:$leg" rm -f "$TO/$leg/ckpt.pt"
+    [ -f "$TO/$leg/ckpt.pt" ] || rc_no_output "rc-$c-train-$leg-1" "$rc" "ckpt.pt"
     [ $rc = 3 ] || rc_stop "rc-$c-train-$leg-1" "$rc"
-    if [ ! -f "$TO/$leg/ckpt.pt" ]; then record "rc-$c-trr-run-$leg-1" fail "exit 3 but no ckpt.pt"; return 1; fi
     record "rc-$c-trr-run-$leg-1" pass "exit 3 as --stop-after gives"
     rc=0; rc_train "$leg-2" off "$TO/$leg" --ckpt-every 2 $sspl || rc=$?
     rc_keep_trainer "$TO/$leg" "$leg"
@@ -843,6 +874,7 @@ rc_trainer_repeats() {
   done
   local ALL="$TO/T1 $TO/T2 $TO/T3 $TO/T4 $TO/T5 $TO/a1 $TO/a2 $TO/b1 $TO/b2"
   phase "rc-$c-trr-rule"
+  rc_dry_fault "starthash:$c" "$PY" "$TOOLS" dry-fault --kind start --record "$TO/T3"
   rc_tools_check "rc-$c-trr-start-hash" "$R/trainer-start-$c.json" fail \
     "the --start file rebuilt from T1's config.json; each of the nine runs' start_params_sha256 (load.json) equals its hash" \
     "$PY" "$TOOLS" trainer-start --straight "$TO/T1" --runs $ALL --out-start "$P/start-$c.pt" --out "$R/trainer-start-$c.json"
@@ -871,6 +903,17 @@ rc_fallback() {
   rc_trainer_repeats "$1"
 }
 
+rc_abandon_primary() {
+  local f b
+  mkdir -p "$R/abandoned-primary" || rc_stop "rc-$c-abandon" "$?" " (mkdir abandoned-primary)"
+  for f in "$R"/*; do
+    b=$(basename "$f")
+    case $b in abandoned-primary|rows|trainer|"gate-$c.json"|"det-warnings-$c.txt") continue;; esac
+    mv "$f" "$R/abandoned-primary/$b" || rc_stop "rc-$c-abandon" "$?" " (mv $b into abandoned-primary)"
+  done
+  mkdir -p "$R/records" || rc_stop "rc-$c-abandon" "$?" " (mkdir records)"
+}
+
 rc_trainer_primary() {
   local TO=$P/trp n leg fspl sspl rc
   record "rc-$c-trainer-design" info "primary: two strict straight runs, then legs a and b strict"
@@ -894,8 +937,11 @@ rc_trainer_primary() {
   for leg in a b; do
     if [ $leg = a ]; then fspl=$SPL; sspl=""; else fspl=""; sspl=$SPL; fi
     rc=0; rc_train "$leg-1" strict "$TO/$leg" --ckpt-every 2 --stop-after 2 $fspl || rc=$?
+    rc_dry_fault "nockpt:$c:$leg" rm -f "$TO/$leg/ckpt.pt"
+    case $rc in
+      0|3) [ -f "$TO/$leg/ckpt.pt" ] || rc_no_output "rc-$c-train-$leg-1" "$rc" "ckpt.pt";;
+    esac
     if [ $rc != 3 ]; then rc_fallback "strict trainer run $leg-1 $(why_rc $rc "$(guard_for "$c" "$leg-1" "$GUARD_TRAIN_S")")"; return $?; fi
-    if [ ! -f "$TO/$leg/ckpt.pt" ]; then record "rc-$c-trp-run-$leg-1" fail "exit 3 but no ckpt.pt"; return 1; fi
     record "rc-$c-trp-run-$leg-1" pass "exit 3 as --stop-after gives"
     rc=0; rc_train "$leg-2" strict "$TO/$leg" --ckpt-every 2 $sspl || rc=$?
     rc_keep_trainer "$TO/$leg" "$leg"
@@ -920,7 +966,7 @@ rc_trainer_primary() {
 }
 
 recheck() {
-  local c=$1 P=$WORK/rc/$1 R=$RES/rc/$1 rc name g ck gate_ok=1 gate_why="" OUTA="" TDIR="" TRUNS="" RUNS
+  local c=$1 P=$WORK/rc/$1 R=$RES/rc/$1 rc name g ck w_how gate_ok=1 gate_why="" OUTA="" TDIR="" TRUNS="" RUNS
   local COM="--config $c --feats $SLICE --wan-dir $WAN --keep $KEEP8 --out $P/out --seed 0 $HARNESS_EXTRA"
   local SPL="--split-devices $DEVICES --split-layer $SPLIT8"
   local LR="longrun --m $M8 $COM"
@@ -929,17 +975,19 @@ recheck() {
   mkdir -p "$P" "$R/records" "$R/rows" "$R/trainer"
   phase "rc-$c-state"
   run "rc-$c-state" "$PY" "$H" sweep $COM --m 1 --from-wan --row-file "$P/out/rows/state.json" --state-dir "$P/state" \
-    --device "$D0" || rc_stop "rc-$c-state" "$?"
-  [ -f "$P/state/state-$c.pt" ] || { record "rc-$c-state" fail "the state process ended with exit 0 and wrote no state file"; return 1; }
+    --device "$D0" || rc_no_output "rc-$c-state" "$?" "state file"
+  rc_dry_fault "nostate:$c" rm -f "$P/state/state-$c.pt"
+  [ -f "$P/state/state-$c.pt" ] || rc_no_output "rc-$c-state" 0 "state file"
   cp "$P/out/rows/state.json" "$R/rows/state.json" 2> /dev/null || true
   record "rc-$c-state" pass "$(wc -c < "$P/state/state-$c.pt" | tr -d ' ') bytes"
   disk_mark "rc-$c-state"
 
   time_check "rc-$c-time-arm" "$NEED_ARM_S"
   rc=0
-  rc_long W warn 0 1 --state-dir "$P/state" || rc=$?
+  rc_long W warn "$GUARD_TWO_S" 1 --state-dir "$P/state" || rc=$?
   save_rec W W
-  record "rc-$c-warnonly" info "exit $rc; warnings in det-warnings-$c.txt (descriptive only)"
+  if [ $rc = 0 ]; then w_how="exit 0"; else w_how="$(why_rc $rc "$(guard_for "$c" W "$GUARD_TWO_S")")"; fi
+  record "rc-$c-warnonly" info "$w_how; warnings in det-warnings-$c.txt (descriptive only; the gate runs either way)"
   rm -rf "$P/rec/W"
 
   for name in A1 A2 A3; do
@@ -951,13 +999,15 @@ recheck() {
       gate_ok=0; gate_why="$name $(why_rc $rc "$(guard_for "$c" "$name" "$g")")"
       break
     fi
+    if [ $name = A2 ]; then rc_dry_fault "gate:$c" "$PY" "$TOOLS" dry-fault --kind p2 --record "$P/rec/A2/$RECN"; fi
   done
   if [ $gate_ok = 1 ]; then
     rc=0
     run "rc-$c-gate" "$PY" "$SRC/step_records.py" bitequal "$P/rec/A1/$RECN" "$P/rec/A2/$RECN" "$P/rec/A3/$RECN" \
       --out "$R/gate-$c.json" || rc=$?
-    if [ $rc != 0 ] || ! jpass "$R/gate-$c.json"; then
-      gate_ok=0; gate_why="the three strict record sets differ (gate-$c.json; exit $rc)"
+    [ $rc = 0 ] || rc_stop "rc-$c-gate" "$rc"
+    if ! jpass "$R/gate-$c.json"; then
+      gate_ok=0; gate_why="the three strict record sets differ (gate-$c.json)"
     fi
   fi
 
@@ -968,8 +1018,7 @@ recheck() {
     rc=0; rc_primary || rc=$?
     if [ $rc = 2 ]; then
       record "rc-$c-outcome-a" info "a strict run after the gate: $OUTA; the primary arm is abandoned"
-      if [ -d "$R/records" ]; then mkdir -p "$R/abandoned-primary"; mv "$R/records" "$R/abandoned-primary/records"; fi
-      mkdir -p "$R/records"
+      rc_abandon_primary
       rm -rf "$P/rec" "$P/ck" "$P"/rs*
       time_check "rc-$c-time-repeats" "$NEED_REPEATS_S"
       record "rc-$c-arm" info "repeats: Outcomes (a), $OUTA"
