@@ -297,16 +297,40 @@ def _hex(x):
     return float(x).hex()
 
 
-def check_finite(folder, rec):
-    """Raises ValueError naming the run, the step and the quantity if any recorded step scalar (the loss, a part, the
-    pre-clip gradient norm, the clip coefficient) is NaN or inf: a non-finite run is never compared, so bit-equal NaN
-    runs cannot pass."""
+def non_finite(rec):
+    """Every recorded step scalar (the loss, a part, the pre-clip gradient norm, the clip coefficient) that is NaN or
+    inf, as (step, quantity, value)."""
+    out = []
     for s in rec["steps"]:
         vals = {"loss": s["loss"], "grad_norm_pre_clip": s["grad_norm_pre_clip"], "clip_coef": s["clip_coef"],
                 **{f"parts/{k}": v for k, v in s["parts"].items()}}
         for q, v in vals.items():
             if not math.isfinite(float(v)):
-                raise ValueError(f"{folder}: step {s['step']} {q} is {v} (non-finite); the record is not compared")
+                out.append((s["step"], q, v))
+    return out
+
+
+def check_finite(folder, rec):
+    """Raises ValueError naming the run, the step and the quantity if any recorded step scalar is NaN or inf: a
+    non-finite run is never compared, so bit-equal NaN runs cannot pass."""
+    bad = non_finite(rec)
+    if bad:
+        s, q, v = bad[0]
+        raise ValueError(f"{folder}: step {s} {q} is {v} (non-finite); the record is not compared")
+
+
+def require_finite(folders):
+    """Reads every record of folders before anything is compared and raises one ValueError that names every run
+    holding a non-finite step scalar (with its first one and how many more) and every run that holds none, so the
+    report shows on which side the non-finite values were."""
+    found = [(str(f), non_finite(load(f))) for f in folders]
+    bad = [(f, b) for f, b in found if b]
+    if bad:
+        held = "; ".join(f"{f}: step {b[0][0]} {b[0][1]} is {b[0][2]}" + (f" and {len(b) - 1} more" if len(b) > 1 else "")
+                         for f, b in bad)
+        clean = ", ".join(f for f, b in found if not b) or "none"
+        raise ValueError(f"non-finite step scalars; the records are not compared. Runs holding one: {held}. "
+                         f"Runs with every step scalar finite: {clean}")
 
 
 def load_finite(folder):
@@ -386,6 +410,7 @@ def bit_equal(runs, floors_against=None):
     part, gradient norm and tensor is also given for every run against the first, with P3's floors (p3_rules)."""
     if len(runs) < 2:
         raise ValueError("bit_equal needs at least two record folders")
+    require_finite(list(runs) + ([floors_against] if floors_against is not None else []))
     recs = [load_finite(r) for r in runs]
     qs = [exact_scalars(r) for r in recs]
     keys = list(qs[0]) + [k for q in qs[1:] for k in q if k not in qs[0]]
@@ -457,6 +482,7 @@ def hard_items(runs):
     step-1 part bit-equal in all runs. Clipping coverage per run is reported, not judged."""
     if len(runs) < 2:
         raise ValueError("hard_items needs at least two record folders")
+    require_finite(runs)
     recs = [load_finite(r) for r in runs]
     qs = [exact_scalars(r) for r in recs]
     n = min(len(r["steps"]) for r in recs)
@@ -489,6 +515,7 @@ def p3(reference, splits):
     p3 raise (check_finite) if any run they read has a non-finite step scalar."""
     if not splits:
         raise ValueError("p3 needs at least one split run")
+    require_finite([reference, *splits])
     ra = load_finite(reference)
     qa = exact_scalars(ra)
     ha = {kind: tensor_hashes(reference, ra, kind) for kind in ("grads", "update")}
@@ -498,10 +525,16 @@ def p3(reference, splits):
                              "step, the gradient norm against 1e-6 x A1's at the step"},
            "runs": {}}
     all_pass = True
+    bad_t = {}
     for s in splits:
         rs = load_finite(s)
         qs = exact_scalars(rs)
         c = compare(s, reference)
+        nf = [f"{kind} {name}: relative L2 against the reference is {rl}" for kind in ("grads", "update")
+              for name, rl in c[kind]["rel_l2"].items() if not math.isfinite(rl)]
+        if nf:
+            bad_t[str(s)] = nf
+            continue
         n = c["steps_compared"]
         scalars, failing_s = [], []
         for i in range(n):
@@ -546,6 +579,11 @@ def p3(reference, splits):
             "n_not_bit_equal": {"scalars": len(scalars), **{k: len(v) for k, v in tensors.items()}},
             "worst": {k: c[k]["worst"] for k in ("grads", "update")},
             "hashes_equal": hashes, "section5_groups": groups}
+    if bad_t:
+        held = "; ".join(f"{s}: {b[0]}" + (f" and {len(b) - 1} more" if len(b) > 1 else "") for s, b in bad_t.items())
+        clean = ", ".join(str(s) for s in splits if str(s) not in bad_t) or "none"
+        raise ValueError(f"non-finite tensor differences against the reference {reference}; p3 gives no result. "
+                         f"Split runs holding one: {held}. Split runs with none: {clean}")
     out["pass"] = all_pass
     return out
 

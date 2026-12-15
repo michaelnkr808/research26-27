@@ -508,12 +508,33 @@ def check_non_finite(d):
     data[name][0, 0] = float("inf")
     torch.save(data, shard)
     _raises(lambda: P.pairs_from_records(runs[:5], runs[5:], log=lambda m: None), "update " + name, str(runs[3]))
+    shard6 = runs[6] / SR.load(runs[6])["update"]["index"][name]
+    data6 = torch.load(shard6, weights_only=True)
+    keep6 = data6[name][0, 0].item()
+    data6[name][0, 0] = float("nan")
+    torch.save(data6, shard6)
+    msg = _raises(lambda: P.pairs_from_records(runs[:5], runs[5:], log=lambda m: None), "update " + name)
+    held, clean = msg.split("Runs with")
+    assert str(runs[3]) in held and str(runs[6]) in held and str(runs[0]) not in held, msg
+    assert str(runs[0]) in clean and str(runs[3]) not in clean and str(runs[6]) not in clean, msg
+    data6[name][0, 0] = keep6
+    torch.save(data6, shard6)
     data[name][0, 0] = 0.0
     torch.save(data, shard)
     rj = json.loads((runs[7] / "record.json").read_text())
     rj["steps"][3]["parts"]["vae"] = float("nan")
     (runs[7] / "record.json").write_text(json.dumps(rj))
     _raises(lambda: P.pairs_from_records(runs[:5], runs[5:], log=lambda m: None), "parts/vae", "step 4", str(runs[7]))
+    rk = json.loads((runs[8] / "record.json").read_text())
+    keep8 = rk["steps"][2]["loss"]
+    rk["steps"][2]["loss"] = float("inf")
+    (runs[8] / "record.json").write_text(json.dumps(rk))
+    msg = _raises(lambda: P.pairs_from_records(runs[:5], runs[5:], log=lambda m: None))
+    held, clean = msg.split("Runs with every step scalar finite:")
+    assert str(runs[7]) in held and str(runs[8]) in held and str(runs[0]) not in held, msg
+    assert str(runs[0]) in clean and str(runs[7]) not in clean and str(runs[8]) not in clean, msg
+    rk["steps"][2]["loss"] = keep8
+    (runs[8] / "record.json").write_text(json.dumps(rk))
     try:
         P.main(["harness", "--one-card", *map(str, runs[:5]), "--split", *map(str, runs[5:]), "--out-pairs",
                 str(d / "np.json"), "--out-verdict", str(d / "nv.json")])
@@ -556,7 +577,8 @@ def check_non_finite(d):
     print("8 ok: a NaN member, all members NaN, inf in the cross pairs and a NaN floor are refused by the rule; a NaN "
           "or inf in a record tensor, a NaN loss part, a NaN or inf in a pairs document's differences, norms or "
           "scalars, a NaN trainer parameter and an inf trainer gradient norm are refused with the run and the tensor "
-          "or scalar named; the command line writes nothing and exits through the error")
+          "or scalar named; when two runs hold one, both are named and the runs holding none are listed; the command "
+          "line writes nothing and exits through the error")
 
 
 def main():

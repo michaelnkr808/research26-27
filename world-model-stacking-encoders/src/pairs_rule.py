@@ -127,7 +127,8 @@ def rule(d, floor, groups, in_t2, n, k, alpha=RULE["alpha"], bar_t=RULE["bar_T"]
             raise NonFiniteError(f"member {m}: non-finite floor {floor[m]}")
         bad = [pi for pi in range(d.shape[1]) if not math.isfinite(d[m, pi])]
         if bad:
-            raise NonFiniteError(f"member {m}: non-finite difference {d[m, bad[0]]} between runs {pairs[bad[0]]}")
+            raise NonFiniteError(f"member {m}: non-finite difference between runs "
+                                 + ", ".join(f"{pairs[pi]} = {d[m, pi]}" for pi in bad))
     r = ratios(d, floor, n, k)
     if not np.isfinite(r).all():
         m = int(np.argwhere(~np.isfinite(r))[0][1])
@@ -190,17 +191,25 @@ def _require_finite(values, what):
         raise NonFiniteError(f"non-finite {what}: " + ", ".join(f"{i} = {values[i]}" for i in bad[:10]))
 
 
+def _held(bad, runs, clean_label):
+    """bad: {run: [what was non-finite, ...]}. Names every run holding a non-finite value and every run holding none."""
+    held = "; ".join(f"run {r}: {b[0]}" + (f" and {len(b) - 1} more" if len(b) > 1 else "") for r, b in bad.items())
+    clean = ", ".join(str(r) for r in runs if str(r) not in bad) or "none"
+    return f"{held}. {clean_label}: {clean}"
+
+
 def _tensor_entry(xs, den_floor, pairs, start=None, name="", runs=None):
     n2, d2, numel, u2 = _pair_l2(xs, start=start)
     runs = runs or [str(i) for i in range(len(xs))]
     norms = [math.sqrt(float(v)) for v in n2]
     absd = [math.sqrt(float(d2[i, j])) for i, j in pairs]
-    for i, v in enumerate(norms):
-        if not math.isfinite(v):
-            raise NonFiniteError(f"tensor {name}: non-finite norm {v} in run {runs[i]}")
-    for (i, j), v in zip(pairs, absd):
-        if not math.isfinite(v):
-            raise NonFiniteError(f"tensor {name}: non-finite difference {v} between runs {runs[i]} and {runs[j]}")
+    first = "the first tensor with one in reading order, later tensors were not read"
+    bad = {str(runs[i]): [f"tensor {name}: non-finite norm {v}"] for i, v in enumerate(norms) if not math.isfinite(v)}
+    if bad:
+        raise NonFiniteError(_held(bad, runs, f"Runs with a finite norm of this tensor ({first})"))
+    badp = [f"{runs[i]} and {runs[j]} = {v}" for (i, j), v in zip(pairs, absd) if not math.isfinite(v)]
+    if badp:
+        raise NonFiniteError(f"tensor {name}: non-finite difference between runs " + "; ".join(badp))
     rel = []
     for (i, j), a in zip(pairs, absd):
         den = max(norms[j], den_floor * math.sqrt(numel))
@@ -208,9 +217,10 @@ def _tensor_entry(xs, den_floor, pairs, start=None, name="", runs=None):
     out = {"numel": numel, "norm": norms, "abs": absd, "rel": rel}
     if u2 is not None:
         out["update_norm"] = [math.sqrt(float(v)) for v in u2]
-        for i, v in enumerate(out["update_norm"]):
-            if not math.isfinite(v):
-                raise NonFiniteError(f"tensor {name}: non-finite update norm {v} in run {runs[i]}")
+        bad = {str(runs[i]): [f"tensor {name}: non-finite update norm {v}"] for i, v in enumerate(out["update_norm"])
+               if not math.isfinite(v)}
+        if bad:
+            raise NonFiniteError(_held(bad, runs, f"Runs with a finite update norm of this tensor ({first})"))
     return out
 
 
@@ -236,13 +246,16 @@ def _scalar_table(rows_per_run, pairs, steps, runs=None):
     """rows_per_run: per run, per step, {quantity: value}."""
     runs = runs or [str(i) for i in range(len(rows_per_run))]
     qs = list(rows_per_run[0][0])
+    bad = {}
     for r, rows in zip(runs, rows_per_run):
         for s, row in zip(steps, rows):
             if list(row) != qs:
                 raise ValueError(f"scalar quantities differ between runs: {list(row)} vs {qs}")
             for q, v in row.items():
                 if not math.isfinite(v):
-                    raise NonFiniteError(f"scalar {q} at step {s}: non-finite value {v} in run {r}")
+                    bad.setdefault(str(r), []).append(f"scalar {q} at step {s}: non-finite value {v}")
+    if bad:
+        raise NonFiniteError(_held(bad, runs, "Runs with every step scalar finite"))
     values = {q: [[row[q] for row in rows] for rows in rows_per_run] for q in qs}
     diffs = {q: [[abs(a - b) for a, b in zip(values[q][i], values[q][j])] for i, j in pairs] for q in qs}
     return {"steps": steps, "values": values, "abs_diff": diffs}
@@ -447,20 +460,24 @@ def members(pairs_doc):
     for kind, table in pairs_doc["tensors"].items():
         for name, e in table.items():
             for key in ("norm", "update_norm"):
-                for r, v in zip(runs, e.get(key, [])):
-                    if not math.isfinite(v):
-                        raise NonFiniteError(f"{kind}:{name}: non-finite {key} {v} in run {r}")
+                bad = {str(r): [f"{kind}:{name}: non-finite {key} {v}"] for r, v in zip(runs, e.get(key, []))
+                       if not math.isfinite(v)}
+                if bad:
+                    raise NonFiniteError(_held(bad, runs, f"Runs with a finite {key} of this tensor"))
+    bad = {}
     for q, vals in pairs_doc["scalars"]["values"].items():
         for r, row in zip(runs, vals):
             for s, v in zip(pairs_doc["scalars"]["steps"], row):
                 if not math.isfinite(v):
-                    raise NonFiniteError(f"scalar {q} at step {s}: non-finite value {v} in run {r}")
+                    bad.setdefault(str(r), []).append(f"scalar {q} at step {s}: non-finite value {v}")
+    if bad:
+        raise NonFiniteError(_held(bad, runs, "Runs with every step scalar finite"))
     for m, lab in enumerate(labels):
         if not math.isfinite(floor[m]):
             raise NonFiniteError(f"{lab}: non-finite floor {floor[m]}")
-        for (i, j), v in zip(pairs_doc["pairs"], d[m]):
-            if not math.isfinite(v):
-                raise NonFiniteError(f"{lab}: non-finite difference {v} between runs {runs[i]} and {runs[j]}")
+        badp = [f"{runs[i]} and {runs[j]} = {v}" for (i, j), v in zip(pairs_doc["pairs"], d[m]) if not math.isfinite(v)]
+        if badp:
+            raise NonFiniteError(f"{lab}: non-finite difference between runs " + "; ".join(badp))
     return np.array(d, dtype=np.float64), np.array(floor), groups, in_t2, labels
 
 

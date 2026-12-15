@@ -76,6 +76,22 @@ def _load(path):
     return json.loads(Path(path).read_text())
 
 
+def _refuse_non_finite(named):
+    """named: [(run, [what is non-finite, ...])]. Raises ValueError naming every run that holds a non-finite value and
+    every run that holds none; the tool then exits nonzero and writes nothing."""
+    bad = [(n, b) for n, b in named if b]
+    if bad:
+        held = "; ".join(f"{n}: {b[0]}" + (f" and {len(b) - 1} more" if len(b) > 1 else "") for n, b in bad)
+        clean = ", ".join(n for n, b in named if not b) or "none"
+        raise ValueError(f"non-finite values; the runs are not compared. Runs holding one: {held}. "
+                         f"Runs with none: {clean}")
+
+
+def _history_non_finite(hist):
+    return [f"step index {s} {k} is {v}" for s, h in sorted(hist.items()) for k, v in _history_computed(h).items()
+            if isinstance(v, float) and not math.isfinite(v)]
+
+
 def _f_scalars(verdict):
     """F per scalar quantity of a part 1 verdict, the largest over its steps; {} without a verdict."""
     if not verdict:
@@ -124,7 +140,10 @@ def _f_pairs(pairs):
 
 
 def cmd_resume_compare(a):
+    import step_records as SR
     rr, ru = _load(_record_path(a.resumed)), _load(_record_path(a.reference))
+    _refuse_non_finite([(str(p), [f"step {s} {q} is {v}" for s, q, v in SR.non_finite(rec)])
+                        for p, rec in ((a.resumed, rr), (a.reference, ru))])
     if a.pairs:
         f = _f_pairs(_load(a.pairs))
     else:
@@ -291,6 +310,7 @@ def cmd_trainer_compare(a):
     f = _f_scalars(verdict)
     hs = {h["step"]: h for h in T.read_history(sdir / "history.jsonl")}
     hr = {h["step"]: h for h in T.read_history(rdir / "history.jsonl")}
+    _refuse_non_finite([(str(sdir), _history_non_finite(hs)), (str(rdir), _history_non_finite(hr))])
     resumed_at = sorted(int(p.stem.replace("config-resume-step", "")) for p in rdir.glob("config-resume-step*.json"))
     steps = []
     ok = a.step in hs and a.step in hr and resumed_at == [a.step]
@@ -589,6 +609,7 @@ def cmd_trainer_bitequal(a):
     import pretrained_train as T
     runs = [Path(r) for r in a.runs]
     hist = [{h["step"]: h for h in T.read_history(r / "history.jsonl")} for r in runs]
+    _refuse_non_finite([(str(r), _history_non_finite(h)) for r, h in zip(runs, hist)])
     steps = [int(s) for s in a.steps.split(",")] if a.steps else sorted(set(hist[0]) | set(hist[1]))
     diffs = []
     for s in steps:
@@ -964,7 +985,7 @@ def cmd_recheck_summary(a):
         if v["repeats_arm_pass"]:
             lines.append(f"{c}: passed under the repeats arm; by Sign-off 13 enough to ask for Job 2; " + SIGNOFF13_LIMITS)
         for b in _backends(d):
-            lines.append(f"{c} attention backend: {b}")
+            lines.append(f"{c} attention backend (inferred from torch's selection rule, not observed): {b}")
     ph = res / "phases.txt"
     if ph.exists():
         marks = [ln.split() for ln in ph.read_text().splitlines() if len(ln.split()) == 2]

@@ -623,7 +623,7 @@ rc_stop() {
   local name=$1 code=$2 what=${3:-} log=$RES/logs/$1.log last=""
   if [ -f "$log" ]; then
     tail -n 40 "$log" > "$RES/stop-$name-log-tail.txt"
-    last=$(tail -n 5 "$log" | tr '\n' ' ' | cut -c1-600)
+    last=$(tail -n 5 "$log" | tr '\n' ' ' | cut -c1-3000)
   fi
   record "$name-exit" stop "$name ended with exit $code$what: decision item 8, no verdict; last log lines: $last"
   die 30 "$name ended with exit $code$what; the re-check stops here (decision item 8)"
@@ -728,6 +728,7 @@ rc_primary() {
   [ $rc = 0 ] || { OUTA="S1 $(why_rc $rc "$(guard_for "$c" S1 "$GUARD_CKPT_S")")"; return 2; }
   record "rc-$c-pri-run-S1" pass
   save_rec S1 S1
+  [ -f "$P/ck/S1/ckpt-$c.pt" ] || rc_no_output "rc-$c-S1" 0 "checkpoint ckpt-$c.pt"
   rc_model_check "rc-$c-pri-model-check-S1" "S1's model.pt loads on one card, bit-equal to its ckpt" \
     "$R/model-check-S1.json" --model-pt "$P/ck/S1/model-$c.pt" --ckpt "$P/ck/S1/ckpt-$c.pt"
   rc=0; rc_resume S1 strict pri || rc=$?
@@ -777,6 +778,7 @@ rc_repeats_harness() {
       "$PY" "$TOOLS" dry-fault --kind hard --record "$P/rec/S1/$RECN"
     fi
     if [ "$name" = S1 ]; then
+      [ -f "$P/ck/S1/ckpt-$c.pt" ] || rc_no_output "rc-$c-S1" 0 "checkpoint ckpt-$c.pt"
       rc_model_check "rc-$c-rep-model-check-S1" "S1's model.pt loads on one card, bit-equal to its ckpt" \
         "$R/model-check-S1.json" --model-pt "$P/ck/S1/model-$c.pt" --ckpt "$P/ck/S1/ckpt-$c.pt"
     fi
@@ -976,7 +978,7 @@ recheck() {
   mkdir -p "$P" "$R/records" "$R/rows" "$R/trainer"
   phase "rc-$c-state"
   run "rc-$c-state" "$PY" "$H" sweep $COM --m 1 --from-wan --row-file "$P/out/rows/state.json" --state-dir "$P/state" \
-    --device "$D0" || rc_no_output "rc-$c-state" "$?" "state file"
+    --device "$D0" || rc_stop "rc-$c-state" "$?"
   rc_dry_fault "nostate:$c" rm -f "$P/state/state-$c.pt"
   [ -f "$P/state/state-$c.pt" ] || rc_no_output "rc-$c-state" 0 "state file"
   cp "$P/out/rows/state.json" "$R/rows/state.json" 2> /dev/null || true

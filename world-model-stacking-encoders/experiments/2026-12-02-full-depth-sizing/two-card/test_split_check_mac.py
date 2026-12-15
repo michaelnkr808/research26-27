@@ -354,6 +354,36 @@ def det_mode(rec):
     return None if d is None else (d["mode"], d["CUBLAS_WORKSPACE_CONFIG"])
 
 
+def resume_compare_non_finite(td, src):
+    def rec(gn, loss=1.0):
+        return {"meta": {"layout": "one", "start_params_sha256": "s", "state_file": "f"},
+                "steps": [{"step": 1, "loss": loss, "grad_norm_pre_clip": gn, "clip_coef": 1.0, "clip_active": False,
+                           "parts": {"action": 0.5}, "batch_sha256": "b", "draws_sha256": "d"}]}
+    d = td / "rcnf"
+    d.mkdir()
+    for n, r in (("fin", rec(2.0)), ("fin2", rec(2.0)), ("inf", rec(float("inf"))), ("nan", rec(float("nan"))),
+                 ("nan2", rec(float("nan"))), ("lossnan", rec(2.0, float("nan")))):
+        (d / f"{n}.json").write_text(json.dumps(r))
+
+    def call(a, b, out):
+        return subprocess.run([sys.executable, str(src / "split_check_tools.py"), "resume-compare", "--resumed",
+                               str(d / f"{a}.json"), "--reference", str(d / f"{b}.json"), "--out", str(d / out)],
+                              capture_output=True, text=True)
+    p = call("fin", "fin2", "ok.json")
+    assert p.returncode == 0 and json.loads((d / "ok.json").read_text())["pass"] is True, p.stderr[-800:]
+    for i, (a, b, bad, good) in enumerate((("fin", "inf", ["inf"], ["fin"]), ("inf", "fin", ["inf"], ["fin"]),
+                                           ("nan", "nan2", ["nan", "nan2"], []), ("lossnan", "fin", ["lossnan"], ["fin"]))):
+        p = call(a, b, f"bad{i}.json")
+        assert p.returncode != 0 and not (d / f"bad{i}.json").exists(), (a, b, p.returncode, p.stdout[-300:])
+        held, clean = p.stderr.split("Runs with none:")
+        assert "non-finite" in held and all(str(d / f"{n}.json") in held for n in bad), p.stderr[-800:]
+        assert all(str(d / f"{n}.json") in clean and str(d / f"{n}.json") not in held for n in good), p.stderr[-800:]
+        assert good or "none" in clean, p.stderr[-800:]
+    print("19. resume-compare (the harness item's tool, both arms) refuses a NaN or inf loss, part, gradient norm or clip "
+          "coefficient on either side: nonzero exit, nothing written, every run holding one named and the run "
+          "holding none listed (an infinite one-card gradient norm used to pass)")
+
+
 def recheck_more_cases(td, src, slice_, wan8, pins8):
     t0 = time.time()
     res, rc, log = rc_driver(td, src, slice_, wan8, pins8, "rc-m1", CONFIGS="none", DRY_FAULTS="raise:rc-none-S2")
@@ -455,7 +485,8 @@ def recheck_cases(td, src, slice_):
             assert "attention_backend" in json.loads((r / "records" / f"{n}-record.json").read_text())["meta"], n
         assert json.loads((r / "trainer" / "T1-attention-backend-step0.json").read_text())["split"] is False
         assert json.loads((r / "trainer" / "b-attention-backend-step2.json").read_text())["split"] is True
-        assert f"{c} attention backend: S1 " in summ and f"{c} attention backend: b (step 2) " in summ
+        ab = f"{c} attention backend (inferred from torch's selection rule, not observed): "
+        assert ab + "S1 " in summ and ab + "b (step 2) " in summ
     assert ch["rc-dinov3-pri-P2"] == "info" and ch["rc-none-pri-P2"] == "pass", ch
     assert v["configs"]["dinov3"]["p2_failed_alone"] is True and v["configs"]["none"]["p2_failed_alone"] is False
     assert re.search(r"^dinov3 P2 differs: grads \S+: rel L2 \S+, P3 floor 1\.0e-05, within$", summ, re.M), summ
@@ -562,6 +593,7 @@ def recheck_cases(td, src, slice_):
           "not a fail: exit 30, NO VERDICT, no partial verdict even for dinov3, every table kept and marked "
           "descriptive, the run's name, exit code and last log lines saved")
 
+    resume_compare_non_finite(td, src)
     recheck_more_cases(td, src, slice_, wan8, pins8)
 
     base = env_for(td, src, slice_, wan8, pins8, td / "results" / "rc-g", **RC_ENV)

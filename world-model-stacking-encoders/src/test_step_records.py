@@ -352,12 +352,38 @@ def check_non_finite(d):
             raise AssertionError("two bit-equal NaN runs were compared")
         except ValueError as e:
             assert "non-finite" in str(e)
+    for fn in (lambda: R.hard_items([d / "PA", d / "NF1", d / "PS0", d / "NF2"]),
+               lambda: R.bit_equal([d / "PA", d / "NF1", d / "PS0", d / "NF2"]),
+               lambda: R.p3(d / "PA", [d / "NF1", d / "PS0", d / "NF2"])):
+        try:
+            fn()
+            raise AssertionError("non-finite runs were compared")
+        except ValueError as e:
+            held, clean = str(e).split("Runs with every step scalar finite:")
+            assert str(d / "NF1") in held and str(d / "NF2") in held, str(e)
+            assert str(d / "PA") not in held and str(d / "PS0") not in held, str(e)
+            assert str(d / "PA") in clean and str(d / "PS0") in clean, str(e)
+            assert str(d / "NF1") not in clean and str(d / "NF2") not in clean, str(e)
+    make_run(d / "NF6", named=True)
+    rec6 = R.load(d / "NF6")
+    name6 = next(iter(rec6["grads"]["index"]))
+    f6 = d / "NF6" / rec6["grads"]["index"][name6]
+    shard6 = torch.load(f6, weights_only=True)
+    shard6[name6].reshape(-1)[0] = float("nan")
+    torch.save(shard6, f6)
+    try:
+        R.p3(d / "PA", [d / "PS0", d / "NF6"])
+        raise AssertionError("p3 judged a non-finite tensor")
+    except ValueError as e:
+        held, clean = str(e).split("Split runs with none:")
+        assert "non-finite" in held and str(d / "NF6") in held and name6 in held and str(d / "PS0") in clean, str(e)
     r = subprocess.run([sys.executable, str(Path(R.__file__)), "bitequal", str(d / "NF1"), str(d / "NF5"), "--out",
                         str(d / "nf.json")], capture_output=True, text=True)
     assert r.returncode != 0 and "step 3 loss is nan" in r.stderr and not (d / "nf.json").exists(), r.stderr[-500:]
     print("12 ok: bitequal, hard and p3 (each run, the reference and --floors-against) stop with an error naming the "
           "run, the step and the quantity when a loss, a part, the pre-clip norm or the clip coefficient is NaN or inf; "
-          "two bit-equal NaN runs never pass; the command line exits nonzero and writes nothing")
+          "two bit-equal NaN runs never pass; with several runs the error names every run holding a non-finite value and "
+          "every run holding none; the command line exits nonzero and writes nothing")
 
 
 def main():
