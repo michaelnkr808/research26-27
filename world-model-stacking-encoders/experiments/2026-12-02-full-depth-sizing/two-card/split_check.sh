@@ -80,6 +80,7 @@ GUARD_CKPT_S=320
 GUARD_REC_S=250
 GUARD_TWO_S=195
 GUARD_TRAIN_S=125
+POD_START_ALLOWANCE_S=300
 NEED_ARM_S=3975
 NEED_REPEATS_S=3300
 NEED_TFALLBACK_S=1100
@@ -153,6 +154,10 @@ run() {
   local name=$1 rc=0
   shift
   echo "=== RUN $name $(now): $*"
+  if [ "$DRY" = 1 ] && has_fault "exit:$name"; then
+    echo "[dry-fault] DRY RUN ONLY: $name is not run and ends with exit 7" | tee "$RES/logs/$name.log"
+    return 7
+  fi
   set -m
   ( set +m; set -o pipefail; "$@" 2>&1 | tee "$RES/logs/$name.log" ) &
   CHILD=$!
@@ -589,18 +594,28 @@ run_g() {
 
 time_check() {
   local name=$1 need=$2 left
-  left=$(( POD_DEADLINE_S - ($(date +%s) - POD_T0) ))
+  left=$(( POD_DEADLINE_S - POD_START_ALLOWANCE_S - ($(date +%s) - POD_T0) ))
   if has_fault "notime:$name"; then
     [ "$DRY" = 1 ] || die 10 "DRY_FAULTS outside a dry run"
     echo "[dry-fault] DRY RUN ONLY: the remaining-time check $name sees 0 s left"
     left=0
   fi
   if [ "$left" -ge "$need" ]; then
-    record "$name" pass "$left s left of the pod's $POD_DEADLINE_S s, $need needed"
+    record "$name" pass "$left s left of the pod's $POD_DEADLINE_S s less $POD_START_ALLOWANCE_S s for the pod's start, $need needed"
     return 0
   fi
-  record "$name" stop "$left s left of the pod's $POD_DEADLINE_S s, $need needed: decision item 8, no verdict"
+  record "$name" stop "$left s left of the pod's $POD_DEADLINE_S s less $POD_START_ALLOWANCE_S s for the pod's start, $need needed: decision item 8, no verdict"
   die 30 "remaining-time check $name: $left s left, $need needed; the re-check stops here (decision item 8)"
+}
+
+rc_stop() {
+  local name=$1 code=$2 log=$RES/logs/$1.log last=""
+  if [ -f "$log" ]; then
+    tail -n 40 "$log" > "$RES/stop-$name-log-tail.txt"
+    last=$(tail -n 5 "$log" | tr '\n' ' ' | cut -c1-600)
+  fi
+  record "$name-exit" stop "$name ended with exit $code: decision item 8, no verdict; last log lines: $last"
+  die 30 "$name ended with exit $code; the re-check stops here (decision item 8)"
 }
 
 save_rec() {
@@ -647,8 +662,7 @@ rc_resume() {
     else
       rm -rf "$P/rs$st" "$P/rec/$nm"
       if [ "$mode" = strict ]; then OUTA="$nm $(why_rc $rc "$(guard_for "$c" "$nm" "$g")")"; return 2; fi
-      record "rc-$c-$arm-run-$nm" fail "exit $rc"
-      return 1
+      rc_stop "rc-$c-$nm" "$rc"
     fi
     rm -rf "$P/rec/$nm"
   done
@@ -660,16 +674,18 @@ rc_model_check() {
   local name=$1 what=$2 out=$3 rc=0
   shift 3
   run "$name" "$PY" "$TOOLS" model-check --device "$D0" --out "$out" "$@" || rc=$?
-  if [ $rc = 0 ] && jpass "$out"; then record "$name" pass "$what"; else record "$name" fail "$what"; fi
+  [ $rc = 0 ] || rc_stop "$name" "$rc"
+  if jpass "$out"; then record "$name" pass "$what"; else record "$name" fail "$what"; fi
 }
 
 rc_tools_check() {
   local name=$1 out=$2 status_fail=$3 what=$4 rc=0
   shift 4
   run "$name" "$@" || rc=$?
-  if [ $rc = 0 ] && jpass "$out"; then record "$name" pass "$what"; return 0; fi
-  if [ $rc = 0 ] && [ -f "$out" ]; then record "$name" "$status_fail" "$what: see $(basename "$out")"; return 1; fi
-  record "$name" fail "$what: the tool ended with exit $rc"
+  [ $rc = 0 ] || rc_stop "$name" "$rc"
+  if jpass "$out"; then record "$name" pass "$what"; return 0; fi
+  if [ -f "$out" ]; then record "$name" "$status_fail" "$what: see $(basename "$out")"; return 1; fi
+  record "$name" fail "$what: the tool ended with exit 0 and wrote no $(basename "$out")"
   return 1
 }
 
@@ -724,7 +740,7 @@ rc_repeats_harness() {
     case $name in A1|S1) ck="--ckpt-dir $P/ck/$name --keep-ckpt";; esac
     rc=0
     rc_long "$name" off 0 "$LONG_STEPS8" --state-dir "$P/state" $extra $ck || rc=$?
-    if [ $rc != 0 ]; then record "rc-$c-rep-run-$name" fail "exit $rc"; return 1; fi
+    [ $rc = 0 ] || rc_stop "rc-$c-$name" "$rc"
     record "rc-$c-rep-run-$name" pass
     if [ "$DRY" = 1 ] && [ "$name" = S1 ] && has_fault "hard:$c"; then
       "$PY" "$TOOLS" dry-fault --kind hard --record "$P/rec/S1/$RECN"
@@ -735,7 +751,6 @@ rc_repeats_harness() {
     fi
     case $name in
       A1|S1) rc=0; rc_resume "$name" off rep || rc=$?
-             [ $rc = 0 ] || return 1
              rm -rf "$P/ck/$name";;
     esac
   done
@@ -748,7 +763,8 @@ rc_repeats_harness() {
   rc=0
   run "rc-$c-rep-rule" "$PY" "$SRC/pairs_rule.py" harness --one-card $ONE --split $SP --out-pairs "$R/pairs-$c.json" \
     --out-verdict "$R/rule-$c.json" || rc=$?
-  if [ $rc = 0 ] && jpass "$R/rule-$c.json"; then record "rc-$c-rep-rule" pass "the repeats rule (rule-$c.json)"
+  [ $rc = 0 ] || rc_stop "rc-$c-rep-rule" "$rc"
+  if jpass "$R/rule-$c.json"; then record "rc-$c-rep-rule" pass "the repeats rule (rule-$c.json)"
   else record "rc-$c-rep-rule" fail "the repeats rule (exit $rc; rule-$c.json)"; fi
   rm -rf "$P/rec" "$P/state"
   disk_mark "rc-$c-rep-records-deleted"
@@ -803,22 +819,20 @@ rc_trainer_repeats() {
   rm -rf "$TO"
   mkdir -p "$TO"
   for n in T1 T2 T3 T4 T5; do
-    rc=0; rc_train "$n" off "$TO/$n" || rc=$?
+    rc=0; rc_train "$n" off "$TO/$n" --start-hash || rc=$?
     rc_keep_trainer "$TO/$n" "$n"
-    if [ $rc != 0 ]; then record "rc-$c-trr-run-$n" fail "exit $rc"; return 1; fi
+    [ $rc = 0 ] || rc_stop "rc-$c-train-$n" "$rc"
     record "rc-$c-trr-run-$n" pass
   done
   for leg in a1 a2 b1 b2; do
     case $leg in a*) fspl=$SPL; sspl="";; *) fspl=""; sspl=$SPL;; esac
-    rc=0; rc_train "$leg-1" off "$TO/$leg" --ckpt-every 2 --stop-after 2 $fspl || rc=$?
-    if [ $rc != 3 ] || [ ! -f "$TO/$leg/ckpt.pt" ]; then
-      record "rc-$c-trr-run-$leg-1" fail "exit $rc (3 expected), ckpt.pt $( [ -f "$TO/$leg/ckpt.pt" ] && echo present || echo missing)"
-      return 1
-    fi
+    rc=0; rc_train "$leg-1" off "$TO/$leg" --start-hash --ckpt-every 2 --stop-after 2 $fspl || rc=$?
+    [ $rc = 3 ] || rc_stop "rc-$c-train-$leg-1" "$rc"
+    if [ ! -f "$TO/$leg/ckpt.pt" ]; then record "rc-$c-trr-run-$leg-1" fail "exit 3 but no ckpt.pt"; return 1; fi
     record "rc-$c-trr-run-$leg-1" pass "exit 3 as --stop-after gives"
     rc=0; rc_train "$leg-2" off "$TO/$leg" --ckpt-every 2 $sspl || rc=$?
     rc_keep_trainer "$TO/$leg" "$leg"
-    if [ $rc != 0 ]; then record "rc-$c-trr-run-$leg-2" fail "exit $rc"; return 1; fi
+    [ $rc = 0 ] || rc_stop "rc-$c-train-$leg-2" "$rc"
     record "rc-$c-trr-run-$leg-2" pass
     rc_resume_line "$leg-2" "$TO/$leg" "$sspl" trr
     rm -f "$TO/$leg/ckpt.pt"
@@ -830,16 +844,17 @@ rc_trainer_repeats() {
   local ALL="$TO/T1 $TO/T2 $TO/T3 $TO/T4 $TO/T5 $TO/a1 $TO/a2 $TO/b1 $TO/b2"
   phase "rc-$c-trr-rule"
   rc_tools_check "rc-$c-trr-start-hash" "$R/trainer-start-$c.json" fail \
-    "the --start file rebuilt from T1's config.json, shown to be the start the nine runs began from" \
+    "the --start file rebuilt from T1's config.json; each of the nine runs' start_params_sha256 (load.json) equals its hash" \
     "$PY" "$TOOLS" trainer-start --straight "$TO/T1" --runs $ALL --out-start "$P/start-$c.pt" --out "$R/trainer-start-$c.json"
   if [ -f "$P/start-$c.pt" ]; then
     rc=0
     run "rc-$c-trr-rule" "$PY" "$SRC/pairs_rule.py" trainer --straight $TO/T1 $TO/T2 $TO/T3 $TO/T4 $TO/T5 \
       --resumed $TO/a1 $TO/a2 $TO/b1 $TO/b2 --start "$P/start-$c.pt" --out-pairs "$R/trainer-pairs-$c.json" \
       --out-verdict "$R/trainer-rule-$c.json" || rc=$?
-    if [ $rc = 0 ] && jpass "$R/trainer-rule-$c.json"; then record "rc-$c-trr-rule" pass "the trainer rule"
+    [ $rc = 0 ] || rc_stop "rc-$c-trr-rule" "$rc"
+    if jpass "$R/trainer-rule-$c.json"; then record "rc-$c-trr-rule" pass "the trainer rule"
     else record "rc-$c-trr-rule" fail "the trainer rule (exit $rc; trainer-rule-$c.json)"; fi
-    if [ $rc = 0 ] && "$PY" -c 'import json, sys; sys.exit(1 if json.load(open(sys.argv[1]))["alias_hard_fail"] else 0)' \
+    if "$PY" -c 'import json, sys; sys.exit(1 if json.load(open(sys.argv[1]))["alias_hard_fail"] else 0)' \
          "$R/trainer-rule-$c.json"; then
       record "rc-$c-trr-alias" pass "every left-out model.pt key byte-equal to its kept tensor, by name, in all nine runs"
     else record "rc-$c-trr-alias" fail "alias_hard_fail (trainer-rule-$c.json)"; fi
@@ -869,7 +884,7 @@ rc_trainer_primary() {
   rc=0
   run "rc-$c-trp-straight-bitequal" "$PY" "$TOOLS" trainer-bitequal --runs "$TO/T1" "$TO/T2" \
     --out "$R/trainer-bitequal-$c.json" || rc=$?
-  if [ $rc != 0 ]; then record "rc-$c-trp-straight-bitequal" fail "trainer-bitequal exit $rc"; return 1; fi
+  [ $rc = 0 ] || rc_stop "rc-$c-trp-straight-bitequal" "$rc"
   if ! jpass "$R/trainer-bitequal-$c.json"; then
     record "rc-$c-trp-straight-bitequal" info "T1 and T2 differ (trainer-bitequal-$c.json)"
     rc_fallback "the two strict straight runs differ"
@@ -914,8 +929,8 @@ recheck() {
   mkdir -p "$P" "$R/records" "$R/rows" "$R/trainer"
   phase "rc-$c-state"
   run "rc-$c-state" "$PY" "$H" sweep $COM --m 1 --from-wan --row-file "$P/out/rows/state.json" --state-dir "$P/state" \
-    --device "$D0" || { record "rc-$c-state" fail "the state process failed"; return 1; }
-  [ -f "$P/state/state-$c.pt" ] || { record "rc-$c-state" fail "no state file"; return 1; }
+    --device "$D0" || rc_stop "rc-$c-state" "$?"
+  [ -f "$P/state/state-$c.pt" ] || { record "rc-$c-state" fail "the state process ended with exit 0 and wrote no state file"; return 1; }
   cp "$P/out/rows/state.json" "$R/rows/state.json" 2> /dev/null || true
   record "rc-$c-state" pass "$(wc -c < "$P/state/state-$c.pt" | tr -d ' ') bytes"
   disk_mark "rc-$c-state"
@@ -985,7 +1000,7 @@ recheck() {
   "$PY" "$TOOLS" recheck-layouts --records "$R/records" --steps $((LONG_STEPS8 + 1)) --resume-steps 2 --runs "$RUNS" \
     --trainer "$TDIR" --trainer-runs "$TRUNS" --split-devices "$DEVICES" --split-layer "$SPLIT8" --prefix "rc-$c" \
     --checks "$CHECKS" --out "$R/layout-checks.json" || rc=$?
-  case $rc in 0|4) ;; *) record "rc-$c-layouts" fail "recheck-layouts exit $rc";; esac
+  case $rc in 0|4) ;; *) rc_stop "rc-$c-layouts" "$rc";; esac
   rm -rf "$P"
   record "rc-$c-complete" pass "every step of $c ran"
   return 0
@@ -1004,7 +1019,7 @@ elif [ "$PART" = 2 ]; then
 else
   STATE=recheck
   for c in $CONFIGS; do
-    recheck "$c" || { echo "re-check $c stopped early"; record "rc-$c-complete" fail "stopped early: a step did not finish"; }
+    recheck "$c" || { echo "re-check $c stopped after a failed check"; record "rc-$c-complete" fail "stopped after a failed check"; }
     rm -rf "$WORK/rc/$c"
   done
 fi

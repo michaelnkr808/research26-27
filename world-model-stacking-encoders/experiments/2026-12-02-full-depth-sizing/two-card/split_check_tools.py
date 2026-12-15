@@ -35,7 +35,8 @@ The re-check of 2026-12-14 (PLAN.md amendment of that date, sections 4 to 6 and 
   trainer-start   --straight D --runs D1 .. D9 --out-start START.pt --out F
                   the --start file of pairs_rule.py trainer: the 463 trained tensors rebuilt with
                   pretrained_train.build_and_init from D's config.json on its device, their sha256 in parameter order,
-                  and whether the runs' own files show that start (start_match_shown; the hard item)
+                  and, per run, whether the start_params_sha256 the run wrote into its load.json (--start-hash) equals
+                  it (start_match_shown; the hard item; a missing value or a mismatch fails it)
   recheck-layouts --records D --steps N --resume-steps K --runs "A1 S1 .." --trainer T --trainer-runs "T1 a b .."
                   --split-devices X --split-layer L --prefix P --checks K --out F
                   each run's layout from what it recorded (names: A*, R*one, W one card; S*, R*split split; trainer
@@ -634,23 +635,22 @@ def cmd_trainer_start(a):
     runs = []
     for r in a.runs:
         rc = _load(Path(r) / "config.json") if (Path(r) / "config.json").exists() else None
-        recorded = None
-        for f in ("config.json", "load.json", "train.json"):
-            p = Path(r) / f
-            if p.exists():
-                doc = _load(p)
-                if isinstance(doc, dict) and doc.get("start_params_sha256"):
-                    recorded = doc["start_params_sha256"]
+        lj = Path(r) / "load.json"
+        recorded = _load(lj).get("start_params_sha256") if lj.exists() else None
+        state = "missing" if recorded is None else ("equal" if recorded == digest else "mismatch")
         runs.append({"run": str(r), "build_settings_equal": rc is not None and all(rc.get(k) == cfg.get(k) for k in keys),
-                     "start_sha256_recorded_by_run": recorded, "start_sha256_equal": recorded == digest})
+                     "start_sha256_recorded_by_run": recorded, "start_sha256_equal": recorded == digest,
+                     "state": state})
     shown = bool(runs) and all(x["start_sha256_equal"] for x in runs)
     out = {"straight": str(sdir), "start_file": str(a.out_start), "n_tensors": len(names),
            "start": "rebuilt with pretrained_train.build_and_init from the straight run's config.json on its device",
            "start_params_sha256": digest, "hash": "step_records.tensors_hash over the trained tensors in parameter "
                                                  "order (fp32, on the host)",
            "runs": runs, "start_match_shown": shown,
-           "note": None if shown else "no run's own files carry a start_params_sha256 (pretrained_train.py writes none), "
-                                      "so the rebuilt start cannot be shown to be the start the runs began from",
+           "recorded_in": "each run's load.json, start_params_sha256 (pretrained_train.py --start-hash, written by the "
+                          "fresh process; a resumed leg keeps its first half's)",
+           "note": None if shown else "; ".join(f"{Path(x['run']).name}: {x['state']}" for x in runs
+                                                if not x["start_sha256_equal"]),
            "pass": shown}
     _write(a.out, out)
     print(f"[trainer-start] {len(names)} tensors rebuilt from {sdir / 'config.json'}, sha256 {digest}; the start the "
@@ -872,6 +872,8 @@ def _summary_trainer(c, d, design, lines):
     if ts:
         lines.append(f"{c} trainer start (hard): sha256 {ts['start_params_sha256']}; the start the nine runs began from "
                      f"shown: {ts['start_match_shown']}" + (f" ({ts['note']})" if ts["note"] else ""))
+        for x in ts["runs"]:
+            lines.append(f"{c} trainer start {Path(x['run']).name}: {x['state']}")
 
 
 def cmd_recheck_summary(a):
@@ -894,7 +896,7 @@ def cmd_recheck_summary(a):
                   "outcome_a": [x[2] for x in mine if x[0] == f"rc-{c}-outcome-a"],
                   "repeats_arm_pass": verdict == "pass" and bool(arm) and arm.startswith("repeats")}
     if stops or pre_bad or any(v["verdict"] == "incomplete" for v in per.values()):
-        why = ([f"remaining-time check {x[0]}: {x[2]}" for x in stops] + [f"preflight {n}" for n in pre_bad]
+        why = ([("remaining-time check " if "-time-" in x[0] else "stopped: ") + f"{x[0]}: {x[2]}" for x in stops] + [f"preflight {n}" for n in pre_bad]
                + [f"{c} did not finish" for c, v in per.items() if v["verdict"] == "incomplete"])
         overall, head = "item8", ("NO VERDICT: decision item 8 (the check did not finish; a rerun needs the owner's "
                                   "word): " + "; ".join(why))
@@ -906,14 +908,21 @@ def cmd_recheck_summary(a):
         overall = "fail"
         head = ("PART 1 FAILED (Outcomes (e); decision item 1; Job 2 is not asked for): "
                 + "; ".join(f"{c}: {', '.join(v['failing'])}" for c, v in per.items() if v["verdict"] == "fail"))
+    if overall == "item8":
+        for v in per.values():
+            v["descriptive"] = True
+            v["p2_failed_alone"] = v["repeats_arm_pass"] = False
     lines = [head, "Re-check of part 1 of the two-card check (PLAN.md amendment 2026-12-14)"]
+    if overall == "item8":
+        lines.append("no partial verdict: every table below is kept and is descriptive only, including those of a "
+                     "configuration that had finished")
     arms = {c: (v["arm"] or "").split(":")[0] for c, v in per.items()}
     if len(set(arms.values())) > 1:
         lines.append("mixed arms (Outcomes (c)): each configuration judged by its own arm's rules: "
                      + ", ".join(f"{c} {a_}" for c, a_ in arms.items()))
     for c in configs:
         v, d = per[c], res / "rc" / c
-        lines.append(f"{c}: {v['verdict'].upper()}; arm: {v['arm']}; trainer item: {v['trainer_design']}")
+        lines.append(f"{c}: {'DESCRIPTIVE (no verdict, item 8)' if v.get('descriptive') else v['verdict'].upper()}; arm: {v['arm']}; trainer item: {v['trainer_design']}")
         if v["failing"]:
             lines.append(f"{c} failing: {', '.join(v['failing'])}")
         for x in v["outcome_a"]:
