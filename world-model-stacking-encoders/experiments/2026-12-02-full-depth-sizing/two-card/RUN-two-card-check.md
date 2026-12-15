@@ -32,7 +32,7 @@ The driver writes the measured peak to `disk-peak.txt` and prints it in its exit
 
 ## Pinned inputs (both Jobs)
 
-- Source commit `$C`: a commit on main (or this branch) that holds this folder and the split code of PR #205 (merged as `bfef2da`). The renderer reads the 11 ConfigMap keys from `$C` (`render_split_check.py` `KEYS`: 9 src files plus `split_check.sh` and `split_check_tools.py`); each pod checks every key's sha256 against its manifest (exit 19). One ConfigMap serves both Jobs if `$C` is the same.
+- Source commit `$C`: a commit on main (or this branch) that holds this folder and the split code of PR #205 (merged as `bfef2da`). The renderer reads the 12 ConfigMap keys from `$C` (`render_split_check.py` `KEYS`: 10 src files, `pairs_rule.py` added 2026-12-15 for the re-check, plus `split_check.sh` and `split_check_tools.py`; Job 1 ran with the 11 keys before that); each pod checks every key's sha256 against its manifest (exit 19). One ConfigMap serves both Jobs if `$C` is the same.
 - Image `pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime` and `setup_env.sh` (pip pins, Fast-WAM `7faa711`).
 - Wan 2.2 TI2V-5B at `/mnt/proxy/models/Wan-AI/Wan2.2-TI2V-5B`: three shards, index and config, checked against the sha256 values in `split_check.sh` (from `../vast/stage_wan.py` lines 28 to 30 and `../../2026-11-30-action-first-frame-mask/jobs/job-train.template.yaml` lines 283 to 286, verified).
 - Slice `/mnt/runs/sizing/fd16-slice`, checked against its own `MANIFEST.sha256` (69 lines, `../LOG.md` line 84, verified).
@@ -57,12 +57,12 @@ and from `world-model-stacking-encoders/src`, one at a time, `test_two_card_spli
     C=<the 40-hex commit>
     python3.11 render_split_check.py configmap --commit $C --dir <scratchpad>/cm-$C
 
-It writes the 11 files from `git show $C:<path>`, prints each sha256 and the kubectl commands. Create with `--dry-run=server -o yaml` first, then without. If a ConfigMap of that name exists from an earlier try made by this session, delete it first; nothing else may be touched. Read back:
+It writes the 12 files from `git show $C:<path>`, prints each sha256 and the kubectl commands. Create with `--dry-run=server -o yaml` first, then without. If a ConfigMap of that name exists from an earlier try made by this session, delete it first; nothing else may be touched. Read back:
 
     kubectl -n aria-world get configmap stacking-encoders-fd16-split-check-src -o json > <scratchpad>/cm.json
     python3.11 render_split_check.py readback --commit $C --json <scratchpad>/cm.json
 
-It must print `READBACK OK: all 11 keys equal commit $C`.
+It must print `READBACK OK: all 12 keys equal commit $C`.
 
 ### 1.3 Render
 
@@ -97,7 +97,7 @@ Write the time in `../LOG.md`. Look at the queue at most every 20 to 30 minutes,
 ### 1.7 First-minutes check
 
 As soon as the pod runs, read its log once (`kubectl -n aria-world logs job/stacking-encoders-fd16-split-check-p1-<card> | head -80`):
-- `=== FD16 SPLIT CHECK part 1`, then 11 `OK` lines for `/src`, and `PART=1` in the settings line;
+- `=== FD16 SPLIT CHECK part 1`, then 12 `OK` lines for `/src`, and `PART=1` in the settings line;
 - the line `index, name, memory.total, pci.bus_id` and two card lines of one name, the two `[cards]` lines with the torch totals and the 0.9 lines, `[check] pre-cards: pass two '<name>' cards`, all within the first minute (`first-minute card check done at t=...`);
 - a few minutes later: `[check] pre-disk`, `pre-wan` (5 files), `pre-slice` (69 lines), then `=== PHASE p1-dinov3-state`.
 
@@ -196,6 +196,81 @@ As 1.10, note "part 2".
     kubectl -n aria-world delete configmap stacking-encoders-fd16-split-check-src
 
 Only after 2.9's checks pass. No GPU pod is left running.
+
+## The re-check of part 1 (PART=recheck)
+
+Added 2026-12-15 by a vis-experiment worker from `../PLAN.md`, amendment "2026-12-14, planning lead (re-check of part 1 ...)", sections 4 to 13, its Outcomes (a) to (e) and Sign-off 12 (option (ii)) and 13 (yes), and the 2026-12-10 amendment's section 3 and decision items 1 and 8. It is its own Job, never Job 1's: Job `stacking-encoders-fd16-split-recheck-<card>`, results `/mnt/runs/sizing/fd16-split-recheck-<card>-try<N>/` (the driver refuses a folder that exists, exit 11). Job 2 (part 2) is asked for only after this Job passes and the planning lead has read it, and still runs with `PART=2`. Nothing here has been rendered for submission, created on the cluster or submitted.
+
+### The order (`split_check.sh`, `recheck`; verified, read in the driver)
+
+Preflight and staging as Job 1. Then per configuration, `dinov3` first, then `none`:
+1. The state process, as in Job 1 (one state per configuration, shared by both arms).
+2. The remaining-time check before the configuration's arm: at least 3,975 s left of the pod's 9,000 s.
+3. Phase 0a, the warn-only pass: one recorded two-step run on card 0 with `--deterministic warn-only`; its warnings go to `det-warnings-<cfg>.txt`, its `record.json` is kept and its record set deleted. Descriptive only; the two attention warnings of PLAN section 4 are expected.
+4. Phase 0b, the gate: A1 (with its checkpoint), A2, A3, each a fresh strict process with `CUBLAS_WORKSPACE_CONFIG=:4096:8` set for that process only, run guards 320, 250 and 250 s; `step_records.py bitequal A1 A2 A3`. The gate passes only if all three finish inside their guards and every recorded quantity is bit-equal. Each configuration runs its own gate.
+5. Gate passed, the primary arm: the harness resume runs from A1's state (strict, 195 s guards), S1 strict with its checkpoint (320 s), the model.pt check, the resume runs from S1's state, S2 strict (250 s); P1 (`hard`), P2 (`bitequal S1 S2 --floors-against A1`), P3 (`p3`); the harness item by P3's floors. The trainer item: T1 and T2 strict straight 3-step runs (125 s guards), bit-equal in every computed history scalar and every model.pt key (`trainer-bitequal`); legs a and b strict (125 s guards); each second leg's resume line; legs a and b against T1 by P3 (`trainer-compare --p3`); leg b's steps 1 and 2 bit-equal to T1; leg b's model.pt loaded on one card. If T1 and T2 differ, or a strict trainer run raises or passes its guard, only the trainer item falls to the repeats-arm trainer design, after a remaining-time check of 1,100 s. If S1, S2 or a strict harness resume run raises or passes its guard (Outcomes (a)), the primary arm is abandoned (its record copies go to `rc/<cfg>/abandoned-primary/`) and the configuration runs the repeats arm after a remaining-time check of 3,300 s.
+6. Gate failed, the repeats arm (after its 3,300 s check): Job 1's settings, no flag and no CUBLAS variable (the driver refuses to start with the variable set, exit 10): A1 S1 A2 S2 A3 S3 A4 S4 A5 S5, the harness resume runs right after A1 and S1, S1's model.pt check; `step_records.py hard` on the ten runs; `pairs_rule.py harness` (`pairs-<cfg>.json`, `rule-<cfg>.json`) while all ten record sets are on `/work`, then the record sets are deleted; the harness item with F the largest difference among the one-card pairs. The trainer item: T1 to T5 straight, legs a1 a2 b1 b2 (each leg's `ckpt.pt` deleted once its second half has run), the resume lines, b1's and b2's model.pt loads, the `--start` file rebuilt in the Job with `build_and_init` from T1's config.json (`trainer-start`), `pairs_rule.py trainer` and its `alias_hard_fail`.
+7. The layout checks of every recorded run and trainer run; the configuration's work folder deleted.
+
+A remaining-time check that fails stops the driver at once: it saves what it has, prints its SUMMARY with "NO VERDICT: decision item 8" and ends with exit 30 (decision item 8, no partial verdict). Other exits: 0 part 1 passes (Outcomes (d)); 1 part 1 fails (Outcomes (e), decision item 1); 143 a signal or the pod deadline (item 8); the preflight codes as in 1.7. Every recorded run and trainer run carries `--attn-probe`.
+
+### Time and disk (PLAN amendment 2026-12-14, section 6; the PLAN's own arithmetic, speculative there)
+
+- Pod 9,000 s from the pod's start, Job 172,800 s from creation. Staging 349 s (Job 1, verified there).
+- Primary arm per configuration: about 1,210f + 370 s, 26 min at f = 1 and 57 min at f = 2.5 (f, the slowdown of strict mode against Job 1, is not measured anywhere); with the trainer fallback 1,024f + 1,187 s, 3,747 s at f = 2.5. Gate failing: 995 s at f = 2.5 before the repeats arm. Repeats arm per configuration about 2,980 s.
+- The longest ordinary path, both gates failing at f = 2.5 and both repeats arms running: 8,299 s, 701 s under the pod limit. Paths where a strict run fails late are ended by the remaining-time checks as item 8.
+- Disk: the repeats arm's peak per configuration 168.4 GiB (staging 22.2 + state 19.1 + ten record sets 127.1); request 192Gi, limit 230Gi (1.198 times), `/work` 220Gi; the driver's preflight asks for 170 GiB free on `/work`. The repeats-arm trainer about 98.5 GiB.
+- Primary arm, in this driver's order (speculative arithmetic from section 2's per-item figures, mine): A1's checkpoint pair stays until the gate is decided, and A2 and A3 exist before S1, so the peak is during S1's harness resume runs: 22.2 + 19.1 + four record sets 50.8 + S1's checkpoint pair 25.4 + one resume record set 12.7 = 130.2 GiB, more than the PLAN's "about 105 GiB" (Job 1's order) and under the request.
+- Host memory: Job 1's `memory.peak` reached the 38Gi limit through page cache without a kill (PLAN section 6); `pairs_rule.py` reads one shard per run at a time. The exit lines and `cgroup.txt` give `memory.peak`.
+
+### Mac checks, ConfigMap, render, server dry run
+
+As 1.1 to 1.4, with these differences. The Mac dry run (`test_split_check_mac.py`, cases 6 to 11) covers the re-check at 8 tiny layers. The ConfigMap now has 12 keys (`pairs_rule.py` added), so Job 1's ConfigMap does not serve this Job: it is made again from the new commit, and the read-back must print `READBACK OK: all 12 keys equal commit $C`. Render:
+
+    python3.11 render_split_check.py job --part recheck --card <l40|l40s|a6000|a40> --commit $C --try <N>
+
+It writes `rendered/job-fd16-split-recheck-<card>-try<N>.yaml`. Server dry run as 1.4; limits against requests: memory 38/32, cpu 2.4/2, ephemeral 230/192, all within 1.2 times.
+
+### The ask to the owner (vis-experiment window)
+
+One message, as 1.5, naming:
+- the card type, and that it is the type Job 1 ran on unless the owner says otherwise;
+- the GPU count: a Part A Job holds 16 GPUs until about 2026-12-17 to 2026-12-19 (relayed by the lead, PLAN section 6), and this Job's 2 cards on top make 18 against the 16-GPU line (`../../../STANDARDS.md` line 50, as the PLAN cites it); the go must name going over, or the re-check waits until the count allows it; the counts are read from kubectl at that moment;
+- the limits (2.5 h pod, 48 h Job) and the time (26 to 57 min per configuration in the primary arm, the longest ordinary path 8,299 s);
+- the disk request (192Gi / 230Gi), which fewer 48 GB nodes may meet, so the queue may be longer (speculative, PLAN section 6);
+- that a failed or lost pod, a remaining-time stop or an out-of-memory kill is decision item 8 and is not rerun without the owner's word;
+- that Job 2 is a separate ask, after this Job passes and the planning lead has read it.
+
+### First-minutes check
+
+As 1.7, with `PART=recheck` in the settings line, 12 `OK` lines for `/src`, then `=== PHASE rc-dinov3-state`, `[check] rc-dinov3-state: pass` and `[check] rc-dinov3-time-arm: pass`, then `=== PHASE rc-dinov3-W`.
+
+### What to read, in this order
+
+1. `=== exit N` (0, 1, 30, 143, or a preflight code).
+2. `=== SUMMARY`: its first line is "PART 1 PASSES (Outcomes (d))", "PART 1 FAILED (Outcomes (e) ...)" or "NO VERDICT: decision item 8 ...". Then per configuration: the arm and why, the trainer design and why, any Outcomes (a), the gate per quantity, the warn-only warnings, P1 to P3 with every non-bit-equal item (primary) or the hard items, T_obs, T2_obs, u1, u2, p and the section 5 figures (repeats), the harness and trainer items, the start hash, Sign-off 12 (ii) or 13 lines when they apply, every run's attention backend, time per phase, disk peak, `memory.peak`.
+3. `recheck-verdict.json` and `checks.txt` (statuses pass, fail, info for arm decisions and reported items, stop for a remaining-time check).
+4. Per configuration, `rc/<cfg>/`: `gate-<cfg>.json`, `det-warnings-<cfg>.txt`; primary: `p1-`, `p2-`, `p3-<cfg>.json`, `resume-compare-A1.json` and `-S1.json`, `trainer-bitequal-<cfg>.json`, `trainer-compare-a.json` and `-b.json`, `trainer-b-steps12-<cfg>.json`; repeats: `hard-`, `pairs-`, `rule-<cfg>.json`, `resume-compare-*.json`; repeats trainer: `trainer-start-`, `trainer-pairs-`, `trainer-rule-<cfg>.json`; both: `model-check-*.json`, `layout-checks.json`, `records/*.json`, `rows/*.json`, `trainer/*` (histories and attention-backend files).
+5. Decision item 1, or item 8.
+
+### Copy-off, ledger, delete
+
+As 1.9 to 1.11, with `recheck` in the names, into `results/split-check-recheck-<card>-try<N>/` (main checkout, ignored by git): `pod.log`, `job-status.yaml`, `pod-status.yaml`, then every FILE block split out of `pod.log` and checked against its sha256 and byte count. The FILE blocks include the pairs tables (`pairs-<cfg>.json`, `trainer-pairs-<cfg>.json`), which the PLAN wants copied off. Ledger note "re-check", the card type and the exit code. Delete the Job only after every block checks.
+
+### What to send the planning lead
+
+The SUMMARY, `recheck-verdict.json`, `checks.txt`, and per configuration the gate JSON and warn-only file, then the files of the arm it ran (primary: P1, P2, P3, the harness and trainer JSONs; repeats: the hard items, `rule-<cfg>.json` and `pairs-<cfg>.json`, the trainer rule, start and pairs files), `phases.txt`, the disk peak, `memory.peak`, and the ledger row. The lead reads them before decision item 1 is read again (PLAN section 9).
+
+### Readings taken in the build (for the lead)
+
+1. **The start hash of the repeats-arm `--start` file cannot be shown (open).** `pretrained_train.py` writes no hash of the parameters a run starts from (none in config.json, load.json or train.json; verified by reading the file), so the driver rebuilds the start and records its hash, and the hard item `rc-<cfg>-trr-start-hash` fails in every repeats-arm trainer item. Until this is settled every repeats-arm configuration fails on that item alone.
+2. The gate's "run guard" is the wall time of each process from its start; a run that ends inside its guard but at or past it by the clock counts as past it.
+3. "Every scalar of history.jsonl" for the two strict straight runs is the computed scalars: loss, each loss part, grad_norm, lr and micro_batch of every step; the step's times, data wait and memory peaks are left out (they are measurements of the machine).
+4. The harness item in strict mode judges the loss, each part and the gradient norm by P3's floors (`resume-compare` with F = 0), as Job 1's harness item judged all three.
+5. Outcomes (a) covers a strict run that raises or passes its guard. A step that is not strict and does not finish (a repeats-arm run, a tool error) fails the configuration as in Job 1, not item 8.
+6. A hard item that fails before an arm is abandoned (for example S1's model.pt check) still fails the configuration.
+7. The remaining-time checks count from the container's start (`POD_T0`, set first thing in the manifest), which is later than the pod's start by the image pull; the pod's own start time is not readable inside the pod.
+8. The gate's strict A1 to A3 record copies are kept as `A1` to `A3` when the gate passes and as `GA1` to `GA3` when it fails; a run stopped by its guard leaves no record.
 
 ## What the check does not cover
 

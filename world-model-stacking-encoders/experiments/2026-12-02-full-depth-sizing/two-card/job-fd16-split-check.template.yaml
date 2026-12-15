@@ -1,7 +1,9 @@
 # Two-card check of the 16-layer split: experiments/2026-12-02-full-depth-sizing/PLAN.md, amendment 2026-12-10,
 # sections 3 and 5, and its 2026-12-11 clarification: two Jobs, part 1 (8-layer equality, harness item, trainer legs)
 # and part 2 (16-layer measurement), each on the user's own go; Job 2 only after Job 1 passes and the lead has read it.
-# Steps around it: RUN-two-card-check.md. Render with render_split_check.py --part 1|2; never apply this file.
+# The re-check of part 1 (PLAN amendment 2026-12-14, sections 4 to 6) is a third Job of its own, PART=recheck, with its
+# own Job name and results folder (stacking-encoders-fd16-split-recheck-<card>, fd16-split-recheck-<card>-try<N>).
+# Steps around it: RUN-two-card-check.md. Render with render_split_check.py --part 1|2|recheck; never apply this file.
 # One pod, two cards of one type on one node; the driver is split_check.sh from the ConfigMap, run with PART.
 # Requests and their sources:
 #   cards      2 of the rendered type; L40 and L40S by nvidia.com/gpu with gpu.product affinity, RTX A6000 and A40
@@ -17,7 +19,9 @@
 #              20.5 GB + five record sets of about 14 GB (or two sets, one harness checkpoint pair of 27.3 GB and one
 #              resume set), about 113 GB at the peak. part 2: ephemeral 72Gi / 86Gi, /work emptyDir 80Gi: Wan + slice +
 #              the 16-layer state 39.4 GB, about 63 GB; its checkpoint goes to /mnt/runs. (RUN-two-card-check.md,
-#              "Disk"; speculative arithmetic.)
+#              "Disk"; speculative arithmetic.) recheck: ephemeral 192Gi / 230Gi, /work emptyDir 220Gi: the repeats
+#              arm's peak per configuration, staging 22.2 + state 19.1 + ten record sets 127.1 = 168.4 GiB (PLAN
+#              amendment 2026-12-14, section 6, "Disk").
 #   deadlines  each Job: pod 9,000 s (2.5 h) from the pod's start; Job 172,800 s (48 h) from the Job's start, Pending
 #              included (PLAN amendment 2026-12-10 section 3, "Run limits"; 2026-12-11 clarification).
 #   ttl        604,800 s (7 days) after the Job ends: neither _standards/08 nor the PLAN sets one; the pod log and pod
@@ -28,7 +32,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: stacking-encoders-fd16-split-check-p__PART__-__CARD__
+  name: stacking-encoders-fd16-split-__JOBTAG__-__CARD__
   namespace: aria-world
   labels: {experiment: stacking-fd16, kind: split-check, part: "__PART__"}
 spec:
@@ -57,10 +61,11 @@ spec:
         command: ["bash", "-c"]
         args:
         - |
+          export POD_T0=$(date +%s)
           set -euo pipefail
           echo "=== FD16 SPLIT CHECK part $PART try $TRY, cards $EXPECT_CARD, results $RES"; date -u
           [[ "$SRC_GIT_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "ABORT: SRC_GIT_COMMIT is not a 40-hex commit (not rendered?)"; exit 10; }
-          echo "/src = ConfigMap stacking-encoders-fd16-split-check-src at $SRC_GIT_COMMIT; checking its 11 keys against the hashes rendered here:"
+          echo "/src = ConfigMap stacking-encoders-fd16-split-check-src at $SRC_GIT_COMMIT; checking its 12 keys against the hashes rendered here:"
           ( cd /src && sha256sum -c - <<'EOF'
           FILL_SHA_pretrained_sizing.py  pretrained_sizing.py
           FILL_SHA_pretrained_train.py  pretrained_train.py
@@ -73,6 +78,7 @@ spec:
           FILL_SHA_setup_env.sh  setup_env.sh
           FILL_SHA_split_check.sh  split_check.sh
           FILL_SHA_split_check_tools.py  split_check_tools.py
+          FILL_SHA_pairs_rule.py  pairs_rule.py
           EOF
           ) || { echo "ABORT: a /src key differs from the hash rendered at submit"; exit 19; }
           exec bash /src/split_check.sh
@@ -81,7 +87,7 @@ spec:
         - {name: PART, value: "__PART__"}
         - {name: TRY, value: "__TRY__"}
         - {name: EXPECT_CARD, value: "__EXPECT_CARD__"}
-        - {name: RES, value: /mnt/runs/sizing/fd16-split-check-p__PART__-__CARD__-try__TRY__}
+        - {name: RES, value: /mnt/runs/sizing/fd16-split-__JOBTAG__-__CARD__-try__TRY__}
         - {name: SLICE_SRC, value: /mnt/runs/sizing/fd16-slice}
         - {name: WAN_SRC, value: /mnt/proxy/models/Wan-AI/Wan2.2-TI2V-5B}
         - {name: SPLIT_CHECK_DRY_RUN, value: "0"}
