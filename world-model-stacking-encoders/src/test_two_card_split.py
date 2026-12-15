@@ -631,6 +631,40 @@ def check_copy_check(d):
           "does not")
 
 
+def check_recheck_commands(d):
+    """9. The re-check's comparisons (step_records bitequal, hard, p3) on the real tiny records of check 7 (two
+    one-card runs and one split run from one state file) through the command line: on a CPU the split equals one card,
+    so the gate and P2 find every recorded quantity bit-equal, the hard items pass and P3 lists nothing; the trainer in
+    split mode with --attn-probe gives the same weights as without it and names the layout in its probe file."""
+    rec = {n: str(d / "DLrec" / n / "dinov3-longrun-m2") for n in ("A1", "A2", "S1")}
+    outs = {}
+    for name, a in (("gate", ["bitequal", rec["A1"], rec["A2"]]), ("p2", ["bitequal", rec["S1"], rec["A1"],
+                                                                         "--floors-against", rec["A1"]]),
+                    ("p1", ["hard", rec["A1"], rec["A2"], rec["S1"]]),
+                    ("p3", ["p3", "--reference", rec["A1"], "--split", rec["S1"]])):
+        out = d / f"rc-{name}.json"
+        r = subprocess.run([sys.executable, str(HERE / "step_records.py"), *a, "--out", str(out)], capture_output=True,
+                           text=True, cwd=HERE)
+        assert r.returncode == 0, (name, r.stderr[-2000:])
+        outs[name] = json.loads(out.read_text())
+        assert outs[name]["pass"] is True, (name, r.stderr)
+    assert outs["gate"]["differs"] == [] and outs["gate"]["n_compared"]["grads"] == len(
+        step_records.load(rec["A1"])["grads"]["index"])
+    assert outs["p2"]["against_p3_floors"]["scalars"] == [] and outs["p2"]["against_p3_floors"]["tensors"] == []
+    run3 = outs["p3"]["runs"][rec["S1"]]
+    assert run3["n_not_bit_equal"] == {"scalars": 0, "grads": 0, "update": 0} and run3["steps_compared"] == 5
+    assert set(run3["section5_groups"]) == set(step_records.P3_GROUPS)
+    assert outs["p1"]["steps_compared"] == 5 and outs["p1"]["failing"] == []
+    rc1, _ = run(T, argv(d, "RPN", "--max-steps", "2", *SPLIT))
+    rc2, _ = run(T, argv(d, "RPP", "--max-steps", "2", "--attn-probe", *SPLIT))
+    assert rc1 == rc2 == 0 and same_state(model_pt(d, "RPN")["model"], model_pt(d, "RPP")["model"])
+    ab = json.loads((d / "RPP" / "attention-backend-step0.json").read_text())
+    assert ab["split"] and ab["sdpa_calls"] > 0 and not (d / "RPN" / "attention-backend-step0.json").exists()
+    print("9 ok: step_records bitequal (gate and P2 with P3's floors), hard (P1) and p3 on real tiny records through "
+          "the command line: one card twice and the split are bit-equal in every recorded quantity, P3 lists nothing; "
+          "the split trainer with --attn-probe gives the same weights as without it")
+
+
 def main():
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
@@ -654,6 +688,7 @@ def main():
         check_sizing_split(d, feats, wan2)
         check_fit_per_card()
         check_direct_longrun(d, feats, wan2)
+        check_recheck_commands(d)
         check_copy_check(d)
     print("all checks passed")
 
