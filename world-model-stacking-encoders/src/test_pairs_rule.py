@@ -354,7 +354,7 @@ def make_trainer(folder, seed, shapes, scale=1.0, break_alias=None):
                 for pre in ("dit.mixtures.", "mot.mixtures."):
                     model[f"{pre}{expert}.{n[len(expert) + 8:]}"] = model[n]
     if break_alias:
-        model[break_alias] = model[break_alias].clone() + 1.0
+        model[break_alias[0]] = model[break_alias[1]]
     torch.save({"model": model, "config": {"made_up": True}}, folder / "model.pt")
     lines = []
     for step in range(3):
@@ -401,20 +401,36 @@ def check_trainer(d):
         assert doc["scalars"]["abs_diff"]["grad_norm_pre_clip"][pi][0] == abs(last[i]["grad_norm"] - last[j]["grad_norm"])
     v = P.verdict(doc)
     assert v["n_groups"] == 28 and v["n_tensors_in_T2"] == 463 and v["n_labellings"] == 126 and not v["fail"]
-    assert v["alias_hard_fail"] is False and v["alias_keys_without_byte_equal_kept"] == {}
+    assert v["alias_hard_fail"] is False and v["alias_failing"] == {} and v["alias_mapping_same_in_every_run"]
+    assert len(v["alias_mapping"]) == 922 and v["alias_mapping"]["dit.mixtures.video.head.head.weight"] == \
+        "video_expert.head.head.weight" and v["alias_mapping"]["mot.mixtures.action.action_encoder.bias"] == \
+        "action_expert.action_encoder.bias"
     for a in v["aliases"].values():
-        assert a["n_left_out"] == 922 and a["left_out_without_byte_equal_kept"] == []
+        assert a["n_left_out"] == 922 and a["left_out_failing"] == [] and "mapping" not in a
+        assert a["n_left_out_by_prefix"] == {"dit.mixtures.": 461, "mot.mixtures.": 461}
         assert a["kept_without_second_name"] == ["proprio_encoder.weight", "proprio_encoder.bias"]
     assert len(groups["scalars:step 3 loss, parts, pre-clip gradient norm"]) == 4
     same(v, brute(dd.tolist(), fl.tolist(), groups, in_t2, 9, 5))
     broken = "mot.mixtures.action.blocks.3.ffn.0.weight"
     bad = [d / "t" / f"B{i}" for i in range(4)]
     for i, f in enumerate(bad):
-        make_trainer(f, 700 + i, shapes, scale=10.0, break_alias=broken if i == 2 else None)
+        make_trainer(f, 700 + i, shapes, scale=10.0,
+                     break_alias=(broken, "action_expert.blocks.4.ffn.0.weight") if i == 2 else None)
     v = P.verdict(P.pairs_from_trainer(runs[:5], bad, start_f, log=lambda m: None))
     assert v["fail"] and v["p"] <= 0.025, (v["p"], v["T_obs"])
-    assert v["alias_hard_fail"] is True and v["alias_keys_without_byte_equal_kept"] == {str(bad[2]): [broken]}
-    assert v["aliases"][str(bad[1])]["left_out_without_byte_equal_kept"] == []
+    assert v["alias_hard_fail"] is True and list(v["alias_failing"]) == [str(bad[2])]
+    assert [x["key"] for x in v["alias_failing"][str(bad[2])]] == [broken]
+    assert "bytes differ" in v["alias_failing"][str(bad[2])][0]["reason"]
+    assert v["aliases"][str(bad[1])]["left_out_failing"] == []
+    m = torch.load(runs[0] / "model.pt", mmap=True, weights_only=False)["model"]
+    m = dict(m)
+    m["dit.mixtures.action.blocks.9.ffn.0.weight"] = m["action_expert.blocks.3.ffn.0.weight"]
+    m["mot.mixtures.video.blocks.0.ffn.0.weight"] = torch.zeros(4)
+    res = P.alias_check(m, NAMES)
+    reasons = {x["key"]: x["reason"] for x in res["left_out_failing"]}
+    assert sorted(reasons) == ["dit.mixtures.action.blocks.9.ffn.0.weight", "mot.mixtures.video.blocks.0.ffn.0.weight"]
+    assert "not a kept trained tensor" in reasons["dit.mixtures.action.blocks.9.ffn.0.weight"]
+    assert "shape or dtype differs" in reasons["mot.mixtures.video.blocks.0.ffn.0.weight"]
     for kw in ({"drop": "video_expert.head.modulation"}, {"reshape": "action_expert.head.bias"}):
         f = d / "t" / f"start-{next(iter(kw))}.pt"
         write_start(f, shapes, **kw)
@@ -443,8 +459,10 @@ def check_trainer(d):
           "history.jsonl (the last record of the step, a bad line skipped); distances and update norms (against the "
           "start file) equal direct computation; the floor is 1e-6 of the mean update norm (a tensor near 1 that "
           "moves 1e-5 gets r != 1, where the parameter norm floor would give exactly 1); a missing, short or "
-          "reshaped start file and a run without --start are refused; 922 alias keys per file byte-equal to kept "
-          "tensors, an alias that differs sets alias_hard_fail and is listed, the proprio encoder's two tensors are "
+          "reshaped start file and a run without --start are refused; 922 alias keys per file (461 per prefix) matched by name to kept "
+          "tensors and byte-equal, the mapping written once and the same in every run; an alias equal to another "
+          "same-shape tensor but not its twin, a name with no kept twin and a shape mismatch are each a hard fail with "
+          "a reason; the proprio encoder's two tensors are "
           "listed as without a second name; 126 labellings, 28 groups; resumed runs with ten times the noise fail, "
           "exchangeable runs pass")
 

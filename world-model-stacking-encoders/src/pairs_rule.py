@@ -9,8 +9,9 @@ All-pairs pass, trainer runs: the parameters after step 3 from each run's model.
 tensor, so no file is held in memory whole) and the scalars of step 3 from history.jsonl, for 5 straight and 4 resumed
 runs (36 pairs). The start tensors (--start, a torch file of the 463 trained tensor names, written by the driver with
 the trainer's own build_and_init) give each run's update, parameters after step 3 minus the start, whose norm sets the
-trainer floor. Every left-out alias key of each model.pt (dit.mixtures., mot.mixtures.) must be byte-equal to a kept
-trained tensor of the same file (alias_hard_fail in the verdict, separate from the rule).
+trainer floor. Every left-out alias key of each model.pt (dit.mixtures., mot.mixtures.) is matched by name to its kept
+trained tensor of the same file and must agree with it in shape and bytes (alias_hard_fail in the verdict, separate
+from the rule; the name mapping written once).
 
 The rule, quoted from section 4: "r_t(L) = (mean of d_t over the 25 pairs across the two groups) / (mean of d_t over the
 10 pairs inside the group L calls one-card), with d_t the L2 difference of that tensor between the two runs of a pair;
@@ -289,23 +290,31 @@ def _twin_name(key):
 
 
 def alias_check(model, names):
-    """Every left-out key (under dit.mixtures. or mot.mixtures.) of one model.pt against the kept trained tensors,
-    tensor by tensor: its named twin first, then any kept tensor of the same dtype and shape."""
+    """Every left-out key (under dit.mixtures. or mot.mixtures.) of one model.pt matched BY NAME to its kept trained
+    tensor (dit.mixtures.video.X and mot.mixtures.video.X to video_expert.X, the same for action); the pair must agree
+    in dtype, shape and bytes, read tensor by tensor. Returns the mapping, the failures with their reason, and the kept
+    tensors that have no second name."""
     kept = set(names)
     left = [k for k in model if k not in kept]
     if any(not k.startswith(ALIAS_PREFIXES) for k in left):
         raise ValueError(f"left-out keys outside {ALIAS_PREFIXES}")
-    covered, unmatched = set(), []
+    mapping, failures, covered = {}, [], set()
     for k in left:
-        x = model[k]
         twin = _twin_name(k)
-        cands = ([twin] if twin in kept else []) + [n for n in names if n != twin]
-        hit = next((n for n in cands if _bytes_equal(x, model[n])), None)
-        if hit is None:
-            unmatched.append(k)
-        else:
-            covered.add(hit)
-    return {"n_left_out": len(left), "left_out_without_byte_equal_kept": unmatched,
+        if twin not in kept:
+            failures.append({"key": k, "reason": f"its name maps to {twin}, not a kept trained tensor"})
+            continue
+        mapping[k] = twin
+        covered.add(twin)
+        x, y = model[k], model[twin]
+        if tuple(x.shape) != tuple(y.shape) or x.dtype != y.dtype:
+            failures.append({"key": k, "reason": f"shape or dtype differs from {twin}: {tuple(x.shape)} {x.dtype} "
+                                                 f"vs {tuple(y.shape)} {y.dtype}"})
+        elif not _bytes_equal(x, y):
+            failures.append({"key": k, "reason": f"bytes differ from {twin}"})
+    return {"n_left_out": len(left),
+            "n_left_out_by_prefix": {p: sum(k.startswith(p) for k in left) for p in ALIAS_PREFIXES},
+            "mapping": mapping, "left_out_failing": failures,
             "kept_without_second_name": [n for n in names if n not in covered]}
 
 
@@ -413,10 +422,13 @@ def verdict(pairs_doc):
            "groups": res["groups"], "r_true": per}
     if pairs_doc["kind"] == "trainer":
         al = pairs_doc["aliases"]
-        bad = {r: a["left_out_without_byte_equal_kept"] for r, a in al.items() if a["left_out_without_byte_equal_kept"]}
-        out["alias_hard_fail"] = bool(bad)
-        out["alias_keys_without_byte_equal_kept"] = bad
-        out["aliases"] = al
+        maps = [a["mapping"] for a in al.values()]
+        bad = {r: a["left_out_failing"] for r, a in al.items() if a["left_out_failing"]}
+        out["alias_hard_fail"] = bool(bad) or any(m != maps[0] for m in maps)
+        out["alias_failing"] = bad
+        out["alias_mapping_same_in_every_run"] = all(m == maps[0] for m in maps)
+        out["alias_mapping"] = maps[0]
+        out["aliases"] = {r: {k: v for k, v in a.items() if k != "mapping"} for r, a in al.items()}
         out["start_file"] = pairs_doc["start_file"]
         out["floor_norm"] = pairs_doc["floor_norm"]
     if pairs_doc["kind"] == "harness":
