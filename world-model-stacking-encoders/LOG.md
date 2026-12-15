@@ -3076,3 +3076,17 @@ On the user's go ("yep start it", then "ok, dispatch"), four workers wrote the s
 **PR:** #225 (open; the experiment session merges it on the user's word in its window). This entry: direct (chore).
 
 **Next:** the user's "merge 225" and the go for the one Job, both in the experiment window; the go names the card type (the lead recommends L40, the card Job 1's floors and times come from) and the GPU count against the gate. The lead reads the Job's result by Outcomes (a) to (e) before anything is said about the split. The `c-radiov4` Part A cell is recounted by the lead when its 16 shards are in. No 16-layer run has started.
+
+## 2026-12-15 [agent, lead, planning] (19:55 UTC: PR #225 is merged and the re-check Job is submitted, both on the user's words in the experiment window; it is queued)
+
+**Goal:** record where the re-check stands at this hand-off, and one reading of the gate.
+
+**Did:**
+- **PR #225 is merged by the experiment session** on the user's "merge 225 and go" typed in its window (relayed, the experiment session's 19:51Z report): merge commit `5b88496f`, parents `cdcf95bf` and `68364f01` (verified, seen on origin/main by the lead). PR number: #225.
+- **The re-check Job is submitted** (relayed, the experiment session's 19:54Z report; not checked by the lead, who does not touch Nautilus): Job `stacking-encoders-fd16-split-recheck-l40`, try 1, two L40s, source commit `5b88496f`, submitted 2026-12-15T19:53:29Z after a clean server dry run. The user's second word, typed in that window after the session's permission check refused to delete Job 1's old ConfigMap on the first go alone: "replace the old configmap and submit it on the l40" (relayed verbatim). ConfigMap read-back "READBACK OK: all 12 keys equal commit 5b88496f..." (relayed). The pod is Pending: six nodes match and none has two free L40s (relayed).
+- **Gate reading by the lead** (`STANDARDS.md` line 50, "more than 16 GPUs at once"): a Job counts as its unfinished pods, running plus pending, because a finished shard holds no card and cannot come back. So the `c-radiov4` Part A Job counted 10 at the submit (relayed, kubectl by the experiment session), 12 with the re-check, 2 Jobs: under the gate, and no word about going over was needed. The lead's chat message of 14:40 UTC said 18 against 16; that count was wrong (it took all 16 shards as held) and is corrected with the user.
+- `c-radiov4` Part A Job at 19:49Z (relayed): 6 of 16 shards finished with exit 0 (0, 4, 8, 9, 11, 15), 5 running, 5 pending, no failures. Not read: a cell is recounted by the lead only when 16 of 16 are in.
+
+**Not done / limits:** no result exists for the re-check; nothing about the split can be said until the pod ends and the lead reads the copied-off files by Outcomes (a) to (e). A crash or timeout is decision item 8 (no verdict; a rerun needs the user's word). The Job's deadline ends 2026-12-17T19:53Z (relayed).
+
+**Next step:** when the experiment session sends the result folder (`experiments/2026-12-02-full-depth-sizing/results/split-check-recheck-l40-try1/`, main checkout) and the SUMMARY, the lead reads it against sections 3 to 5, 8 and 13 of the sizing PLAN's amendment and names the outcome; Job 2 (the 16-layer measurement) is asked for only on a pass, on its own go. When the `c-radiov4` cell has 16 of 16 shards, the lead recounts it from the raw pod logs and names its zone by the diagnosis PLAN's rule.
