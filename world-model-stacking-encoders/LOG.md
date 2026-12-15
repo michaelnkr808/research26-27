@@ -3033,3 +3033,25 @@ On the user's go ("yep start it", then "ok, dispatch"), four workers wrote the s
 **PR:** #222 (merged), #223 (open, reviewed). This entry: direct (chore).
 
 **Next:** the user's "merge 223". The experiment session builds the re-check by its own PR; then the user's go for the one Job in the experiment window. The lead recounts the `c-radiov4` Part A cell when its 16 shards are in and names its zone by the diagnosis PLAN's rule; then the clean cells, one go each. After a re-check pass and the lead's reading: Job 2 (the 16-layer measurement) on its own go. Still with the user: the A100 form, the noise check, whether slide 84 moves next to slide 80. Owed by the lead before any 16-layer Job: the one-seed override row in `STANDARDS.md` by PR; the 16 Sign-off points of the 16-layer PLAN.
+
+## 2026-12-15 [agent, lead, planning] (later: PRs #223 and #224 merged on the user's word; four readings of the repeats rule are fixed in the sizing PLAN before the build)
+
+**Goal:** close the plan text of the re-check before its code is finished, so nothing is read after a result exists.
+
+**Did:**
+- **PR #223 merged** (merge commit `e1c2f331`, on the user's "merge 223 and 224" in the lead's window, verified): Sign-off 12 and 13 of the 2026-12-14 amendment now read "Decided by the owner, 2026-12-15" (a pass; yes), with one clause each in Outcomes (b) and section 8. The lead's own attempt to merge it before the user's word was refused by the auto-mode check and not retried.
+- **PR #224 merged** (merge commit `c6594fef`, same message): a new section 13, "Readings fixed before the build". The experiment session, building `src/pairs_rule.py`, named four places where section 4 can be read two ways (relayed). Fixed: (1) the 1e-6 floor applies to each pair's difference before averaging, as section 4's words say (the simulation floored the two means with a fixed 1e-9, which binds only on all-zero tensors, so its rates do not depend on the choice); (2) "mean norm" is the recorded quantity's own norm averaged over all runs of the pass, and for the trainer rule, where section 4 left the scale open, the floor is 1e-6 of the mean update norm over the nine runs (the lead's choice, confirmed by the owner's merge), not of the parameter norm; (3) members equal in all runs give r = 1, exact comparisons, ties against the check; (4) the trainer's `dit.mixtures.` and `mot.mixtures.` keys are second names (922 keys for 461 tensors in Job 1, verified from `trainer-compare-a.json`) and are left out with a name, shape and bytes check in the Job. No threshold, bar, run or labelling count changed; the false-fail bounds hold under each reading because every floor is the same for all labellings (the reviewer's check, relayed).
+- **Review of PR #224 (relayed, a fresh read-only reviewer, comments on the PR):** "merge as is" with notes, folded in as a closing paragraph; then one must-fix on that paragraph (a fail under the trainer rule stands, only the next step is the owner's), fixed, "merge as is". One limit is named there: with the update-norm floor, a last-bit difference in a tensor whose update is near zero could cross the per-tensor bar; Job 1 shows no such tensor.
+- **The lead's fault, named:** section 4 as merged in PR #222 did not say what the trainer floor is relative to. Found by the experiment session's question, before any run.
+- **The build (relayed, the experiment session, 09:30 UTC):** the rule module with its test is on branch `fd16-recheck-pairs-rule` at `53976661`, built to section 13, not reviewed (the review comes with the whole PR). The deterministic flag, the driver, the manifest and the run sheet wait for the Fast-WAM source on the Mac: macOS cleaned that session's scratchpad, and the user has to fetch the pinned tarball with one command (asked in both windows; the URL and the sha256 `43102a7c1d207f0a4a691991b6562d8b2dcfbc09b6b22b5a52ecc7c6b6f81520` checked by the lead against the repo's own job logs, verified).
+- **Part A, `c-radiov4` (relayed, 09:09 UTC):** 1 of 16 shards done and verified, 2 running, 13 pending. No count exists.
+
+**Found:** nothing measured.
+
+**Test-set use:** none.
+
+**Cost:** $0. Nautilus: free. Nothing rented.
+
+**PR:** #223, #224 (both merged). This entry: direct (chore).
+
+**Next:** the user's Fast-WAM download; the experiment session's code PR for the re-check; then the user's go for the one Job in the experiment window (card type and the GPU gate named). The lead recounts the `c-radiov4` Part A cell when it is in. No 16-layer run has started: Job 2 (the 16-layer measurement) comes after a re-check pass and the lead's reading, on its own go; before any 16-layer training Job the lead owes the one-seed override row in `STANDARDS.md` by PR and the 16 Sign-off points of the 16-layer PLAN.
