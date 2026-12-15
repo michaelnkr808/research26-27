@@ -727,6 +727,7 @@ rc_primary() {
   rc_long S1 strict "$GUARD_CKPT_S" "$LONG_STEPS8" --state-dir "$P/state" $SPL --ckpt-dir "$P/ck/S1" --keep-ckpt || rc=$?
   [ $rc = 0 ] || { OUTA="S1 $(why_rc $rc "$(guard_for "$c" S1 "$GUARD_CKPT_S")")"; return 2; }
   record "rc-$c-pri-run-S1" pass
+  save_rec S1 S1
   rc_model_check "rc-$c-pri-model-check-S1" "S1's model.pt loads on one card, bit-equal to its ckpt" \
     "$R/model-check-S1.json" --model-pt "$P/ck/S1/model-$c.pt" --ckpt "$P/ck/S1/ckpt-$c.pt"
   rc=0; rc_resume S1 strict pri || rc=$?

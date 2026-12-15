@@ -363,7 +363,7 @@ def recheck_more_cases(td, src, slice_, wan8, pins8):
     assert v["configs"]["none"]["arm"] == "repeats: Outcomes (a), S2 raised (exit 1)", v["configs"]["none"]
     assert ch["rc-none-pri-model-check-S1"] == "pass" and ch["rc-none-rep-model-check-S1"] == "pass", ch
     assert v["configs"]["none"]["repeats_arm_pass"] is True and ch["rc-none-complete"] == "pass", ch
-    for f in ("model-check-S1.json", "records/A1-record.json", "records/RS1one-record.json"):
+    for f in ("model-check-S1.json", "records/A1-record.json", "records/S1-record.json", "records/RS1one-record.json"):
         assert (r / "abandoned-primary" / f).exists(), f
     assert (r / "model-check-S1.json").exists() and (r / "rule-none.json").exists()
     assert (r / "gate-none.json").exists() and not (r / "abandoned-primary" / "gate-none.json").exists()
