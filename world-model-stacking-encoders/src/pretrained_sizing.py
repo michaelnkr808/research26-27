@@ -249,6 +249,8 @@ def deterministic_setup(mode, warnings_file=None):
 
 
 _SDP_NAMES = {0: "math", 1: "flash", 2: "efficient", 3: "cudnn"}
+SELECTED_HOW = ("inferred, not observed: the backend torch's selection rule picks for this call's inputs (the first in "
+                "its priority order that is enabled and passes can_use_*); no kernel name was read")
 
 
 def _sdpa_args(query, key, value, attn_mask=None, dropout_p=0.0, is_causal=False, scale=None, enable_gqa=False):
@@ -327,6 +329,7 @@ class AttentionProbe:
                 e["selected_note"] = f"{dev}: the can_use_* checks are CUDA's; no backend named (plumbing only)"
             else:
                 e["selected"] = next((b for b in order if enabled.get(b) and (b == "math" or can.get(b))), None)
+            e["selected_how"] = SELECTED_HOW
         except Exception as ex:
             e["probe_error"] = f"{type(ex).__name__}: {ex}"
 
@@ -339,7 +342,7 @@ class AttentionProbe:
                 "watched": "the first micro-batch of the first optimizer step of this process (its forward and "
                            "backward)",
                 "sdpa_calls": self.calls, "distinct_calls": dist,
-                "selected": sorted({str(x.get("selected")) for x in dist})}
+                "selected": sorted({str(x.get("selected")) for x in dist}), "selected_how": SELECTED_HOW}
 
 
 class LoadError(RuntimeError):

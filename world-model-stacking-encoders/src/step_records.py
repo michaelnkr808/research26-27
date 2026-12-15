@@ -297,6 +297,24 @@ def _hex(x):
     return float(x).hex()
 
 
+def check_finite(folder, rec):
+    """Raises ValueError naming the run, the step and the quantity if any recorded step scalar (the loss, a part, the
+    pre-clip gradient norm, the clip coefficient) is NaN or inf: a non-finite run is never compared, so bit-equal NaN
+    runs cannot pass."""
+    for s in rec["steps"]:
+        vals = {"loss": s["loss"], "grad_norm_pre_clip": s["grad_norm_pre_clip"], "clip_coef": s["clip_coef"],
+                **{f"parts/{k}": v for k, v in s["parts"].items()}}
+        for q, v in vals.items():
+            if not math.isfinite(float(v)):
+                raise ValueError(f"{folder}: step {s['step']} {q} is {v} (non-finite); the record is not compared")
+
+
+def load_finite(folder):
+    rec = load(folder)
+    check_finite(folder, rec)
+    return rec
+
+
 def exact_scalars(rec):
     """{quantity: exact value} of a record's start hash and per-step scalars: the loss, each part, the pre-clip gradient
     norm and the clip coefficient as float.hex() (the record's "exact" entry when it has one, else the JSON float, which
@@ -368,7 +386,7 @@ def bit_equal(runs, floors_against=None):
     part, gradient norm and tensor is also given for every run against the first, with P3's floors (p3_rules)."""
     if len(runs) < 2:
         raise ValueError("bit_equal needs at least two record folders")
-    recs = [load(r) for r in runs]
+    recs = [load_finite(r) for r in runs]
     qs = [exact_scalars(r) for r in recs]
     keys = list(qs[0]) + [k for q in qs[1:] for k in q if k not in qs[0]]
     keys = list(dict.fromkeys(keys))
@@ -398,7 +416,7 @@ def _against_floors(runs, recs, differs, ref_dir):
     """Each differing loss, part, pre-clip gradient norm and tensor of bit_equal, every run against the first, with
     P3's floors (p3_rules): the scalars' floors from the reference record ref_dir (A1), the tensors' as P3's (relative
     L2 with the first run as the reference, denominators floored as FLOOR)."""
-    ref = load(ref_dir)
+    ref = load_finite(ref_dir)
     names = set(_scalar_names(recs[0]))
     out = {"reference_for_floors": str(ref_dir), "first_run_is_the_reference": str(runs[0]), "rules": dict(P3_RULES),
            "denominator_floors": dict(FLOOR), "scalars": [], "tensors": []}
@@ -439,7 +457,7 @@ def hard_items(runs):
     step-1 part bit-equal in all runs. Clipping coverage per run is reported, not judged."""
     if len(runs) < 2:
         raise ValueError("hard_items needs at least two record folders")
-    recs = [load(r) for r in runs]
+    recs = [load_finite(r) for r in runs]
     qs = [exact_scalars(r) for r in recs]
     n = min(len(r["steps"]) for r in recs)
     same = lambda k: len({json.dumps(q.get(k)) for q in qs}) == 1 and qs[0].get(k) is not None
@@ -466,10 +484,12 @@ def p3(reference, splits):
     gradient norm within 1e-6 x A1's at that step. Tensors: first-backward gradients within relative L2 1e-5, updates
     within relative L2 1e-3, the denominators floored as in Job 1 (FLOOR: 1e-8 and 1e-10 x sqrt(number of elements)).
     Lists every scalar and tensor that is not bit-equal with its difference against its floor, and the four groups of
-    section 5 (video and action blocks 5 and 6) tensor by tensor."""
+    section 5 (video and action blocks 5 and 6) tensor by tensor. A split run whose step count differs from the
+    reference's, or whose start, batch or draw hashes differ, fails, named in failing_items. bit_equal, hard_items and
+    p3 raise (check_finite) if any run they read has a non-finite step scalar."""
     if not splits:
         raise ValueError("p3 needs at least one split run")
-    ra = load(reference)
+    ra = load_finite(reference)
     qa = exact_scalars(ra)
     ha = {kind: tensor_hashes(reference, ra, kind) for kind in ("grads", "update")}
     out = {"reference": str(reference), "split": [str(s) for s in splits],
@@ -479,7 +499,7 @@ def p3(reference, splits):
            "runs": {}}
     all_pass = True
     for s in splits:
-        rs = load(s)
+        rs = load_finite(s)
         qs = exact_scalars(rs)
         c = compare(s, reference)
         n = c["steps_compared"]
@@ -511,10 +531,15 @@ def p3(reference, splits):
                         groups[g].setdefault(kind, {})[name] = {k: v for k, v in e.items() if k != "tensor"}
         hashes = {"start": c["start_params_equal"], "batch": all(c["batch_hashes_equal"]),
                   "draws": all(c["draw_hashes_equal"])}
-        ok = not failing_s and not any(failing_t.values())
+        steps_equal = len(rs["steps"]) == len(ra["steps"])
+        failing_items = ([] if steps_equal else [f"steps: {len(rs['steps'])} recorded, the reference has "
+                                                 f"{len(ra['steps'])}"]) + \
+            [f"{k} hash differs" for k, v in hashes.items() if not v]
+        ok = not failing_s and not any(failing_t.values()) and not failing_items
         all_pass = all_pass and ok
         out["runs"][str(s)] = {
-            "steps_compared": n, "pass": ok,
+            "steps_compared": n, "steps": [len(rs["steps"]), len(ra["steps"])], "steps_equal": steps_equal,
+            "failing_items": failing_items, "pass": ok,
             "scalars_not_bit_equal": scalars, "scalars_failing": failing_s,
             "tensors_not_bit_equal": tensors, "tensors_failing": failing_t,
             "n_tensors": {k: len(c[k]["rel_l2"]) for k in ("grads", "update")},
