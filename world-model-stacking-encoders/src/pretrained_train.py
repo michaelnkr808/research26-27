@@ -49,7 +49,10 @@ Re-check of 2026-12-14 (experiments/2026-12-02-full-depth-sizing/PLAN.md, that a
 and with them off config.json and every output are as before): --deterministic strict|warn-only and --det-warnings FILE
 as in pretrained_sizing.py (set first thing in the process, CUBLAS_WORKSPACE_CONFIG=:4096:8 required; the settings in
 force in config.json as "deterministic_settings"); --attn-probe writes which attention backend ran for the first
-micro-batch of this process's first step to <out>/attention-backend-step<step>.json and changes nothing computed.
+micro-batch of this process's first step to <out>/attention-backend-step<step>.json and changes nothing computed;
+--start-hash makes a fresh run write start_params_sha256 into load.json (step_records.tensors_hash over every parameter
+as build_and_init leaves it, fp32 on the host, in parameter order, before any split move); a resume writes no
+load.json, so a resumed leg's folder keeps the value its fresh first half wrote.
 
 Example (the full run):
   python pretrained_train.py --feats /mnt/proxy/feats --t5 /mnt/proxy/feats/t5 \
@@ -543,6 +546,9 @@ def parser():
     p.add_argument("--attn-probe", action="store_true",
                    help="write which attention backend ran for the first micro-batch of this process's first step to "
                         "<out>/attention-backend-step<step>.json; changes nothing computed")
+    p.add_argument("--start-hash", action="store_true",
+                   help="a fresh run (not a resume) writes start_params_sha256 into load.json: step_records.tensors_hash "
+                        "over every parameter after build_and_init, fp32 on the host, in parameter order")
     p.add_argument("--out", required=True)
     return p
 
@@ -630,6 +636,8 @@ def _main(args, t0, log, wd, det=None):
         skip |= {"deterministic", "det_warnings"}
     if not args.attn_probe:
         skip.add("attn_probe")
+    if not args.start_hash:
+        skip.add("start_hash")
     cfg = {**{k: v for k, v in vars(args).items() if k not in skip}, "sources": [P.VAE] + data.sources,
            "dims": data.dims, "in_dim": data.in_dim, "n_episodes": len(data.episodes), "n_frames": int(sum(lengths)),
            "steps": total, "steps_this_run": stop, "tasks": data.tasks, "model_kw": mk["model_kw"],
@@ -705,6 +713,10 @@ def _main(args, t0, log, wd, det=None):
     else:
         _write_json(out / "config.json", cfg)
         model, rep = build_and_init(data, args, device, log)
+        if args.start_hash:
+            import step_records
+            rep["start_params_sha256"] = step_records.tensors_hash(p.detach().float().cpu()
+                                                                   for _, p in model.named_parameters())
         _write_json(out / "load.json", rep)
         log(f"[load] {rep['counts_by_tag']}")
         if sp is not None:
