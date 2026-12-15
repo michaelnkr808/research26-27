@@ -7,7 +7,10 @@ max(||b||, floor x sqrt(numel)), b the pair's second run, step_records.FLOOR per
 and of the update, each run's norm of each tensor, and each scalar's absolute difference at each step.
 All-pairs pass, trainer runs: the parameters after step 3 from each run's model.pt (opened with mmap and read tensor by
 tensor, so no file is held in memory whole) and the scalars of step 3 from history.jsonl, for 5 straight and 4 resumed
-runs (36 pairs).
+runs (36 pairs). The start tensors (--start, a torch file of the 463 trained tensor names, written by the driver with
+the trainer's own build_and_init) give each run's update, parameters after step 3 minus the start, whose norm sets the
+trainer floor. Every left-out alias key of each model.pt (dit.mixtures., mot.mixtures.) must be byte-equal to a kept
+trained tensor of the same file (alias_hard_fail in the verdict, separate from the rule).
 
 The rule, quoted from section 4: "r_t(L) = (mean of d_t over the 25 pairs across the two groups) / (mean of d_t over the
 10 pairs inside the group L calls one-card), with d_t the L2 difference of that tensor between the two runs of a pair;
@@ -19,10 +22,11 @@ configuration fails if p <= 0.025 and the size bar of the statistic that is the 
 crossed: (u1 <= u2 there and T_obs >= 1.5) or (u2 <= u1 there and T2_obs >= 3)." The trainer rule is the same on the
 parameters after step 3 (27 groups) and one scalar group (step 3's loss, each part and the pre-clip gradient norm),
 straight runs as the yardstick, 126 labellings. Each pair difference below 1e-6 of the member's mean norm over all runs
-(for a scalar, its mean absolute value) is raised to it before the means are taken.
+(for a scalar, its mean absolute value at that step; for a trainer parameter, the norm of its update) is raised to it
+before the means are taken.
 
   python pairs_rule.py harness --one-card A1 .. A5 --split S1 .. S5 --out-pairs pairs-<cfg>.json --out-verdict F
-  python pairs_rule.py trainer --straight T1 .. T5 --resumed a1 a2 b1 b2 --out-pairs F --out-verdict F
+  python pairs_rule.py trainer --straight T1 .. T5 --resumed a1 a2 b1 b2 --start START.pt --out-pairs F --out-verdict F
 Exit 0 whether the rule passes or fails (the verdict JSON says which); nonzero only on an error.
 """
 
@@ -134,33 +138,41 @@ def rule(d, floor, groups, in_t2, n, k, alpha=RULE["alpha"], bar_t=RULE["bar_T"]
             "r_true": r[0], "T_all": t, "T2_all": t2, "C_all": c}
 
 
-def _pair_l2(xs, chunk=CHUNK):
-    """(squared norms per run, squared L2 differences n x n) of one tensor across runs, float64, chunk by chunk."""
+def _pair_l2(xs, chunk=CHUNK, start=None):
+    """(squared norms per run, squared L2 differences n x n, numel, squared norms of x - start per run or None) of one
+    tensor across runs, float64, chunk by chunk."""
     n = len(xs)
     shape = tuple(xs[0].shape)
-    for x in xs:
+    for x in list(xs) + ([start] if start is not None else []):
         if tuple(x.shape) != shape:
             raise ValueError(f"shapes differ: {shape} vs {tuple(x.shape)}")
     flat = [x.reshape(-1) for x in xs]
     numel = flat[0].numel()
     d2 = torch.zeros(n, n, dtype=torch.float64)
     n2 = torch.zeros(n, dtype=torch.float64)
+    u2 = None if start is None else torch.zeros(n, dtype=torch.float64)
     for s in range(0, numel, chunk):
         x = torch.stack([f[s:s + chunk] for f in flat]).double()
         d2 += torch.cdist(x, x, compute_mode="donot_use_mm_for_euclid_dist") ** 2
         n2 += (x * x).sum(dim=1)
-    return n2, d2, numel
+        if start is not None:
+            u = x - start.reshape(-1)[s:s + chunk].double()[None, :]
+            u2 += (u * u).sum(dim=1)
+    return n2, d2, numel, u2
 
 
-def _tensor_entry(xs, den_floor, pairs):
-    n2, d2, numel = _pair_l2(xs)
+def _tensor_entry(xs, den_floor, pairs, start=None):
+    n2, d2, numel, u2 = _pair_l2(xs, start=start)
     norms = [math.sqrt(float(v)) for v in n2]
     absd = [math.sqrt(float(d2[i, j])) for i, j in pairs]
     rel = []
     for (i, j), a in zip(pairs, absd):
         den = max(norms[j], den_floor * math.sqrt(numel))
         rel.append((0.0 if a == 0 else math.inf) if den == 0 else a / den)
-    return {"numel": numel, "norm": norms, "abs": absd, "rel": rel}
+    out = {"numel": numel, "norm": norms, "abs": absd, "rel": rel}
+    if u2 is not None:
+        out["update_norm"] = [math.sqrt(float(v)) for v in u2]
+    return out
 
 
 class _ShardReader:
@@ -262,9 +274,48 @@ def param_names(keys):
     return names
 
 
-def pairs_from_trainer(straight, resumed, step_index=TRAINER_STEP_INDEX, log=print):
+def _bytes_equal(a, b):
+    if a.dtype != b.dtype or tuple(a.shape) != tuple(b.shape):
+        return False
+    return torch.equal(a.contiguous().reshape(-1).view(torch.uint8), b.contiguous().reshape(-1).view(torch.uint8))
+
+
+def _twin_name(key):
+    for pre in ALIAS_PREFIXES:
+        if key.startswith(pre):
+            expert, rest = key[len(pre):].split(".", 1)
+            return f"{expert}_expert.{rest}"
+    return None
+
+
+def alias_check(model, names):
+    """Every left-out key (under dit.mixtures. or mot.mixtures.) of one model.pt against the kept trained tensors,
+    tensor by tensor: its named twin first, then any kept tensor of the same dtype and shape."""
+    kept = set(names)
+    left = [k for k in model if k not in kept]
+    if any(not k.startswith(ALIAS_PREFIXES) for k in left):
+        raise ValueError(f"left-out keys outside {ALIAS_PREFIXES}")
+    covered, unmatched = set(), []
+    for k in left:
+        x = model[k]
+        twin = _twin_name(k)
+        cands = ([twin] if twin in kept else []) + [n for n in names if n != twin]
+        hit = next((n for n in cands if _bytes_equal(x, model[n])), None)
+        if hit is None:
+            unmatched.append(k)
+        else:
+            covered.add(hit)
+    return {"n_left_out": len(left), "left_out_without_byte_equal_kept": unmatched,
+            "kept_without_second_name": [n for n in names if n not in covered]}
+
+
+def pairs_from_trainer(straight, resumed, start_file, step_index=TRAINER_STEP_INDEX, log=print):
     """The all-pairs pass over trainer run folders: straight runs first, then resumed runs. Parameters after the run
-    from model.pt, read with torch.load(mmap=True) and compared tensor by tensor in chunks; scalars of step_index."""
+    from model.pt and the start tensors from start_file, read with torch.load(mmap=True) and compared tensor by tensor
+    in chunks; each tensor's update norm (parameters minus start) per run for the floor; scalars of step_index; the
+    alias keys of every model.pt checked against the kept tensors."""
+    if start_file is None or not Path(start_file).is_file():
+        raise ValueError(f"start file {start_file} missing")
     runs = [Path(x) for x in list(straight) + list(resumed)]
     pairs = pair_list(len(runs))
     hist = []
@@ -279,13 +330,23 @@ def pairs_from_trainer(straight, resumed, step_index=TRAINER_STEP_INDEX, log=pri
         if set(m) != set(keys):
             raise ValueError(f"model.pt keys of {r} differ from {runs[0]}")
     names = param_names(keys)
+    start = torch.load(start_file, map_location="cpu", mmap=True, weights_only=True)
+    if set(start) != set(names):
+        raise ValueError(f"start file names differ from the {len(names)} trained tensors: "
+                         f"{sorted(set(start) ^ set(names))[:10]}")
+    for n in names:
+        if tuple(start[n].shape) != tuple(models[0][n].shape):
+            raise ValueError(f"start {n}: shape {tuple(start[n].shape)} vs {tuple(models[0][n].shape)}")
     log(f"[pairs] trainer: {len(runs)} runs, {len(names)} parameter tensors, {len(keys) - len(names)} alias keys")
-    table = {name: _tensor_entry([m[name] for m in models], PARAM_DEN_FLOOR, pairs) for name in names}
-    del models
+    aliases = {str(r): alias_check(m, names) for r, m in zip(runs, models)}
+    table = {name: _tensor_entry([m[name] for m in models], PARAM_DEN_FLOOR, pairs, start=start[name])
+             for name in names}
+    del models, start
     return {"kind": "trainer", "runs": [str(r) for r in runs], "n_reference": len(straight), "reference": "straight",
             "pairs": pairs, "step_index": step_index,
             "relative": "||a - b|| / max(||b||, 1e-10 x sqrt(numel)), b the pair's second run",
-            "tensors": {"params": table}, "scalars": _scalar_table(hist, pairs, [step_index + 1])}
+            "start_file": str(start_file), "floor_norm": "update_norm: parameters after the run minus the start",
+            "aliases": aliases, "tensors": {"params": table}, "scalars": _scalar_table(hist, pairs, [step_index + 1])}
 
 
 def members(pairs_doc):
@@ -302,7 +363,7 @@ def members(pairs_doc):
                 idx.append(len(d))
                 in_t2.append(len(d))
                 d.append(e["abs"])
-                floor.append(RULE["diff_floor"] * float(np.mean(e["norm"])))
+                floor.append(RULE["diff_floor"] * float(np.mean(e["update_norm"] if kind == "params" else e["norm"])))
                 labels.append(f"{kind}:{name}")
             groups[f"{kind}:{g}"] = idx
     sc = pairs_doc["scalars"]
@@ -350,6 +411,14 @@ def verdict(pairs_doc):
            "p": res["p"], "fail": res["fail"], "pass": res["pass"], "more_extreme": res["more_extreme"],
            "T_group": res["T_group"], "T2_tensor": labels[res["T2_member"]],
            "groups": res["groups"], "r_true": per}
+    if pairs_doc["kind"] == "trainer":
+        al = pairs_doc["aliases"]
+        bad = {r: a["left_out_without_byte_equal_kept"] for r, a in al.items() if a["left_out_without_byte_equal_kept"]}
+        out["alias_hard_fail"] = bool(bad)
+        out["alias_keys_without_byte_equal_kept"] = bad
+        out["aliases"] = al
+        out["start_file"] = pairs_doc["start_file"]
+        out["floor_norm"] = pairs_doc["floor_norm"]
     if pairs_doc["kind"] == "harness":
         sc = pairs_doc["scalars"]
         diffs = [row[0] for row in sc["abs_diff"]["grad_norm_pre_clip"]]
@@ -383,6 +452,7 @@ def main(argv=None):
     t = sub.add_parser("trainer", help="trainer run folders, straight and resumed")
     t.add_argument("--straight", nargs="+", required=True)
     t.add_argument("--resumed", nargs="+", required=True)
+    t.add_argument("--start", required=True, help="torch file: the 463 trained tensor names to the start tensors")
     t.add_argument("--step-index", type=int, default=TRAINER_STEP_INDEX)
     for s in (h, t):
         s.add_argument("--out-pairs", required=True)
@@ -398,13 +468,14 @@ def main(argv=None):
     else:
         if len(a.straight) != RULE["n_reference"] or len(a.resumed) != 4:
             p.error("the trainer rule takes 5 straight and 4 resumed runs")
-        doc = pairs_from_trainer(a.straight, a.resumed, a.step_index)
+        doc = pairs_from_trainer(a.straight, a.resumed, a.start, a.step_index)
     _write(a.out_pairs, doc)
     v = verdict(doc)
     _write(a.out_verdict, v)
     print(f"[pairs-rule] {a.cmd}: T_obs {v['T_obs']:.4g} ({v['T_group']}), T2_obs {v['T2_obs']:.4g} "
           f"({v['T2_tensor']}), u1 {v['u1']:.4f}, u2 {v['u2']:.4f}, p {v['p']:.4f} over {v['n_labellings']} "
-          f"labellings, more extreme {v['more_extreme']}: {'FAIL' if v['fail'] else 'pass'}")
+          f"labellings, more extreme {v['more_extreme']}: {'FAIL' if v['fail'] else 'pass'}"
+          + (f"; alias hard item {'FAIL' if v['alias_hard_fail'] else 'pass'}" if a.cmd == "trainer" else ""))
     return 0
 
 

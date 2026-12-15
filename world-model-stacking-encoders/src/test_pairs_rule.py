@@ -271,9 +271,11 @@ def check_pairs_from_records(d):
                        for i in range(10))
     assert worst < 1e-12, worst
     xs = [torch.randn(5, 7, generator=torch.Generator().manual_seed(i)) for i in range(10)]
-    n_a, d_a, _ = P._pair_l2(xs, chunk=3)
-    n_b, d_b, _ = P._pair_l2(xs, chunk=1000)
+    st = torch.randn(5, 7, generator=torch.Generator().manual_seed(99))
+    n_a, d_a, _, u_a = P._pair_l2(xs, chunk=3, start=st)
+    n_b, d_b, _, u_b = P._pair_l2(xs, chunk=1000, start=st)
     assert torch.allclose(n_a, n_b, rtol=1e-13, atol=0) and torch.allclose(d_a, d_b, rtol=1e-12, atol=0)
+    assert torch.allclose(u_a, u_b, rtol=1e-13, atol=0)
     for q in ("loss", "grad_norm_pre_clip", "parts/vae"):
         for pi, (i, j) in enumerate(pairs):
             for s in range(5):
@@ -318,17 +320,41 @@ def check_pairs_from_records(d):
           f"both files and refuses to overwrite")
 
 
-def make_trainer(folder, seed, shapes, scale=1.0):
+SPECIAL = "proprio_encoder.bias"
+
+
+def _trained_common(shapes):
+    base = torch.Generator().manual_seed(0)
+    return {n: torch.randn(s, generator=base) for n, s in shapes.items()}
+
+
+def write_start(path, shapes, drop=None, reshape=None):
+    start = {n: x - 1e-3 for n, x in _trained_common(shapes).items()}
+    start[SPECIAL] = torch.ones(shapes[SPECIAL])
+    if drop:
+        del start[drop]
+    if reshape:
+        start[reshape] = torch.zeros(7)
+    torch.save(start, path)
+    return start
+
+
+def make_trainer(folder, seed, shapes, scale=1.0, break_alias=None):
     folder.mkdir(parents=True)
     g = torch.Generator().manual_seed(seed)
-    base = torch.Generator().manual_seed(0)
     model = {}
-    for n, s in shapes.items():
-        model[n] = torch.randn(s, generator=base) + scale * 1e-4 * torch.randn(s, generator=g)
+    for n, x in _trained_common(shapes).items():
+        model[n] = x + scale * 1e-4 * torch.randn(x.shape, generator=g)
+    ulp = float(torch.finfo(torch.float32).eps)
+    k = torch.randint(-2, 3, shapes[SPECIAL], generator=g).double()
+    model[SPECIAL] = (1.0 + 1e-5 + k * ulp).float()
     for n in list(model):
-        if n.startswith("video_expert.") and ".blocks." in n:
-            model["dit.mixtures.video." + n[len("video_expert."):]] = model[n]
-            model["mot.mixtures.video." + n[len("video_expert."):]] = model[n]
+        for expert in ("video", "action"):
+            if n.startswith(expert + "_expert."):
+                for pre in ("dit.mixtures.", "mot.mixtures."):
+                    model[f"{pre}{expert}.{n[len(expert) + 8:]}"] = model[n]
+    if break_alias:
+        model[break_alias] = model[break_alias].clone() + 1.0
     torch.save({"model": model, "config": {"made_up": True}}, folder / "model.pt")
     lines = []
     for step in range(3):
@@ -342,16 +368,32 @@ def make_trainer(folder, seed, shapes, scale=1.0):
 
 def check_trainer(d):
     shapes = _shapes()
+    start_f = d / "t" / "start.pt"
+    start_f.parent.mkdir(parents=True)
+    start = write_start(start_f, shapes)
     runs = [d / "t" / f"T{i}" for i in range(9)]
     models = [make_trainer(f, 500 + i, shapes) for i, f in enumerate(runs)]
-    doc = P.pairs_from_trainer(runs[:5], runs[5:], log=lambda m: None)
+    doc = P.pairs_from_trainer(runs[:5], runs[5:], start_f, log=lambda m: None)
     assert doc["n_reference"] == 5 and len(doc["pairs"]) == 36 and doc["scalars"]["steps"] == [3]
     assert len(doc["tensors"]["params"]) == 463
     pairs = list(itertools.combinations(range(9), 2))
-    for name in NAMES[::7]:
+    for name in NAMES[::7] + [SPECIAL]:
+        e = doc["tensors"]["params"][name]
         for pi, (i, j) in enumerate(pairs):
             want = float((models[i][name].double() - models[j][name].double()).norm())
-            assert abs(doc["tensors"]["params"][name]["abs"][pi] - want) <= 1e-12 * want
+            assert abs(e["abs"][pi] - want) <= 1e-12 * want
+        for i in range(9):
+            want = float((models[i][name].double() - start[name].double()).norm())
+            assert abs(e["update_norm"][i] - want) <= 1e-12 * want
+    dd, fl, groups, in_t2, labels = P.members(doc)
+    m = labels.index("params:" + SPECIAL)
+    e = doc["tensors"]["params"][SPECIAL]
+    assert fl[m] == 1e-6 * float(np.mean(e["update_norm"]))
+    param_floor = 1e-6 * float(np.mean(e["norm"]))
+    assert fl[m] < 1e-4 * param_floor and max(e["abs"]) < param_floor and max(e["abs"]) > fl[m]
+    r_update = P.ratios(dd[m:m + 1], fl[m:m + 1], 9, 5)[0, 0]
+    r_param = P.ratios(dd[m:m + 1], np.array([param_floor]), 9, 5)[0, 0]
+    assert r_param == 1.0 and r_update != 1.0 and P.verdict(doc)["r_true"]["params"][SPECIAL] == r_update
     hs = [[json.loads(x) for x in (r / "history.jsonl").read_text().splitlines()[:4]] for r in runs]
     last = [[h for h in hh if h["step"] == 2][-1] for hh in hs]
     for pi, (i, j) in enumerate(pairs):
@@ -359,21 +401,52 @@ def check_trainer(d):
         assert doc["scalars"]["abs_diff"]["grad_norm_pre_clip"][pi][0] == abs(last[i]["grad_norm"] - last[j]["grad_norm"])
     v = P.verdict(doc)
     assert v["n_groups"] == 28 and v["n_tensors_in_T2"] == 463 and v["n_labellings"] == 126 and not v["fail"]
-    dd, fl, groups, in_t2, labels = P.members(doc)
+    assert v["alias_hard_fail"] is False and v["alias_keys_without_byte_equal_kept"] == {}
+    for a in v["aliases"].values():
+        assert a["n_left_out"] == 922 and a["left_out_without_byte_equal_kept"] == []
+        assert a["kept_without_second_name"] == ["proprio_encoder.weight", "proprio_encoder.bias"]
     assert len(groups["scalars:step 3 loss, parts, pre-clip gradient norm"]) == 4
     same(v, brute(dd.tolist(), fl.tolist(), groups, in_t2, 9, 5))
+    broken = "mot.mixtures.action.blocks.3.ffn.0.weight"
     bad = [d / "t" / f"B{i}" for i in range(4)]
     for i, f in enumerate(bad):
-        make_trainer(f, 700 + i, shapes, scale=10.0)
-    v = P.verdict(P.pairs_from_trainer(runs[:5], bad, log=lambda m: None))
-    assert v["fail"] and v["p"] <= 1 / 126 + 1e-12, (v["p"], v["T_obs"])
-    assert P.main(["trainer", "--straight", *map(str, runs[:5]), "--resumed", *map(str, runs[5:]), "--out-pairs",
-                   str(d / "tp.json"), "--out-verdict", str(d / "tv.json")]) == 0
-    assert json.loads((d / "tv.json").read_text())["pass"] is True
-    print("7 ok: the trainer pass on nine made-up runs reads 463 parameter tensors from model.pt (alias keys under "
-          "dit.mixtures. and mot.mixtures. left out) and step 3 from history.jsonl (the last record of the step, a bad "
-          "line skipped); distances equal direct computation; 126 labellings, 28 groups; resumed runs with ten times "
-          "the noise fail, exchangeable runs pass")
+        make_trainer(f, 700 + i, shapes, scale=10.0, break_alias=broken if i == 2 else None)
+    v = P.verdict(P.pairs_from_trainer(runs[:5], bad, start_f, log=lambda m: None))
+    assert v["fail"] and v["p"] <= 0.025, (v["p"], v["T_obs"])
+    assert v["alias_hard_fail"] is True and v["alias_keys_without_byte_equal_kept"] == {str(bad[2]): [broken]}
+    assert v["aliases"][str(bad[1])]["left_out_without_byte_equal_kept"] == []
+    for kw in ({"drop": "video_expert.head.modulation"}, {"reshape": "action_expert.head.bias"}):
+        f = d / "t" / f"start-{next(iter(kw))}.pt"
+        write_start(f, shapes, **kw)
+        try:
+            P.pairs_from_trainer(runs[:5], runs[5:], f, log=lambda m: None)
+            raise AssertionError(f"a mismatched start file was accepted: {kw}")
+        except ValueError:
+            pass
+    for missing in (None, d / "t" / "no-such-start.pt"):
+        try:
+            P.pairs_from_trainer(runs[:5], runs[5:], missing, log=lambda m: None)
+            raise AssertionError("a missing start file was accepted")
+        except ValueError:
+            pass
+    try:
+        P.main(["trainer", "--straight", *map(str, runs[:5]), "--resumed", *map(str, runs[5:]), "--out-pairs",
+                str(d / "tp0.json"), "--out-verdict", str(d / "tv0.json")])
+        raise AssertionError("the trainer command ran without --start")
+    except SystemExit:
+        pass
+    assert P.main(["trainer", "--straight", *map(str, runs[:5]), "--resumed", *map(str, runs[5:]), "--start",
+                   str(start_f), "--out-pairs", str(d / "tp.json"), "--out-verdict", str(d / "tv.json")]) == 0
+    out = json.loads((d / "tv.json").read_text())
+    assert out["pass"] is True and out["alias_hard_fail"] is False
+    print("7 ok: the trainer pass on nine made-up runs reads 463 parameter tensors from model.pt and step 3 from "
+          "history.jsonl (the last record of the step, a bad line skipped); distances and update norms (against the "
+          "start file) equal direct computation; the floor is 1e-6 of the mean update norm (a tensor near 1 that "
+          "moves 1e-5 gets r != 1, where the parameter norm floor would give exactly 1); a missing, short or "
+          "reshaped start file and a run without --start are refused; 922 alias keys per file byte-equal to kept "
+          "tensors, an alias that differs sets alias_hard_fail and is listed, the proprio encoder's two tensors are "
+          "listed as without a second name; 126 labellings, 28 groups; resumed runs with ten times the noise fail, "
+          "exchangeable runs pass")
 
 
 def main():
