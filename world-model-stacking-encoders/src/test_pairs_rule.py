@@ -467,6 +467,98 @@ def check_trainer(d):
           "exchangeable runs pass")
 
 
+def _raises(f, *words):
+    try:
+        f()
+    except P.NonFiniteError as e:
+        for w in words:
+            assert w in str(e), (w, str(e))
+        return str(e)
+    raise AssertionError("a non-finite value was accepted")
+
+
+def check_non_finite(d):
+    rng = np.random.default_rng(1)
+    dd, floor, groups, in_t2 = synth(rng, 10, 5, [5, 5, 5], [5])
+    x = dd.copy()
+    x[0, :] = np.nan
+    _raises(lambda: P.rule(x, floor, groups, in_t2, 10, 5), "member 0")
+    x[:, :] = np.nan
+    _raises(lambda: P.rule(x, floor, groups, in_t2, 10, 5))
+    x = dd.copy()
+    x[0, [i for i, (a, b) in enumerate(itertools.combinations(range(10), 2)) if (a < 5) != (b < 5)]] = np.inf
+    _raises(lambda: P.rule(x, floor, groups, in_t2, 10, 5), "member 0")
+    f2 = floor.copy()
+    f2[3] = np.nan
+    _raises(lambda: P.rule(dd, f2, groups, in_t2, 10, 5), "member 3", "floor")
+    SR.SHARD_BYTES = 400
+    shapes = _shapes()
+    runs = []
+    for i in range(10):
+        f = d / f"N{i}"
+        make_record(f, 900 + i, shapes, ["action", "vae"])
+        runs.append(f)
+    rec = SR.load(runs[3])
+    name = "video_expert.blocks.2.ffn.0.weight"
+    shard = runs[3] / rec["update"]["index"][name]
+    data = torch.load(shard, weights_only=True)
+    data[name][0, 0] = float("nan")
+    torch.save(data, shard)
+    _raises(lambda: P.pairs_from_records(runs[:5], runs[5:], log=lambda m: None), "update " + name, str(runs[3]))
+    data[name][0, 0] = float("inf")
+    torch.save(data, shard)
+    _raises(lambda: P.pairs_from_records(runs[:5], runs[5:], log=lambda m: None), "update " + name, str(runs[3]))
+    data[name][0, 0] = 0.0
+    torch.save(data, shard)
+    rj = json.loads((runs[7] / "record.json").read_text())
+    rj["steps"][3]["parts"]["vae"] = float("nan")
+    (runs[7] / "record.json").write_text(json.dumps(rj))
+    _raises(lambda: P.pairs_from_records(runs[:5], runs[5:], log=lambda m: None), "parts/vae", "step 4", str(runs[7]))
+    try:
+        P.main(["harness", "--one-card", *map(str, runs[:5]), "--split", *map(str, runs[5:]), "--out-pairs",
+                str(d / "np.json"), "--out-verdict", str(d / "nv.json")])
+        raise AssertionError("the command line finished on a non-finite value")
+    except P.NonFiniteError:
+        pass
+    assert not (d / "np.json").exists() and not (d / "nv.json").exists()
+    rj["steps"][3]["parts"]["vae"] = 0.5
+    (runs[7] / "record.json").write_text(json.dumps(rj))
+    doc = P.pairs_from_records(runs[:5], runs[5:], log=lambda m: None)
+    bad = json.loads(json.dumps(doc))
+    bad["tensors"]["grads"][NAMES[5]]["abs"][7] = float("nan")
+    _raises(lambda: P.verdict(bad), "grads:" + NAMES[5])
+    bad = json.loads(json.dumps(doc))
+    bad["tensors"]["update"][NAMES[9]]["norm"][2] = float("inf")
+    _raises(lambda: P.verdict(bad), "update:" + NAMES[9])
+    bad = json.loads(json.dumps(doc))
+    bad["scalars"]["values"]["loss"][6][2] = float("nan")
+    _raises(lambda: P.verdict(bad), "scalar loss at step 3")
+    start_f = d / "n" / "start.pt"
+    start_f.parent.mkdir(parents=True)
+    write_start(start_f, shapes)
+    truns = [d / "n" / f"T{i}" for i in range(9)]
+    for i, f in enumerate(truns):
+        make_trainer(f, 950 + i, shapes)
+    m = torch.load(truns[6] / "model.pt", weights_only=False)
+    m["model"]["action_expert.head.weight"][1, 1] = float("nan")
+    torch.save(m, truns[6] / "model.pt")
+    _raises(lambda: P.pairs_from_trainer(truns[:5], truns[5:], start_f, log=lambda m: None),
+            "params action_expert.head.weight", str(truns[6]))
+    m["model"]["action_expert.head.weight"][1, 1] = 0.0
+    torch.save(m, truns[6] / "model.pt")
+    lines = (truns[1] / "history.jsonl").read_text().splitlines()
+    h = json.loads(lines[3])
+    h["grad_norm"] = float("inf")
+    lines[3] = json.dumps(h)
+    (truns[1] / "history.jsonl").write_text("\n".join(lines) + "\n")
+    _raises(lambda: P.pairs_from_trainer(truns[:5], truns[5:], start_f, log=lambda m: None),
+            "grad_norm_pre_clip", str(truns[1]))
+    print("8 ok: a NaN member, all members NaN, inf in the cross pairs and a NaN floor are refused by the rule; a NaN "
+          "or inf in a record tensor, a NaN loss part, a NaN or inf in a pairs document's differences, norms or "
+          "scalars, a NaN trainer parameter and an inf trainer gradient norm are refused with the run and the tensor "
+          "or scalar named; the command line writes nothing and exits through the error")
+
+
 def main():
     check_brute_force()
     check_steps_and_equal()
@@ -477,6 +569,7 @@ def main():
         d = Path(d)
         check_pairs_from_records(d)
         check_trainer(d)
+        check_non_finite(d)
     print("all checks passed")
 
 

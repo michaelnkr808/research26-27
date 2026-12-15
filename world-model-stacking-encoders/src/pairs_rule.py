@@ -118,8 +118,20 @@ def ratios(d, floor, n, k):
 
 
 def rule(d, floor, groups, in_t2, n, k, alpha=RULE["alpha"], bar_t=RULE["bar_T"], bar_t2=RULE["bar_T2"]):
-    """The decision of section 4 from pair differences. groups: {name: [member indices]}; in_t2: member indices of T2."""
+    """The decision of section 4 from pair differences. groups: {name: [member indices]}; in_t2: member indices of T2.
+    Any non-finite difference, floor or ratio raises NonFiniteError."""
+    d, floor = np.asarray(d, dtype=np.float64), np.asarray(floor, dtype=np.float64)
+    pairs = pair_list(n)
+    for m in range(d.shape[0]):
+        if not math.isfinite(floor[m]):
+            raise NonFiniteError(f"member {m}: non-finite floor {floor[m]}")
+        bad = [pi for pi in range(d.shape[1]) if not math.isfinite(d[m, pi])]
+        if bad:
+            raise NonFiniteError(f"member {m}: non-finite difference {d[m, bad[0]]} between runs {pairs[bad[0]]}")
     r = ratios(d, floor, n, k)
+    if not np.isfinite(r).all():
+        m = int(np.argwhere(~np.isfinite(r))[0][1])
+        raise NonFiniteError(f"member {m}: non-finite ratio")
     gnames = list(groups)
     med = np.stack([np.median(r[:, groups[g]], axis=1) for g in gnames], axis=1)
     t = med.max(axis=1)
@@ -141,7 +153,7 @@ def rule(d, floor, groups, in_t2, n, k, alpha=RULE["alpha"], bar_t=RULE["bar_T"]
 
 def _pair_l2(xs, chunk=CHUNK, start=None):
     """(squared norms per run, squared L2 differences n x n, numel, squared norms of x - start per run or None) of one
-    tensor across runs, float64, chunk by chunk."""
+    tensor across runs, float64, chunk by chunk; each pair's sum of squared differences accumulated directly."""
     n = len(xs)
     shape = tuple(xs[0].shape)
     for x in list(xs) + ([start] if start is not None else []):
@@ -149,23 +161,46 @@ def _pair_l2(xs, chunk=CHUNK, start=None):
             raise ValueError(f"shapes differ: {shape} vs {tuple(x.shape)}")
     flat = [x.reshape(-1) for x in xs]
     numel = flat[0].numel()
-    d2 = torch.zeros(n, n, dtype=torch.float64)
+    pairs = pair_list(n)
+    acc = torch.zeros(len(pairs), dtype=torch.float64)
     n2 = torch.zeros(n, dtype=torch.float64)
     u2 = None if start is None else torch.zeros(n, dtype=torch.float64)
     for s in range(0, numel, chunk):
         x = torch.stack([f[s:s + chunk] for f in flat]).double()
-        d2 += torch.cdist(x, x, compute_mode="donot_use_mm_for_euclid_dist") ** 2
         n2 += (x * x).sum(dim=1)
+        for pi, (i, j) in enumerate(pairs):
+            diff = x[i] - x[j]
+            acc[pi] += torch.dot(diff, diff)
         if start is not None:
             u = x - start.reshape(-1)[s:s + chunk].double()[None, :]
             u2 += (u * u).sum(dim=1)
+    d2 = torch.zeros(n, n, dtype=torch.float64)
+    for pi, (i, j) in enumerate(pairs):
+        d2[i, j] = d2[j, i] = acc[pi]
     return n2, d2, numel, u2
 
 
-def _tensor_entry(xs, den_floor, pairs, start=None):
+class NonFiniteError(ValueError):
+    """A non-finite value reached the pass or the rule; the check did not finish."""
+
+
+def _require_finite(values, what):
+    bad = [i for i, v in enumerate(values) if not math.isfinite(v)]
+    if bad:
+        raise NonFiniteError(f"non-finite {what}: " + ", ".join(f"{i} = {values[i]}" for i in bad[:10]))
+
+
+def _tensor_entry(xs, den_floor, pairs, start=None, name="", runs=None):
     n2, d2, numel, u2 = _pair_l2(xs, start=start)
+    runs = runs or [str(i) for i in range(len(xs))]
     norms = [math.sqrt(float(v)) for v in n2]
     absd = [math.sqrt(float(d2[i, j])) for i, j in pairs]
+    for i, v in enumerate(norms):
+        if not math.isfinite(v):
+            raise NonFiniteError(f"tensor {name}: non-finite norm {v} in run {runs[i]}")
+    for (i, j), v in zip(pairs, absd):
+        if not math.isfinite(v):
+            raise NonFiniteError(f"tensor {name}: non-finite difference {v} between runs {runs[i]} and {runs[j]}")
     rel = []
     for (i, j), a in zip(pairs, absd):
         den = max(norms[j], den_floor * math.sqrt(numel))
@@ -173,6 +208,9 @@ def _tensor_entry(xs, den_floor, pairs, start=None):
     out = {"numel": numel, "norm": norms, "abs": absd, "rel": rel}
     if u2 is not None:
         out["update_norm"] = [math.sqrt(float(v)) for v in u2]
+        for i, v in enumerate(out["update_norm"]):
+            if not math.isfinite(v):
+                raise NonFiniteError(f"tensor {name}: non-finite update norm {v} in run {runs[i]}")
     return out
 
 
@@ -194,13 +232,17 @@ class _ShardReader:
         self.shard, self.file = None, None
 
 
-def _scalar_table(rows_per_run, pairs, steps):
+def _scalar_table(rows_per_run, pairs, steps, runs=None):
     """rows_per_run: per run, per step, {quantity: value}."""
+    runs = runs or [str(i) for i in range(len(rows_per_run))]
     qs = list(rows_per_run[0][0])
-    for rows in rows_per_run:
-        for row in rows:
+    for r, rows in zip(runs, rows_per_run):
+        for s, row in zip(steps, rows):
             if list(row) != qs:
                 raise ValueError(f"scalar quantities differ between runs: {list(row)} vs {qs}")
+            for q, v in row.items():
+                if not math.isfinite(v):
+                    raise NonFiniteError(f"scalar {q} at step {s}: non-finite value {v} in run {r}")
     values = {q: [[row[q] for row in rows] for rows in rows_per_run] for q in qs}
     diffs = {q: [[abs(a - b) for a, b in zip(values[q][i], values[q][j])] for i, j in pairs] for q in qs}
     return {"steps": steps, "values": values, "abs_diff": diffs}
@@ -239,11 +281,13 @@ def pairs_from_records(one_card, split, log=print):
             if recs[0][kind]["index"][name] != shard:
                 shard = recs[0][kind]["index"][name]
                 log(f"[pairs] {kind} {shard}")
-            table[name] = _tensor_entry([rd.get(name) for rd in readers], SR.FLOOR[kind], pairs)
+            table[name] = _tensor_entry([rd.get(name) for rd in readers], SR.FLOOR[kind], pairs, name=f"{kind} {name}",
+                                        runs=[str(r) for r in runs])
         for rd in readers:
             rd.close()
         out["tensors"][kind] = table
-    out["scalars"] = _scalar_table([_record_rows(r, n_steps) for r in recs], pairs, list(range(1, n_steps + 1)))
+    out["scalars"] = _scalar_table([_record_rows(r, n_steps) for r in recs], pairs, list(range(1, n_steps + 1)),
+                                   [str(r) for r in runs])
     return out
 
 
@@ -348,14 +392,16 @@ def pairs_from_trainer(straight, resumed, start_file, step_index=TRAINER_STEP_IN
             raise ValueError(f"start {n}: shape {tuple(start[n].shape)} vs {tuple(models[0][n].shape)}")
     log(f"[pairs] trainer: {len(runs)} runs, {len(names)} parameter tensors, {len(keys) - len(names)} alias keys")
     aliases = {str(r): alias_check(m, names) for r, m in zip(runs, models)}
-    table = {name: _tensor_entry([m[name] for m in models], PARAM_DEN_FLOOR, pairs, start=start[name])
+    table = {name: _tensor_entry([m[name] for m in models], PARAM_DEN_FLOOR, pairs, start=start[name],
+                                 name=f"params {name}", runs=[str(r) for r in runs])
              for name in names}
     del models, start
     return {"kind": "trainer", "runs": [str(r) for r in runs], "n_reference": len(straight), "reference": "straight",
             "pairs": pairs, "step_index": step_index,
             "relative": "||a - b|| / max(||b||, 1e-10 x sqrt(numel)), b the pair's second run",
             "start_file": str(start_file), "floor_norm": "update_norm: parameters after the run minus the start",
-            "aliases": aliases, "tensors": {"params": table}, "scalars": _scalar_table(hist, pairs, [step_index + 1])}
+            "aliases": aliases, "tensors": {"params": table}, "scalars": _scalar_table(hist, pairs, [step_index + 1],
+                                                                                     [str(r) for r in runs])}
 
 
 def members(pairs_doc):
@@ -397,6 +443,24 @@ def members(pairs_doc):
     else:
         for q in ["loss"] + [q for q in qs if q.startswith("parts/")] + ["grad_norm_pre_clip"]:
             add(f"scalars:step {steps[0]} loss, parts, pre-clip gradient norm", q, 0)
+    runs = pairs_doc["runs"]
+    for kind, table in pairs_doc["tensors"].items():
+        for name, e in table.items():
+            for key in ("norm", "update_norm"):
+                for r, v in zip(runs, e.get(key, [])):
+                    if not math.isfinite(v):
+                        raise NonFiniteError(f"{kind}:{name}: non-finite {key} {v} in run {r}")
+    for q, vals in pairs_doc["scalars"]["values"].items():
+        for r, row in zip(runs, vals):
+            for s, v in zip(pairs_doc["scalars"]["steps"], row):
+                if not math.isfinite(v):
+                    raise NonFiniteError(f"scalar {q} at step {s}: non-finite value {v} in run {r}")
+    for m, lab in enumerate(labels):
+        if not math.isfinite(floor[m]):
+            raise NonFiniteError(f"{lab}: non-finite floor {floor[m]}")
+        for (i, j), v in zip(pairs_doc["pairs"], d[m]):
+            if not math.isfinite(v):
+                raise NonFiniteError(f"{lab}: non-finite difference {v} between runs {runs[i]} and {runs[j]}")
     return np.array(d, dtype=np.float64), np.array(floor), groups, in_t2, labels
 
 
