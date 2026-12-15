@@ -83,12 +83,31 @@ a new state), with or without the split flags:
 --long-steps 4 records 5 optimizer steps (the warm-up step and 4 timed ones) at a constant learning rate of 1e-4 (the
 loaded AdamW state's). If the state file is missing, the process stops before anything is recorded (an error row).
 
+Re-check of 2026-12-14 (experiments/2026-12-02-full-depth-sizing/PLAN.md, that amendment's section 4; off by default,
+and with them off no setting is touched and every child command line, row and recorded quantity is as before,
+test_pretrained_sizing.py check 13):
+  --deterministic strict|warn-only  first thing in the process: torch.use_deterministic_algorithms(True) (warn-only:
+                          warn_only=True), torch.backends.cudnn.deterministic = True, torch.backends.cudnn.benchmark =
+                          False, nothing else; the process stops before any CUDA work unless CUBLAS_WORKSPACE_CONFIG is
+                          exactly :4096:8 in its environment; the settings in force go into the row ("deterministic")
+                          and record.json's meta (deterministic_setup);
+  --det-warnings FILE     with --deterministic (required with warn-only): every warning the process raises, each
+                          distinct one once and a count of each at the end (WarningLog);
+  --attn-probe            longrun with --record-dir: which attention backend ran for the first micro-batch, written
+                          into the row and record.json ("attention_backend"); it changes nothing computed or drawn
+                          (AttentionProbe; on a CPU only its plumbing runs).
+The launcher passes the first two to every child and --attn-probe to the recorded long run, only when they are set.
+  CUBLAS_WORKSPACE_CONFIG=:4096:8 python pretrained_sizing.py longrun ... --record-dir REC/A1 --deterministic strict \
+      --attn-probe
+
 Example (inside the 3,600 s inner limit, as the Modal app runs it):
   timeout --signal=TERM --kill-after=60 3600 python pretrained_sizing.py launch --feats /vol/data/sizing-slice \
       --wan-dir /vol/wan/Wan2.2-TI2V-5B --configs none,dinov3 --out /vol/results/run1 --state-dir /tmp/sizing-state
 """
 
 import argparse
+import atexit
+import contextlib
 import json
 import math
 import os
@@ -97,6 +116,7 @@ import subprocess
 import sys
 import time
 import traceback
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -130,6 +150,199 @@ INIT_NOTE = {
            "Fast-WAM itself derives the action expert from the Wan DiT by linear interpolation with alpha scaling "
            "(step2-reading.md Q4), not done here; the cost does not depend on it",
 }
+
+
+DETERMINISTIC_MODES = ("off", "strict", "warn-only")
+CUBLAS_WORKSPACE = ":4096:8"
+
+
+class DeterministicSetupError(RuntimeError):
+    """--deterministic cannot be applied as asked (the process stops before any CUDA work)."""
+
+
+class WarningLog:
+    """--det-warnings FILE: every warning the process raises (Python's and torch's, which reach Python's warnings) is
+    shown every time (warnings.simplefilter("always")); the first occurrence of each distinct warning (category,
+    message, file, line) is appended to FILE at once and printed as before, and at the end of the process FILE gets one
+    COUNT line per distinct warning with the number of times it was raised. The file is appended to, so several
+    processes may share it."""
+
+    def __init__(self, path, mode):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.counts = {}
+        self._show_orig = warnings.showwarning
+        self._write(f"# det-warnings: pid {os.getpid()}, --deterministic {mode}, argv {' '.join(sys.argv)}")
+        warnings.simplefilter("always")
+        warnings.showwarning = self._show
+        atexit.register(self.close)
+
+    @staticmethod
+    def _line(key):
+        cat, msg, fname, lineno = key
+        return f"{cat}: {' | '.join(msg.splitlines())} ({fname}:{lineno})"
+
+    def _write(self, text):
+        with open(self.path, "a") as f:
+            f.write(text + "\n")
+            f.flush()
+
+    def _show(self, message, category, filename, lineno, file=None, line=None):
+        key = (category.__name__, str(message), str(filename), int(lineno))
+        n = self.counts.get(key, 0)
+        self.counts[key] = n + 1
+        if n == 0:
+            self._write("WARNING " + self._line(key))
+            self._show_orig(message, category, filename, lineno, file, line)
+
+    def close(self):
+        for key, n in self.counts.items():
+            self._write(f"COUNT {n} " + self._line(key))
+        self._write(f"# end pid {os.getpid()}: {len(self.counts)} distinct warnings, {sum(self.counts.values())} in all")
+
+
+def deterministic_settings(mode, warnings_file=None):
+    """The settings in force, read back from torch and the environment (written into rows, record.json and config)."""
+    bc = torch.backends.cuda
+    return {"mode": mode, "use_deterministic_algorithms": torch.are_deterministic_algorithms_enabled(),
+            "warn_only": torch.is_deterministic_algorithms_warn_only_enabled(),
+            "cudnn_deterministic": bool(torch.backends.cudnn.deterministic),
+            "cudnn_benchmark": bool(torch.backends.cudnn.benchmark),
+            "CUBLAS_WORKSPACE_CONFIG": os.environ.get("CUBLAS_WORKSPACE_CONFIG"),
+            "fill_uninitialized_memory": bool(torch.utils.deterministic.fill_uninitialized_memory),
+            "allow_tf32": {"matmul": bool(bc.matmul.allow_tf32), "cudnn": bool(torch.backends.cudnn.allow_tf32)},
+            "sdp_enabled": {"flash": bc.flash_sdp_enabled(), "efficient": bc.mem_efficient_sdp_enabled(),
+                            "math": bc.math_sdp_enabled(), "cudnn": bc.cudnn_sdp_enabled()},
+            "det_warnings_file": str(warnings_file) if warnings_file else None,
+            "set": "first thing in the process: use_deterministic_algorithms(True"
+                   + (", warn_only=True" if mode == "warn-only" else "") + "), cudnn.deterministic = True, "
+                   "cudnn.benchmark = False; nothing else (no SDPA backend switch, TF32 and fill_uninitialized_memory "
+                   "left at their defaults)"}
+
+
+def deterministic_setup(mode, warnings_file=None):
+    """--deterministic (PLAN.md amendment of 2026-12-14, section 4, for the re-check only). off: touches nothing and
+    returns None. strict / warn-only: stops with DeterministicSetupError unless CUBLAS_WORKSPACE_CONFIG is exactly
+    :4096:8 in the process environment (torch reads it once, so it is set before the process starts); then
+    torch.use_deterministic_algorithms(True) (warn-only: warn_only=True), torch.backends.cudnn.deterministic = True,
+    torch.backends.cudnn.benchmark = False, and nothing else; warnings_file starts a WarningLog (required for
+    warn-only). Returns deterministic_settings."""
+    if mode not in DETERMINISTIC_MODES:
+        raise DeterministicSetupError(f"--deterministic {mode!r}: expected one of {DETERMINISTIC_MODES}")
+    if mode == "off":
+        if warnings_file:
+            raise DeterministicSetupError("--det-warnings needs --deterministic strict or warn-only")
+        return None
+    env = os.environ.get("CUBLAS_WORKSPACE_CONFIG")
+    if env != CUBLAS_WORKSPACE:
+        raise DeterministicSetupError(
+            f"--deterministic {mode} needs CUBLAS_WORKSPACE_CONFIG={CUBLAS_WORKSPACE} in the process environment, set "
+            f"before the process starts (torch reads it once); it is {env!r}. Stopped before any CUDA work.")
+    if mode == "warn-only" and not warnings_file:
+        raise DeterministicSetupError("--deterministic warn-only needs --det-warnings FILE")
+    torch.use_deterministic_algorithms(True, warn_only=mode == "warn-only")
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+    if warnings_file:
+        WarningLog(warnings_file, mode)
+    return deterministic_settings(mode, warnings_file)
+
+
+_SDP_NAMES = {0: "math", 1: "flash", 2: "efficient", 3: "cudnn"}
+SELECTED_HOW = ("inferred, not observed: the backend torch's selection rule picks for this call's inputs (the first in "
+                "its priority order that is enabled and passes can_use_*); no kernel name was read")
+
+
+def _sdpa_args(query, key, value, attn_mask=None, dropout_p=0.0, is_causal=False, scale=None, enable_gqa=False):
+    return query, key, value, attn_mask, dropout_p, is_causal, scale, enable_gqa
+
+
+class AttentionProbe:
+    """--attn-probe: which attention backend runs. While watch() is active, torch.nn.functional.scaled_dot_product_attention
+    (the one call Fast-WAM's attention makes, wan_video_dit.flash_attention) is replaced by a function that reads each
+    call's inputs and then calls the original with the same arguments, so nothing it computes changes and no random
+    number is drawn. For each distinct call (shapes, dtypes, mask, device) it casts the inputs as autocast casts them
+    and asks torch.backends.cuda.can_use_flash_attention / can_use_efficient_attention / can_use_cudnn_attention with
+    debug=True (their reasons are kept), and names the backend torch picks: the first, in torch's priority order, that is
+    enabled and usable (math if none is). On a CPU the three checks are CUDA's and no backend is named: there only the
+    plumbing is tested."""
+
+    def __init__(self):
+        self.calls = 0
+        self.seen = {}
+
+    @contextlib.contextmanager
+    def watch(self):
+        fn = torch.nn.functional
+        orig = fn.scaled_dot_product_attention
+
+        def sdpa(*a, **kw):
+            self._look(*a, **kw)
+            return orig(*a, **kw)
+
+        fn.scaled_dot_product_attention = sdpa
+        try:
+            yield self
+        finally:
+            fn.scaled_dot_product_attention = orig
+
+    def _look(self, *a, **kw):
+        self.calls += 1
+        try:
+            q, k, v, mask, dropout_p, is_causal, scale, gqa = _sdpa_args(*a, **kw)
+            dev = q.device.type
+            sig = json.dumps([dev, [list(x.shape) for x in (q, k, v)], [str(x.dtype) for x in (q, k, v)],
+                              None if mask is None else [list(mask.shape), str(mask.dtype)], float(dropout_p),
+                              bool(is_causal), scale, bool(gqa)])
+        except Exception as e:
+            self.seen.setdefault("unreadable", {"calls": 0, "probe_error": f"{type(e).__name__}: {e}"})["calls"] += 1
+            return
+        if sig in self.seen:
+            self.seen[sig]["calls"] += 1
+            return
+        e = {"calls": 1, "call": json.loads(sig)}
+        self.seen[sig] = e
+        try:
+            with torch.no_grad():
+                cast = torch.is_autocast_enabled(dev)
+                dt = torch.get_autocast_dtype(dev) if cast else None
+                qc, kc, vc = (x.to(dt) if cast and x.is_floating_point() else x for x in (q, k, v))
+                mc = mask.to(dt) if cast and mask is not None and mask.is_floating_point() else mask
+                e["autocast"] = {"enabled": cast, "dtype": str(dt) if cast else None,
+                                 "inputs_as_cast": [str(x.dtype) for x in (qc, kc, vc)]}
+                bc = torch.backends.cuda
+                params = bc.SDPAParams(qc, kc, vc, mc, float(dropout_p), bool(is_causal), bool(gqa))
+                with warnings.catch_warnings(record=True) as w:
+                    warnings.simplefilter("always")
+                    can = {"flash": bool(bc.can_use_flash_attention(params, True)),
+                           "efficient": bool(bc.can_use_efficient_attention(params, True)),
+                           "cudnn": bool(bc.can_use_cudnn_attention(params, True))}
+                e["can_use"] = can
+                e["debug_messages"] = [str(x.message) for x in w]
+                del qc, kc, vc, mc, params
+            enabled = {"flash": bc.flash_sdp_enabled(), "efficient": bc.mem_efficient_sdp_enabled(),
+                       "math": bc.math_sdp_enabled(), "cudnn": bc.cudnn_sdp_enabled()}
+            order = [_SDP_NAMES.get(int(i), str(i)) for i in torch._C._get_sdp_priority_order()]
+            e["enabled"], e["priority_order"] = enabled, order
+            if dev != "cuda":
+                e["selected"] = None
+                e["selected_note"] = f"{dev}: the can_use_* checks are CUDA's; no backend named (plumbing only)"
+            else:
+                e["selected"] = next((b for b in order if enabled.get(b) and (b == "math" or can.get(b))), None)
+            e["selected_how"] = SELECTED_HOW
+        except Exception as ex:
+            e["probe_error"] = f"{type(ex).__name__}: {ex}"
+
+    def report(self):
+        dist = list(self.seen.values())
+        return {"method": "torch.backends.cuda.can_use_flash_attention / can_use_efficient_attention / "
+                          "can_use_cudnn_attention with debug=True on each distinct scaled_dot_product_attention call's "
+                          "inputs, cast as autocast casts them; the backend named is the first in torch's priority "
+                          "order that is enabled and usable (math if none); the backward runs the same backend",
+                "watched": "the first micro-batch of the first optimizer step of this process (its forward and "
+                           "backward)",
+                "sdpa_calls": self.calls, "distinct_calls": dist,
+                "selected": sorted({str(x.get("selected")) for x in dist}), "selected_how": SELECTED_HOW}
 
 
 class LoadError(RuntimeError):
@@ -802,6 +1015,8 @@ def _child_longrun(args, row, phases, log):
     plan = plan_batches(data, m, n_steps * k, args.seed)
     row["accumulation"] = k
     phases["data"] = time.time() - t
+    if args.attn_probe and not args.record_dir:
+        raise ValueError("--attn-probe needs --record-dir (it is written into the record and the row)")
     if args.record_dir:
         import step_records
         if not state_path(args.state_dir, args.config).exists():
@@ -819,7 +1034,10 @@ def _child_longrun(args, row, phases, log):
             "repo_commit": git_commit(), "fastwam_commit": FASTWAM_COMMIT,
             "state_file": str(state_path(args.state_dir, args.config)),
             "state_file_bytes": state_path(args.state_dir, args.config).stat().st_size})
+        if getattr(args, "det_settings", None) is not None:
+            recorder.rec["meta"]["deterministic"] = args.det_settings
         row["record_dir"] = str(rec_dir)
+    attn = AttentionProbe() if args.attn_probe else None
 
     t = time.time()
     model = build(data.in_dim, dev, len(keep), model_kw_of(args), args.seed)
@@ -857,10 +1075,12 @@ def _child_longrun(args, row, phases, log):
             ls = [micro_step(model, hb, data, dev, amp, scale=1.0 / k) for hb in hbs]
             opt_update(model, opt)
         else:
-            ls = _record_step(recorder, model, opt, rin, data, s, m, dev)
+            ls = _record_step(recorder, model, opt, rin, data, s, m, dev, attn if s == 0 else None)
         _sync(dev, split)
         if probe is not None:
             row.update(placement=probe.report(k), **TCS.params_per_card(model))
+        if attn is not None and s == 0:
+            row["attention_backend"] = recorder.rec["meta"]["attention_backend"] = attn.report()
         steps.append(time.perf_counter() - t1)
         losses.append(float(torch.stack(ls).mean()))
         peaks.append(_mem(dev, split)["peak_reserved_bytes"])
@@ -924,15 +1144,16 @@ def _record_inputs(model, hbs, data, seed, s):
     return hb, draws, step_records.batch_hash(hb), step_records.tensors_hash(draws)
 
 
-def _record_step(recorder, model, opt, rin, data, s, m, dev):
+def _record_step(recorder, model, opt, rin, data, s, m, dev, attn=None):
     """--record-dir: one optimizer step of the global batch as pretrained_train.optimizer_step runs it (forward_backward
     over micro-batches of m, the clip of opt_update, AdamW), recording the loss and its parts and the pre-clip gradient
     norm, and on step 0 every gradient after the backward. Step 0 is the warm-up step (OPT_WARMUP), which the timed
-    statistics leave out, so the gradient write is never in a timed step. Returns [loss tensor]."""
+    statistics leave out, so the gradient write is never in a timed step. attn (--attn-probe, step 0 only): an
+    AttentionProbe that watches the first micro-batch. Returns [loss tensor]."""
     import pretrained_train as T
     hb, draws, batch_sha, draws_sha = rin
     opt.zero_grad(set_to_none=True)
-    loss, parts = T.forward_backward(model, hb, data, draws, m, dev)
+    loss, parts = T.forward_backward(model, hb, data, draws, m, dev, probe=attn)
     if s == 0:
         recorder.grads(model)
     gn = float(opt_update(model, opt))
@@ -1101,6 +1322,8 @@ def child_main(args):
     row = {"mode": args.mode, "config": args.config, "m": args.m, "from_wan": bool(args.from_wan),
            "keep": parse_keep(args.keep), "keep_tag": args.keep_tag, "seed": args.seed, "pid": os.getpid()}
     phases, err = {}, None
+    if getattr(args, "det_settings", None) is not None:
+        row["deterministic"] = args.det_settings
     try:
         row.update(device_info(args.device, split_of_args(args, cards=False)))
         (_child_longrun if args.mode == "longrun" else _child)(args, row, phases, log)
@@ -1146,6 +1369,11 @@ def _child_cmd(args, mode, config, m, from_wan, row_file):
         cmd += ["--split-devices", str(args.split_devices), "--split-layer", str(args.split_layer)]
     if mode == "longrun" and args.record_dir:
         cmd += ["--record-dir", str(args.record_dir)]
+    if args.deterministic != "off":
+        cmd += ["--deterministic", args.deterministic] + (["--det-warnings", str(args.det_warnings)]
+                                                          if args.det_warnings else [])
+    if mode == "longrun" and args.record_dir and args.attn_probe:
+        cmd += ["--attn-probe"]
     return cmd + (["--from-wan"] if from_wan else [])
 
 
@@ -1321,6 +1549,16 @@ def parser():
     p.add_argument("--record-dir", default=None,
                    help="longrun: record every step's loss, parts, pre-clip gradient norm, batch and draw hashes, the "
                         "first step's gradients and the final update into <dir>/<config>-longrun-m<m> (step_records.py)")
+    p.add_argument("--deterministic", choices=DETERMINISTIC_MODES, default="off",
+                   help="re-check only (off by default): strict = use_deterministic_algorithms(True), cudnn deterministic, "
+                        "no cudnn benchmark, set first thing in the process; warn-only = the same with warn_only=True; "
+                        f"both need CUBLAS_WORKSPACE_CONFIG={CUBLAS_WORKSPACE} in the environment")
+    p.add_argument("--det-warnings", default=None,
+                   help="with --deterministic (required with warn-only): append every warning the process raises to "
+                        "this file (WarningLog)")
+    p.add_argument("--attn-probe", action="store_true",
+                   help="longrun with --record-dir: write which attention backend ran for the first micro-batch into "
+                        "record.json and the row (AttentionProbe); changes nothing computed")
     # child
     p.add_argument("--config", default=None)
     p.add_argument("--m", type=int, default=None)
@@ -1331,6 +1569,10 @@ def parser():
 
 def main(argv=None):
     args = parser().parse_args(argv)
+    try:
+        args.det_settings = deterministic_setup(args.deterministic, args.det_warnings)
+    except DeterministicSetupError as e:
+        raise SystemExit(f"ABORT: {e}")
     if args.mode == "launch":
         return launch(args)
     return child_main(args)

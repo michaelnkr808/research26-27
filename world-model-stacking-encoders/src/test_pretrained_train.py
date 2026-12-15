@@ -12,6 +12,9 @@ sums of the same terms is expected to stay far below 1e-5).
 import contextlib
 import io
 import json
+import os
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -295,6 +298,79 @@ def main():
         assert all(torch.equal(A["model"][k], A2["model"][k]) for k in A["model"])
         print("8 ok: the step watchdog is not armed before the first step, fires once with exit 17 and a log line on a "
               "slow step, and a normal run is unaffected (same weights as the straight run)")
+
+        rc, _ = run(argv(d, "AP", "--max-steps", "4", "--ckpt-every", "2", "--attn-probe"))
+        assert rc == 0 and torch.nn.functional.scaled_dot_product_attention is torch._C._nn.scaled_dot_product_attention
+        AP = model_pt(d, "AP")
+        assert all(torch.equal(A2["model"][k], AP["model"][k]) for k in A2["model"])
+        h2, hp = (T.read_history(d / o / "history.jsonl") for o in ("A2", "AP"))
+        drop_t = lambda h: {k: v for k, v in h.items() if k not in ("s_step", "data_wait_s")}
+        assert [drop_t(x) for x in h2] == [drop_t(x) for x in hp] and len(hp) == 4
+        ab = json.loads((d / "AP" / "attention-backend-step0.json").read_text())
+        assert ab["step"] == 0 and not ab["split"] and ab["sdpa_calls"] > 0 and ab["selected"] == ["None"]
+        assert all("probe_error" not in c for c in ab["distinct_calls"])
+        assert not list((d / "AP").glob("attention-backend-step[1-9]*.json"))
+        c2, cp = (json.loads((d / o / "config.json").read_text()) for o in ("A2", "AP"))
+        assert not {"deterministic", "det_warnings", "attn_probe", "deterministic_settings"} & set(c2)
+        assert cp["attn_probe"] is True and "deterministic" not in cp
+        rc, _ = run(argv(d, "AR", "--max-steps", "3", "--ckpt-every", "2", "--stop-after", "2"))
+        rc2, logR = run(argv(d, "AR", "--max-steps", "3", "--ckpt-every", "2", "--attn-probe"))
+        assert rc == 3 and rc2 == 0 and "resuming from" in logR
+        assert json.loads((d / "AR" / "attention-backend-step2.json").read_text())["step"] == 2
+        here = Path(__file__).resolve().parent
+        env = {**os.environ, "OMP_NUM_THREADS": "1", "PYTHONPATH": str(here), "CUBLAS_WORKSPACE_CONFIG": ":4096:8"}
+        r = subprocess.run([sys.executable, str(here / "pretrained_train.py"),
+                            *argv(d, "DS", "--max-steps", "2", "--deterministic", "strict")],
+                           env=env, capture_output=True, text=True)
+        assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+        cs = json.loads((d / "DS" / "config.json").read_text())
+        det = cs["deterministic_settings"]
+        assert cs["deterministic"] == "strict" and det["use_deterministic_algorithms"] and not det["warn_only"]
+        assert det["cudnn_deterministic"] and not det["cudnn_benchmark"] and det["CUBLAS_WORKSPACE_CONFIG"] == ":4096:8"
+        assert (d / "DS" / "model.pt").exists()
+        dw = d / "det-warnings-train.txt"
+        r = subprocess.run([sys.executable, str(here / "pretrained_train.py"),
+                            *argv(d, "DW", "--max-steps", "1", "--deterministic", "warn-only", "--det-warnings",
+                                  str(dw))], env=env, capture_output=True, text=True)
+        assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+        assert json.loads((d / "DW" / "config.json").read_text())["deterministic_settings"]["warn_only"]
+        assert "# end pid" in dw.read_text()
+        env.pop("CUBLAS_WORKSPACE_CONFIG")
+        r = subprocess.run([sys.executable, str(here / "pretrained_train.py"),
+                            *argv(d, "DX", "--max-steps", "2", "--deterministic", "strict")],
+                           env=env, capture_output=True, text=True)
+        assert r.returncode != 0 and "CUBLAS_WORKSPACE_CONFIG=:4096:8" in r.stderr and not (d / "DX").exists(), r.stderr
+        rc, _ = run(argv(d, "SH", "--max-steps", "4", "--ckpt-every", "2", "--start-hash"))
+        assert rc == 0
+        SH = model_pt(d, "SH")
+        assert all(torch.equal(A2["model"][k], SH["model"][k]) for k in A2["model"])
+        hs = T.read_history(d / "SH" / "history.jsonl")
+        assert [drop_t(x) for x in h2] == [drop_t(x) for x in hs]
+        l2, ls = (json.loads((d / o / "load.json").read_text()) for o in ("A2", "SH"))
+        assert "start_params_sha256" not in l2 and {k: v for k, v in ls.items() if k != "start_params_sha256"} == l2
+        csh = json.loads((d / "SH" / "config.json").read_text())
+        assert csh["start_hash"] is True and "start_hash" not in c2
+        import step_records
+        ra = T.parser().parse_args(
+            ["--feats", csh["feats"], "--t5", csh["t5"], "--suites", csh["suites"], "--config", csh["config"],
+             "--wan-dir", csh["wan_dir"], "--keep", ",".join(str(k) for k in csh["keep"]), "--seed", str(csh["seed"]),
+             "--hidden", str(csh["hidden"]), "--action-hidden", str(csh["action_hidden"]), "--heads", str(csh["heads"]),
+             "--head-dim", str(csh["head_dim"]), "--device", csh["device"], "--out", "unused"])
+        rdata = P.Data(ra.feats, ra.suites.split(","), P.config_sources(ra.config), ra.t5)
+        rm, _ = T.build_and_init(rdata, ra, ra.device, lambda m: None)
+        want = step_records.tensors_hash(p.detach().float().cpu() for _, p in rm.named_parameters())
+        assert ls["start_params_sha256"] == want
+        rc, _ = run(argv(d, "SR", "--max-steps", "3", "--ckpt-every", "2", "--stop-after", "2", "--start-hash"))
+        rc2, _ = run(argv(d, "SR", "--max-steps", "3", "--ckpt-every", "2", "--start-hash"))
+        assert rc == 3 and rc2 == 0
+        assert json.loads((d / "SR" / "load.json").read_text())["start_params_sha256"] == want
+        print("9b ok: --start-hash writes start_params_sha256 into a fresh run's load.json, equal to tensors_hash of "
+              "build_and_init's parameters rebuilt from the run's settings; the same weights and history as without it; "
+              "a resume leaves the fresh half's value in place; flag off writes no key")
+        print("9 ok: --attn-probe changes no weight and no history entry (attention-backend-step<first step>.json "
+              "written, on a CPU without a backend name: plumbing only); flags off leave config.json without their "
+              "keys; --deterministic strict and warn-only write the settings in force into config.json; without "
+              "CUBLAS_WORKSPACE_CONFIG the process stops before anything is written")
     print("all checks passed")
 
 

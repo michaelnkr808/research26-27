@@ -601,6 +601,179 @@ def check_options_on(root, feats):
           f"--long-budget-s cut 5 steps to {lr2['long_steps_run']} and says so")
 
 
+RECHECK_BASE = "536fdd717befc841466f9f91e26fd965c0c60122"
+
+
+def recheck_base_dir():
+    """pretrained_sizing.py, pretrained_train.py and step_records.py at RECHECK_BASE in a temporary folder (the other
+    modules come from src through PYTHONPATH)."""
+    top = Path(subprocess.check_output(["git", "-C", str(HERE), "rev-parse", "--show-toplevel"], text=True).strip())
+    out = Path(tempfile.mkdtemp())
+    for f in ("pretrained_sizing.py", "pretrained_train.py", "step_records.py"):
+        rel = (HERE / f).relative_to(top).as_posix()
+        src = subprocess.check_output(["git", "-C", str(HERE), "show", f"{RECHECK_BASE}:{rel}"], text=True)
+        assert "deterministic" not in src and "attn_probe" not in src, f"{f} at RECHECK_BASE already has the flags"
+        (out / f).write_text(src)
+    return out
+
+
+def _recheck_common(root, feats, wan):
+    return ["--feats", str(feats), "--wan-dir", str(wan), "--keep", "0-1", "--hidden", "48", "--action-hidden", "16",
+            "--heads", "2", "--head-dim", "24", "--global-batch", "4", "--sanity-batch", "4", "--device", "cpu",
+            "--config", "dinov3", "--out", str(Path(root) / "RC"), "--state-dir", str(Path(root) / "RC-state")]
+
+
+def _recheck_longrun(root, feats, wan, tag, extra=(), folder=HERE, env=None):
+    cmd = [sys.executable, str(folder / "pretrained_sizing.py"), "longrun", "--m", "2", "--long-steps", "2",
+           "--record-dir", str(Path(root) / "RCrec" / tag), "--row-file", str(Path(root) / "RC" / "rows" / f"{tag}.json"),
+           *_recheck_common(root, feats, wan), *extra]
+    return subprocess.run(cmd, env=env, capture_output=True, text=True)
+
+
+SPLIT_CPU = ["--split-devices", "cpu,cpu", "--split-layer", "1"]
+
+
+def check_recheck_off_equal_base(root, feats):
+    """13. The re-check's run-side flags (--deterministic, --det-warnings, --attn-probe) off = the code before them
+    (RECHECK_BASE, loaded from git), each side its own process from ONE state file: recorded long runs, one card and
+    split, give records bit-equal in every recorded quantity (step_records.bit_equal: start hash, every step's loss,
+    parts, pre-clip norm, clip coefficient and flag, batch and draw hashes, every gradient and update tensor) and the
+    same rows and record meta apart from times and the record folder; the new record.json only adds the sha256 and
+    "exact" entries. With --attn-probe on, the records are bit-equal again (the probe changes nothing computed or
+    drawn) and the row and record carry the probe's report; on a CPU it names no backend (plumbing only)."""
+    import step_records
+    base = recheck_base_dir()
+    wan = Path(root) / "wan-rc"
+    fake_wan(wan)
+    env = {**os.environ, "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "PYTHONPATH": str(HERE)}
+    env.pop("CUBLAS_WORKSPACE_CONFIG", None)
+    sweep = [sys.executable, str(HERE / "pretrained_sizing.py"), "sweep", "--m", "1", "--from-wan", "--row-file",
+             str(Path(root) / "RC" / "rows" / "state.json"), *_recheck_common(root, feats, wan)]
+    r = subprocess.run(sweep, env=env, capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+    runs = (("old-one", [], base), ("new-one", [], HERE), ("probe-one", ["--attn-probe"], HERE),
+            ("old-split", SPLIT_CPU, base), ("new-split", SPLIT_CPU, HERE),
+            ("probe-split", SPLIT_CPU + ["--attn-probe"], HERE))
+    rows, recs = {}, {}
+    for tag, extra, folder in runs:
+        r = _recheck_longrun(root, feats, wan, tag, extra, folder, env)
+        assert r.returncode == 0, (tag, r.stdout[-2000:] + r.stderr[-2000:])
+        rows[tag] = json.loads((Path(root) / "RC" / "rows" / f"{tag}.json").read_text())
+        recs[tag] = Path(root) / "RCrec" / tag / "dinov3-longrun-m2"
+    assert torch.nn.functional.scaled_dot_product_attention is torch._C._nn.scaled_dot_product_attention
+    drop = {"record_dir", "attention_backend", "host_assembly_s_per_step"}
+    clean = lambda x: {k: v for k, v in strip(x).items() if k not in drop}
+    n_q = 0
+    for lay in ("one", "split"):
+        be = step_records.bit_equal([recs[f"old-{lay}"], recs[f"new-{lay}"], recs[f"probe-{lay}"]])
+        assert be["equal"], (lay, be["differing_quantities"][:20])
+        n_q += sum(be["n_compared"].values())
+        old, new, probe = (step_records.load(recs[f"{t}-{lay}"]) for t in ("old", "new", "probe"))
+        assert "sha256" not in old["grads"] and "exact" not in old["steps"][0]
+        assert [{k: v for k, v in s.items() if k != "exact"} for s in new["steps"]] == old["steps"]
+        assert new["meta"] == old["meta"] == {k: v for k, v in probe["meta"].items() if k != "attention_backend"}
+        assert "deterministic" not in new["meta"] and "deterministic" not in rows[f"new-{lay}"]
+        assert {k: v for k, v in new.items() if k not in ("steps", "grads", "update")} == \
+               {k: v for k, v in old.items() if k not in ("steps", "grads", "update")}
+        for kind in ("grads", "update"):
+            assert {k: v for k, v in new[kind].items() if k != "sha256"} == old[kind]
+        assert clean(rows[f"old-{lay}"]) == clean(rows[f"new-{lay}"]) == clean(rows[f"probe-{lay}"]), lay
+        assert "attention_backend" not in rows[f"new-{lay}"]
+        ab = rows[f"probe-{lay}"]["attention_backend"]
+        assert ab == probe["meta"]["attention_backend"] and ab["sdpa_calls"] > 0 and ab["distinct_calls"]
+        assert ab["selected"] == ["None"] and all(c["can_use"] == {"flash": False, "efficient": False, "cudnn": False}
+                                                  and "probe_error" not in c for c in ab["distinct_calls"])
+        assert sum(c["calls"] for c in ab["distinct_calls"]) == ab["sdpa_calls"]
+        assert ab["selected_how"] == S.SELECTED_HOW and ab["selected_how"].startswith("inferred, not observed")
+        assert all(c["selected_how"] == S.SELECTED_HOW for c in ab["distinct_calls"])
+    calls = rows["probe-one"]["attention_backend"]["sdpa_calls"]
+    assert calls == rows["probe-split"]["attention_backend"]["sdpa_calls"]
+    q, k, v = (torch.randn(2, 2, 5, 8, generator=torch.Generator().manual_seed(i)) for i in range(3))
+    mask = torch.rand(5, 5, generator=torch.Generator().manual_seed(4)) > 0.3
+    ref = torch.nn.functional.scaled_dot_product_attention(q, k, v, attn_mask=mask)
+    pr = S.AttentionProbe()
+    with pr.watch():
+        got = torch.nn.functional.scaled_dot_product_attention(q, k, v, mask)
+        got2 = torch.nn.functional.scaled_dot_product_attention(q, k, v, attn_mask=mask)
+    assert torch.equal(ref, got) and torch.equal(ref, got2) and pr.calls == 2 and len(pr.seen) == 1
+    assert torch.nn.functional.scaled_dot_product_attention is torch._C._nn.scaled_dot_product_attention
+    print(f"13 ok: flags off = the code at {RECHECK_BASE[:7]} (sizing, trainer step, step_records), one card and split: "
+          f"records bit-equal in all {n_q} recorded quantities, rows and record meta equal apart from times; with "
+          f"--attn-probe ({calls} attention calls watched in the first micro-batch) the records are bit-equal again; "
+          f"on a CPU the probe names no backend (plumbing only)")
+
+
+def check_deterministic_flag(root, feats):
+    """14. --deterministic on a CPU (the settings only; whether CUDA kernels repeat is the gate's question): strict and
+    warn-only runs finish one card and split, with the settings in force read back into the row and record.json; the
+    process stops with a clear error and writes nothing when CUBLAS_WORKSPACE_CONFIG is missing or not :4096:8, when
+    warn-only has no --det-warnings, or when --det-warnings comes without the flag; the warnings file gets every
+    distinct warning once (Python's and torch's) and a count of each; the launcher passes the flags on only when set."""
+    wan = Path(root) / "wan-rc"
+    base_env = {**os.environ, "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "PYTHONPATH": str(HERE)}
+    base_env.pop("CUBLAS_WORKSPACE_CONFIG", None)
+    env = {**base_env, "CUBLAS_WORKSPACE_CONFIG": ":4096:8"}
+    dw = Path(root) / "det-warnings-dinov3.txt"
+    for tag, extra in (("strict-one", ["--deterministic", "strict"]),
+                       ("strict-split", ["--deterministic", "strict", "--attn-probe"] + SPLIT_CPU),
+                       ("warn-one", ["--deterministic", "warn-only", "--det-warnings", str(dw), "--long-steps", "1"])):
+        r = _recheck_longrun(root, feats, wan, tag, extra, env=env)
+        assert r.returncode == 0, (tag, r.stdout[-2000:] + r.stderr[-2000:])
+        row = json.loads((Path(root) / "RC" / "rows" / f"{tag}.json").read_text())
+        det = row["deterministic"]
+        warn = tag.startswith("warn")
+        assert row["outcome"] == "ok" and det["mode"] == ("warn-only" if warn else "strict")
+        assert det["use_deterministic_algorithms"] and det["warn_only"] == warn
+        assert det["cudnn_deterministic"] and not det["cudnn_benchmark"] and det["CUBLAS_WORKSPACE_CONFIG"] == ":4096:8"
+        assert det["fill_uninitialized_memory"] and all(det["sdp_enabled"].values())
+        assert det["det_warnings_file"] == (str(dw) if warn else None)
+        meta = json.loads((Path(root) / "RCrec" / tag / "dinov3-longrun-m2" / "record.json").read_text())["meta"]
+        assert meta["deterministic"] == det
+    text = dw.read_text()
+    assert text.startswith("# det-warnings: pid") and "--deterministic warn-only" in text and "# end pid" in text
+    bad = (("no-env", ["--deterministic", "strict"], base_env, "CUBLAS_WORKSPACE_CONFIG=:4096:8"),
+           ("wrong-env", ["--deterministic", "warn-only", "--det-warnings", str(dw)],
+            {**base_env, "CUBLAS_WORKSPACE_CONFIG": ":16:8"}, "it is ':16:8'"),
+           ("no-file", ["--deterministic", "warn-only"], env, "needs --det-warnings"),
+           ("file-off", ["--det-warnings", str(dw)], env, "needs --deterministic"))
+    for tag, extra, e, msg in bad:
+        r = _recheck_longrun(root, feats, wan, tag, extra, env=e)
+        assert r.returncode != 0 and msg in r.stderr and "ABORT" in r.stderr, (tag, r.stderr[-1500:])
+        assert not (Path(root) / "RC" / "rows" / f"{tag}.json").exists() and not (Path(root) / "RCrec" / tag).exists()
+    wf = Path(root) / "wl.txt"
+    snippet = ("import sys, warnings, torch, pretrained_sizing as S; s = S.deterministic_setup('warn-only', sys.argv[1]); "
+               "warnings.warn('made-up warning'); warnings.warn('made-up warning'); torch.zeros(2, 3, 4).T; "
+               "print(torch.are_deterministic_algorithms_enabled(), torch.is_deterministic_algorithms_warn_only_enabled(), "
+               "torch.backends.cudnn.deterministic, torch.backends.cudnn.benchmark)")
+    r = subprocess.run([sys.executable, "-c", snippet, str(wf)], env=env, capture_output=True, text=True, cwd=HERE)
+    assert r.returncode == 0 and r.stdout.split() == ["True", "True", "True", "False"], r.stdout + r.stderr
+    lines = wf.read_text().splitlines()
+    assert sum(1 for x in lines if x.startswith("WARNING UserWarning: made-up warning")) == 1
+    assert any(x.startswith("COUNT 2 UserWarning: made-up warning") for x in lines)
+    assert any(x.startswith("WARNING") and "x.T" in x for x in lines), lines
+    before = (torch.are_deterministic_algorithms_enabled(), torch.backends.cudnn.deterministic,
+              torch.backends.cudnn.benchmark)
+    assert S.deterministic_setup("off") is None and not before[0]
+    assert (torch.are_deterministic_algorithms_enabled(), torch.backends.cudnn.deterministic,
+            torch.backends.cudnn.benchmark) == before
+    la = ["launch", "--feats", "f", "--wan-dir", "w", "--out", "o", "--state-dir", "s", "--long-steps", "2",
+          "--record-dir", "r"]
+    on = S.parser().parse_args(la + ["--deterministic", "strict", "--det-warnings", "dw.txt", "--attn-probe"])
+    off = S.parser().parse_args(la)
+    c_on = S._child_cmd(on, "longrun", "dinov3", 2, False, "r.json")
+    assert "--deterministic" in c_on and "--attn-probe" in c_on and c_on[c_on.index("--det-warnings") + 1] == "dw.txt"
+    c_sw = S._child_cmd(on, "sweep", "dinov3", 1, True, "r.json")
+    assert c_sw[c_sw.index("--deterministic") + 1] == "strict" and "--attn-probe" not in c_sw
+    for mode in ("sweep", "optstep", "longrun"):
+        c = S._child_cmd(off, mode, "dinov3", 2, False, "r.json")
+        assert not {"--deterministic", "--det-warnings", "--attn-probe"} & set(c)
+    print("14 ok: --deterministic strict and warn-only run on a CPU (one card and split) and write the settings in "
+          "force into the row and record.json; a missing or wrong CUBLAS_WORKSPACE_CONFIG, warn-only without a "
+          "warnings file, or a warnings file without the flag stops the process before anything is written; the "
+          "warnings file has each distinct warning once and its count (Python's and torch's); flag off touches no "
+          "setting; the launcher passes the flags on only when set")
+
+
 def main():
     torch.manual_seed(0)
     check_modal_app_container_import()
@@ -621,6 +794,8 @@ def main():
         check_sweep_gate_in_launcher(root)
         check_flags_off_equal_base(root, feats)
         check_options_on(root, feats)
+        check_recheck_off_equal_base(root, feats)
+        check_deterministic_flag(root, feats)
     print("all checks passed")
 
 

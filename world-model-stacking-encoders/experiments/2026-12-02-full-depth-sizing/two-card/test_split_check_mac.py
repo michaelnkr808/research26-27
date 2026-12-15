@@ -3,7 +3,7 @@
 Run with the training venv (torch, Fast-WAM 7faa711):
   <venv>/bin/python test_split_check_mac.py
 
-What it does: copies the 11 ConfigMap keys (render_split_check.KEYS, from the working tree) into a /src stand-in, builds
+What it does: copies the 12 ConfigMap keys (render_split_check.KEYS, from the working tree) into a /src stand-in, builds
 a tiny made-up cache in the slice's layout (meta, vae, dinov3, t5, MANIFEST.sha256; test_proxy_wam.fake_cache) and a
 tiny Wan folder (test_pretrained_sizing.fake_wan, 4 blocks), and runs the driver under /bin/bash with
 SPLIT_CHECK_DRY_RUN=1, once per Job (PART=1, PART=2): 4 layers split 2 | 2, micro-batch 4 of a global batch of 8, the
@@ -21,6 +21,27 @@ deleted; the report and its checks).
      results folder (11), a slice file that differs from its MANIFEST (13), a Wan file that differs from its pin (13),
      nvidia-smi hanging past its time limit (22), a malformed EXPECT_PPC (10)
   5. TERM while Job 2's launcher runs: exit 143, its process group stopped, a half-written checkpoint under RES removed
+  6 to 18. the re-check (PART=recheck; PLAN.md amendment 2026-12-14), at 8 layers split 4 | 4 (a tiny 8-block Wan folder,
+     build_wan8, so that pairs_rule.py's 56 groups exist): 6 both configurations through the primary arm, with P2 failing
+     alone on dinov3 (a pass by Sign-off 12 option (ii), the differing tensor listed); 7 a gate failure leading to the
+     repeats arm and its trainer item, the nine runs' start hashes equal to the rebuilt start's; 8 a strict run failing after the gate (Outcomes (a)) and the remaining-time check
+     before the repeats arm stopping the Job (decision item 8); 9 the trainer fallback, with a hard item (P1) failing;
+     10 a remaining-time stop at the first check; 11 the re-check's guards; 12 a non-strict run exiting nonzero
+     (decision item 8, no partial verdict, the finished configuration's tables descriptive); 13 S2 raising after S1,
+     the primary arm's files moved aside and the repeats arm run to its verdict; 14 the log's worst case (both
+     configurations in the repeats arm, gates failing by unequal records, a failing repeats rule, a start-hash
+     mismatch), FILEGZ blocks decoded; 15 a state process with no state file; 16 W past its guard (descriptive) and
+     the gate tool exiting nonzero; 17 a strict A1 with no checkpoint; 18 a trainer leg's first half with no ckpt.pt
+
+Dry-run-only fault hooks of the re-check (DRY_FAULTS, refused on a real run with exit 10): guard:<cfg>:<run>=<s> sets one
+strict run's guard to s seconds; notime:<check> makes one remaining-time check see 0 s left; p2:<cfg> moves one gradient
+element of S2's record by one unit in the last place and rewrites its sha256 (split_check_tools.py dry-fault, which also
+refuses unless SPLIT_CHECK_DRY_RUN=1); hard:<cfg> changes S1's step-1 batch hash; exit:<run> skips one command the
+driver's run() would start and gives it exit 7; raise:<run> skips one strict run in run_g with exit 1; gate:<cfg> moves
+one gradient element of A2's record; rule:<cfg> scales one gradient tensor of each repeats S run by 1.01;
+starthash:<cfg> changes T3's recorded start hash; nostate:<cfg> and nockpt:<cfg>:<run or leg> remove the state file
+or a checkpoint after its process. POD_DEADLINE_S (dry run only) sets the pod limit the remaining-time
+checks count against (less the fixed 300 s pod-start allowance).
 
 nvidia-smi is a stand-in script (FAKE_NVSMI below: two cards named "cpu", a sampler loop, or a hang) so that the card
 check's nvidia-smi path, its time limit and the GPU sampler run here; the torch card read needs CUDA and is skipped.
@@ -93,6 +114,15 @@ def build_inputs(td):
     return src, slice_, wan, pins
 
 
+def build_wan8(td):
+    """The re-check's Wan folder: 8 blocks, as the 8-layer model pairs_rule.py's groups need (16 block groups of 27)."""
+    wan = td / "wan8"
+    fake_wan(wan, n_blocks=8, split=4)
+    pins = td / "wan8-pins.txt"
+    pins.write_text("\n".join(f"{sha(f)}  {f.name}" for f in sorted(wan.iterdir()) if f.is_file()) + "\n")
+    return wan, pins
+
+
 def tiny_params_per_card(slice_, split_layer=2, layers=4):
     """The tiny dinov3 model's parameter elements per card by the PLAN's plan (layer pairs from the split layer on and
     both heads on card 1, the rest on card 0), counted here from the model's own parameter names."""
@@ -160,6 +190,16 @@ def expected_checks(part, configs):
 
 def file_blocks(log):
     return re.findall(r"^=== FILE (\S+) sha256 ([0-9a-f]{64}) bytes (\d+)$", log, re.M)
+
+
+def gz_blocks(log):
+    """The FILEGZ blocks of a re-check log, decoded: (name, sha256 of the raw bytes, raw size, raw bytes)."""
+    import base64
+    import gzip
+    out = []
+    for m in re.finditer(r"^=== FILEGZ (\S+) sha256 ([0-9a-f]{64}) bytes (\d+)\n(.*?)^=== END \1$", log, re.M | re.S):
+        out.append((m.group(1), m.group(2), m.group(3), gzip.decompress(base64.b64decode(m.group(4)))))
+    return out
 
 
 def check_common(td, res, log, rc, part):
@@ -269,6 +309,311 @@ def term_test(td, script, env):
     return time.time() - t_start, stop_s
 
 
+RC_ENV = dict(PART="recheck", KEEP8="0-7", SPLIT8="4")
+
+
+def rc_driver(td, src, slice_, wan8, pins8, tag, **over):
+    res = td / "results" / tag
+    env = env_for(td, src, slice_, wan8, pins8, res, **dict(RC_ENV, **over))
+    rc, log = run_driver(src / "split_check.sh", env, timeout=3000)
+    if os.environ.get("KEEP_DRY_LOG"):
+        Path(os.environ["KEEP_DRY_LOG"] + f".{tag}").write_text(log)
+    return res, rc, log
+
+
+def rc_common(td, res, log, rc, want_rc, head):
+    assert rc == want_rc, (rc, log[-6000:])
+    blocks = file_blocks(log)
+    for rel, h, n in blocks:
+        assert sha(res / rel) == h and (res / rel).stat().st_size == int(n), rel
+    gz = gz_blocks(log)
+    for rel, h, n, raw in gz:
+        assert hashlib.sha256(raw).hexdigest() == h == sha(res / rel) and len(raw) == int(n), rel
+    names = [b[0] for b in blocks] + [b[0] for b in gz]
+    assert len(names) == len(set(names)), "a file printed twice"
+    for b in blocks:
+        assert int(b[2]) <= 102400 and "/records/" not in b[0] and "pairs-" not in b[0], b
+    want = {str(p.relative_to(res)) for p in res.rglob("*") if p.is_file() and p.suffix in (".json", ".txt", ".csv")
+            and "/ckpt/" not in str(p)}
+    assert want == set(names), sorted(want ^ set(names))
+    s = log.index("=== SUMMARY")
+    e = log.index("=== END SUMMARY")
+    summary = log[s:e]
+    assert re.search(r"^driver log: \d+ bytes when this line was printed", summary, re.M), summary[-300:]
+    assert summary.splitlines()[1].startswith(head), summary[:400]
+    assert re.search(rf"=== exit {want_rc}\s*$", log), log[-500:]
+    assert not (res / "p1").exists() and not (res / "p2").exists()
+    assert not any((td / "work").iterdir()), list((td / "work").iterdir())
+    v = json.loads((res / "recheck-verdict.json").read_text())
+    assert {b[0] for b in blocks} >= {"recheck-verdict.json", "summary.txt", "checks.txt", "phases.txt"}, blocks
+    return checks_of(res), summary, v, set(names)
+
+
+def det_mode(rec):
+    d = json.loads(Path(rec).read_text())["meta"].get("deterministic")
+    return None if d is None else (d["mode"], d["CUBLAS_WORKSPACE_CONFIG"])
+
+
+def resume_compare_non_finite(td, src):
+    def rec(gn, loss=1.0):
+        return {"meta": {"layout": "one", "start_params_sha256": "s", "state_file": "f"},
+                "steps": [{"step": 1, "loss": loss, "grad_norm_pre_clip": gn, "clip_coef": 1.0, "clip_active": False,
+                           "parts": {"action": 0.5}, "batch_sha256": "b", "draws_sha256": "d"}]}
+    d = td / "rcnf"
+    d.mkdir()
+    for n, r in (("fin", rec(2.0)), ("fin2", rec(2.0)), ("inf", rec(float("inf"))), ("nan", rec(float("nan"))),
+                 ("nan2", rec(float("nan"))), ("lossnan", rec(2.0, float("nan")))):
+        (d / f"{n}.json").write_text(json.dumps(r))
+
+    def call(a, b, out):
+        return subprocess.run([sys.executable, str(src / "split_check_tools.py"), "resume-compare", "--resumed",
+                               str(d / f"{a}.json"), "--reference", str(d / f"{b}.json"), "--out", str(d / out)],
+                              capture_output=True, text=True)
+    p = call("fin", "fin2", "ok.json")
+    assert p.returncode == 0 and json.loads((d / "ok.json").read_text())["pass"] is True, p.stderr[-800:]
+    for i, (a, b, bad, good) in enumerate((("fin", "inf", ["inf"], ["fin"]), ("inf", "fin", ["inf"], ["fin"]),
+                                           ("nan", "nan2", ["nan", "nan2"], []), ("lossnan", "fin", ["lossnan"], ["fin"]))):
+        p = call(a, b, f"bad{i}.json")
+        assert p.returncode != 0 and not (d / f"bad{i}.json").exists(), (a, b, p.returncode, p.stdout[-300:])
+        held, clean = p.stderr.split("Runs with none:")
+        assert "non-finite" in held and all(str(d / f"{n}.json") in held for n in bad), p.stderr[-800:]
+        assert all(str(d / f"{n}.json") in clean and str(d / f"{n}.json") not in held for n in good), p.stderr[-800:]
+        assert good or "none" in clean, p.stderr[-800:]
+    print("19. resume-compare (the harness item's tool, both arms) refuses a NaN or inf loss, part, gradient norm or clip "
+          "coefficient on either side: nonzero exit, nothing written, every run holding one named and the run "
+          "holding none listed (an infinite one-card gradient norm used to pass)")
+
+
+def recheck_more_cases(td, src, slice_, wan8, pins8):
+    t0 = time.time()
+    res, rc, log = rc_driver(td, src, slice_, wan8, pins8, "rc-m1", CONFIGS="none", DRY_FAULTS="raise:rc-none-S2")
+    ch, summ, v, blocks = rc_common(td, res, log, rc, 0, "PART 1 PASSES (Outcomes (d))")
+    r = res / "rc" / "none"
+    assert "[dry-fault] DRY RUN ONLY: rc-none-S2 is not run and ends with exit 1" in log
+    assert v["configs"]["none"]["arm"] == "repeats: Outcomes (a), S2 raised (exit 1)", v["configs"]["none"]
+    assert ch["rc-none-pri-model-check-S1"] == "pass" and ch["rc-none-rep-model-check-S1"] == "pass", ch
+    assert v["configs"]["none"]["repeats_arm_pass"] is True and ch["rc-none-complete"] == "pass", ch
+    for f in ("model-check-S1.json", "records/A1-record.json", "records/S1-record.json", "records/RS1one-record.json"):
+        assert (r / "abandoned-primary" / f).exists(), f
+    assert (r / "model-check-S1.json").exists() and (r / "rule-none.json").exists()
+    assert (r / "gate-none.json").exists() and not (r / "abandoned-primary" / "gate-none.json").exists()
+    print("13. re-check, Outcomes (a) after S1: S2 raises (dry-run fault raise:rc-none-S2, a strict run in run_g); "
+          "the primary arm's files (records, S1's model.pt check) move to abandoned-primary/ and the repeats arm runs "
+          "to its end: exit 0, a pass under the repeats arm")
+
+    res, rc, log = rc_driver(td, src, slice_, wan8, pins8, "rc-worst", CONFIGS="dinov3 none",
+                             DRY_FAULTS="gate:dinov3 gate:none rule:dinov3 starthash:none")
+    ch, summ, v, blocks = rc_common(td, res, log, rc, 1, "PART 1 FAILED (Outcomes (e)")
+    for c in ("dinov3", "none"):
+        assert v["configs"][c]["arm"] == "repeats: the gate failed (the three strict record sets differ (gate-%s.json))" % c, v
+        assert json.loads((res / "rc" / c / f"gate-{c}.json").read_text())["pass"] is False
+    assert v["configs"]["dinov3"]["failing"] == ["rc-dinov3-rep-rule"], v["configs"]["dinov3"]
+    assert json.loads((res / "rc" / "dinov3" / "rule-dinov3.json").read_text())["fail"] is True
+    assert v["configs"]["none"]["failing"] == ["rc-none-trr-start-hash"], v["configs"]["none"]
+    st = json.loads((res / "rc" / "none" / "trainer-start-none.json").read_text())
+    assert [Path(x["run"]).name for x in st["runs"] if x["state"] != "equal"] == ["T3"], st["runs"]
+    assert "none trainer start T3: mismatch" in summ
+    size = (res / "split-check.log").stat().st_size
+    assert size < 10 * 2 ** 20, size
+    gz = [b for b in gz_blocks(log)]
+    assert any(b[0] == "rc/none/pairs-none.json" for b in gz) and any(b[0].endswith("/records/S5-record.json") for b in gz)
+    print(f"14. re-check, worst case for the log (both configurations in the repeats arm): both gates fail by unequal "
+          f"records (dry-run fault gate:<cfg> moves one gradient element of A2), dinov3's repeats rule fails (rule:dinov3 "
+          f"scales one gradient tensor of S1..S5 by 1.01), none's start hash mismatches on T3 (starthash:none): exit 1, "
+          f"PART 1 FAILED naming the two; driver log {size} bytes (under 10 MiB), pairs tables and record copies as "
+          f"FILEGZ blocks, each decoded and equal to its file")
+
+    res, rc, log = rc_driver(td, src, slice_, wan8, pins8, "rc-nostate", CONFIGS="none", DRY_FAULTS="nostate:none")
+    ch, summ, v, blocks = rc_common(td, res, log, rc, 30, "NO VERDICT: decision item 8")
+    assert ch["rc-none-state-exit"] == "stop" and "rc-none-state" not in ch, ch
+    assert ("rc-none-state ended with exit 0 but wrote no state file, which the next step needs; nothing was compared; "
+            "a harness fault to find before any rerun") in summ, summ
+    print("15. re-check, a state process that exits 0 and writes no state file (dry-run fault nostate:none): decision "
+          "item 8, exit 30, the stop line says it is a harness fault to find before any rerun")
+
+    res, rc, log = rc_driver(td, src, slice_, wan8, pins8, "rc-gatetool", CONFIGS="none",
+                             DRY_FAULTS="guard:none:W=1 exit:rc-none-gate")
+    ch, summ, v, blocks = rc_common(td, res, log, rc, 30, "NO VERDICT: decision item 8")
+    assert ch["rc-none-warnonly"] == "info" and ch["rc-none-gate-exit"] == "stop", ch
+    assert "rc-none-warnonly info passed its run guard of 1 s;" in (res / "checks.txt").read_text()
+    assert "rc-none-gate" not in ch and "rc-none-arm" not in ch, ch
+    print("16. re-check, the warn-only pass past its guard (guard:none:W=1) stays descriptive and the gate runs; the "
+          "gate tool exiting nonzero (exit:rc-none-gate) is decision item 8, not a gate failure: exit 30, no arm chosen")
+
+    res, rc, log = rc_driver(td, src, slice_, wan8, pins8, "rc-nockpt-a1", CONFIGS="none", DRY_FAULTS="nockpt:none:A1")
+    ch, summ, v, blocks = rc_common(td, res, log, rc, 30, "NO VERDICT: decision item 8")
+    assert ch["rc-none-A1-exit"] == "stop" and "rc-none-outcome-a" not in ch, ch
+    assert "rc-none-A1 ended with exit 0 but wrote no checkpoint ckpt-none.pt" in summ, summ
+    print("17. re-check, strict A1 exits 0 inside its guard but leaves no checkpoint (nockpt:none:A1): decision item 8 "
+          "with that cause named, not Outcomes (a)")
+
+    res, rc, log = rc_driver(td, src, slice_, wan8, pins8, "rc-nockpt-leg", CONFIGS="none", DRY_FAULTS="nockpt:none:a")
+    ch, summ, v, blocks = rc_common(td, res, log, rc, 30, "NO VERDICT: decision item 8")
+    assert ch["rc-none-train-a-1-exit"] == "stop" and "rc-none-outcome-a" not in ch, ch
+    assert "rc-none-train-a-1 ended with exit 3 but wrote no ckpt.pt" in summ, summ
+    assert ch["rc-none-pri-P1"] == "pass" and v["configs"]["none"].get("descriptive") is True
+    print("18. re-check, a trainer leg's first half exits 3 but leaves no ckpt.pt (nockpt:none:a): decision item 8, "
+          "exit 30, the configuration's finished tables descriptive")
+    print(f"    (cases 13 to 18: {time.time() - t0:.0f} s)")
+
+
+
+def recheck_cases(td, src, slice_):
+    wan8, pins8 = build_wan8(td)
+
+    res, rc, log = rc_driver(td, src, slice_, wan8, pins8, "rc-primary", CONFIGS="dinov3 none", DRY_FAULTS="p2:dinov3")
+    ch, summ, v, blocks = rc_common(td, res, log, rc, 0, "PART 1 PASSES (Outcomes (d))")
+    assert v["overall"] == "pass" and all(x["verdict"] == "pass" for x in v["configs"].values()), v
+    for c in ("dinov3", "none"):
+        r = res / "rc" / c
+        assert ch[f"rc-{c}-gate"] == "info" and ch[f"rc-{c}-arm"] == "info", ch
+        assert v["configs"][c]["arm"] == "primary: the gate passed", v["configs"][c]
+        assert v["configs"][c]["trainer_design"].startswith("primary"), v["configs"][c]
+        for n in ("time-arm", "pri-P1", "pri-P3", "pri-harness-A1", "pri-harness-S1", "pri-model-check-S1",
+                  "trp-compare-a", "trp-compare-b", "trp-b-steps12", "trp-model-check-b", "trp-resume-line-a",
+                  "trp-resume-line-b", "layouts", "trainer-layouts", "complete"):
+            assert ch[f"rc-{c}-{n}"] == "pass", (c, n, ch.get(f"rc-{c}-{n}"))
+        for f in (f"gate-{c}.json", f"p1-{c}.json", f"p2-{c}.json", f"p3-{c}.json", f"det-warnings-{c}.txt",
+                  "resume-compare-A1.json", "resume-compare-S1.json", "trainer-compare-a.json", "trainer-compare-b.json",
+                  f"trainer-bitequal-{c}.json", f"trainer-b-steps12-{c}.json", "model-check-S1.json",
+                  "model-check-trainer-b.json", "layout-checks.json"):
+            assert (r / f).exists(), (c, f)
+            assert f"rc/{c}/{f}" in blocks, (c, f)
+        assert det_mode(r / "records" / "W-record.json") == ("warn-only", ":4096:8")
+        for n in ("A1", "A2", "A3", "S1", "S2", "RA1split", "RS1one"):
+            assert det_mode(r / "records" / f"{n}-record.json") == ("strict", ":4096:8"), n
+            assert "attention_backend" in json.loads((r / "records" / f"{n}-record.json").read_text())["meta"], n
+        assert json.loads((r / "trainer" / "T1-attention-backend-step0.json").read_text())["split"] is False
+        assert json.loads((r / "trainer" / "b-attention-backend-step2.json").read_text())["split"] is True
+        ab = f"{c} attention backend (inferred from torch's selection rule, not observed): "
+        assert ab + "S1 " in summ and ab + "b (step 2) " in summ
+    assert ch["rc-dinov3-pri-P2"] == "info" and ch["rc-none-pri-P2"] == "pass", ch
+    assert v["configs"]["dinov3"]["p2_failed_alone"] is True and v["configs"]["none"]["p2_failed_alone"] is False
+    assert re.search(r"^dinov3 P2 differs: grads \S+: rel L2 \S+, P3 floor 1\.0e-05, within$", summ, re.M), summ
+    assert "dinov3: P2 failed alone: a PASS by Sign-off 12 option (ii)" in summ
+    assert "[dry-fault] DRY RUN ONLY: gradient" in log
+    assert "time: rc-dinov3-A1 " in summ and "disk peak: " in summ and "memory: memory.peak" in summ
+    print(f"6. re-check, both configurations through the primary arm (gate, S1 S2 strict, P1 to P3, the harness item, "
+          f"the strict trainer item): exit 0, PART 1 PASSES; dinov3 with one S2 gradient moved by one unit in the last "
+          f"place (dry-run fault p2:dinov3): P2 fails alone, a pass by Sign-off 12 (ii) with the tensor listed against "
+          f"P3's floor; warn-only and strict runs carry their settings and CUBLAS_WORKSPACE_CONFIG; every run's attention "
+          f"backend in the SUMMARY; {len(blocks)} FILE blocks match")
+
+    res, rc, log = rc_driver(td, src, slice_, wan8, pins8, "rc-gate", CONFIGS="none", DRY_FAULTS="guard:none:A2=1")
+    ch, summ, v, blocks = rc_common(td, res, log, rc, 0, "PART 1 PASSES (Outcomes (d))")
+    r = res / "rc" / "none"
+    assert v["configs"]["none"]["arm"] == "repeats: the gate failed (A2 passed its run guard of 1 s)", v
+    assert "[guard] rc-none-A2 passed its run guard of 1 s" in log
+    for n in ("rep-hard", "rep-rule", "rep-harness-A1", "rep-harness-S1", "rep-model-check-S1", "trr-rule",
+              "trr-alias", "trr-start-hash", "trr-model-check-b1", "trr-model-check-b2", "trr-resume-line-b2", "layouts",
+              "trainer-layouts", "time-repeats", "complete"):
+        assert ch[f"rc-none-{n}"] == "pass", (n, ch.get(f"rc-none-{n}"))
+    for f in ("hard-none.json", "pairs-none.json", "rule-none.json", "trainer-pairs-none.json", "trainer-rule-none.json",
+              "trainer-start-none.json"):
+        assert f"rc/none/{f}" in blocks, f
+    for n in ("A1", "A5", "S1", "S5", "RA1split", "RS1one"):
+        assert det_mode(r / "records" / f"{n}-record.json") is None, n
+    assert det_mode(r / "records" / "GA1-record.json") == ("strict", ":4096:8")
+    assert not (r / "records" / "GA2-record.json").exists()
+    rule = json.loads((r / "rule-none.json").read_text())
+    assert rule["n_labellings"] == 252 and rule["n_groups"] == 56, rule["n_labellings"]
+    assert "none repeats rule: pass; T_obs" in summ and "section 5 step-1 gradient norm, cross pairs (25)" in summ
+    assert v["configs"]["none"]["failing"] == [] and v["configs"]["none"]["repeats_arm_pass"] is True, v["configs"]
+    st = json.loads((r / "trainer-start-none.json").read_text())
+    assert st["n_tensors"] == 463 and st["start_match_shown"] is True and len(st["runs"]) == 9, st["runs"]
+    assert all(x["state"] == "equal" for x in st["runs"]), st["runs"]
+    for n in ("T1", "T5", "a1", "b2"):
+        assert f"none trainer start {n}: equal" in summ, n
+        run_line = re.search(rf"^=== RUN rc-none-train-{n if n.startswith('T') else n + '-1'} .*$", log, re.M)
+        assert run_line and " --start-hash " in run_line.group(0) + " ", n
+    assert "none: passed under the repeats arm; by Sign-off 13" in summ
+    print("7. re-check, gate failure (dry-run fault guard:none:A2=1, A2 stopped at a 1 s guard): the repeats arm with "
+          "Job 1's settings (no deterministic flag, no CUBLAS variable): A1 S1 .. A5 S5, the harness item after A1 and "
+          "S1, the hard items, pairs_rule.py harness (252 labellings, 56 groups), the harness item with F from the "
+          "one-card pairs, five straight trainer runs and legs a and b twice (each with --start-hash), the rebuilt start's "
+          "hash equal to the start_params_sha256 in all nine runs' load.json, pairs_rule.py trainer and its alias "
+          "item: every item passes, exit 0, a pass under the repeats arm (Sign-off 13)")
+
+    res, rc, log = rc_driver(td, src, slice_, wan8, pins8, "rc-outcome-a", CONFIGS="none",
+                             DRY_FAULTS="guard:none:S1=1 notime:rc-none-time-repeats")
+    ch, summ, v, blocks = rc_common(td, res, log, rc, 30, "NO VERDICT: decision item 8")
+    assert ch["rc-none-outcome-a"] == "info" and ch["rc-none-time-repeats"] == "stop", ch
+    assert v["overall"] == "item8" and v["configs"]["none"]["verdict"] == "incomplete", v
+    assert "a strict run after the gate: S1 passed its run guard of 1 s" in summ
+    assert not any(k.startswith("rc-none-rep-") for k in ch), ch
+    assert (res / "rc" / "none" / "abandoned-primary" / "records" / "A1-record.json").exists()
+    print("8. re-check, Outcomes (a): S1 stopped at its run guard after the gate passed (dry-run fault guard:none:S1=1); "
+          "the primary arm is abandoned, and with the remaining-time check before the repeats arm failing (dry-run "
+          "fault notime:rc-none-time-repeats) the Job ends as decision item 8: exit 30, NO VERDICT, no repeats run")
+
+    res, rc, log = rc_driver(td, src, slice_, wan8, pins8, "rc-fallback", CONFIGS="none",
+                             DRY_FAULTS="guard:none:T2=1 hard:none")
+    ch, summ, v, blocks = rc_common(td, res, log, rc, 1, "PART 1 FAILED (Outcomes (e)")
+    r = res / "rc" / "none"
+    assert v["configs"]["none"]["failing"] == ["rc-none-pri-P1", "rc-none-pri-P3"], v["configs"]["none"]
+    assert ch["rc-none-trr-start-hash"] == "pass", ch
+    assert json.loads((r / "p1-none.json").read_text())["failing"] == ["batch"]
+    assert v["configs"]["none"]["arm"] == "primary: the gate passed"
+    assert v["configs"]["none"]["trainer_design"].startswith("repeats"), v["configs"]["none"]
+    assert "strict trainer run T2 passed its run guard of 1 s: only the trainer item falls" in summ
+    assert ch["rc-none-time-trainer-fallback"] == "pass" and ch["rc-none-trr-rule"] == "pass", ch
+    assert (r / "trainer-rule-none.json").exists() and "[dry-fault] DRY RUN ONLY: step-1 batch hash" in log
+    print("9. re-check, trainer fallback: T2 stopped at its run guard (dry-run fault guard:none:T2=1), so only the "
+          "trainer item falls to the repeats-arm design after its remaining-time check; with S1's step-1 batch hash "
+          "changed (dry-run fault hard:none) P1, a hard item, fails, and P3 with it (p3 fails on a hash mismatch): "
+          "PART 1 FAILED naming P1 and P3 (the fallback's start hash passes)")
+
+    res, rc, log = rc_driver(td, src, slice_, wan8, pins8, "rc-time", CONFIGS="dinov3 none", POD_DEADLINE_S="100")
+    ch, summ, v, blocks = rc_common(td, res, log, rc, 30, "NO VERDICT: decision item 8")
+    assert ch["rc-dinov3-time-arm"] == "stop" and not any(k.startswith("rc-none-") for k in ch), ch
+    assert [k for k in ch if k.startswith("rc-dinov3-")] == ["rc-dinov3-state", "rc-dinov3-time-arm"], ch
+    assert "=== PHASE rc-dinov3-W " not in log
+    assert "s left of the pod's 100 s less 300 s for the pod's start, 3975 needed" in summ + log
+    print("10. re-check, remaining-time stop: with a 100 s pod limit (dry run) less the 300 s pod-start allowance, the "
+          "check before dinov3's arm finds under 3,975 s left: the driver stops, saves what it has, exit 30, NO VERDICT "
+          "(decision item 8)")
+
+    res, rc, log = rc_driver(td, src, slice_, wan8, pins8, "rc-exit", CONFIGS="dinov3 none",
+                             DRY_FAULTS="guard:none:A2=1 exit:rc-none-S3")
+    ch, summ, v, blocks = rc_common(td, res, log, rc, 30, "NO VERDICT: decision item 8")
+    assert v["overall"] == "item8" and ch["rc-none-S3-exit"] == "stop", ch
+    assert "stopped: rc-none-S3-exit: rc-none-S3 ended with exit 7" in summ, summ
+    assert ch["rc-dinov3-complete"] == "pass" and v["configs"]["dinov3"]["descriptive"] is True, v["configs"]["dinov3"]
+    assert summ.splitlines()[3].startswith("no partial verdict"), summ
+    assert "dinov3: DESCRIPTIVE (no verdict, item 8); arm: primary" in summ and "PART 1 PASSES" not in summ
+    assert not any(s == "fail" for s in ch.values()), ch
+    assert ch["rc-none-rep-run-S2"] == "pass" and "rc-none-rep-run-S3" not in ch, ch
+    assert "[dry-fault] DRY RUN ONLY: rc-none-S3 is not run" in (res / "stop-rc-none-S3-log-tail.txt").read_text()
+    for f in ("rc/dinov3/p1-dinov3.json", "rc/dinov3/p3-dinov3.json", "rc/dinov3/trainer-compare-b.json",
+              "rc/none/records/GA1-record.json", "rc/none/model-check-S1.json",
+              "stop-rc-none-S3-log-tail.txt"):
+        assert f in blocks, f
+    print("12. re-check, a non-strict run that exits nonzero: dinov3 finishes the primary arm, then none's gate fails "
+          "(guard:none:A2=1) and its repeats run S3 ends with exit 7 (dry-run fault exit:rc-none-S3): decision item 8, "
+          "not a fail: exit 30, NO VERDICT, no partial verdict even for dinov3, every table kept and marked "
+          "descriptive, the run's name, exit code and last log lines saved")
+
+    resume_compare_non_finite(td, src)
+    recheck_more_cases(td, src, slice_, wan8, pins8)
+
+    base = env_for(td, src, slice_, wan8, pins8, td / "results" / "rc-g", **RC_ENV)
+    dry_vars = ("DEVICES KEEP8 SPLIT8 KEEP16 SPLIT16 MS16 M8 LONG_STEPS8 LONG_STEPS16 BUDGET16 HARNESS_EXTRA TRAIN_EXTRA "
+                "WAN_PINS_FILE SKIP_PIP SKIP_CARDS NEED_WORK_GB CONFIGS NVSMI CARD_TIMEOUT_S TORCH_CARD_TIMEOUT_S "
+                "EXPECT_PPC POD_DEADLINE_S DRY_FAULTS").split()
+    real = {k: v for k, v in base.items() if k not in dry_vars}
+    for k, val in (("DRY_FAULTS", "p2:none"), ("POD_DEADLINE_S", "100")):
+        rc, out = run_driver(src / "split_check.sh", dict(real, SPLIT_CHECK_DRY_RUN="0", **{k: val}))
+        assert rc == 10 and f"{k} is set; it is a dry-run setting" in out, (k, rc, out[-800:])
+    rc, out = run_driver(src / "split_check.sh", dict(base, CUBLAS_WORKSPACE_CONFIG=":4096:8"))
+    assert rc == 10 and "CUBLAS_WORKSPACE_CONFIG is set in the driver's environment" in out, (rc, out[-800:])
+    p = subprocess.run([sys.executable, str(src / "split_check_tools.py"), "dry-fault", "--kind", "p2", "--record",
+                        str(td)], env={k: v for k, v in base.items() if k != "SPLIT_CHECK_DRY_RUN"},
+                       capture_output=True, text=True)
+    assert p.returncode == 10 and "refused" in p.stdout, (p.returncode, p.stdout, p.stderr)
+    print("11. re-check guards: DRY_FAULTS or POD_DEADLINE_S on a real run (10), CUBLAS_WORKSPACE_CONFIG "
+          "set for the whole driver (10), the dry-fault tool outside a dry run (10)")
+
+
 def main():
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as t:
         td = Path(t)
@@ -345,10 +690,13 @@ def main():
         for k in R.KEYS:
             shutil.copy(src / k, broken / k)
         text = script.read_text()
-        assert text.count("--stop-after 2") == 1 and text.count("--t5 $SLICE/t5 ") == 1
+        p1s, p2s = text.index("\npart1() {"), text.index("\npart2() {")
+        assert text[p1s:p2s].count("--stop-after 2") == 1 and text[p1s:p2s].count("--t5 $SLICE/t5 ") == 1
         assert text.count("--optstep-every-ok ") == 1
-        text = (text.replace("--stop-after 2", "--stop-at 2").replace("--t5 $SLICE/t5 ", "--t5 $SLICE/t5x ")
-                .replace("--optstep-every-ok ", "--optstep-every-okay "))
+        assert text.index("--stop-after 2") > p1s and text.index("--t5 $SLICE/t5 ") > p1s
+        text = (text[:p1s] + text[p1s:p2s].replace("--stop-after 2", "--stop-at 2").replace("--t5 $SLICE/t5 ",
+                                                                                          "--t5 $SLICE/t5x ")
+                + text[p2s:].replace("--optstep-every-ok ", "--optstep-every-okay "))
         (broken / "split_check.sh").write_text(text)
         res2 = td / "results" / "broken-p1"
         rc, log2 = run_driver(broken / "split_check.sh",
@@ -412,6 +760,8 @@ def main():
               f"signal, the launcher's process group stopped, the exit lines and SUMMARY printed, a half-written "
               f"checkpoint under RES removed, no process of the run left, work folder emptied ({total_s:.0f} s in all)")
 
+        recheck_cases(td, src, slice_)
+
     print("""What this dry run cannot show:
   - anything on CUDA: the real nvidia-smi (a stand-in script answers here), the torch card read and EXPECT_CARD
     (skipped), bf16 autocast, the per-card memory peaks the harness writes into fit_per_card (empty on CPU; the
@@ -424,6 +774,12 @@ def main():
     under macOS bash 3.2; the pod runs bash 5), an out-of-memory kill
   - whether the trainer's start, rebuilt by trainer-compare on the straight run's device, equals the real start on
     CUDA (on CPU it is rebuilt on CPU, as the runs were)
+  - for the re-check: whether strict mode raises on a CUDA op, whether the strict runs repeat bit for bit on the card
+    (on CPU they do, so the gate passes unless a fault is injected), the warn-only warnings on CUDA (none on CPU), the
+    attention backend (named only on CUDA), the run guards and remaining-time checks against real times (faults and a
+    100 s pod limit stand in for them here), the real gap between the pod's start and the container's start (a fixed
+    300 s is assumed), whether the start the repeats-arm runs record on CUDA equals the one rebuilt there, a TERM
+    during the re-check (the TERM path is tested on Job 2 only), and the kubelet's log rotation
 ALL MAC DRY-RUN CHECKS PASSED""")
     return 0
 

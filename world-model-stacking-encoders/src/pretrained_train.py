@@ -45,6 +45,15 @@ resumes in either layout. In split mode each step record also has peak_reserved_
 peak_reserved_bytes is the larger of the two, and s_step is timed after synchronizing both cards. config.json records
 split_devices and split_layer only when the option is on.
 
+Re-check of 2026-12-14 (experiments/2026-12-02-full-depth-sizing/PLAN.md, that amendment's section 4; off by default,
+and with them off config.json and every output are as before): --deterministic strict|warn-only and --det-warnings FILE
+as in pretrained_sizing.py (set first thing in the process, CUBLAS_WORKSPACE_CONFIG=:4096:8 required; the settings in
+force in config.json as "deterministic_settings"); --attn-probe writes which attention backend ran for the first
+micro-batch of this process's first step to <out>/attention-backend-step<step>.json and changes nothing computed;
+--start-hash makes a fresh run write start_params_sha256 into load.json (step_records.tensors_hash over every parameter
+as build_and_init leaves it, fp32 on the host, in parameter order, before any split move); a resume writes no
+load.json, so a resumed leg's folder keeps the value its fresh first half wrote.
+
 Example (the full run):
   python pretrained_train.py --feats /mnt/proxy/feats --t5 /mnt/proxy/feats/t5 \
       --wan-dir /mnt/proxy/models/Wan-AI/Wan2.2-TI2V-5B --micro-batch 8 --ckpt-every 700 --first-batch-report \
@@ -52,6 +61,7 @@ Example (the full run):
 """
 
 import argparse
+import contextlib
 import hashlib
 import json
 import math
@@ -124,10 +134,11 @@ def host_slice(hb, sl):
     return {k: v[sl] for k, v in hb.items()}
 
 
-def forward_backward(model, hb, data, draws, micro, device, backward=True):
+def forward_backward(model, hb, data, draws, micro, device, backward=True, probe=None):
     """Losses (and, if backward, accumulated gradients) for one host batch of B windows in micro-batches of `micro`,
     each micro-batch's loss scaled by its share micro / B. Returns (loss, parts) as floats, the share-weighted sums,
-    i.e. the mean over the B samples."""
+    i.e. the mean over the B samples. probe (an S.AttentionProbe, --attn-probe): watches the first micro-batch's
+    forward and backward; it changes nothing computed."""
     B = len(hb["task"])
     if B % micro:
         raise ValueError(f"micro-batch {micro} does not divide the batch {B}")
@@ -138,10 +149,11 @@ def forward_backward(model, hb, data, draws, micro, device, backward=True):
         bt = P.to_device(host_slice(hb, sl), data, device)
         d = tuple(x[sl].to(device, non_blocking=True) for x in draws)
         share = micro / B
-        with torch.autocast(device_type=torch.device(device).type, dtype=torch.bfloat16, enabled=_amp(device)):
-            loss, pr = P.training_loss(model, bt, slices, draws=d)
-        if backward:
-            (loss * share).backward()
+        with probe.watch() if probe is not None and j == 0 else contextlib.nullcontext():
+            with torch.autocast(device_type=torch.device(device).type, dtype=torch.bfloat16, enabled=_amp(device)):
+                loss, pr = P.training_loss(model, bt, slices, draws=d)
+            if backward:
+                (loss * share).backward()
         # summed as fp64 tensors on the device; read back once per batch (no host sync per micro-batch)
         tot = tot + loss.detach().double() * share
         for k, v in pr.items():
@@ -150,12 +162,13 @@ def forward_backward(model, hb, data, draws, micro, device, backward=True):
     return float(tot), {k: float(v) for k, v in parts.items()}
 
 
-def optimizer_step(model, opt, hb, data, draws, micro, device, lr):
-    """zero_grad, accumulate over micro-batches, check finite, clip 1.0, AdamW. Returns (loss, parts, grad norm)."""
+def optimizer_step(model, opt, hb, data, draws, micro, device, lr, probe=None):
+    """zero_grad, accumulate over micro-batches, check finite, clip 1.0, AdamW. Returns (loss, parts, grad norm).
+    probe: as forward_backward's."""
     for gp in opt.param_groups:
         gp["lr"] = lr
     opt.zero_grad(set_to_none=True)
-    loss, parts = forward_backward(model, hb, data, draws, micro, device)
+    loss, parts = forward_backward(model, hb, data, draws, micro, device, probe=probe)
     if not (math.isfinite(loss) and all(math.isfinite(v) for v in parts.values())):
         raise NonFiniteLoss(f"non-finite loss {loss} {parts}")
     if TCS.split_of(model) is None:
@@ -386,7 +399,11 @@ def _train_loop(model, opt, data, plan, args, device, log, ckpt, start, stop, mi
             TCS.reset_peaks(sp)
         draws = draw_step(model, args.seed, s, len(hb["task"]), lat_shape_of(data))
         lr = P.lr_at(s, total)
-        loss, parts, gn = optimizer_step(model, opt, hb, data, draws, args.micro_batch, device, lr)
+        attn = S.AttentionProbe() if getattr(args, "attn_probe", False) and s == start else None
+        loss, parts, gn = optimizer_step(model, opt, hb, data, draws, args.micro_batch, device, lr, probe=attn)
+        if attn is not None:
+            _write_json(Path(args.out) / f"attention-backend-step{s}.json",
+                        {"step": s, "split": sp is not None, **attn.report()})
         if _amp(device):
             if sp is None:
                 torch.cuda.synchronize()
@@ -519,6 +536,19 @@ def parser():
                    help="with --split-devices: the first layer pair on the second device, 1..layers-1 (layers/2: the "
                         "even split)")
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    p.add_argument("--deterministic", choices=S.DETERMINISTIC_MODES, default="off",
+                   help="re-check only (off by default): strict = use_deterministic_algorithms(True), cudnn deterministic, "
+                        "no cudnn benchmark, set first thing in the process; warn-only = the same with warn_only=True; "
+                        f"both need CUBLAS_WORKSPACE_CONFIG={S.CUBLAS_WORKSPACE} in the environment")
+    p.add_argument("--det-warnings", default=None,
+                   help="with --deterministic (required with warn-only): append every warning the process raises to "
+                        "this file")
+    p.add_argument("--attn-probe", action="store_true",
+                   help="write which attention backend ran for the first micro-batch of this process's first step to "
+                        "<out>/attention-backend-step<step>.json; changes nothing computed")
+    p.add_argument("--start-hash", action="store_true",
+                   help="a fresh run (not a resume) writes start_params_sha256 into load.json: step_records.tensors_hash "
+                        "over every parameter after build_and_init, fp32 on the host, in parameter order")
     p.add_argument("--out", required=True)
     return p
 
@@ -559,16 +589,20 @@ def _write_json(path, obj):
 
 def main(argv=None):
     args = parser().parse_args(argv)
+    try:
+        det = S.deterministic_setup(args.deterministic, args.det_warnings)
+    except S.DeterministicSetupError as e:
+        raise SystemExit(f"ABORT: {e}")
     t0 = time.time()
     log = lambda m: print(f"[train {time.time() - t0:7.0f}s] {m}", flush=True)
     wd = StepWatchdog(args.step_watchdog_s, log, first_s=args.step_watchdog_first_s)   # armed from here (start-up)
     try:
-        return _main(args, t0, log, wd)
+        return _main(args, t0, log, wd, det)
     finally:
         wd.stop()
 
 
-def _main(args, t0, log, wd):
+def _main(args, t0, log, wd, det=None):
     if args.micro_batch not in MICRO_BATCHES and not args.allow_any_micro_batch:
         raise SystemExit(f"--micro-batch must be one of {MICRO_BATCHES}")
     if args.global_batch % args.micro_batch:
@@ -598,6 +632,12 @@ def _main(args, t0, log, wd):
     skip = {"horizon"} | ({"action_mask"} if getattr(args, "action_mask", "all") == "all" else set())
     if sp is None:
         skip |= {"split_devices", "split_layer"}
+    if det is None:
+        skip |= {"deterministic", "det_warnings"}
+    if not args.attn_probe:
+        skip.add("attn_probe")
+    if not args.start_hash:
+        skip.add("start_hash")
     cfg = {**{k: v for k, v in vars(args).items() if k not in skip}, "sources": [P.VAE] + data.sources,
            "dims": data.dims, "in_dim": data.in_dim, "n_episodes": len(data.episodes), "n_frames": int(sum(lengths)),
            "steps": total, "steps_this_run": stop, "tasks": data.tasks, "model_kw": mk["model_kw"],
@@ -607,6 +647,8 @@ def _main(args, t0, log, wd):
            "timestep_shift": {"video": 5.0, "action": 1.0},
            "action_norm": data.a_norm.state(), "state_norm": data.s_norm.state(),
            "feature_stats": {k: [m.tolist(), s.tolist()] for k, (m, s) in data.fstats.items()}}
+    if det is not None:
+        cfg["deterministic_settings"] = det
     log(f"{len(data.episodes)} episodes, {sum(lengths)} frames, {len(data.tasks)} tasks, in_dim {data.in_dim}; "
         f"plan {total} optimizer steps of {args.global_batch}, this run to step {stop}, micro-batch "
         f"{args.micro_batch} x {args.global_batch // args.micro_batch}")
@@ -671,6 +713,10 @@ def _main(args, t0, log, wd):
     else:
         _write_json(out / "config.json", cfg)
         model, rep = build_and_init(data, args, device, log)
+        if args.start_hash:
+            import step_records
+            rep["start_params_sha256"] = step_records.tensors_hash(p.detach().float().cpu()
+                                                                   for _, p in model.named_parameters())
         _write_json(out / "load.json", rep)
         log(f"[load] {rep['counts_by_tag']}")
         if sp is not None:

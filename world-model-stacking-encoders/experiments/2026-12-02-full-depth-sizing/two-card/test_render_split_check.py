@@ -1,14 +1,18 @@
 """Checks render_split_check.py without the cluster (python3.11, stdlib only). Run after the files are committed: the
 render reads every ConfigMap key from the commit it is given, here HEAD.
 
-  1. both parts render for every card type (8 manifests), and no placeholder is left
+  1. both parts and the re-check render for every card type (12 manifests), and no placeholder is left
   2. every /src hash in the manifest equals sha256(git show HEAD:<path>), and SRC_GIT_COMMIT is HEAD
   3. within a part, between any two card types only the card differs: the gpu.product line, the GPU resource name in
      the requests and limits, EXPECT_CARD, the card in the Job name and in RES, and the RENDERED header line
   4. for one card type, between the two parts only the part differs: the Job name, the part label, PART, RES, the
      ephemeral-storage request and limit, the /work size limit, and the header line
-  5. the fixed settings in all 8: the two deadlines, ttl, backoffLimit 0, one pod, the labels, the 11 keys, the volumes,
-     and each part's own disk request (part 1 128Gi / 150Gi, /work 140Gi; part 2 72Gi / 86Gi, /work 80Gi)
+  5. the fixed settings in all 12: the two deadlines, ttl, backoffLimit 0, one pod, the labels, the 12 keys (pairs_rule.py
+     among them), the volumes, the POD_T0 line, and each part's own disk request (part 1 128Gi / 150Gi, /work 140Gi;
+     part 2 72Gi / 86Gi, /work 80Gi; re-check 192Gi / 230Gi, /work 220Gi)
+  8. the re-check against part 1 for one card type: only the Job name, the part label, PART, RES, the ephemeral-storage
+     request and limit, the /work size limit and the header differ; its Job name and results folder are its own
+     (stacking-encoders-fd16-split-recheck-<card>, fd16-split-recheck-<card>-try<N>), never Job 1's
   6. the renderer refuses a bad part, a bad card, a commit that is not 40 hex, an unknown commit, an existing output
   7. the ConfigMap read-back accepts the commit's files and refuses a changed key
 """
@@ -26,7 +30,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import render_split_check as R  # noqa: E402
 
-DISK = {1: ("128Gi", "150Gi", "140Gi"), 2: ("72Gi", "86Gi", "80Gi")}
+DISK = {1: ("128Gi", "150Gi", "140Gi"), 2: ("72Gi", "86Gi", "80Gi"), "recheck": ("192Gi", "230Gi", "220Gi")}
+TAG = {1: "check-p1", 2: "check-p2", "recheck": "recheck"}
 
 
 def head():
@@ -53,34 +58,35 @@ def main():
     git = {k: hashlib.sha256(R.git_bytes(c, p)).hexdigest() for k, p in R.KEYS.items()}
     texts = {}
     with tempfile.TemporaryDirectory() as td:
-        for part in (1, 2):
+        for part in (1, 2, "recheck"):
             for card in sorted(R.CARDS):
                 out = Path(td) / f"p{part}-{card}.yaml"
                 assert R.main(["job", "--part", str(part), "--card", card, "--commit", c, "--try", "1",
                                "--out", str(out)]) == 0
                 texts[part, card] = out.read_text()
-        print(f"1. rendered {len(texts)}: parts 1 and 2 for {sorted(R.CARDS)}")
+        print(f"1. rendered {len(texts)}: parts 1 and 2 and the re-check for {sorted(R.CARDS)}")
         for key, t in texts.items():
             left = re.findall(r"__[A-Z_]+__|FILL_[A-Za-z_.]+", t)
             assert not left, (key, left)
             hashes = dict((k, h) for h, k in re.findall(r"^ +([0-9a-f]{64})  (\S+)$", t, re.M))
             assert hashes == git, (key, hashes, git)
             assert f"{{name: SRC_GIT_COMMIT, value: {c}}}" in t, key
-        print(f"2. the {len(git)} key hashes equal git's at {c[:12]} in all 8; no placeholder left")
+        assert "pairs_rule.py" in git and len(git) == 12, sorted(git)
+        print(f"2. the {len(git)} key hashes equal git's at {c[:12]} in all {len(texts)}; no placeholder left")
 
         card_lines = (re.compile(r"^# RENDERED by "), re.compile(r"^ +- \{key: nvidia\.com/gpu\.product, "),
                       re.compile(r"^ +(requests|limits): +\{cpu: "), re.compile(r"^ +- \{name: EXPECT_CARD, "),
-                      re.compile(r"^  name: stacking-encoders-fd16-split-check-p[12]-[a-z0-9]+$"),
-                      re.compile(r"^ +- \{name: RES, value: /mnt/runs/sizing/fd16-split-check-p[12]-[a-z0-9]+-try1\}$"))
+                      re.compile(r"^  name: stacking-encoders-fd16-split-(check-p[12]|recheck)-[a-z0-9]+$"),
+                      re.compile(r"^ +- \{name: RES, value: /mnt/runs/sizing/fd16-split-(check-p[12]|recheck)-[a-z0-9]+-try1\}$"))
         cards = sorted(R.CARDS)
-        for part in (1, 2):
+        for part in (1, 2, "recheck"):
             for i, a in enumerate(cards):
                 for b in cards[i + 1:]:
                     diff = changed(texts[part, a], texts[part, b])
                     bad = [ln for ln in diff if not any(r.match(ln[1:]) for r in card_lines)]
                     assert not bad, (part, a, b, bad)
                     assert diff, (part, a, b)
-        print("3. within each part, card types differ only in the header, gpu.product, the GPU resource, EXPECT_CARD, "
+        print("3. within each part and the re-check, card types differ only in the header, gpu.product, the GPU resource, EXPECT_CARD, "
               "and the card in the Job name and RES")
         for (part, card), t in texts.items():
             spec = R.CARDS[card]
@@ -110,18 +116,41 @@ def main():
             for s in ("backoffLimit: 0\n", "activeDeadlineSeconds: 172800\n", "      activeDeadlineSeconds: 9000\n",
                       "ttlSecondsAfterFinished: 604800\n",
                       f'labels: {{experiment: stacking-fd16, kind: split-check, part: "{part}"}}',
-                      f"  name: stacking-encoders-fd16-split-check-p{part}-{card}\n", "restartPolicy: Never\n",
+                      f"  name: stacking-encoders-fd16-split-{TAG[part]}-{card}\n", "restartPolicy: Never\n",
                       "configMap: {name: stacking-encoders-fd16-split-check-src}",
                       "claimName: stacking-encoders-runs}", "claimName: stacking-encoders-proxy, readOnly: true}",
-                      f"{{name: RES, value: /mnt/runs/sizing/fd16-split-check-p{part}-{card}-try1}}",
+                      f"{{name: RES, value: /mnt/runs/sizing/fd16-split-{TAG[part]}-{card}-try1}}",
+                      "          export POD_T0=$(date +%s)\n", "checking its 12 keys", "  pairs_rule.py\n",
                       f'{{name: PART, value: "{part}"}}', '{name: SPLIT_CHECK_DRY_RUN, value: "0"}',
                       "exec bash /src/split_check.sh", f"ephemeral-storage: {req}}}", f"ephemeral-storage: {lim}}}",
                       f"emptyDir: {{sizeLimit: {work}}}"):
                 assert s in t, (part, card, s)
             assert "podFailurePolicy" not in t and "parallelism" not in t and "completions" not in t
             assert t.count("ephemeral-storage") == 2
-        print("5. all 8: deadlines 9000 s (pod) and 172800 s (Job), ttl 604800, backoffLimit 0, one pod, labels, 11 keys, "
-              "volumes; part 1 128Gi / 150Gi with /work 140Gi, part 2 72Gi / 86Gi with /work 80Gi")
+        print("5. all 12: deadlines 9000 s (pod) and 172800 s (Job), ttl 604800, backoffLimit 0, one pod, labels, 12 keys, "
+              "POD_T0, volumes; part 1 128Gi / 150Gi with /work 140Gi, part 2 72Gi / 86Gi with /work 80Gi, re-check "
+              "192Gi / 230Gi with /work 220Gi")
+        rc_lines = (re.compile(r"^# RENDERED by "), re.compile(r"^  name: stacking-encoders-fd16-split-(check-p1|recheck)-"),
+                    re.compile(r'^ +labels: \{experiment: stacking-fd16, kind: split-check, part: "(1|recheck)"\}$'),
+                    re.compile(r'^ +- \{name: PART, value: "(1|recheck)"\}$'),
+                    re.compile(r"^ +- \{name: RES, value: /mnt/runs/sizing/fd16-split-(check-p1|recheck)-"),
+                    re.compile(r"^ +(requests|limits): +\{cpu: "), re.compile(r"^ +emptyDir: \{sizeLimit: \d+Gi\}$"))
+        for card in cards:
+            t1, tr = texts[1, card], texts["recheck", card]
+            diff = changed(t1, tr)
+            bad = [ln for ln in diff if not any(r.match(ln[1:]) for r in rc_lines)]
+            assert not bad, (card, bad)
+            name = re.search(r"^  name: (\S+)$", tr, re.M).group(1)
+            res = re.search(r"\{name: RES, value: (\S+)\}", tr).group(1)
+            assert name == f"stacking-encoders-fd16-split-recheck-{card}", name
+            assert name != re.search(r"^  name: (\S+)$", t1, re.M).group(1)
+            assert res == f"/mnt/runs/sizing/fd16-split-recheck-{card}-try1", res
+            assert res != re.search(r"\{name: RES, value: (\S+)\}", t1).group(1)
+            assert "split-check-p1" not in name and "split-check-p1" not in res
+        lim = int(DISK["recheck"][1][:-2]) / int(DISK["recheck"][0][:-2])
+        assert lim <= 1.2, lim
+        print(f"8. the re-check against part 1: only the Job name, part label, PART, RES, ephemeral storage and the /work "
+              f"limit differ; its own Job name and results folder (never Job 1's); limit / request {lim:.3f}")
 
         e0 = expect_exit(lambda: R.render(3, "l40", c, 1), "a bad part")
         e = expect_exit(lambda: R.render(1, "h100", c, 1), "a bad card")
