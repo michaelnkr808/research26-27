@@ -1,0 +1,29 @@
+{
+ "source": "results/eval-fs1/scenes_checked.json (eval-fs1, instance 65764286, 2026-12-14; equal row for row to the Mac's check of the same 300 ids)",
+ "source_sha256": "ee84f6bb15bec2b45587ebde1209b766391f00ccd669506535c543a00672c78f",
+ "candidates_300_sha256": "1611d36c7b4f4ea2f6a7653616c932b3eff44a355074913f5a88c0c4210d57fb",
+ "dev_set_279_sha256": "96d18eec956a514db4337590a9145433a59df5f968c10062d0945f8ba2cdc3c1",
+ "ids": {
+  "candidates": 300,
+  "kept": 279,
+  "left_out": 21
+ },
+ "scenes": {
+  "candidates": 241,
+  "kept": 224,
+  "left_out": 17
+ },
+ "left_out_by_reason": {
+  "curved_wall": {
+   "ids": 7,
+   "scenes": 7,
+   "error": "ValueError('too many values to unpack (expected 2)')"
+  },
+  "ear_clipping": {
+   "ids": 14,
+   "scenes": 10,
+   "error": "ValueError('ear clipping failed (polygon not simple?)')"
+  }
+ },
+ "order": "the 300 candidates' order with the left-out ids removed"
+}

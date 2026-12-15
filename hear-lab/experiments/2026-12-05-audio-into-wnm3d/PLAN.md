@@ -1059,3 +1059,70 @@ Append only: no line above is edited. **State when written:** train-v1 and its t
 Nothing else in the plan is changed by this note.
 
 **The owner's answers** (2026-12-12, planning window, relayed by hear-planning; his words "1. yes 2. yes 3. later"): (1) the sentence `Go to the sound.`; (2) no episode filter; (3) the matched no-audio run later, not part of this rental (after a passing gate, on its own quote and its own yes). The build follows by its own reviewed PR; the rental needs the owner's own words in the experiment window.
+
+### 2026-12-14: eval-fs1's development set is 279 of S3-12's 300 (the owner's "279 is fine", planning window, 2026-12-14, relayed by the planning lead, hear-planning; written before any closed-loop number exists)
+
+Append only: no line above is edited. **State when written:** the first eval-fs1 rental (instance 65764286, LOG
+2026-12-14) stopped at its scene check before any episode; no closed-loop number of train-fs1 (or of any trained model)
+exists. Nothing is rented by this amendment; the rerun needs its own quote and the owner's yes in the experiment window.
+
+**The decision, as relayed.** Planning asked "Do you want the evaluation rerun on the 279 episodes that build today, with
+no code change?"; the owner answered "279 is fine". So: the 279, no change to the mesh code (the curved-wall fix found by
+the Mac diagnosis is kept for later, not built); not replacements from outside the set, not a fix of the ear clipping.
+
+**A departure from S3-12, stated.** S3-12 fixes the development set as the first 300 eligible ids (stop B: 300 of 369,
+in 241 scenes). For eval-fs1 the set is **the 279 of those 300 whose scenes build Step 2's mesh with the code train-fs1's
+audio was rendered with** (`hear-lab/src/geometry.py` as on main; the check is `stope_audio_service.py check-scenes`,
+the whole scene, no box left out). **Why:** without the mesh no audio can be rendered for an episode, so those episodes
+cannot be run in any condition; the run's own check refused them (LOG 2026-12-14). **Left out:** 21 ids in 17 scenes, 7
+ids in 7 scenes with a curved wall (a wall whose `location` has more than two points, which the code reads as one
+straight segment: `ValueError('too many values to unpack (expected 2)')`) and 14 ids in 10 scenes whose room outline
+the floor triangulation cannot split (`ValueError('ear clipping failed (polygon not simple?)')`, the failure stop E's
+pick already skipped). The machine's result and the Mac's run of the same check agree row for row. **Files:** the 279
+ids in candidate order (`results/eval-fs1-devset/dev_set_279.txt`, sha256
+96d18eec956a514db4337590a9145433a59df5f968c10062d0945f8ba2cdc3c1) and the 21 with their scenes and reasons (`left_out.json`) are local
+and gitignored (episode ids); the counts and both sha256 are committed in `results/eval-fs1-devset/counts.json`.
+
+**What holds for the reading** (written now, before any closed-loop number):
+- **The same 279 in all three conditions** (intact, ears exchanged, audio off), the same inference seed 1140. Rule (b) of
+  2026-12-07 still applies on top: an id still without an outcome after the one resume is left out of every condition,
+  counted and listed.
+- **Unchanged:** M1's definition and bar (counted on the 279's episodes whose source is at least 20 degrees off the median
+  plane at the start); M2's bars (5 points with the exact two-sided McNemar p below 0.05, for both contrasts as F4 reads
+  them); the paired scene bootstrap of 2026-12-07 Part B (now over 224 development scenes); the M1 by M2 grid of
+  2026-12-08; F4's meanings. The grid's two sentences that say "at 300 episodes" name the set's size; they are said with
+  the number actually read (279, or fewer after rule (b)), and that number is reported beside (ours; planning to confirm).
+- **The 17 left-out scenes still leave every later test set**, as S3-12 says for every scene that holds a development
+  episode: the test-set exclusion stays the 241 development scenes, not the 224 that are read.
+
+**The interval arithmetic restated at 279** (`verified`: computed for this amendment with `/opt/homebrew/bin/python3.11`,
+and `m2_power.py --n 279 300` run in `src/`):
+- S3-12's "plus or minus 5.7 points" at a success rate near 50 % (1.96 x sqrt(0.25 / n): 5.66 at 300) is **5.87 points
+  at 279** (the 95 % Wilson half-width: 5.62 at 300, 5.83 at 279).
+- **M2's 5-point bar needs 14 net discordant pairs at 279** (14 / 279 = 5.02 points), against 15 at 300.
+- M2's chance to pass (exact enumeration, independent pairs, as 2026-12-07 Part B):
+
+```
+n    net pairs  share  d=0.05    d=0.075   d=0.1     d=0.15    smallest d with P>=0.80
+279         14   0.10     0.530     0.929     0.999       n/a     0.065
+279         14   0.20     0.417     0.777     0.963     1.000     0.080
+279         14   0.30     0.292     0.591     0.847     0.996     0.095
+279         14   0.40     0.231     0.472     0.728     0.977     0.110
+300         15   0.10     0.532     0.937     0.999       n/a     0.065
+300         15   0.20     0.445     0.808     0.973     1.000     0.075
+300         15   0.30     0.315     0.626     0.874     0.998     0.095
+300         15   0.40     0.247     0.503     0.761     0.984     0.105
+```
+
+- With no true gain, the 95 % half-width of the paired difference (1.96 x sqrt(s / n), the same normal approximation as
+  Part B, `speculative` as a guide) is about 3.7, 5.3 and 6.4 points at discordant shares 0.10, 0.20 and 0.30 (3.6, 5.1
+  and 6.2 at 300). So a miss reads "not settled" a little more often than at 300; at a share of 0.20 a true gain of 7.5
+  points passes with a chance of 0.78 (0.81 at 300).
+
+**The run change** (its own reviewed PR): the evaluation config's candidates are the frozen 279 list, its sha256 pinned
+(`episodes.candidates_file`, `candidates_sha256`, `n` 279, `candidates_first_n` 279); `pick` still needs every one of
+them, so any of the 279 failing on the machine stops the run as before. The Mac dry run runs the machine's own scene check
+on the same list with the scene files at the pinned InteriorGS revision (279 of 279 build, 2026-12-14). Not checkable on
+the Mac without a download: each episode's target box (RUN-eval-fs1.md section 0).
+
+Nothing else in the plan is changed by this amendment.
