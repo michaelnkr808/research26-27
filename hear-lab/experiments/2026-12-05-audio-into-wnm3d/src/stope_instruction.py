@@ -22,7 +22,7 @@ LOG_NAME = "stope_server_instructions.jsonl"
 REPORT_NAME = "stope_server_instruction.json"
 PROBE_LOG_NAME = "stope_server_probe.jsonl"
 ALLOWED_DIFF = ("plan_confirmed", "server.stopa_config_sha256", "server.trained_weights", "instruction", "episodes.n",
-                "episodes.candidates_first_n", "episodes.recheck_n", "rental.machine", "rental.disk_gb",
+                "episodes.candidates_first_n", "episodes.recheck_n", "episodes.candidates_file", "episodes.candidates_sha256", "rental.machine", "rental.disk_gb",
                 "rental.quote_usd", "rental.stop_after_create_h", "rental.run_name")
 
 

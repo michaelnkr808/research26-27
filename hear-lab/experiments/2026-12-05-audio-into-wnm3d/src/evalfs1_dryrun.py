@@ -64,18 +64,24 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="RUN-eval-fs1.md section 0: the Mac dry run")
     ap.add_argument("--main", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--scenes-root", type=Path, required=True)
+    ap.add_argument("--rlr-root", type=Path, required=True)
     a = ap.parse_args(argv)
     t = Transcript()
     scratch = Path(tempfile.mkdtemp(prefix="evalfs1-dryrun-"))
     me = a.main / "hear-lab/experiments/2026-12-05-audio-into-wnm3d"
-    dev = me / "results/stopb-v1/dev_set_ids.txt"
+    cfg0 = yaml.safe_load(CFG.read_text(encoding="utf-8"))
+    dev = me / cfg0["episodes"]["candidates_file"]
+    n = int(cfg0["episodes"]["n"])
+    mat = a.rlr_root / "RLRAudioPropagationPkg/data/mp3d_material_config.json"
     weights = me / "results/train-fs1/runs/train/model.safetensors"
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=EXP, capture_output=True, text=True).stdout.strip()
     dirty = subprocess.run(["git", "status", "--porcelain", "--", str(EXP)], cwd=EXP, capture_output=True, text=True).stdout
     t.say("RUN-eval-fs1.md section 0, Mac dry run")
     t.say(f"time {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}; python {sys.version.split()[0]} ({PY})")
     t.say(f"code: {head} {'with uncommitted changes in the experiment folder' if dirty.strip() else '(clean)'}")
-    t.say("inputs read from the main checkout (local, gitignored): results/stopb-v1/dev_set_ids.txt and train-fs1's final weights")
+    t.say(f"inputs read from the main checkout (local, gitignored): {cfg0['episodes']['candidates_file']} and train-fs1's final weights")
+    t.say("scene files: each scene's structure.json and labels.json (fetch_scene_json.py, InteriorGS at Step 1's pinned revision)")
     t.say("")
     cfg = yaml.safe_load(CFG.read_text(encoding="utf-8"))
     got = sha256(weights) if weights.exists() else "absent"
@@ -87,6 +93,10 @@ def main(argv=None) -> int:
     t.say(f"$ sha256 of the development set file: {sha256(dev)}; config {cfg['episodes']['candidates_sha256']}")
     if sha256(dev) != cfg["episodes"]["candidates_sha256"]:
         t.failures.append("development set sha256")
+    got_mat = sha256(mat) if mat.exists() else "absent"
+    t.say(f"$ sha256 of the material table: {got_mat}; RUN-stope.md setup pins 77cc3b16f45843b1138020837d4f78aeaf0abda2427f658291b632d84afbb1f4")
+    if got_mat != "77cc3b16f45843b1138020837d4f78aeaf0abda2427f658291b632d84afbb1f4":
+        t.failures.append("material table sha256")
     t.say("")
     t.run("stope_instruction.py config-diff --config ../config-eval-fs1.yaml --base ../config-eval.yaml",
           [PY, "stope_instruction.py", "config-diff", "--config", CFG, "--base", EXP / "config-eval.yaml"],
@@ -99,9 +109,9 @@ def main(argv=None) -> int:
     t.say("")
     t.say("A temporary copy with plan_confirmed and the rental values filled in (dry-run placeholders, never committed):")
     p = confirmed_copy(scratch)
-    t.run("stope_analyze.py --config <copy> check-config --ids <dev set> --candidates <dev set>   (the evaluation, 300)",
+    t.run(f"stope_analyze.py --config <copy> check-config --ids <dev set> --candidates <dev set>   (the evaluation, {n})",
           [PY, "stope_analyze.py", "--config", p, "check-config", "--ids", dev, "--candidates", dev],
-          lambda rc, o: rc == 0 and "ok: 300 ids" in o)
+          lambda rc, o: rc == 0 and f"ok: {n} ids" in o)
     ids = [x for x in dev.read_text(encoding="utf-8").split() if x]
     ten = scratch / "recheck_ids.txt"
     ten.write_text("".join(i + "\n" for i in ids[:10]), encoding="utf-8")
@@ -114,14 +124,25 @@ def main(argv=None) -> int:
           [PY, "stope_analyze.py", "--config", p, "check-config", "--ids", two, "--subset-of", dev],
           lambda rc, o: rc == 0 and "ok: 2 ids" in o)
     bad = scratch / "short_ids.txt"
-    bad.write_text("".join(i + "\n" for i in ids[:299]), encoding="utf-8")
-    t.run("stope_analyze.py --config <copy> check-config --ids <299 ids>   (refused)",
-          [PY, "stope_analyze.py", "--config", p, "check-config", "--ids", bad], lambda rc, o: rc != 0 and "299 ids" in o)
+    bad.write_text("".join(i + "\n" for i in ids[: n - 1]), encoding="utf-8")
+    t.run(f"stope_analyze.py --config <copy> check-config --ids <{n - 1} ids>   (refused)",
+          [PY, "stope_analyze.py", "--config", p, "check-config", "--ids", bad], lambda rc, o: rc != 0 and f"{n - 1} ids" in o)
     checked = scratch / "scenes_checked.json"
-    checked.write_text(json.dumps([{"episode_id": i, "ok": True} for i in ids]), encoding="utf-8")
-    t.run("stope_analyze.py --config <copy> pick --checked <made up: every scene marked as building> --out <scratch>/ids.txt",
+    t.run(f"stope_audio_service.py --config <copy> check-scenes --ids <dev set> --scenes-root <scene files> --rlr-root <material table>   (the machine's command; every scene must build)",
+          [PY, "stope_audio_service.py", "--config", p, "check-scenes", "--ids", dev, "--scenes-root", a.scenes_root,
+           "--rlr-root", a.rlr_root, "--out", checked],
+          lambda rc, o: rc == 0 and f"{n} of {n} build" in o, keep=2)
+    t.run("stope_analyze.py --config <copy> pick --checked <the check above> --out <scratch>/ids.txt",
           [PY, "stope_analyze.py", "--config", p, "pick", "--checked", checked, "--out", scratch / "ids.txt"],
-          lambda rc, o: rc == 0 and "300 ids" in o)
+          lambda rc, o: rc == 0 and f"[pick] {n} ids, 0 skipped (ear clipping), 0 other failures; pass True" in o)
+    if checked.exists():
+        rows = json.loads(checked.read_text(encoding="utf-8"))
+        rows[n // 2] = dict(rows[n // 2], ok=False, error="ValueError('ear clipping failed (polygon not simple?)')")
+        one_bad = scratch / "scenes_checked_one_bad.json"
+        one_bad.write_text(json.dumps(rows), encoding="utf-8")
+        t.run("stope_analyze.py --config <copy> pick --checked <the check above, one row marked as failing>   (refused)",
+              [PY, "stope_analyze.py", "--config", p, "pick", "--checked", one_bad, "--out", scratch / "ids_bad.txt"],
+              lambda rc, o: rc != 0 and "pass False" in o)
     for root in ("recheck", "intact", "swapped", "off"):
         t.run(f"stope_analyze.py --config <copy> init-run <run>/{root}",
               [PY, "stope_analyze.py", "--config", p, "init-run", scratch / "run" / root], lambda rc, o: rc == 0, keep=1)
@@ -135,9 +156,9 @@ def main(argv=None) -> int:
     t.run("stope_run.sh --variant Z0 (recheck, 10 ids) + audio",
           ["bash", "stope_run.sh", "--variant", "Z0", *base("recheck", ten), *aud], linux, keep=1)
     for cond in ("intact", "swapped", "off"):
-        t.run(f"stope_run.sh --variant T --condition {cond} (300 ids) + audio",
+        t.run(f"stope_run.sh --variant T --condition {cond} ({n} ids) + audio",
               ["bash", "stope_run.sh", "--variant", "T", "--condition", cond, *base(cond, dev), *aud], linux, keep=1)
-    t.run("stope_run.sh --variant T --condition off --subset-of <300 ids> (a resume) + audio",
+    t.run(f"stope_run.sh --variant T --condition off --subset-of <{n} ids> (a resume) + audio",
           ["bash", "stope_run.sh", "--variant", "T", "--condition", "off", "--subset-of", dev, *base("off-resume1", two), *aud],
           linux, keep=1)
     t.run("stope_run.sh --variant T --condition loud   (refused)",
@@ -167,6 +188,8 @@ def main(argv=None) -> int:
           lambda rc, o: rc == 0 and o.rstrip().endswith("OK"), keep=3)
     t.say("")
     t.say("Not reachable on the Mac: the real server and policy (WNM-3D), GN0, RLR, E1, the GPU; check (v) itself runs on the machine.")
+    t.say("Not checked here: each episode's target box (the episode's label_info ins_id in labels.json, RLRBackend.scene_mesh),")
+    t.say("which needs GN-Matrix's pinned test_unseen parquet; on the machine a missing box raises when that episode starts.")
     t.say(f"RESULT: {'all steps as expected' if not t.failures else 'NOT AS EXPECTED: ' + ', '.join(t.failures)}")
     a.out.parent.mkdir(parents=True, exist_ok=True)
     text = "\n".join(t.lines) + "\n"
