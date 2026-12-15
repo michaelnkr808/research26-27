@@ -519,7 +519,7 @@ def recheck_cases(td, src, slice_):
                              DRY_FAULTS="guard:none:T2=1 hard:none")
     ch, summ, v, blocks = rc_common(td, res, log, rc, 1, "PART 1 FAILED (Outcomes (e)")
     r = res / "rc" / "none"
-    assert v["configs"]["none"]["failing"] == ["rc-none-pri-P1"], v["configs"]["none"]
+    assert v["configs"]["none"]["failing"] == ["rc-none-pri-P1", "rc-none-pri-P3"], v["configs"]["none"]
     assert ch["rc-none-trr-start-hash"] == "pass", ch
     assert json.loads((r / "p1-none.json").read_text())["failing"] == ["batch"]
     assert v["configs"]["none"]["arm"] == "primary: the gate passed"
@@ -529,8 +529,8 @@ def recheck_cases(td, src, slice_):
     assert (r / "trainer-rule-none.json").exists() and "[dry-fault] DRY RUN ONLY: step-1 batch hash" in log
     print("9. re-check, trainer fallback: T2 stopped at its run guard (dry-run fault guard:none:T2=1), so only the "
           "trainer item falls to the repeats-arm design after its remaining-time check; with S1's step-1 batch hash "
-          "changed (dry-run fault hard:none) P1, a hard item, fails: PART 1 FAILED naming P1 alone (the fallback's start "
-          "hash passes)")
+          "changed (dry-run fault hard:none) P1, a hard item, fails, and P3 with it (p3 fails on a hash mismatch): "
+          "PART 1 FAILED naming P1 and P3 (the fallback's start hash passes)")
 
     res, rc, log = rc_driver(td, src, slice_, wan8, pins8, "rc-time", CONFIGS="dinov3 none", POD_DEADLINE_S="100")
     ch, summ, v, blocks = rc_common(td, res, log, rc, 30, "NO VERDICT: decision item 8")
