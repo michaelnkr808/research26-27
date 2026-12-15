@@ -613,3 +613,65 @@ weights, `m0/`, `losses.jsonl`, `read.json`, `actions.jsonl`, logs, `instance.js
 
 **Next step:** planning reads the gate; reading 5 lets the closed-loop evaluation be asked for (F5). Its build and quote
 follow by their own PR; nothing is rented.
+
+## 2026-12-14 [agent, hear-experiment] (eval-fs1: rented, stopped at its scene check before any episode; no outcome numbers exist)
+
+**What ran** (verified, this session). The owner's "yes to all" in the experiment window (merge #213 to #215, build the
+Mac copy job, then rent for the train-fs1 evaluation) and "merge all of them" (#216, the copy job; #217, the run commit:
+`plan_confirmed` 2026-12-14, `quote_usd` 67.5, `stop_after_create_h` 50; #217 merged on the owner's word without its
+own review). The quoted offer 53645776 was gone; by the owner's fallback rule I took offer 53645774 on machine 152337
+(Poland, A100 SXM4 80 GB, AMD EPYC 7532, reliability 0.998, 1.3230 USD/h with the 200 GB disk, download 13.65 USD/TB).
+Instance 65764286 created 2026-12-14T04:07:48Z; code at f619c8c (main after #217; its tree under `hear-lab/experiments`
+equals the run commit ce2d4aa's). Section 2a printed "key works" and "timer running" (STOP_AT 2026-12-16T06:07:48Z,
+grace 1200 s). The copy job's installer printed "first launchd round: 2026-12-14T04:09:32Z not done" and loaded the awake
+job. Setup started 04:10Z, upload of the weights checked on the machine (sha256 61378d67...19da), `WEIGHTS_DONE` set;
+setup done 05:01:28Z (upstream files at the pins; `config-diff` and `training-instruction` PASSED; token absent).
+Host check 05:02:11Z: the host reproduces the reference render. Scene check 05:02:17Z: `[check-scenes] 279 of 300
+build`, then `[pick] 279 ids, 14 skipped (ear clipping), 7 other failures; pass False`, `RUN FAILED at line 26`
+(the pick requires all 300, `episodes.candidates_first_n` 300). No recheck, no T pass, no episode: **no outcome numbers
+exist for eval-fs1.**
+
+**Departure from RUN-eval-fs1.md section 5** (verified): `run.sh` was started by a `nohup` waiter on the machine that
+ran it when `out/SETUP_DONE` appeared (and exited on `SETUP_FAILED`), not by hand after setup; same command and
+commit. Run started 05:02:11Z.
+
+**The failures** (verified; `results/eval-fs1/scenes_checked.json`, gitignored, and the same check on the Mac). 21 ids in
+17 of the 241 development scenes: 14 ids in 10 scenes `ValueError('ear clipping failed (polygon not simple?)')` (a room
+outline the floor triangulation cannot split, the kind stop E's pick already skips); 7 ids in 7 scenes
+`ValueError('too many values to unpack (expected 2)')`. The Mac diagnosis is below.
+
+**Copy-off, unattended** (verified). The copy job saw `RUN_FAILED` at 05:05:01Z, held `COPYING`, copied, checked and
+released it by 05:05:19Z (`PULLED`: rsync of the out folder exit 0, manifest check "manifest OK", token absent; the logs'
+rsync exit 23 because `timer.log` did not exist yet). Copied into the main checkout (`results/eval-fs1/`,
+`results/eval-fs1-logs/`); `make_manifest.py --check` there: only "not listed instance.json". Destroyed by me at about
+05:18:35Z, before the machine's own stop; `vastai show instances` empty; the copy job uninstalled (`launchctl list` shows
+no `hearlab` job).
+
+**Cost** (verified). Invoice 3.049 USD: GPU 1.554 (1.267 h at 1.2267/h), storage 0.122, download 1.347 (101 GB), upload
+0.026. Credit 148.546 USD (01:52Z) before, 145.497 USD after: 3.05 USD, equal to the invoice. Ledger row added.
+
+**Mac diagnosis of the 7** (verified, this session; diagnosis only, nothing merged). The Mac ran the machine's
+`check-scenes` command on the 300 ids with each scene's `structure.json` and `labels.json` from InteriorGS at the pinned
+revision 334dfeea and the pinned material table (sha256 77cc3b16...fb1f4): the same 279 of 300, every row equal to the
+machine's file. In all 7 scenes one or two walls have a `location` with more than two points (3 to 114 points: curved
+walls, a polyline); `geometry.py` reads every wall as one straight segment (`p0, p1 = ...location` in
+`assign_holes_to_walls`, line 256, and in `_add_wall`). Of 8,737 walls in the 241 scenes, 10 have more than two points,
+all in these 7 scenes. Any scene that builds today therefore has only two-point walls (a longer wall raises), so a fix
+that splits each multi-point wall into its consecutive two-point segments (same height and thickness) and leaves
+two-point walls as they are cannot change a scene that builds today. A scratch prototype of that split (not committed)
+was checked against the current code, mesh vertices, faces and report compared exactly: the 72 training and held-out
+scenes of train-fs1's split h20 identical (72 of 72 build today); the 224 development scenes that build identical; 91
+more local scene folders from earlier steps identical; 6 of the 7 scenes then build; the 7th then fails with "ear clipping
+failed" (its room outline). One open design point: a door or window on a curved wall is cut only in the one segment
+nearest its centre. The regression check for a real fix is that comparison (old against new on every scene that builds
+today, bit for bit) plus the unit tests.
+
+**Why the dry run missed it** (verified). The build's dry run ran `pick` on a made-up scene check that marked every
+scene as building ("the machine's check-scenes decides"), on the assumption that the scenes exist only on the machine.
+The check needs only two small JSON files per scene, which the Mac fetched in about 30 s; it was not done. A rerun's
+id list can be checked on the Mac the same way before any rental; for the 279 that build today it was run (all build).
+Not checked on the Mac: the per-episode target box lookup (`RLRBackend.scene_mesh`), which needs the pinned episode
+parquet.
+
+**Next.** Planning asks the owner how to treat the 21 (fewer than S3-12's 300, replacements, or a geometry fix); a PLAN
+amendment, then a new run commit, a Mac scene check of its id list, a quote and the owner's yes before any rerun.
