@@ -684,6 +684,8 @@ def check_recheck_off_equal_base(root, feats):
         assert ab["selected"] == ["None"] and all(c["can_use"] == {"flash": False, "efficient": False, "cudnn": False}
                                                   and "probe_error" not in c for c in ab["distinct_calls"])
         assert sum(c["calls"] for c in ab["distinct_calls"]) == ab["sdpa_calls"]
+        assert ab["selected_how"] == S.SELECTED_HOW and ab["selected_how"].startswith("inferred, not observed")
+        assert all(c["selected_how"] == S.SELECTED_HOW for c in ab["distinct_calls"])
     calls = rows["probe-one"]["attention_backend"]["sdpa_calls"]
     assert calls == rows["probe-split"]["attention_backend"]["sdpa_calls"]
     q, k, v = (torch.randn(2, 2, 5, 8, generator=torch.Generator().manual_seed(i)) for i in range(3))

@@ -9,6 +9,8 @@ records of the tiny FastWAMJoint.
 import hashlib
 import json
 import math
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -298,6 +300,66 @@ def check_cli(d):
           "an existing --out or a missing record is an error")
 
 
+def check_p3_steps_and_hashes(d):
+    for name, kw, item in (("Q1", dict(steps=4), "steps: 4 recorded, the reference has 5"),
+                           ("Q2", dict(start_seed=1), "start hash differs"), ("Q3", dict(batch_tag=1), "batch hash differs"),
+                           ("Q4", dict(draws_seed=9), "draws hash differs")):
+        make_run(d / name, named=True, **kw)
+        v = R.p3(d / "PA", [d / "PS0", d / name])
+        r = v["runs"][str(d / name)]
+        assert not v["pass"] and not r["pass"] and item in r["failing_items"], (name, r["failing_items"])
+        if name != "Q2":
+            assert r["failing_items"] == [item], (name, r["failing_items"])
+    r = R.p3(d / "PA", [d / "PS0"])["runs"][str(d / "PS0")]
+    assert r["steps_equal"] and r["failing_items"] == [] and r["steps"] == [5, 5]
+    print("11 ok: p3 fails a split run with fewer recorded steps than the reference, or with a different start, batch "
+          "or draw hash, and names it; it does not judge only the steps both runs have")
+
+
+def _set_scalar(folder, step, key, value):
+    p = Path(folder) / "record.json"
+    rec = json.loads(p.read_text())
+    s = rec["steps"][step - 1]
+    if key.startswith("parts/"):
+        s["parts"][key[len("parts/"):]] = value
+    else:
+        s[key] = value
+    p.write_text(json.dumps(rec))
+
+
+def check_non_finite(d):
+    cases = []
+    for name, key, val in (("NF1", "loss", float("nan")), ("NF2", "parts/vae", float("inf")),
+                           ("NF3", "grad_norm_pre_clip", float("nan")), ("NF4", "clip_coef", float("-inf"))):
+        make_run(d / name, named=True)
+        _set_scalar(d / name, 3, key, val)
+        cases.append((name, key))
+    make_run(d / "NF5", named=True)
+    _set_scalar(d / "NF5", 3, "loss", float("nan"))
+    calls = {"bitequal": lambda f: R.bit_equal([d / "PA", f]), "hard": lambda f: R.hard_items([d / "PA", f]),
+             "p3 split": lambda f: R.p3(d / "PA", [f]), "p3 reference": lambda f: R.p3(f, [d / "PA"]),
+             "bitequal floors": lambda f: R.bit_equal([d / "PA", d / "PS0"], floors_against=f)}
+    for name, key in cases:
+        for what, fn in calls.items():
+            try:
+                fn(d / name)
+                raise AssertionError(f"{what}: a non-finite {key} in {name} was accepted")
+            except ValueError as e:
+                assert str(d / name) in str(e) and "step 3" in str(e) and key in str(e), (what, str(e))
+    for fn in (lambda: R.bit_equal([d / "NF1", d / "NF5"]), lambda: R.hard_items([d / "NF1", d / "NF5"])):
+        try:
+            fn()
+            raise AssertionError("two bit-equal NaN runs were compared")
+        except ValueError as e:
+            assert "non-finite" in str(e)
+    r = subprocess.run([sys.executable, str(Path(R.__file__)), "bitequal", str(d / "NF1"), str(d / "NF5"), "--out",
+                        str(d / "nf.json")], capture_output=True, text=True)
+    assert r.returncode != 0 and "step 3 loss is nan" in r.stderr and not (d / "nf.json").exists(), r.stderr[-500:]
+    print("12 ok: bitequal, hard and p3 (each run, the reference and --floors-against) stop with an error naming the "
+          "run, the step and the quantity when a loss, a part, the pre-clip norm or the clip coefficient is NaN or inf; "
+          "two bit-equal NaN runs never pass; the command line exits nonzero and writes nothing")
+
+
 def main():
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
@@ -308,6 +370,8 @@ def main():
         check_hard(d)
         check_p3(d)
         check_cli(d)
+        check_p3_steps_and_hashes(d)
+        check_non_finite(d)
     print("all checks passed")
 
 
