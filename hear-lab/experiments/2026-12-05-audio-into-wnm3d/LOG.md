@@ -767,3 +767,50 @@ a plain `git add` of the experiment folder would commit ids. Add files by name o
 left to the lead.
 
 **Next step:** hear-planning checks the numbers against the raw files and tells the owner and the lead; nothing is rented.
+
+## 2026-12-16 [agent, hear-experiment] (eval-fs1-r2 post hoc: the turn after every policy query by line of sight; read only by PLAN amendment "2026-12-16: post hoc check", committed before computing)
+
+**What ran** (verified, this session; Mac only, nothing rented). PLAN amendment "2026-12-16: post hoc check, the turn
+after every policy query by line of sight" was committed and pushed at 2026-12-16T20:54:49Z (commit fef35a57) before any
+per-query number was computed. Then `src/evalfs1_query_turns.py ../results/eval-fs1-r2 ../results/eval-fs1-r2/query_turns.json`
+run in `src/` (main checkout's gitignored run files); tests `python3.11 -m unittest test_evalfs1_query_turns
+test_evalfs1_read` in `src/`, 8 OK. **Post hoc and descriptive: no bar; M1, M2 and the grid reading are unchanged.**
+
+**Counts.** Policy queries intact 4,301, ears exchanged 4,087, audio off 3,931; queries with no frame after them (the
+episode ended there) dropped: 39, 40, 44; eligible (|lateral| at least 20 degrees at the query frame): 3,282, 3,104,
+2,963. No eligible block had a net yaw of exactly 0.
+
+**Primary, the share of eligible blocks turning toward the sound's side** (scene bootstrap 95 %, one draw of 224 scenes
+for all three conditions):
+- **With acoustic line of sight at the query:** intact 169 of 336 queries in 48 scenes, 0.503 [0.395, 0.599]; ears
+  exchanged 128 of 269 in 40 scenes, 0.476 [0.368, 0.582]; audio off 166 of 315 in 42 scenes, 0.527 [0.426, 0.625].
+  Intact minus ears exchanged +0.027 [-0.096, +0.149]; intact minus audio off -0.024 [-0.133, +0.086]. Above the
+  "too few" line (100 queries, 30 scenes) in every condition.
+- **Without line of sight:** intact 1,371 of 2,946 in 212 scenes, 0.465 [0.433, 0.498]; ears exchanged 1,380 of 2,835 in
+  211, 0.487 [0.453, 0.520]; audio off 1,281 of 2,648 in 215, 0.484 [0.449, 0.518]. Intact minus ears exchanged -0.021
+  [-0.051, +0.009]; intact minus audio off -0.018 [-0.048, +0.010].
+- **Reading (the amendment's outcome 2):** with line of sight the turn does not follow the sound's side more with
+  correct ears than exchanged: the model does not use a cue that is usable there. The "view alone" sentence beside it
+  does not arise (no share's interval is above 0.5). Outcome 4: d_off contains 0 with and without line of sight.
+  **The line-of-sight interval is wide** (about plus or minus 12 points around +3): it does not rule out a moderate
+  effect with line of sight; it shows none.
+
+**Secondary, blocks turning at least 15 degrees** (fixed in the amendment):
+- With line of sight: 74, 55 and 70 blocks (36, 29 and 35 scenes): **too few to read** (under 100 in every condition).
+  Shares reported only: intact 0.432, ears exchanged 0.364, audio off 0.429.
+- Without line of sight: intact 401 of 745 in 203 scenes, 0.538 [0.501, 0.575]; ears exchanged 334 of 691 in 193,
+  0.483 [0.444, 0.522]; audio off 277 of 576 in 187, 0.481 [0.439, 0.522]. Intact minus ears exchanged +0.055 [+0.018,
+  +0.093]; intact minus audio off +0.057 [+0.013, +0.101].
+- The amendment reads the secondary with the same sentences, starting from line of sight; with line of sight too few, its
+  reading is "too few to read". The without-line-of-sight figures above are reported, not read.
+- Share of eligible blocks turning at least 15 degrees: with line of sight 0.220, 0.204, 0.222; without 0.253, 0.244,
+  0.218 (intact, ears exchanged, audio off).
+
+**Known limits** (from the amendment): not paired after the first query; line-of-sight queries are selected by the
+model's own path (each condition contributes different situations); with line of sight the target may also be in view;
+queries in one episode are not independent; one model, one seed.
+
+**Committed:** `src/evalfs1_query_turns.py`, `src/test_evalfs1_query_turns.py`, `results/eval-fs1-r2/query_turns.json`
+(no ids, scanned), the `.gitignore` line, the PLAN amendment.
+
+**Next step:** hear-planning checks this against the raw files and decides what goes to the owner for the PI meeting.
