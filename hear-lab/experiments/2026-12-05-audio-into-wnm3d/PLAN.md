@@ -1126,3 +1126,78 @@ on the same list with the scene files at the pinned InteriorGS revision (279 of 
 the Mac without a download: each episode's target box (RUN-eval-fs1.md section 0).
 
 Nothing else in the plan is changed by this amendment.
+
+### 2026-12-16: post hoc check, the turn after every policy query by line of sight (planning's direction on the owner's "yes both are fine", planning window, 2026-12-16, relayed by the planning lead, hear-planning; written before any per-query number is computed; Mac only, nothing rented)
+
+Append only: no line above is edited. **State when written:** eval-fs1-r2 has been read (LOG 2026-12-16 eval-fs1-r2,
+PR #226): M1 does not pass, M2 "not settled" against ears exchanged and "no gain of 5 points" against audio off. What had
+been computed from the run's files: the first block of every episode (M1), the success fields (M2), the per-condition
+query totals in the run's report logs, and a sign check on the intact first blocks. **No turn after any later query has
+been computed or looked at**, by hear-experiment or (as relayed) by planning.
+
+**Question** (planning's): is the closed-loop null because the sound's direction is not usable where the model needs it
+(behind obstacles), or because the model ignores a usable cue?
+
+**Status: post hoc and descriptive.** No bar; nothing here changes the reading of M1, M2 or the 2026-12-08 grid, and no
+result here is a pass or a fail of the step.
+
+**Units and measure** (ours, M1's form applied at every query). Per condition (intact, ears exchanged, audio off), the
+same 279 ids. A unit is one policy query: a row of `stope_client_queries.jsonl` with its `frame_index` f. Its block is
+the frames from f to the next query's `frame_index` of the same episode, or to the episode's last frame for the last
+query; a block with no frame after f is dropped (counted). At f, from `stope_render_frames.jsonl` frame f: the lateral
+angle (`lateral_deg`, Step 2's, positive left) and acoustic line of sight (`los`: the segment from the ears to the
+source hits no triangle of the mesh; the target box is not in the mesh). **Eligible:** |lateral| at least 20 degrees
+(M1's rule). **Toward:** the block's net yaw (the sum of wrapped per-frame yaw changes, yaw from
+`stope_client_frames.jsonl` `forward`, as `src/evalfs1_read.py`) has the lateral angle's sign; a net yaw of exactly 0 is
+not toward (counted). **Primary:** the share toward, per condition, split by line of sight at f. **Secondary, fixed
+now:** the same on blocks whose |net yaw| is at least 15 degrees (the targeted test's turn size), so blocks that barely
+turn do not add coin flips; and the share of eligible blocks that turn that much, per condition and stratum. The first
+query of each episode is included (it is M1's unit; its line-of-sight subset is 12 episodes).
+
+**Intervals:** the scene bootstrap of 2026-12-07 Part B (`default_rng(20261207)`, 10,000 multinomial resamples of the
+224 scenes, linear quantiles at 0.025 and 0.975). One draw of scene counts is applied to all three conditions, so each
+resample gives each condition's share (count-weighted queries over count-weighted eligible queries in that stratum) and
+the differences intact minus ears exchanged and intact minus audio off. The queries of one episode stay together
+because the whole scene is resampled.
+
+**Too few to read:** a stratum (with line of sight, or without) is "too few to read" when, in any of the three
+conditions, it has fewer than **100 eligible queries** or they come from fewer than **30 scenes**. The same rule for the
+secondary on its own counts.
+
+**What each outcome is read as** (with line of sight = LOS; d_sw = intact minus ears exchanged; d_off = intact minus
+audio off; "above 0" = the 95 % interval's lower bound above 0; "contains 0" = the interval holds 0):
+1. **LOS d_sw above 0:** with a usable cue the model's turn follows the sound's side more with correct ears than with
+   them exchanged: the model uses the direction where the cue is good. Then without LOS: if d_sw there contains 0 or is
+   below 0, read "it does not where the source is behind obstacles", which is consistent with the cue behind obstacles
+   being the limit (stop D's finding that occluded steps carry a weaker, draw-dependent side); if without LOS d_sw is also
+   above 0, read "it uses the direction behind obstacles too", and the closed-loop null is not explained by an unusable
+   cue there.
+2. **LOS d_sw contains 0:** with line of sight the turn does not follow the sound's side more with correct ears than
+   exchanged: the model does not use a cue that is usable there. Read beside the shares: if intact and audio off both
+   turn toward the side more than half the time (each interval above 0.5) and d_off contains 0, the view alone can explain
+   the turning toward the source where it is in line of sight.
+3. **LOS d_sw below 0** (upper bound below 0): with line of sight the model turns toward the side the exchanged ears
+   point to: reported as is, as a sign that the audio branch reads the ears reversed or harms there, not as outcome 5
+   (that is M2's).
+4. **d_off** is reported in every case, read only as what the sound adds beyond the view and the model's habits, not as a
+   test of direction (audio off has no direction and no presence).
+5. The secondary is read with the same sentences, marked secondary; where it disagrees with the primary, both are
+   reported and the primary's sentence is said.
+
+**Known limits** (stated with any report):
+- **Not paired after the first query.** From the second query on, the three conditions walk different paths, so the
+  units differ between conditions; the comparison is of shares over different sets of queries, not of pairs.
+- **Selected by the model's own path.** Which queries have line of sight, and how many, depends on where the model went
+  in that condition; a condition that wanders into line of sight more often contributes different situations (for
+  example nearer the source, or later in the episode).
+- **With line of sight the target may also be in view.** Acoustic line of sight is not visibility, but they overlap; the
+  model may turn toward a visible target from the image alone. Audio off is the comparison for what the view (and the
+  model's habits) alone does.
+- **Queries within an episode are not independent;** the scene bootstrap keeps them together but does not model the
+  path's dependence on its own earlier turns.
+- One model, one seed, 279 episodes; a share near 0.5 on a narrow lateral band is expected from noise.
+
+**Files:** `src/evalfs1_query_turns.py` (reads `results/eval-fs1-r2/`, writes `results/eval-fs1-r2/query_turns.json`,
+no ids), its tests; the reading in the LOG. Its own PR with a fresh reviewer.
+
+Nothing else in the plan is changed by this amendment.
