@@ -1,0 +1,67 @@
+{
+ "n_other_rows": 0,
+ "n_probe_rows": 1,
+ "passed": true,
+ "payload": {
+  "endpoint": "infer",
+  "images": {
+   "dtype": "uint8",
+   "shape": [
+    1,
+    360,
+    480,
+    3
+   ]
+  },
+  "instruction": "Go to the sofa.",
+  "session_id": "stope-instruction-probe",
+  "stope.audio_feats": {
+   "dtype": "float32",
+   "shape": [
+    10,
+    192
+   ]
+  },
+  "stope.audio_present": {
+   "dtype": "float32",
+   "shape": []
+  },
+  "stope.audio_tokens": {
+   "dtype": "float32",
+   "shape": [
+    10,
+    768
+   ]
+  },
+  "stope.feats_sha256": "eafbd10172f16b7f587aedacb0ea2b6b8a643a447b83fa7c466a608335caea0b",
+  "stope.frame_index": {
+   "dtype": "int64",
+   "shape": []
+  },
+  "stope.query_index": {
+   "dtype": "int64",
+   "shape": []
+  },
+  "stope.tokens_sha256": "c30cbf59739828fad9f60c727d00b03837272c47fd7fe8573fcb1b5ff1c8f15e"
+ },
+ "probe_instruction": "Go to the sofa.",
+ "probe_rows": [
+  {
+   "incoming": "Go to the sofa.",
+   "n": 0,
+   "passed_on": "Go to the sound.",
+   "passed_on_is_sentence": true,
+   "session_id": "stope-instruction-probe",
+   "time_unix": 1797310627.4278698
+  }
+ ],
+ "replied_with_actions": true,
+ "resolution": [
+  480,
+  360
+ ],
+ "sent": true,
+ "sentence": "Go to the sound.",
+ "t_request_s": 13.379083446227014,
+ "variant": "T"
+}

@@ -675,3 +675,95 @@ parquet.
 
 **Next.** Planning asks the owner how to treat the 21 (fewer than S3-12's 300, replacements, or a geometry fix); a PLAN
 amendment, then a new run commit, a Mac scene check of its id list, a quote and the owner's yes before any rerun.
+
+## 2026-12-16 [agent, hear-experiment] (eval-fs1-r2: train-fs1's closed loop on the 279 development ids, three conditions; M1 and M2 read by the rules fixed before it ran)
+
+**What ran** (verified, this session). The owner's "merge all of em and yes" in the experiment window (merge #218 to
+#220; rent for the 279-id evaluation); the run commit #221 merged, main e2ef251e. The quoted offer 53645774 was gone; by
+the owner's fallback rule offer 53645778 on the same machine 152337 (Poland, A100 SXM4 80 GB, reliability 0.998, 1.3230
+USD/h with the 200 GB disk). Instance 65941993 created 2026-12-15T03:13:30Z, STOP_AT 2026-12-17T02:13:30Z (47 h), grace
+1200 s; section 2a printed "key works" and "timer running"; the Mac copy job's first launchd round "not done". Setup
+03:15:45Z to 04:14:21Z: the InteriorGS download in Step 1's stage hit Hugging Face 429s, and its own retries got through
+on the fifth attempt; weights uploaded and checked on the machine (sha256 61378d67...19da). Host check 04:15:14Z: the host
+reproduces the reference render. Scene check 04:15:19Z: `[check-scenes] 279 of 279 build`, `[pick] 279 ids, 0 skipped
+(ear clipping), 0 other failures; pass True`. Recheck (R-E (a)) PASSED 04:53:13Z: `[R] finished 10 of 10`, `[Z0] finished
+10 of 10; queries 104, audio problems 0`, Z0 equals R on every episode and field. Then T once per condition, check (v)
+passed before each (`instruction_probe.json` passed true; "Go to the sofa." in, "Go to the sound." passed on):
+intact 04:53:20Z to 16:14:04Z, ears exchanged to 2026-12-16T03:00:37Z, audio off to 13:15:35Z; each `finished 279 of
+279`, client exit 0, `audio problems 0`, `[plumbing] pass`; `<condition>.missing.n` 0 for all three, so no resume ran
+and rule (b) drops nothing. GPU busy checked by me over ssh at 05:00Z (37.5 GB, 100 %; not in the run's logs). WORK_DONE 13:15:36Z.
+
+**Departures** (verified): as in the first attempt, `run.sh` was started by a `nohup` waiter on the machine when
+`out/SETUP_DONE` appeared, not by hand (section 5); same command and commit. The attempt's files are in
+`results/eval-fs1-r2/` and `results/eval-fs1-r2-logs/` (gitignored except the files below), so the first attempt's
+`results/eval-fs1/` stays as it was.
+
+**The target boxes, checked before renting without a download** (verified, 2026-12-14): each episode's target id
+(`target_ins_id` in `results/stopc-inputs/start_lists.jsonl`, from the GN-Bench parquet's `label_ins_id` at revision
+50a68253) was looked up in its scene's `labels.json` at the pinned InteriorGS revision: 279 of 279 found, 0 missing, 0
+conflicting. The mapping was cross-checked on 840 of 840 local pose files (GN0's `label_info` via `export_poses`), all
+agreeing (`results/eval-fs1-devset/target_box_check.txt`, local). On the machine every episode ran, so every box existed.
+
+**Copy-off, unattended** (verified). The copy job saw WORK_DONE at 13:18:43Z and wrote PULLED at 13:19:12Z: out folder
+rsync exit 0, "manifest OK", token absent on the machine; the logs' rsync exit 23 because `timer.log` did not exist yet
+(the timer writes it only when it stops the machine; lost with the destroy). The machine then stopped itself (Vast
+state "exited" at 18:51Z). Copied into the main checkout; `make_manifest.py results/eval-fs1-r2 --check`: only "not
+listed instance.json". `vastai show user`: HEAR Lab. Destroyed by me at about 18:51:55Z; `vastai show instances` empty;
+the copy job uninstalled (no `hearlab` job in `launchctl list`).
+
+**Cost** (verified). Invoice 47.285 USD: GPU 42.094 (34.316 h at 1.2267), storage 3.817 (39.638 h at 0.0963), download
+1.347 (101 GB), upload 0.027. Credit 145.497 USD before, 98.212 after the destroy: 47.29 USD, equal to the invoice.
+Quote: about 45 to 48 USD in the middle case, at most about 63.5. About 5.3 h of the storage hours are the stopped
+machine waiting for the destroy (about 0.5 USD). Ledger row added.
+
+**The reading** (verified: `src/evalfs1_read.py results/eval-fs1-r2 results/eval-fs1-r2/read.json`, run in the
+experiment folder; tests `python3.11 -m unittest test_evalfs1_read` in `src/`, 5 OK). Rules: S3-14; 2026-12-07 Part B
+(exact two-sided McNemar; the paired scene bootstrap, `default_rng(20261207)`, 10,000 multinomial resamples, linear
+quantiles); the 2026-12-08 grid; F4; 2026-12-14 (the 279). Read on 279 of 279 ids in 224 scenes, the same ids in every
+condition; 0 left out by rule (b). How M1 is computed (ours, written here because the plan names the measure and not the
+code): eligible = the source at least 20 degrees off the median plane at frame 0 (`stope_render_frames.jsonl`
+`lateral_deg`, Step 2's `source_direction`, positive left; the same in all three conditions, checked); the first
+returned block's net yaw = the sum of wrapped per-frame yaw changes (yaw from `stope_client_frames.jsonl` `forward`) from
+frame 0 to the frame of query 1, which is frame 8 for every episode in every condition; toward = the net yaw's sign
+equals the lateral angle's sign (no net yaw was exactly 0). Sign check: over the intact episodes whose block net yaw
+exceeds 10 degrees, the source's azimuth (wrapped change, frame 0 to 8) moved the opposite way in 213 and the same way in
+43 (translation also moves it), so positive yaw is a turn to the left, as `lateral_deg`.
+
+- **M1** (208 eligible episodes in 174 scenes): toward the source's side, intact 113 of 208 (0.543), ears exchanged 106
+  (0.510), audio off 107 (0.514). Intact minus ears exchanged 0.034, scene bootstrap 95 % [0.005, 0.066]. **Bar 0.15:
+  M1 does not pass.** Intact minus audio off 0.029 [0.009, 0.053] (reported). By acoustic line of sight at the start: with
+  line of sight 12 episodes, 6, 6, 6 toward; without 196 in 163 scenes, 107, 100, 101 toward, intact minus ears exchanged
+  0.036 [0.005, 0.067]. Both intervals of the difference lie just above 0: a small difference, far below the bar
+  (reported, not read; the rule reads the bar).
+- **M2, success** (Wilson 95 %): intact 40 of 279, 14.3 % [10.7, 18.9]; ears exchanged 37, 13.3 % [9.8, 17.7]; audio off
+  43, 15.4 % [11.6, 20.1]. SPL 0.100, 0.096, 0.113. Oracle success 71, 62, 59 of 279. Mean distance to goal 7.39, 7.54,
+  7.32 m; mean path length 7.89, 7.15, 6.70 m.
+- **M2, intact against ears exchanged:** 18 intact-only and 15 exchanged-only successes, net 3, +1.08 points, exact
+  McNemar p 0.728; scene bootstrap [-2.88, +5.02] points. Not a pass; the upper bound is not below 5 points, so the label
+  is **"not settled"**. On the edge: the upper bound is 14/279 = 5.018 points (the same with the lower, higher and nearest
+  quantile methods); 2.56 % of the resamples are at or above 0.05; with seeds 1 to 20 instead of the fixed one, 7 of 20
+  give an upper bound below 5 points (range 4.95 to 5.11). Reported as a fragility, not used: the seed is fixed by Part B.
+- **M2, intact against audio off** (read with its bar: O8 (a) put audio off in training, `drop_rate` 0.10; F4: "the sound
+  carries the goal"): 16 intact-only and 19 off-only, net -3, -1.08 points, exact McNemar p 0.736; scene bootstrap [-5.21,
+  +2.95]. Not a pass; the upper bound is below 5 points: **"no gain of 5 points"**. "No gain of 5 points" is not "no
+  gain".
+- **Outcome 5 precedence:** neither contrast is a significant difference the wrong way (both p above 0.7). The sentence
+  "a significant gain, observed below 5 points" (still waiting for the owner) does not arise: p is not below 0.05.
+- **The grid cell: M1 does not pass, M2 "not settled".** Its sentence, with the number read: "no sign at the first turn
+  that the model uses the sound's direction; whether arrivals differ is not settled at 279 episodes." Outcome 4's bold
+  sentence is not said on M2's account; its list of reasons applies. Outcome 3 is not met: intact does not beat the
+  in-distribution audio off by M2's bar.
+
+**Context, not compared with a bar** (F4): Step 1's released model, with the goal named, succeeded on 52.2 % of
+not-visible-at-start episodes (Step 1); train-fs1 is told only "Go to the sound.", so the gap says nothing by itself.
+
+**Committed:** `src/evalfs1_read.py`, `src/test_evalfs1_read.py`, `results/eval-fs1-r2/read.json` (no ids), the three
+conditions' `instruction_probe.json` and `stope_server_instruction.json`, the `.gitignore` lines. Local only: the
+manifest and `steps.log` (they hold episode ids), every per-episode file, the logs. **Caution** (found in review): the
+run folders `results/eval-fs1/` and `results/eval-fs1-r2/` carry the `.gitignore` files stop E's `init-run` writes,
+whose allow-list un-ignores files that hold episode ids (the manifest, `picked.json`, `host_check.json`,
+`rung1_episodes.jsonl`, `summary.json`); a deeper `.gitignore` wins, so they show as untracked in the main checkout and
+a plain `git add` of the experiment folder would commit ids. Add files by name only; changing `init-run`'s allow-list is
+left to the lead.
+
+**Next step:** hear-planning checks the numbers against the raw files and tells the owner and the lead; nothing is rented.

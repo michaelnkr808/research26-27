@@ -1,0 +1,236 @@
+{
+ "dropped_rule_b": [],
+ "duplicates": {
+  "intact": [],
+  "off": [],
+  "swapped": []
+ },
+ "extra": {
+  "intact": [],
+  "off": [],
+  "swapped": []
+ },
+ "first_block_end_frames": {
+  "intact": {
+   "8": 279
+  },
+  "off": {
+   "8": 279
+  },
+  "swapped": {
+   "8": 279
+  }
+ },
+ "ids": 279,
+ "m1": {
+  "by_los_at_start": {
+   "los": {
+    "intact": {
+     "fraction": 0.5,
+     "toward": 6,
+     "zero_yaw": 0
+    },
+    "intact_minus_off": {
+     "hi": 0.0,
+     "lo": 0.0,
+     "mean": 0.0,
+     "n": 12,
+     "n_scenes": 12
+    },
+    "intact_minus_swapped": {
+     "hi": 0.25,
+     "lo": -0.25,
+     "mean": 0.0,
+     "n": 12,
+     "n_scenes": 12
+    },
+    "n": 12,
+    "n_scenes": 12,
+    "off": {
+     "fraction": 0.5,
+     "toward": 6,
+     "zero_yaw": 0
+    },
+    "swapped": {
+     "fraction": 0.5,
+     "toward": 6,
+     "zero_yaw": 0
+    }
+   },
+   "no_los": {
+    "intact": {
+     "fraction": 0.5459183673469388,
+     "toward": 107,
+     "zero_yaw": 0
+    },
+    "intact_minus_off": {
+     "hi": 0.05759162303664921,
+     "lo": 0.009950248756218905,
+     "mean": 0.030612244897959183,
+     "n": 196,
+     "n_scenes": 163
+    },
+    "intact_minus_swapped": {
+     "hi": 0.06698564593301436,
+     "lo": 0.005434048178613402,
+     "mean": 0.03571428571428571,
+     "n": 196,
+     "n_scenes": 163
+    },
+    "n": 196,
+    "n_scenes": 163,
+    "off": {
+     "fraction": 0.5153061224489796,
+     "toward": 101,
+     "zero_yaw": 0
+    },
+    "swapped": {
+     "fraction": 0.5102040816326531,
+     "toward": 100,
+     "zero_yaw": 0
+    }
+   }
+  },
+  "intact": {
+   "fraction": 0.5432692307692307,
+   "toward": 113,
+   "zero_yaw": 0
+  },
+  "intact_minus_off": {
+   "hi": 0.05339805825242718,
+   "lo": 0.009433962264150943,
+   "mean": 0.028846153846153848,
+   "n": 208,
+   "n_scenes": 174
+  },
+  "intact_minus_swapped": {
+   "hi": 0.06635071090047394,
+   "lo": 0.004761904761904762,
+   "mean": 0.03365384615384615,
+   "n": 208,
+   "n_scenes": 174
+  },
+  "n": 208,
+  "n_scenes": 174,
+  "off": {
+   "fraction": 0.5144230769230769,
+   "toward": 107,
+   "zero_yaw": 0
+  },
+  "passes": false,
+  "swapped": {
+   "fraction": 0.5096153846153846,
+   "toward": 106,
+   "zero_yaw": 0
+  }
+ },
+ "m2": {
+  "conditions": {
+   "intact": {
+    "distance_to_goal_mean": 7.389795215962099,
+    "oracle_success": {
+     "hi": 0.30868561542579803,
+     "k": 71,
+     "lo": 0.20694409256955487,
+     "n": 279,
+     "rate": 0.25448028673835127
+    },
+    "path_length_mean": 7.894529995843134,
+    "spl": 0.10010963705064575,
+    "success": {
+     "hi": 0.1893404967411973,
+     "k": 40,
+     "lo": 0.10708513750022758,
+     "n": 279,
+     "rate": 0.14336917562724014
+    }
+   },
+   "off": {
+    "distance_to_goal_mean": 7.316492462311404,
+    "oracle_success": {
+     "hi": 0.26313867137516916,
+     "k": 59,
+     "lo": 0.16763784677995347,
+     "n": 279,
+     "rate": 0.2114695340501792
+    },
+    "path_length_mean": 6.701621776356781,
+    "spl": 0.11272991077447023,
+    "success": {
+     "hi": 0.2011595963381875,
+     "k": 43,
+     "lo": 0.116479335363295,
+     "n": 279,
+     "rate": 0.15412186379928317
+    }
+   },
+   "swapped": {
+    "distance_to_goal_mean": 7.54430308677442,
+    "oracle_success": {
+     "hi": 0.2745920472830715,
+     "k": 62,
+     "lo": 0.17739776833210869,
+     "n": 279,
+     "rate": 0.2222222222222222
+    },
+    "path_length_mean": 7.151522234090985,
+    "spl": 0.09612617056856873,
+    "success": {
+     "hi": 0.17744568939824806,
+     "k": 37,
+     "lo": 0.09776664738311928,
+     "n": 279,
+     "rate": 0.13261648745519714
+    }
+   }
+  },
+  "intact_vs_off": {
+   "difference": -0.010752688172043012,
+   "intact_only": 16,
+   "label": "no gain of 5 points",
+   "mcnemar_exact_p": 0.7358788008568808,
+   "net": -3,
+   "other_only": 19,
+   "passes": false,
+   "scene_bootstrap": {
+    "hi": 0.02952029520295203,
+    "lo": -0.052083333333333336,
+    "mean": -0.010752688172043012,
+    "n": 279,
+    "n_scenes": 224
+   },
+   "significant_gain_below_5": false,
+   "significant_wrong_way": false
+  },
+  "intact_vs_swapped": {
+   "difference": 0.010752688172043012,
+   "intact_only": 18,
+   "label": "not settled",
+   "mcnemar_exact_p": 0.7283324808813632,
+   "net": 3,
+   "other_only": 15,
+   "passes": false,
+   "scene_bootstrap": {
+    "hi": 0.05017921146953405,
+    "lo": -0.02877697841726619,
+    "mean": 0.010752688172043012,
+    "n": 279,
+    "n_scenes": 224
+   },
+   "significant_gain_below_5": false,
+   "significant_wrong_way": false
+  },
+  "n": 279,
+  "n_scenes": 224
+ },
+ "read": 279,
+ "run": "eval-fs1-r2",
+ "settings": {
+  "block": 8,
+  "m1_bar": 0.15,
+  "m2_bar_points": 5,
+  "min_lateral_deg": 20.0,
+  "resamples": 10000,
+  "seed": 20261207
+ }
+}
