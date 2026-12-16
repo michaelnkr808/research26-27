@@ -802,10 +802,7 @@ for all three conditions):
   0.483 [0.444, 0.522]; audio off 277 of 576 in 187, 0.481 [0.439, 0.522]. Intact minus ears exchanged +0.055 [+0.018,
   +0.093]; intact minus audio off +0.057 [+0.013, +0.101].
 - The amendment reads the secondary with the same sentences, starting from line of sight; with line of sight too few, its
-  reading is "too few to read". The without-line-of-sight figures are **reported, not read**: among blocks where the
-  model turns clearly, behind obstacles, it turns toward the sound's side a few points more often with correct ears than
-  with them exchanged or with audio off; in the primary (all blocks) it does not. Where they disagree the primary's
-  sentence is said (amendment item 5).
+  reading is "too few to read". The without-line-of-sight figures above are reported, not read.
 - Share of eligible blocks turning at least 15 degrees: with line of sight 0.220, 0.204, 0.222; without 0.253, 0.244,
   0.218 (intact, ears exchanged, audio off).
 

@@ -62,7 +62,8 @@ class TestUnits(unittest.TestCase):
         los = res["primary"]["los"]
         self.assertEqual((los["intact"]["toward"], los["swapped"]["toward"], los["off"]["toward"]), (2, 0, 2))
         self.assertTrue(los["too_few"])
-        self.assertEqual(res["reading_primary"], ["too few to read (with line of sight)"])
+        self.assertEqual(res["reading_primary"][0], "too few to read (with line of sight)")
+        self.assertTrue(res["reading_primary"][1].startswith("4: d_off"))
 
     def test_reading_branches(self):
         def blk(lo_sw, hi_sw, few=False):

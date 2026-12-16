@@ -109,11 +109,11 @@ def where(iv) -> str:
 
 
 def reading(los: dict, nolos: dict) -> list:
-    if los["too_few"]:
-        return ["too few to read (with line of sight)"]
     s = []
     w = where(los["intact_minus_swapped"])
-    if w == "above 0":
+    if los["too_few"]:
+        s.append("too few to read (with line of sight)")
+    elif w == "above 0":
         s.append("1: with a usable cue the turn follows the sound's side more with correct ears than exchanged: "
                  "the model uses the direction where the cue is good")
         if nolos["too_few"]:

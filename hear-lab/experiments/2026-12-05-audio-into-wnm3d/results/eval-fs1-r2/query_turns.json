@@ -133,7 +133,8 @@
   "4: d_off with line of sight contains 0, without contains 0 (what the sound adds beyond the view and habits; not a test of direction)"
  ],
  "reading_secondary": [
-  "too few to read (with line of sight)"
+  "too few to read (with line of sight)",
+  "4: d_off with line of sight contains 0, without above 0 (what the sound adds beyond the view and habits; not a test of direction)"
  ],
  "run": "eval-fs1-r2",
  "secondary_turn_ge_15": {
