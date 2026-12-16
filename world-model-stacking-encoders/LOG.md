@@ -3090,3 +3090,19 @@ On the user's go ("yep start it", then "ok, dispatch"), four workers wrote the s
 **Not done / limits:** no result exists for the re-check; nothing about the split can be said until the pod ends and the lead reads the copied-off files by Outcomes (a) to (e). A crash or timeout is decision item 8 (no verdict; a rerun needs the user's word). The Job's deadline ends 2026-12-17T19:53Z (relayed).
 
 **Next step:** when the experiment session sends the result folder (`experiments/2026-12-02-full-depth-sizing/results/split-check-recheck-l40-try1/`, main checkout) and the SUMMARY, the lead reads it against sections 3 to 5, 8 and 13 of the sizing PLAN's amendment and names the outcome; Job 2 (the 16-layer measurement) is asked for only on a pass, on its own go. When the `c-radiov4` cell has 16 of 16 shards, the lead recounts it from the raw pod logs and names its zone by the diagnosis PLAN's rule.
+
+## 2026-12-16 [agent, lead, planning] (06:20 UTC: the slides for the mentor meeting of 2026-12-16 checked by the lead; two wordings and one title corrected)
+
+**Goal:** the user asked whether they are ready to present on 2026-12-16 and what the week produced; check the slides the presentations session added before the user shows them.
+
+**Did:**
+- **Deck for the meeting of Wednesday 2026-12-16 (relayed, the presentations session; the user asked it in its window "can u add some meat to the slides"):** 90 slides; 84 the user's title "Research Update 12/16/26", 85 recap of last week, 86 Part B (imagined-picture error against VAE only), 87 the Part A result for `none` and `dinov3` (unchanged), 88 the 16-layer status, 89 where each step stands, 90 backup (per-pass differences against VAE only). Pictures and script `writing/figures/week-2026-12-14/make_slides_1216.py` (its files, uncommitted).
+- **The lead's check (verified):** opened the five new pictures and compared every number in the script with this LOG: the recap's eight LIBERO-Plus means (lines of 2026-11-29, 2026-12-06 and 2026-12-09), the six Part B ratios (2026-12-10), the four memory peaks and the 76.61 GB line (2026-12-09), the eighteen per-pass differences (2026-12-11, relayed there and not recounted by the lead, and so labelled on the slide's record). All equal.
+- **Three corrections asked and made (the lead reopened slides 88 and 90's pictures after the redraw, verified):** (1) slide 88 said the split "gives exactly the same answer as one card"; Job 1 showed only the first forward pass equal, and after that the split differs from one card by about as much as one card differs from itself (entry of 2026-12-11, evening); the text now says so. (2) Slide 88 gave "about 50 hours each" under the split route; that is the one-A100 figure from the measured step time, and the sizing PLAN's figure for two L40s is about 4 days per run (speculative); the slide now gives both. (3) Slide 90's title promised a cause; it now reads "the 3 passes agree on the direction, not on the size" with "Each pass uses one fixed starting noise."
+- No prep file exists for 2026-12-16 (relayed).
+
+**Found:** nothing new measured.
+
+**Test-set use:** none. **Cost:** $0. **PR:** none. This entry: direct (chore).
+
+**Next:** unchanged from the entry of 2026-12-15 19:55 UTC: the lead reads the re-check's result when the pod ends, and recounts the `c-radiov4` Part A cell at 16 of 16 shards; slides 87 and 89 are updated by the presentations session when that cell is read.
