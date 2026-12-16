@@ -288,3 +288,9 @@
 - **Watching:** no background watcher. One-shot checks on the owner's "status"; at 24 h Pending the owner is told, nothing is cancelled automatically.
 - **Hand-off, vis-lab compute now:** two Jobs on Nautilus, both this session's: this one and `stacking-encoders-fcd-lp-c-radiov4-s0-td1` (6 of 16 shards verified). Nothing rented.
 - **Next step:** when the pod runs, the first-minutes check (settings line with PART=recheck, 12 OK lines for /src, `rc-dinov3-state` and `rc-dinov3-time-arm` pass, then `=== PHASE rc-dinov3-W`). When it ends: `pod.log`, `job-status.yaml`, `pod-status.yaml` into `results/split-check-recheck-l40-try1/`, every FILE and FILEGZ block split out and checked, the pod-start to container-start gap from kubectl, the ledger row, then the folder path and the SUMMARY to the lead, who reads it by Outcomes (a) to (e) before anything is said about the split. Delete the Job only after every block checks. No rerun without the owner's word.
+
+## 2026-12-16T08:33Z [agent] Re-check Job still Pending after 12.6 h
+- **State (verified, kubectl at 08:32Z):** Job `stacking-encoders-fd16-split-recheck-l40` active 1, pod `stacking-encoders-fd16-split-recheck-l40-925l7` Pending with no node and no start time since 2026-12-15T19:53:31Z; scheduler: "0/537 nodes are available: 2 Insufficient cpu, 21 node(s) were unschedulable, 228 node(s) had untolerated taint(s), 282 node(s) didn't match Pod's node affinity/selector, 6 Insufficient nvidia.com/gpu". The six matching nodes still have no two free L40s. Job deadline ends 2026-12-17T19:53Z.
+- **Gate (verified):** 2 Jobs; GPUs held or pending: 3 (C-RADIOv4 Part A Job) + 2 = 5 against 16.
+- **Compute:** none used yet by this Job.
+- **Next step:** unchanged from the 12-15 19:54Z entry; at 24 h Pending (2026-12-16T19:53Z) the owner is told, nothing is cancelled automatically.
