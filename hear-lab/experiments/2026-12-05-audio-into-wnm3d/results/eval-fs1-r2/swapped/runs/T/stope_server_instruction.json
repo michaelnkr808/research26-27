@@ -1,0 +1,13 @@
+{
+ "after": {
+  "always_use_default_instruction": true,
+  "default_instruction": "Go to the sound."
+ },
+ "before": {
+  "always_use_default_instruction": false,
+  "default_instruction": "Perform the default behavior."
+ },
+ "n_transforms": 1,
+ "training": false,
+ "variant": "T"
+}
