@@ -691,7 +691,7 @@ reproduces the reference render. Scene check 04:15:19Z: `[check-scenes] 279 of 2
 passed before each (`instruction_probe.json` passed true; "Go to the sofa." in, "Go to the sound." passed on):
 intact 04:53:20Z to 16:14:04Z, ears exchanged to 2026-12-16T03:00:37Z, audio off to 13:15:35Z; each `finished 279 of
 279`, client exit 0, `audio problems 0`, `[plumbing] pass`; `<condition>.missing.n` 0 for all three, so no resume ran
-and rule (b) drops nothing. GPU busy checked 05:00Z (37.5 GB, 100 %). WORK_DONE 13:15:36Z.
+and rule (b) drops nothing. GPU busy checked by me over ssh at 05:00Z (37.5 GB, 100 %; not in the run's logs). WORK_DONE 13:15:36Z.
 
 **Departures** (verified): as in the first attempt, `run.sh` was started by a `nohup` waiter on the machine when
 `out/SETUP_DONE` appeared, not by hand (section 5); same command and commit. The attempt's files are in
@@ -725,15 +725,16 @@ code): eligible = the source at least 20 degrees off the median plane at frame 0
 `lateral_deg`, Step 2's `source_direction`, positive left; the same in all three conditions, checked); the first
 returned block's net yaw = the sum of wrapped per-frame yaw changes (yaw from `stope_client_frames.jsonl` `forward`) from
 frame 0 to the frame of query 1, which is frame 8 for every episode in every condition; toward = the net yaw's sign
-equals the lateral angle's sign (no net yaw was exactly 0). Sign check: over the intact episodes turning more than 10
-degrees in the block, the source's azimuth moved the opposite way in 212 and the same way in 43 (translation also moves
-it), so positive yaw is a turn to the left, as `lateral_deg`.
+equals the lateral angle's sign (no net yaw was exactly 0). Sign check: over the intact episodes whose block net yaw
+exceeds 10 degrees, the source's azimuth (wrapped change, frame 0 to 8) moved the opposite way in 213 and the same way in
+43 (translation also moves it), so positive yaw is a turn to the left, as `lateral_deg`.
 
 - **M1** (208 eligible episodes in 174 scenes): toward the source's side, intact 113 of 208 (0.543), ears exchanged 106
   (0.510), audio off 107 (0.514). Intact minus ears exchanged 0.034, scene bootstrap 95 % [0.005, 0.066]. **Bar 0.15:
   M1 does not pass.** Intact minus audio off 0.029 [0.009, 0.053] (reported). By acoustic line of sight at the start: with
   line of sight 12 episodes, 6, 6, 6 toward; without 196 in 163 scenes, 107, 100, 101 toward, intact minus ears exchanged
-  0.036 [0.005, 0.067].
+  0.036 [0.005, 0.067]. Both intervals of the difference lie just above 0: a small difference, far below the bar
+  (reported, not read; the rule reads the bar).
 - **M2, success** (Wilson 95 %): intact 40 of 279, 14.3 % [10.7, 18.9]; ears exchanged 37, 13.3 % [9.8, 17.7]; audio off
   43, 15.4 % [11.6, 20.1]. SPL 0.100, 0.096, 0.113. Oracle success 71, 62, 59 of 279. Mean distance to goal 7.39, 7.54,
   7.32 m; mean path length 7.89, 7.15, 6.70 m.
@@ -758,6 +759,11 @@ not-visible-at-start episodes (Step 1); train-fs1 is told only "Go to the sound.
 
 **Committed:** `src/evalfs1_read.py`, `src/test_evalfs1_read.py`, `results/eval-fs1-r2/read.json` (no ids), the three
 conditions' `instruction_probe.json` and `stope_server_instruction.json`, the `.gitignore` lines. Local only: the
-manifest and `steps.log` (they hold episode ids), every per-episode file, the logs.
+manifest and `steps.log` (they hold episode ids), every per-episode file, the logs. **Caution** (found in review): the
+run folders `results/eval-fs1/` and `results/eval-fs1-r2/` carry the `.gitignore` files stop E's `init-run` writes,
+whose allow-list un-ignores files that hold episode ids (the manifest, `picked.json`, `host_check.json`,
+`rung1_episodes.jsonl`, `summary.json`); a deeper `.gitignore` wins, so they show as untracked in the main checkout and
+a plain `git add` of the experiment folder would commit ids. Add files by name only; changing `init-run`'s allow-list is
+left to the lead.
 
 **Next step:** hear-planning checks the numbers against the raw files and tells the owner and the lead; nothing is rented.

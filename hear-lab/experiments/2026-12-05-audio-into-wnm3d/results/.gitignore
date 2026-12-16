@@ -38,8 +38,7 @@
 !train-fs1/actions/summary.json
 !eval-fs1-dryrun/dryrun-mac.txt
 # eval-fs1 rerun (RUN-eval-fs1.md section 7; LOG 2026-12-16 eval-fs1-r2): the reading and the instruction checks (no ids).
-# Not committed: the manifest and steps.log (episode ids), each root's summary.json, GN0's and stop E's per-episode files.
+# The run folder's own .gitignore files (stop E's allow-list) un-ignore files that hold episode ids; add these by name only.
 !eval-fs1-r2/read.json
 !eval-fs1-r2/*/runs/T/instruction_probe.json
 !eval-fs1-r2/*/runs/T/stope_server_instruction.json
-eval-fs1-r2/manifest.sha256
