@@ -294,3 +294,10 @@
 - **Gate (verified):** 2 Jobs; GPUs held or pending: 3 (C-RADIOv4 Part A Job) + 2 = 5 against 16.
 - **Compute:** none used yet by this Job.
 - **Next step:** unchanged from the 12-15 19:54Z entry; at 24 h Pending (2026-12-16T19:53Z) the owner is told, nothing is cancelled automatically.
+
+## 2026-12-16T20:29Z [agent] Re-check Job past 24 h Pending; the owner is told (decision item 8)
+- **State (verified, kubectl at 20:28Z):** pod `stacking-encoders-fd16-split-recheck-l40-925l7` still Pending, no node, no start time, 24.6 h after the Job's creation (2026-12-15T19:53:29Z); scheduler: "2 Insufficient cpu, 22 node(s) were unschedulable, 225 node(s) had untolerated taint(s), 284 node(s) didn't match Pod's node affinity/selector, 6 Insufficient nvidia.com/gpu". Prometheus at 20:28Z: all 23 cards on rci-tide-gpu-01 to 06 requested.
+- **Deadline arithmetic (speculative only in the run length):** the Job deadline ends 2026-12-17T19:53Z, queue time included; the pod may run 9,000 s, so a pod that starts after about 2026-12-17T17:23Z can be cut by the Job deadline before it ends (decision item 8, no verdict).
+- **Told the owner (experiment window) with decision item 8's options:** keep waiting; a twin Job on another 48 GB card type with the claim guard; delete it and take the A100 route. Nothing cancelled, nothing changed.
+- **Other Job (verified):** `stacking-encoders-fcd-lp-c-radiov4-s0-td1` 15 Succeeded, shard 13 Running; shards 7 and 14 are finished and not yet saved or verified by this session (owed at the next check).
+- **Next step:** the owner's choice; no change to the Job without their word.
