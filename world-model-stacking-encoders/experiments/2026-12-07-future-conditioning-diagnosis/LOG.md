@@ -619,3 +619,26 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 - **Ledger:** three rows added from Prometheus, record count marked not read.
 - **No count, no outcome read, no zone or case named.** The cell stands at 13 of 16 shards verified.
 - **Next step:** a small CPU-only Job that reads the three record files and their run configs from the proxy volume (read-only) and prints them with sha256, so the three shards can be verified and the cell counted. It needs the owner's go and the lead's word on how it is built (reviewed PR or an existing volume-read manifest). ConfigMap `stacking-encoders-fcd-eval-src` is kept.
+
+## 2026-12-18T23:59Z [agent] C-RADIOv4 LIBERO-Plus cell: shards 7, 13 and 14 read back from the volume, check passed, cell counted at 16 of 16
+- **Go:** the owner in this window, 2026-12-18 about 23:55Z (15:55 PST): "merge 228 and go on the volume read job".
+- **Merge (verified):** PR #228 merged 2026-12-18T23:55:33Z, merge commit `80a9c76381eeabeefc7c9b6fe62e0fa90edabb30`; the experiment folder at the merge commit equals the reviewed head f3efdcc5 (empty diff).
+- **Gate at the go (verified, kubectl 23:55Z):** 0 GPUs held or pending by this direction, 0 unfinished Jobs (one failed Job object, the expired re-check). The read Job asks for no GPU.
+- **Job (verified):** manifest `jobs/job-lp-volume-read-c-radiov4-td1.yaml` from the merge commit (sha256 923e0ded5bb7), server dry run ok, created 2026-12-18T23:56:05Z as `stacking-encoders-fcd-lp-c-radiov4-s0-td1-volread` (uid c1b08d81-d10c-4a8e-8231-310982eb8cb2). Pod `stacking-encoders-fcd-lp-c-radiov4-s0-td1-volread-dcqn5` on rci-tide-cpu-02.sdsu.edu, container 23:56:20Z to 23:57:57Z, exit 0, both volumes mounted read-only. Job Complete at 23:58:00Z.
+- **Saved the same check (verified):** `results/lp/c-radiov4-td1/stacking-encoders-fcd-lp-c-radiov4-s0-td1-volread-dcqn5.log` (2,896,814 bytes, ends `=== exit 0`), `stacking-encoders-fcd-lp-c-radiov4-s0-td1-volread-dcqn5.pod.json`, `stacking-encoders-fcd-lp-c-radiov4-s0-td1-volread.job.yaml`.
+- **Checker (verified, `check_volume_read.py` from the merge commit, `--expect-rows 7:1881,13:1880,14:1880`, exit 0, output in `results/lp/c-radiov4-td1/volume-read-check.txt`):** "saved shards whose volume file equals what the pod printed: 13 of 13"; "VOLUME READ CHECK PASSED: shards [7, 13, 14] are taken from the volume ({7: 1881, 13: 1880, 14: 1880})". No DIFFERENCE line.
+- **The three shards, as read from the volume (verified):**
+  - shard 7: `lp-td1-shard7of16-try1.jsonl`, 1881 rows (seeds 41/42/43: 625/615/641), sha256 56ee63f3669e, 960460 bytes, file mtime 2026-12-16T14:55:02Z, run config mtime 2026-12-16T06:47:57Z, 0 duplicate keys, 0 rows with an error field, t_d 1
+  - shard 13: `lp-td1-shard13of16-try1.jsonl`, 1880 rows (656/644/580), sha256 26e554ea5a0f, 960350 bytes, file mtime 2026-12-16T21:55:00Z, run config mtime 2026-12-16T13:40:15Z, 0 duplicate keys, 0 rows with an error field, t_d 1
+  - shard 14: `lp-td1-shard14of16-try1.jsonl`, 1880 rows (648/633/599), sha256 17a411db0f53, 959112 bytes, file mtime 2026-12-16T13:55:11Z, run config mtime 2026-12-16T05:52:52Z, 0 duplicate keys, 0 rows with an error field, t_d 1
+  - Each file's mtime falls inside its pod's container window from Prometheus (entry of 2026-12-18T06:45Z): shard 7 06:41:43Z to 14:55:05Z, shard 13 13:35:29Z to 21:55:04Z, shard 14 05:47:12Z to 13:55:15Z.
+- **Model file on the volume (verified):** `/mnt/runs/runs/pairings-c-radiov4-s0/model.pt`, sha256 3a6ce690e34d1123fb9ff32d9b4519ed3cc52450ac5fc181c61ca24f9ed8adab, 6,837,853,614 bytes, mtime 2026-11-22T04:41:51Z (before the eval Job's creation 2026-12-14T21:16:24Z); its first 12 hex equal the pin the 13 saved pod logs printed.
+- **What stays lost for shards 7, 13 and 14:** their pod logs and pod JSONs, so their own exit line, the model pin line each pod printed, and the GPU-use summary. Their records and run configs are the volume's copies, not the pods' printed bodies; the tie to the run is the checker's tests above, not a pod log.
+- **Count over the cell (verified, `count_fcd_lp_td1.py` over the folder, in `counts-by-seed.txt`):** 16 files with a records body, 30090 rows, 30090 unique (suite, episode_id, eval_seed), t_d [1], config c-radiov4, errors 0.
+  - seed 41 successes 3959 of 10030 rate 39.472
+  - seed 42 successes 4548 of 10030 rate 45.344
+  - seed 43 successes 4176 of 10030 rate 41.635
+- **Cleanup:** the read Job deleted 2026-12-18T23:58:40Z after the check passed (this session created it). ConfigMap `stacking-encoders-fcd-eval-src` kept.
+- **Ledger:** one row for the read pod (queue wait 15 s, run 97 s, from the saved pod JSON).
+- **Not done, on purpose:** no outcome read, no zone or case named. The lead recounts first.
+- **Next step:** the lead's recount of this cell from the folder; any further Part A Job needs its own go.
