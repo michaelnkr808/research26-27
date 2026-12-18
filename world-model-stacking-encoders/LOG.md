@@ -3106,3 +3106,20 @@ On the user's go ("yep start it", then "ok, dispatch"), four workers wrote the s
 **Test-set use:** none. **Cost:** $0. **PR:** none. This entry: direct (chore).
 
 **Next:** unchanged from the entry of 2026-12-15 19:55 UTC: the lead reads the re-check's result when the pod ends, and recounts the `c-radiov4` Part A cell at 16 of 16 shards; slides 87 and 89 are updated by the presentations session when that cell is read.
+
+## 2026-12-18 [agent, lead, planning] (06:55 UTC: the re-check Job expired after 48 h in the queue without starting; the `c-radiov4` Part A cell finished but three shard logs were lost to the Job's TTL)
+
+**Goal:** take in the experiment session's report of 2026-12-18 06:45 UTC and give the readings it asked for.
+
+**Did:**
+- **Re-check Job (relayed, the experiment session; Prometheus and kubectl there):** `stacking-encoders-fd16-split-recheck-l40` never started; it failed with DeadlineExceeded at 2026-12-17T19:53:30Z after 48 h Pending. All 23 open L40s were requested at each look. This is decision item 8 of the sizing PLAN (the check did not finish): no verdict, no result, nothing about the split can be said. On 2026-12-16 20:35 UTC the lead had read PLAN line 222 ("a wait past 48 h needs a new Job on the user's word") for the session and recommended to the user, in the lead's window, to renew the Job before the deadline; no word came before it expired. The delete of the expired Job and any new Job are the user's words in the experiment window.
+- **`c-radiov4` Part A cell (relayed):** the Job reached 16 of 16 shards succeeded at 2026-12-16T21:55:07Z; its 24 h TTL then removed the Job and pods before the pod logs of shards 7, 13 and 14 were saved (the experiment session's miss, named in its diagnosis LOG entry of 2026-12-18T06:45Z). 13 shard logs are saved and verified (relayed). The three shards' records should be on the proxy volume as `lp-td1-shard<i>of16-try1.jsonl` with run configs (not read, not verified).
+- **The lead's reading for the three shards (from `_standards/05` lines 46 and 47 and RUN.md step 11 and line 51, which name the pod logs as the reading source):** a CPU-only read Job by a small reviewed PR, not a chore, with these conditions: the proxy volume mounted read-only; sha256 and row count of the jsonl of all 16 shards printed, and the three files with their run configs in the pod logs' own FILE markers; the 13 saved shards' volume hashes and row counts must equal those in their saved pod logs, otherwise no count; the three run configs must show the same model pin, t_d 1, seed and shard index pattern; the recount and the LOG name the three as read from the volume. This is the same data from where the pods wrote it, not a stand-in. It needs the user's go in the experiment window.
+
+**Found:** nothing measured. About the split route (a remark, speculative): one two-card L40 pod found no node in 48 h; each 16-layer run would need such a pair for about 4 days.
+
+**Not done:** no count of the `c-radiov4` cell, no zone, no case. No re-check result.
+
+**Test-set use:** none. **Cost:** $0. **PR:** none. This entry: direct (chore).
+
+**Next:** the user's words in the experiment window: the delete of the expired Job and whether to resubmit it; the go for the read Job. The lead reviews nothing of the read Job's PR itself (the experiment session's reviewer does) but checks the 13-shard comparison before recounting the cell. Open with the user: the A100 form.
