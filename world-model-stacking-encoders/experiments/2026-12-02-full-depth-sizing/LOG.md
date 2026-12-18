@@ -301,3 +301,14 @@
 - **Told the owner (experiment window) with decision item 8's options:** keep waiting; a twin Job on another 48 GB card type with the claim guard; delete it and take the A100 route. Nothing cancelled, nothing changed.
 - **Other Job (verified):** `stacking-encoders-fcd-lp-c-radiov4-s0-td1` 15 Succeeded, shard 13 Running; shards 7 and 14 are finished and not yet saved or verified by this session (owed at the next check).
 - **Next step:** the owner's choice; no change to the Job without their word.
+
+## 2026-12-18T06:45Z [agent] Re-check Job expired at its 48 h deadline without ever starting (decision item 8)
+- **State (verified, kubectl at 2026-12-18T06:42Z):** Job `stacking-encoders-fd16-split-recheck-l40` Failed, "DeadlineExceeded: Job was active longer than specified deadline" at 2026-12-17T19:53:30Z, failed 1, no pod left. Public Prometheus: the pod's phase was never Running in the last 3 days and it has no start time. So nothing ran, no result exists, and no results folder was written (`/mnt/runs/sizing/fd16-split-recheck-l40-try1` should not exist; not read).
+- **Why it was not renewed:** the owner agreed on 2026-12-16 to renew it the next morning if it still had no cards; the word naming the delete and the resubmit did not arrive before the deadline, and this session takes no action without it and runs no watcher.
+- **Saved:** `results/split-check-recheck-l40-try1/job-status.yaml` and the rendered Job file (main checkout, gitignored).
+- **The expired Job is still on Nautilus:** this session's delete of its own failed Job was refused by its permission check as destructive; it waits on the owner's explicit word. The Job holds no pod and no card; its own TTL removes it 7 days after it failed. A resubmit under the same name needs the delete first.
+- **Queue now (verified, Prometheus at 06:44Z; the check overstates free capacity):** rci-tide-gpu-01 to 06: 23 of 23 L40 cards requested.
+- **Gate (verified):** 0 GPUs held or pending by this direction; with a resubmit 2 against 16.
+- **Ledger:** one row, 48.00 h Pending, never scheduled.
+- **Compute used:** none.
+- **Next step:** the owner's choice under decision item 8: resubmit the same Job (same commit 5b88496f, two L40s, try 1; ConfigMap `stacking-encoders-fd16-split-check-src` with its 12 keys is still in place and is read back again before any submit), a claim-guarded twin on another 48 GB type (the lead recommends against it), or the A100 route (the owner was given the form's answers on 2026-12-16; whether it was filed is not known here). No rerun without the owner's word.
