@@ -1,0 +1,156 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: stacking-encoders-fcd-lp-c-radiov4-s0-td1-volread
+  namespace: aria-world
+  labels: {experiment: stacking-fcd, kind: volume-read, config: c-radiov4}
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 21600
+  ttlSecondsAfterFinished: 604800
+  podFailurePolicy:
+    rules:
+    - action: FailJob
+      onExitCodes: {containerName: main, operator: In, values: [20, 30, 32]}
+    - action: Ignore
+      onPodConditions: [{type: DisruptionTarget}]
+  template:
+    metadata:
+      labels: {experiment: stacking-fcd, kind: volume-read, config: c-radiov4}
+    spec:
+      restartPolicy: Never
+      activeDeadlineSeconds: 3600
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - {key: feature.node.kubernetes.io/pci-10de.present, operator: NotIn, values: ["true"]}
+              - {key: topology.kubernetes.io/region, operator: In, values: [us-west]}
+      containers:
+      - name: main
+        image: python:3.11-slim
+        command: ["bash", "-c"]
+        args:
+        - |
+          set -uo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import os
+          import sys
+          import time
+
+          D = os.environ["FCD_DIR"]
+          MODEL = os.environ["MODEL_PT"]
+          MOUNTS = os.environ.get("MOUNTS_FILE", "/proc/mounts")
+          RO = [m for m in os.environ["RO_MOUNTS"].split(",") if m]
+          WANT = [int(x) for x in os.environ["WANT_SHARDS"].split(",")]
+          N = int(os.environ.get("NSHARDS", "16"))
+          O = sys.stdout.buffer
+
+
+          def out(s):
+              O.write((s + "\n").encode())
+              O.flush()
+
+
+          def mt(p):
+              return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(os.stat(p).st_mtime))
+
+
+          def sha_file(p):
+              h = hashlib.sha256()
+              with open(p, "rb") as f:
+                  for b in iter(lambda: f.read(1 << 20), b""):
+                      h.update(b)
+              return h.hexdigest()
+
+
+          def options(mp):
+              last = None
+              with open(MOUNTS) as f:
+                  for ln in f:
+                      p = ln.split()
+                      if len(p) >= 4 and p[1] == mp:
+                          last = p[3]
+              return last
+
+
+          def rec(i):
+              return f"lp-td1-shard{i}of{N}-try1.jsonl"
+
+
+          out(f"=== FCD VOLUME READ: {D}, shards printed in full: {WANT}, node {os.environ.get('NODE_NAME', '?')}")
+          out(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+          for mp in RO:
+              o = options(mp)
+              if o is None or "ro" not in o.split(","):
+                  out(f"ABORT (20): {mp} is not mounted read-only (options: {o})")
+                  sys.exit(20)
+              out(f"=== MOUNT {mp} options {o}")
+          names = sorted(os.listdir(D))
+          for n in names:
+              p = os.path.join(D, n)
+              out(f"=== LIST {n} bytes {os.path.getsize(p)} mtime {mt(p)}")
+          bodies = {}
+          for i in range(N):
+              p = os.path.join(D, rec(i))
+              if not os.path.isfile(p):
+                  out(f"ABORT (30): no {rec(i)} in {D}")
+                  sys.exit(30)
+              data = open(p, "rb").read()
+              bodies[i] = data
+              out(f"=== VOLUME {rec(i)} sha256 {hashlib.sha256(data).hexdigest()} bytes {len(data)} "
+                  f"lines {data.count(bytes([10]))} mtime {mt(p)}")
+          for i in range(N):
+              sc = rec(i) + ".run-config.json"
+              p = os.path.join(D, sc)
+              if not os.path.isfile(p):
+                  out(f"ABORT (30): no {sc} in {D}")
+                  sys.exit(30)
+              data = open(p, "rb").read()
+              out(f"=== SIDECAR {sc} sha256 {hashlib.sha256(data).hexdigest()} bytes {len(data)} mtime {mt(p)}")
+              O.write(data)
+              if not data.endswith(bytes([10])):
+                  O.write(bytes([10]))
+              out(f"=== SIDECAR-END {sc}")
+          bad = [n for n in names if "errors" in n and any(f"shard{i}of{N}" in n for i in WANT)]
+          if bad:
+              for n in bad:
+                  out(f"ABORT (32): an errors file on the volume for a wanted shard: {n} bytes {os.path.getsize(os.path.join(D, n))}")
+              sys.exit(32)
+          if not os.path.isfile(MODEL):
+              out(f"ABORT (30): no {MODEL}")
+              sys.exit(30)
+          out(f"=== VOLUME-MODEL sha256 {sha_file(MODEL)} bytes {os.path.getsize(MODEL)} mtime {mt(MODEL)} {MODEL}")
+          for i in WANT:
+              data = bodies[i]
+              out(f"=== FILE {rec(i)} sha256 {hashlib.sha256(data).hexdigest()} bytes {len(data)} lines {data.count(bytes([10]))}")
+              O.write(data)
+              if not data.endswith(bytes([10])):
+                  O.write(bytes([10]))
+              out(f"=== END {rec(i)}")
+          out("[errors] no .errors.jsonl on the volume for shards " + ", ".join(str(i) for i in WANT) + " of this cell")
+          out(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+          out("=== exit 0")
+          PY
+        env:
+        - {name: FCD_DIR, value: /mnt/proxy/rollouts/fcd/c-radiov4-s0/td1}
+        - {name: MODEL_PT, value: /mnt/runs/runs/pairings-c-radiov4-s0/model.pt}
+        - {name: RO_MOUNTS, value: "/mnt/proxy,/mnt/runs"}
+        - {name: WANT_SHARDS, value: "7,13,14"}
+        - {name: NSHARDS, value: "16"}
+        - {name: PYTHONUNBUFFERED, value: "1"}
+        - name: NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+        resources:
+          requests: {cpu: 500m, memory: 512Mi}
+          limits:   {cpu: 600m, memory: 600Mi}
+        volumeMounts:
+        - {name: proxy, mountPath: /mnt/proxy, readOnly: true}
+        - {name: runs, mountPath: /mnt/runs, readOnly: true}
+      volumes:
+      - name: proxy
+        persistentVolumeClaim: {claimName: stacking-encoders-proxy, readOnly: true}
+      - name: runs
+        persistentVolumeClaim: {claimName: stacking-encoders-runs, readOnly: true}

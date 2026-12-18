@@ -54,6 +54,29 @@ Written 2026-12-07 by a vis-experiment worker (PLAN "Hand-off"). Nothing here ha
    - Clean at t_d = 10 seed 41: the existing pod logs, copied to `DIR/clean/<cfgk>-td10-e41/`: stage 2's for dinov3, c-radiov4 and the pair, stage 1's for none.
    Records written before the switch carry no t_d field and their logs no `RUN CONFIG` line; the script accepts such records only in t_d = 10 cells.
 
+## Records read back from the volume: shards 7, 13 and 14 of the c-radiov4 LIBERO-Plus t_d 1 cell
+
+Why (verified, `LOG.md` entry of 2026-12-18): the Job `stacking-encoders-fcd-lp-c-radiov4-s0-td1` finished 16 of 16 at 2026-12-16T21:55:07Z and its 24 h TTL removed the Job and its pods before the pod logs of shards 7, 13 and 14 were saved. The other 13 shard logs are in `results/lp/c-radiov4-td1/`. Each shard also wrote its records to the proxy volume (`/mnt/proxy/rollouts/fcd/c-radiov4-s0/td1/lp-td1-shard<i>of16-try1.jsonl` with `.run-config.json`, step 9's render). For this cell only, the records of these three shards are read from those files. This is the same data from the place the pods wrote it, not a rerun and not a stand-in. Lost for good for the three: the pod's exit line, its `=== MODEL` line and its `[gpu-summary]` lines (public Prometheus gives terminated reason Completed for each).
+
+13. The read (one CPU-only Job, the user's go): `jobs/job-lp-volume-read-c-radiov4-td1.yaml`, Job `stacking-encoders-fcd-lp-c-radiov4-s0-td1-volread`. No GPU, no ConfigMap (the script is in the manifest), both volumes mounted read-only (the script stops with exit 20 unless `/proc/mounts` says `ro` for each), image `python:3.11-slim`, 500m / 512Mi, pod deadline 1 h, TTL 7 days. Server dry run first. It prints, in this order:
+    - `=== LIST` every file of the cell's folder (name, bytes, mtime);
+    - `=== VOLUME <name> sha256 <h> bytes <b> lines <n> mtime <t>` for all 16 shard files (exit 30 if one is missing);
+    - all 16 run configs between `=== SIDECAR <name> sha256 <h> bytes <b> mtime <t>` and `=== SIDECAR-END <name>`;
+    - `=== VOLUME-MODEL sha256 <h> ...` for `/mnt/runs/runs/pairings-c-radiov4-s0/model.pt` as it is on the volume now (the run config carries no model pin, so this line is what ties the three shards' `run_dir` to the pin; it is not the pod's own `=== MODEL` line);
+    - the records of shards 7, 13 and 14 between the pod logs' own `=== FILE <name> sha256 <h> bytes <b> lines <n>` and `=== END <name>`;
+    - `[errors] no .errors.jsonl on the volume ...` only after it has looked for an errors file of the three shards (exit 32 if there is one), then `=== exit 0`.
+    The run configs are not printed between `=== FILE` markers: `analysis/part_a_reading.py` `parse_log` takes every `=== FILE` block as a shard's records and refuses a shard index that appears twice, so a run config there would make the unchanged reader refuse the cell.
+14. Save the pod log (shell redirection) and the pod JSON into `results/lp/c-radiov4-td1/` as `<pod>.log` and `<pod>.pod.json`, the same day. Then, before any count:
+
+        /opt/homebrew/bin/python3.11 -I jobs/check_volume_read.py --cell-dir results/lp/c-radiov4-td1 --volume-log results/lp/c-radiov4-td1/<pod>.log --want 7,13,14
+
+    It must print `VOLUME READ CHECK PASSED`. It checks: for each of the 13 saved shards, the volume file's sha256, bytes and line count equal the pod log's `=== FILE` line, and the volume's run config equals the pod log's `RUN CONFIG` line; the model file's sha256 equals the one pin of the 13 pod logs; for 7, 13 and 14, the printed body matches its `=== FILE` and `=== VOLUME` lines, has no duplicated (suite, episode, eval seed) key and no error field, carries the cell's t_d and config, and its run config equals the saved shards' with only `shard` and `out` changed. Any `DIFFERENCE` line: stop, tell the planning lead, count nothing. With the check passed, the folder holds 14 logs and `part_a_reading.py` reads it unchanged (the volume log has no `=== MODEL` and no `RUN CONFIG` line of its own; the 13 pod logs supply both).
+15. The count, the LOG entry and every later result of this cell name shards 7, 13 and 14 as read from the volume, with what is lost. Ledger row for the read pod; delete the Job after the check passes.
+
+Two habits from this loss, for every Job of this run sheet: the log and pod JSON of a finished shard are saved at the check that first sees it finished, never left for a later one; and when the last shard of a Job is running, the owner is told the latest clock time at which the logs can still be saved (the last shard's end plus the Job's TTL).
+
+Mac test: `/opt/homebrew/bin/python3.11 jobs/test_volume_read.py` (the pod's script cut out of the manifest and run on a made-up volume; its log through the unchanged `parse_log`; the checker on equal and on differing volumes; the three stops).
+
 ## Implementation readings (this PLAN does not spell them out; for the planning lead)
 
 1. Records carry `t_d` only when `--t-d` is given; without it every record and file is byte-for-byte as before (test_t_d_records.py against `rollout.py` at BASE).
