@@ -22,7 +22,7 @@ import check_volume_read as C  # noqa: E402
 import part_a_reading as P  # noqa: E402
 
 MANIFEST = HERE / "job-lp-volume-read-c-radiov4-td1.yaml"
-WANT = [7, 13, 14]
+WANT = {7: 9, 13: 9, 14: 9}
 PIN = "ab" * 32
 
 
@@ -111,7 +111,7 @@ def test_pass_and_reader_unchanged():
         assert sorted(shards) == list(range(16)) and allpins == {pin} and set(alltds) == {1}
         bad, notes, agree, nsaved, rows_of = C.check(str(cell), str(p), WANT)
         assert bad == [] and agree == 13 and nsaved == 13 and rows_of == {7: 9, 13: 9, 14: 9}, bad
-        assert C.main(["--cell-dir", str(cell), "--volume-log", str(p), "--want", "7,13,14"]) == 0
+        assert C.main(["--cell-dir", str(cell), "--volume-log", str(p), "--expect-rows", "7:9,13:9,14:9"]) == 0
 
 
 def test_checker_refuses_differences():
@@ -141,6 +141,30 @@ def test_checker_refuses_differences():
         code, text, _ = run_pod(t, d, model, mounts)
         bad = C.check(str(cell), str(vlog(cell, text)), WANT)[0]
         assert code == 0 and any("shard 13: 1 duplicated" in b for b in bad), bad
+    with tempfile.TemporaryDirectory() as t:
+        d, runs, model, cell, mounts, pin = build(t)
+        (d / name(14)).write_text(body(14).replace("pairings-c-radiov4-s0", "pairings-dinov3-s0"), encoding="utf-8")
+        code, text, _ = run_pod(t, d, model, mounts)
+        bad = C.check(str(cell), str(vlog(cell, text)), WANT)[0]
+        assert code == 0 and len(bad) == 1 and bad[0].startswith("shard 14: rows carry checkpoint"), bad
+    with tempfile.TemporaryDirectory() as t:
+        d, runs, model, cell, mounts, pin = build(t)
+        (d / name(7)).write_text(body(7).replace('"train_seed": 0', '"train_seed": 1'), encoding="utf-8")
+        code, text, _ = run_pod(t, d, model, mounts)
+        bad = C.check(str(cell), str(vlog(cell, text)), WANT)[0]
+        assert code == 0 and len(bad) == 1 and bad[0].startswith("shard 7: rows carry train seed"), bad
+    with tempfile.TemporaryDirectory() as t:
+        d, runs, model, cell, mounts, pin = build(t)
+        (d / name(13)).write_text("".join(body(13).splitlines(True)[:4]), encoding="utf-8")
+        code, text, _ = run_pod(t, d, model, mounts)
+        bad = C.check(str(cell), str(vlog(cell, text)), WANT)[0]
+        assert code == 0 and bad == ["shard 13: 4 rows, the full shard has 9"], bad
+    with tempfile.TemporaryDirectory() as t:
+        d, runs, model, cell, mounts, pin = build(t)
+        (d / "lp-td1-shard7of16-try2.jsonl").write_text(body(7), encoding="utf-8")
+        code, text, _ = run_pod(t, d, model, mounts)
+        bad = C.check(str(cell), str(vlog(cell, text)), WANT)[0]
+        assert code == 0 and len(bad) == 1 and bad[0].startswith("shard 7: the volume folder holds other files"), bad
     with tempfile.TemporaryDirectory() as t:
         d, runs, model, cell, mounts, pin = build(t)
         code, text, _ = run_pod(t, d, model, mounts)

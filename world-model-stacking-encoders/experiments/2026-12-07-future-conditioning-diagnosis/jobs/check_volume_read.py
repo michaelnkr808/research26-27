@@ -1,5 +1,6 @@
 """Check of the volume-read pod log of one LIBERO-Plus t_d = 1 cell against the cell's saved shard pod logs.
-Run (Mac): /opt/homebrew/bin/python3.11 -I jobs/check_volume_read.py --cell-dir DIR --volume-log LOG --want 7,13,14
+Run (Mac): /opt/homebrew/bin/python3.11 -I jobs/check_volume_read.py --cell-dir DIR --volume-log LOG \\
+               --expect-rows 7:1881,13:1880,14:1880
 Exit 0: every saved shard's records on the volume equal what its pod printed, and the wanted shards' blocks, sidecars
 and the model file check. Exit 1: a difference (named); nothing is counted from the cell then.
 """
@@ -14,6 +15,7 @@ import sys
 FILE = re.compile(r"^=== FILE (\S+) sha256 (\w+) bytes (\d+) lines (\d+)\n(.*?)^=== END \1$", re.S | re.M)
 VOL = re.compile(r"^=== VOLUME (\S+) sha256 (\w+) bytes (\d+) lines (\d+) mtime (\S+)$", re.M)
 SIDE = re.compile(r"^=== SIDECAR (\S+) sha256 (\w+) bytes (\d+) mtime (\S+)\n(.*?)^=== SIDECAR-END \1$", re.S | re.M)
+LIST = re.compile(r"^=== LIST (\S+) bytes (\d+) mtime (\S+)$", re.M)
 VMODEL = re.compile(r"^=== VOLUME-MODEL sha256 (\w+) bytes (\d+) mtime (\S+) (\S+)$", re.M)
 RUNCFG = re.compile(r"RUN CONFIG (\{.*\})\s*$", re.M)
 N = 16
@@ -24,12 +26,23 @@ def shard_of(name):
     return int(m.group(1)) if m and int(m.group(2)) == N else None
 
 
-def check(cell_dir, volume_log, want):
+def check(cell_dir, volume_log, expect_rows):
+    want = sorted(expect_rows)
     bad, notes = [], []
     vt = open(volume_log, encoding="utf-8").read()
     if not re.search(r"^=== exit 0", vt, re.M):
         bad.append("the volume log has no '=== exit 0'")
     vol = {}
+    if len(VOL.findall(vt)) != N or len(SIDE.findall(vt)) != N:
+        bad.append(f"{len(VOL.findall(vt))} VOLUME lines and {len(SIDE.findall(vt))} SIDECAR blocks, need {N} of each")
+    listed = [m[0] for m in LIST.findall(vt)]
+    if not listed:
+        bad.append("the volume log has no LIST lines")
+    for i in want:
+        own = {f"lp-td1-shard{i}of{N}-try1.jsonl", f"lp-td1-shard{i}of{N}-try1.jsonl.run-config.json"}
+        other = sorted(n for n in listed if shard_of(n) == i and n not in own)
+        if other:
+            bad.append(f"shard {i}: the volume folder holds other files of this shard: {other}")
     for name, sha, nb, nl, mtime in VOL.findall(vt):
         vol[shard_of(name)] = {"name": name, "sha": sha, "bytes": int(nb), "lines": int(nl), "mtime": mtime}
     if sorted(k for k in vol if k is not None) != list(range(N)) or None in vol:
@@ -47,7 +60,7 @@ def check(cell_dir, volume_log, want):
         bad.append(f"SIDECAR blocks for shards {sorted(str(k) for k in side)}, need 0..{N - 1} once each")
     logs = [f for f in sorted(glob.glob(os.path.join(cell_dir, "*.log")))
             if os.path.abspath(f) != os.path.abspath(volume_log)]
-    saved, pins, cfgs = {}, set(), {}
+    saved, pins, cfgs, ckpts, tseeds = {}, set(), {}, set(), set()
     for f in logs:
         t = open(f, encoding="utf-8").read()
         blocks = FILE.findall(t)
@@ -61,6 +74,11 @@ def check(cell_dir, volume_log, want):
         if hashlib.sha256(body.encode()).hexdigest() != sha:
             bad.append(f"{os.path.basename(f)}: body sha256 differs from its FILE line")
         saved[i] = {"name": name, "sha": sha, "bytes": int(nb), "lines": int(nl), "log": os.path.basename(f)}
+        for ln in body.split("\n"):
+            if ln.strip():
+                r = json.loads(ln)
+                ckpts.add(str(r.get("checkpoint")).rstrip("/"))
+                tseeds.add(r.get("train_seed"))
         pins |= set(re.findall(r"^=== MODEL (\w+)", t, re.M))
         rc = [json.loads(s) for s in RUNCFG.findall(t)]
         if len(rc) != 1:
@@ -85,6 +103,9 @@ def check(cell_dir, volume_log, want):
             agree += 1
         if i in side and i in cfgs and side[i]["cfg"] != cfgs[i]:
             bad.append(f"shard {i}: the sidecar on the volume differs from the run config line of its pod log")
+    if len(ckpts) != 1 or len(tseeds) != 1:
+        bad.append(f"the saved shards' rows carry checkpoints {sorted(ckpts)} and train seeds {sorted(str(s) for s in tseeds)}, "
+                   f"need one of each")
     if len(pins) != 1:
         bad.append(f"model pins in the saved pod logs: {sorted(pins)}, need one")
     vm = VMODEL.findall(vt)
@@ -109,11 +130,20 @@ def check(cell_dir, volume_log, want):
         rows_of[i] = len(rows)
         if len(rows) != int(nl):
             bad.append(f"shard {i}: {len(rows)} rows, its FILE line says {nl}")
+        if len(rows) != expect_rows[i]:
+            bad.append(f"shard {i}: {len(rows)} rows, the full shard has {expect_rows[i]}")
         keys = [(r.get("suite"), r.get("episode_id"), r.get("eval_seed")) for r in rows]
         if len(keys) != len(set(keys)):
             bad.append(f"shard {i}: {len(keys) - len(set(keys))} duplicated (suite, episode, eval seed) keys")
         if any(r.get("error") for r in rows):
             bad.append(f"shard {i}: rows with an error field")
+        got_ck = {str(r.get("checkpoint")).rstrip("/") for r in rows}
+        got_ts = {r.get("train_seed") for r in rows}
+        if got_ck != ckpts:
+            bad.append(f"shard {i}: rows carry checkpoint {sorted(got_ck)}, the saved shards' rows carry {sorted(ckpts)}")
+        if got_ts != tseeds:
+            bad.append(f"shard {i}: rows carry train seed {sorted(str(s) for s in got_ts)}, the saved shards' rows carry "
+                       f"{sorted(str(s) for s in tseeds)}")
         if ref is not None:
             if {r.get("t_d") for r in rows} != {ref.get("t_d")}:
                 bad.append(f"shard {i}: rows carry t_d {sorted({str(r.get('t_d')) for r in rows})}, the cell is t_d {ref.get('t_d')}")
@@ -144,10 +174,11 @@ def main(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("--cell-dir", required=True)
     p.add_argument("--volume-log", required=True)
-    p.add_argument("--want", required=True)
+    p.add_argument("--expect-rows", required=True, help="shard:rows of each shard read from the volume, e.g. 7:1881,13:1880")
     a = p.parse_args(argv)
-    want = [int(x) for x in a.want.split(",")]
-    bad, notes, agree, nsaved, rows_of = check(a.cell_dir, a.volume_log, want)
+    expect_rows = {int(k): int(v) for k, v in (x.split(":") for x in a.expect_rows.split(","))}
+    want = sorted(expect_rows)
+    bad, notes, agree, nsaved, rows_of = check(a.cell_dir, a.volume_log, expect_rows)
     for n in notes:
         print(n)
     print(f"saved shards whose volume file equals what the pod printed: {agree} of {nsaved}")
