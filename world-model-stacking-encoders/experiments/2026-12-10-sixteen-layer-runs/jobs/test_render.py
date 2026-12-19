@@ -1,0 +1,256 @@
+"""Test of jobs/render.py: the runs it accepts are exactly the PLAN's four (experiments/2026-12-10-sixteen-layer-runs/
+PLAN.md "Runs", written out below from the PLAN text, not from render.py); every replacement matches the 8-layer template
+the stated number of times; each rendered Job parses as YAML and carries the GPU resource, the 80 GB pin, micro-batch,
+kept blocks, mask, steps, checkpoint interval, TTL, names and output folder that RUN.md gives; the rendered FIT launch block
+runs under bash with src/fit_watch.py and a fake trainer (cases: over the line, pass, trainer ends early, watcher
+killed). Renders into a temporary folder only.
+Run (Mac): /opt/homebrew/bin/python3.11 jobs/test_render.py   (from the experiment folder)
+"""
+import contextlib
+import io
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import yaml
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import render as R  # noqa: E402
+
+PLAN_RUNS = {("none", "J"), ("dinov3", "J"), ("none", "F"), ("dinov3", "F")}
+TRIED_CONFIGS = ("none", "dinov3", "c-radiov4", "siglip2", "dinov3+c-radiov4", "dinov3+siglip2", "")
+TRIED_MASKS = ("J", "F", "j", "f", "all", "first_frame", "")
+EXPECT = {
+    "none": {"ckpt": 300, "cap_h": 101, "mem": ("40Gi", "48Gi")},
+    "dinov3": {"ckpt": 300, "cap_h": 102, "mem": ("48Gi", "56Gi")},
+}
+
+
+def run(args, out):
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            return R.render(args + ["--out-dir", out])
+    except SystemExit as e:
+        return 1 if e.code not in (0, None) else 0
+
+
+def main_container(doc):
+    return doc["spec"]["template"]["spec"]["containers"][0]
+
+
+def env_of(doc):
+    return {e["name"]: e.get("value") for e in main_container(doc)["env"]}
+
+
+def test_accepted_runs_equal_plan():
+    accepted = set()
+    with tempfile.TemporaryDirectory() as t:
+        for c in TRIED_CONFIGS:
+            for m in TRIED_MASKS:
+                if run(["train", c, m], t) == 0:
+                    accepted.add((c, m))
+        assert run(["train", "none"], t) != 0 and run(["train", "none", "J", "extra"], t) != 0
+    assert accepted == PLAN_RUNS, (sorted(accepted - PLAN_RUNS), sorted(PLAN_RUNS - accepted))
+    assert set(R.RUNS) == PLAN_RUNS and len(R.RUNS) == 4
+    print(f"render.py accepts exactly the PLAN's {len(PLAN_RUNS)} runs")
+
+
+def test_replacements_exact():
+    text = R.TEMPLATE.read_text()
+    _, body = R.body_of(text)
+    for old, new, count in R.REPLACEMENTS:
+        assert body.count(old) == count, (count, body.count(old), old[:80])
+    derived_body = R.body_of(R.derive(text)[len(R.HDR):])[1]
+    for old, new, count in R.REPLACEMENTS:
+        assert derived_body.count(new) >= count, new[:80]
+    head = text[:len(text) - len(body)]
+    for i, (old, _, _) in enumerate(R.REPLACEMENTS):
+        broken = head + body.replace(old, old + old, 1)
+        try:
+            R.derive(broken)
+            raise AssertionError(f"replacement {i} still rendered on a template where its anchor appears twice")
+        except R.RenderError:
+            pass
+    print(f"all {len(R.REPLACEMENTS)} replacements match the template exactly as often as stated; a changed anchor stops "
+          f"the render")
+
+
+def test_arithmetic():
+    assert R.ckpt_every(8.250) == 300 and R.ckpt_every(8.142) == 300
+    assert 2700 / 8.250 == 327.27272727272725 and round(2700 / 8.142, 2) == 331.61
+    assert R.n_writes(21696, 300) == 72
+    proj_d = 21696 * 8.250 + 72 * 55.1
+    proj_n = 21696 * 8.142 + 72 * 64.0
+    assert round(proj_d, 1) == 182959.2 and round(proj_n, 3) == 181256.832
+    for c in ("none", "dinov3"):
+        ck, w, proj, cap_h, cap, pod, jobd = R.timing(c)
+        assert ck == EXPECT[c]["ckpt"] and w == 72 and cap_h == EXPECT[c]["cap_h"] and cap == cap_h * 3600
+        assert pod == -(-(cap + 4680) // 3600) * 3600 and jobd == cap + 604800 + 14 * 3600
+        assert 1800 <= ck * R.STEP_S[c] <= 3600
+    assert R.timing("dinov3")[6] == 1022400 and R.timing("none")[6] == 1018800
+    print("checkpoint interval 300 for both configs (2,475 s and 2,443 s); caps 101 h (none) and 102 h (dinov3); Job "
+          "deadline cap + 7 days + 14 h")
+
+
+def test_rendered_jobs():
+    tpl = yaml.safe_load(R.body_of(R.TEMPLATE.read_text())[1].replace("__", "X"))
+    tpl_terms = tpl["spec"]["template"]["spec"]["affinity"]["nodeAffinity"][
+        "requiredDuringSchedulingIgnoredDuringExecution"]["nodeSelectorTerms"][0]["matchExpressions"]
+    with tempfile.TemporaryDirectory() as t:
+        for c, m in sorted(PLAN_RUNS):
+            assert run(["train", c, m], t) == 0
+            p = Path(t) / R.file_name(c, m)
+            doc = yaml.safe_load(p.read_text())
+            cfgk = c
+            mk = {"J": "j", "F": "f"}[m]
+            assert doc["metadata"]["name"] == f"stacking-encoders-l16-train-{cfgk}-{mk}-s0"
+            assert doc["metadata"]["labels"] == {"experiment": "stacking-l16", "kind": "train", "config": cfgk,
+                                                 "mask": mk, "seed": "0"}
+            assert doc["spec"]["ttlSecondsAfterFinished"] == 604800
+            assert 22 in doc["spec"]["podFailurePolicy"]["rules"][0]["onExitCodes"]["values"]
+            spec = doc["spec"]["template"]["spec"]
+            terms = spec["affinity"]["nodeAffinity"]["requiredDuringSchedulingIgnoredDuringExecution"][
+                "nodeSelectorTerms"][0]["matchExpressions"]
+            prod = [x for x in terms if x["key"] == "nvidia.com/gpu.product"]
+            assert len(prod) == 1 and prod[0]["operator"] == "In"
+            assert prod[0]["values"] == ["NVIDIA-A100-SXM4-80GB", "NVIDIA-A100-80GB-PCIe"]
+            assert [x for x in terms if x["key"] != "nvidia.com/gpu.product"] == \
+                [x for x in tpl_terms if x["key"] != "nvidia.com/gpu.product"]
+            assert any(x["key"] == "topology.kubernetes.io/region" and x["values"] == ["us-west"] for x in terms)
+            res = main_container(doc)["resources"]
+            for side in ("requests", "limits"):
+                assert res[side]["nvidia.com/a100"] == "1" and "nvidia.com/gpu" not in res[side]
+            assert (res["requests"]["memory"], res["limits"]["memory"]) == EXPECT[c]["mem"]
+            gi = lambda s: int(s[:-2])
+            assert gi(res["limits"]["memory"]) <= 1.2 * gi(res["requests"]["memory"])
+            assert gi(res["limits"]["ephemeral-storage"]) <= 1.2 * gi(res["requests"]["ephemeral-storage"])
+            assert (res["requests"]["cpu"], res["limits"]["cpu"]) == ("2", "2400m")
+            env = env_of(doc)
+            assert env["MICRO_BATCH"] == "4" and env["KEEP"] == "0-15"
+            assert env["ACTION_MASK"] == {"J": "all", "F": "first_frame"}[m] and env["MK"] == mk
+            assert env["CONFIG"] == c and env["CFGK"] == cfgk and env["SEED"] == "0"
+            assert env["CKPT_A100"] == str(EXPECT[c]["ckpt"]) and env["FIT_STEPS"] == "5"
+            assert env["TRAIN_TIMEOUT_S"] == str(EXPECT[c]["cap_h"] * 3600)
+            assert env["RUN_ROOT"] == "/mnt/runs/runs" and env["SRC_GIT_COMMIT"] == "FILL_AT_SUBMIT"
+            script = main_container(doc)["args"][0]
+            assert "TAG=l16-$CFGK-$MK-s$SEED;" in script and "OUT=$RUN_ROOT/$TAG\n" in script
+            assert R.out_dir(c, m) == f"/mnt/runs/runs/l16-{cfgk}-{mk}-s0"
+            assert "CLAIM=$OUT.claim" in script
+            common = re.search(r'COMMON="([^"]*)"', script).group(1)
+            assert "--micro-batch $MICRO_BATCH" in common and "--keep $KEEP" in common
+            assert "--action-mask $ACTION_MASK" in common and "--epochs" not in common and "--max-steps" not in common
+            assert "--global-batch" not in common
+            assert "21,696 steps" in script
+            assert "stage diffusion_pytorch_model-00002-of-00003.safetensors" in script
+            assert "09ec5ef720d8396f6cfa51fbdcbdb2327e37722afd6e89fd38f1e7e5e782c283  diffusion_pytorch_model-00002" in script
+            assert "*A100*80GB*) CKPT_EVERY=$CKPT_A100" in script and "fail 22" in script
+            vols = {v["name"]: v for v in spec["volumes"]}
+            assert vols["src"]["configMap"]["name"] == "stacking-encoders-l16-train-src"
+            assert vols["runs"]["persistentVolumeClaim"]["claimName"] == "stacking-encoders-runs"
+            assert spec["activeDeadlineSeconds"] == R.timing(c)[5] and doc["spec"]["activeDeadlineSeconds"] == R.timing(c)[6]
+            assert subprocess.run(["bash", "-n"], input=script, text=True).returncode == 0
+            assert re.search(r"__[A-Z0-9_]+__", "\n".join(l for l in p.read_text().splitlines()
+                                                         if not l.lstrip().startswith("#"))) is None
+            assert "afm" not in script and "L40" not in script
+        commit = subprocess.check_output(["git", "-C", str(HERE), "log", "-1", "--format=%H", "--", "../../../src/fit_watch.py"],
+                                         text=True).strip()
+        assert re.fullmatch(r"[0-9a-f]{40}", commit), "src/fit_watch.py is not committed yet; commit it, then rerun"
+        assert run(["train", "dinov3", "F", "--commit", commit], t) == 0
+        text = (Path(t) / R.file_name("dinov3", "F")).read_text()
+        body = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
+        assert "FILL_" not in body and f"value: {commit}}}" in body
+        assert len(re.findall(r"(?m)^ +[0-9a-f]{64}  \S", body)) == len(R.KEYS) + 5
+    print("the four rendered Jobs parse; GPU resource, 80 GB pin, region rule, micro-batch, keep, mask, steps, "
+          "checkpoint interval, TTL, names, output folders, memory and deadlines as RUN.md; --commit fills every hash")
+
+
+SRC_DIR = HERE.parents[2] / "src"
+sys.path.insert(0, str(SRC_DIR))
+import test_fit_watch as TFW  # noqa: E402
+
+BLOCK_FIRST = "rm -f /work/fit-stop /work/fit-verdict"
+BLOCK_LAST = "FIT: NO VERDICT, tell the planning lead before reading anything from this run"
+
+
+def launch_block():
+    """The lines of the rendered dinov3 F script from the fit-stop reset to the end-of-run NO VERDICT check, cut out
+    as test_volume_read.py cuts its script out of its manifest."""
+    with tempfile.TemporaryDirectory() as t:
+        assert run(["train", "dinov3", "F"], t) == 0
+        doc = yaml.safe_load((Path(t) / R.file_name("dinov3", "F")).read_text())
+    lines = main_container(doc)["args"][0].splitlines()
+    i = [k for k, l in enumerate(lines) if BLOCK_FIRST in l]
+    j = [k for k, l in enumerate(lines) if BLOCK_LAST in l]
+    assert len(i) == 1 and len(j) == 1 and i[0] < j[0]
+    assert "FIT_TOTAL=$(python -c" in lines[i[0] - 2] and "echo \"FIT: $CARD torch total" in lines[i[0] - 1]
+    return "\n".join(lines[i[0]:j[0] + 1]) + "\n"
+
+
+def run_block(d, peaks, *trainer_args, kill_watcher=False):
+    d = Path(d)
+    (d / "src").mkdir()
+    (d / "work").mkdir()
+    (d / "bin").mkdir()
+    (d / "src" / "pretrained_train.py").write_text(TFW.FAKE_TRAINER)
+    (d / "src" / "fit_watch.py").write_text((SRC_DIR / "fit_watch.py").read_text())
+    (d / "bin" / "python").symlink_to(sys.executable)
+    block = launch_block().replace("/src/", f"{d}/src/").replace("/work/", f"{d}/work/")
+    common = "--peaks " + ",".join(str(x) for x in peaks) + " " + " ".join(trainer_args)
+    script = ("set -euo pipefail\n"
+              "fail() { exit $1; }\n"
+              "timeout() { shift 2; exec \"$@\"; }\n"
+              f"LOG={d}/pod.log; FIT_TOTAL={TFW.TOTAL}; FIT_STEPS=5; MICRO_BATCH=4; TRAIN_TIMEOUT_S=600\n"
+              f"COMMON='{common}'; CKPT_EVERY=300; OUT={d}/out\n"
+              "exec > >(tee -a $LOG) 2>&1\n" + block + "echo \"END rc=$rc\"\n")
+    (d / "launch.sh").write_text(script)
+    env = {"PATH": f"{d}/bin:/usr/bin:/bin"}
+    p = subprocess.Popen(["bash", str(d / "launch.sh")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                         env=env)
+    if kill_watcher:
+        end = time.time() + 20
+        while True:
+            assert time.time() < end, "watcher not seen"
+            r = subprocess.run(["pgrep", "-f", f"{d}/src/fit_watch.py"], capture_output=True, text=True)
+            if r.stdout.strip():
+                subprocess.run(["kill", "-9", *r.stdout.split()])
+                break
+            time.sleep(0.05)
+    out = p.communicate(timeout=120)[0]
+    return p.returncode, out
+
+
+def test_launch_block_bash():
+    with tempfile.TemporaryDirectory() as d:
+        rc, out = run_block(d, [74480000000, TFW.LINE + 1, 74590000000], "--delay", "0.2", "--tail-s", "30")
+        assert rc == 22, (rc, out)
+        assert "FIT: STOP: step line 2 (step 1)" in out and "ABORT: FIT: peak reserved over 0.9" in out
+        assert "TRAINER DONE" not in out and "NO VERDICT" not in out and "END rc" not in out
+    with tempfile.TemporaryDirectory() as d:
+        rc, out = run_block(d, TFW.OK, "--delay", "0.2", "--tail-s", "2.5")
+        assert rc == 0 and "END rc=0" in out and "TRAINER DONE" in out, (rc, out)
+        assert out.count("FIT: pass:") == 1 and "NO VERDICT" not in out and "ABORT" not in out
+    with tempfile.TemporaryDirectory() as d:
+        rc, out = run_block(d, TFW.OK[:3], "--delay", "0.2")
+        assert rc == 0 and "END rc=0" in out and "FIT: no verdict: trainer pid" in out and "is gone" in out, out
+        assert BLOCK_LAST in out
+    with tempfile.TemporaryDirectory() as d:
+        rc, out = run_block(d, TFW.OK, "--delay", "0.2", "--start-delay", "1.0", kill_watcher=True)
+        assert rc == 0 and "END rc=0" in out and "TRAINER DONE" in out, (rc, out)
+        assert "FIT: pass" not in out and "FIT: STOP" not in out and BLOCK_LAST in out, out
+    print("the rendered launch block under bash with the fake trainer: over the line -> exit 22 and the trainer "
+          "stopped; pass -> trainer to its end, one pass line; trainer ends early -> no verdict, NO VERDICT line; "
+          "watcher killed -> trainer to its end, NO VERDICT line")
+
+
+if __name__ == "__main__":
+    test_accepted_runs_equal_plan()
+    test_replacements_exact()
+    test_arithmetic()
+    test_rendered_jobs()
+    test_launch_block_bash()
+    print("all ok")
