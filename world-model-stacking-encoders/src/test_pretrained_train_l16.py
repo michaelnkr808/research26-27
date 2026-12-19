@@ -1,7 +1,8 @@
 """CPU checks that pretrained_train.py trains at 16 kept Wan blocks (experiments/2026-12-10-sixteen-layer-runs: --keep
 0-15) on a tiny model: 16 block pairs built from a fake Wan checkpoint whose blocks 8 to 15 sit in its second shard, the
 checkpoint and model.pt record 16 layers and the kept blocks, a resume with another --keep (or another mask) is refused,
-the first-frame mask is stored, and rollout.Policy.load rebuilds 16 block pairs from model.pt.
+the first-frame mask is stored, rollout.Policy.load rebuilds 16 block pairs from model.pt, and passing --action-mask all
+(the Job's J) gives the same config, run identity and weights as omitting it.
 Run from src/: python -m pytest -q test_pretrained_train_l16.py   (or python test_pretrained_train_l16.py)
 
 Needs FastWAM 7faa711 importable and safetensors, as test_pretrained_train.py.
@@ -121,7 +122,27 @@ def test_sixteen_blocks_first_frame_mask_stored():
         assert len(pol.model.action_expert.blocks) == 16 and pol.cfg["model_kw"]["action_mask"] == "first_frame"
 
 
+
+def test_explicit_mask_all_equals_omitted():
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        setup(d)
+        for out, extra in (("OMIT", ()), ("ALL", ("--action-mask", "all"))):
+            rc, _ = run(argv(d, out, "--max-steps", "2", "--ckpt-every", "1", "--stop-after", "1", *extra))
+            assert rc == 3
+        ck = {o: torch.load(d / o / "ckpt.pt", map_location="cpu", weights_only=False) for o in ("OMIT", "ALL")}
+        assert ck["OMIT"]["run_identity"] == ck["ALL"]["run_identity"]
+        cj = {o: json.loads((d / o / "config.json").read_text()) for o in ("OMIT", "ALL")}
+        drop = lambda c: {k: v for k, v in c.items() if k not in ("out", "run_identity")}
+        assert drop(cj["OMIT"]) == drop(cj["ALL"]) and "action_mask" not in cj["ALL"]
+        assert cj["OMIT"]["run_identity"] == cj["ALL"]["run_identity"]
+        assert all(torch.equal(ck["OMIT"]["model"][k], ck["ALL"]["model"][k]) for k in ck["OMIT"]["model"])
+        rc, log = run(argv(d, "OMIT", "--max-steps", "2", "--ckpt-every", "1", "--action-mask", "all"))
+        assert rc == 0 and "resuming from" in log
+
+
 if __name__ == "__main__":
     test_sixteen_blocks_checkpoint_and_resume()
     test_sixteen_blocks_first_frame_mask_stored()
+    test_explicit_mask_all_equals_omitted()
     print("all checks passed")

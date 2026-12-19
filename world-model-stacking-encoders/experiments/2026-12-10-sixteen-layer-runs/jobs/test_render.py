@@ -1,8 +1,9 @@
 """Test of jobs/render.py: the runs it accepts are exactly the PLAN's four (experiments/2026-12-10-sixteen-layer-runs/
 PLAN.md "Runs", written out below from the PLAN text, not from render.py); every replacement matches the 8-layer template
 the stated number of times; each rendered Job parses as YAML and carries the GPU resource, the 80 GB pin, micro-batch,
-kept blocks, mask, steps, checkpoint interval, TTL, names and output folder that RUN.md gives; the FIT stop's awk program
-reads step lines as intended. Renders into a temporary folder only.
+kept blocks, mask, steps, checkpoint interval, TTL, names and output folder that RUN.md gives; the rendered FIT launch block
+runs under bash with src/fit_watch.py and a fake trainer (cases: over the line, pass, trainer ends early, watcher
+killed). Renders into a temporary folder only.
 Run (Mac): /opt/homebrew/bin/python3.11 jobs/test_render.py   (from the experiment folder)
 """
 import contextlib
@@ -11,6 +12,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import yaml
@@ -26,7 +28,6 @@ EXPECT = {
     "none": {"ckpt": 300, "cap_h": 101, "mem": ("40Gi", "48Gi")},
     "dinov3": {"ckpt": 300, "cap_h": 102, "mem": ("48Gi", "56Gi")},
 }
-BASE_COMMIT = "af0e220bff1d45c3082d0cac091b668b8cc4982b"
 
 
 def run(args, out):
@@ -89,9 +90,11 @@ def test_arithmetic():
     for c in ("none", "dinov3"):
         ck, w, proj, cap_h, cap, pod, jobd = R.timing(c)
         assert ck == EXPECT[c]["ckpt"] and w == 72 and cap_h == EXPECT[c]["cap_h"] and cap == cap_h * 3600
-        assert pod == -(-(cap + 4680) // 3600) * 3600 and jobd == (cap_h + 34) * 3600
+        assert pod == -(-(cap + 4680) // 3600) * 3600 and jobd == cap + 604800 + 14 * 3600
         assert 1800 <= ck * R.STEP_S[c] <= 3600
-    print("checkpoint interval 300 for both configs (2,475 s and 2,443 s); caps 101 h (none) and 102 h (dinov3)")
+    assert R.timing("dinov3")[6] == 1022400 and R.timing("none")[6] == 1018800
+    print("checkpoint interval 300 for both configs (2,475 s and 2,443 s); caps 101 h (none) and 102 h (dinov3); Job "
+          "deadline cap + 7 days + 14 h")
 
 
 def test_rendered_jobs():
@@ -154,36 +157,94 @@ def test_rendered_jobs():
             assert re.search(r"__[A-Z0-9_]+__", "\n".join(l for l in p.read_text().splitlines()
                                                          if not l.lstrip().startswith("#"))) is None
             assert "afm" not in script and "L40" not in script
-        assert run(["train", "dinov3", "F", "--commit", BASE_COMMIT], t) == 0
+        commit = subprocess.check_output(["git", "-C", str(HERE), "log", "-1", "--format=%H", "--", "../../../src/fit_watch.py"],
+                                         text=True).strip()
+        assert re.fullmatch(r"[0-9a-f]{40}", commit), "src/fit_watch.py is not committed yet; commit it, then rerun"
+        assert run(["train", "dinov3", "F", "--commit", commit], t) == 0
         text = (Path(t) / R.file_name("dinov3", "F")).read_text()
         body = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
-        assert "FILL_" not in body and f"value: {BASE_COMMIT}}}" in body
+        assert "FILL_" not in body and f"value: {commit}}}" in body
         assert len(re.findall(r"(?m)^ +[0-9a-f]{64}  \S", body)) == len(R.KEYS) + 5
     print("the four rendered Jobs parse; GPU resource, 80 GB pin, region rule, micro-batch, keep, mask, steps, "
           "checkpoint interval, TTL, names, output folders, memory and deadlines as RUN.md; --commit fills every hash")
 
 
-def fit_awk():
-    script = R.LAUNCH_NEW
-    return re.search(r"awk -v line=\$FIT_LINE -v k=\$FIT_STEPS '([^']*)'", script).group(1)
+SRC_DIR = HERE.parents[2] / "src"
+sys.path.insert(0, str(SRC_DIR))
+import test_fit_watch as TFW  # noqa: E402
+
+BLOCK_FIRST = "rm -f /work/fit-stop /work/fit-verdict"
+BLOCK_LAST = "FIT: NO VERDICT, tell the planning lead before reading anything from this run"
 
 
-def test_fit_awk():
-    prog = fit_awk()
-    line = 85118156800 * 9 // 10
-    step = lambda s, pk: ('[train %6ds] {"step": %d, "loss": 1.0, "s_step": 8.2, "peak_reserved_bytes": %d, '
-                          '"micro_batch": 4}' % (s, s, pk))
-    cases = [([74480000000, 74530000000, 74590000000, 74590000000, 74590000000, 79760000000], "OK 5 74590000000"),
-             ([74480000000, 79760000000, 74590000000, 74590000000, 74590000000], "OVER 2 79760000000"),
-             ([74480000000, 74530000000], ""),
-             ([line, line, line, line, line], f"OK 5 {line}"),
-             ([line + 1], f"OVER 1 {line + 1}")]
-    for peaks, want in cases:
-        log = "=== header\nFIT: 0.9 line\n" + "\n".join(step(i, p) for i, p in enumerate(peaks)) + "\n"
-        got = subprocess.run(["awk", "-v", f"line={line}", "-v", "k=5", prog], input=log, text=True,
-                             capture_output=True).stdout.strip()
-        assert got == want, (peaks, got, want)
-    print("the FIT awk program passes the first 5 step lines at or under 0.9 x torch total and stops on the first over it")
+def launch_block():
+    """The lines of the rendered dinov3 F script from the fit-stop reset to the end-of-run NO VERDICT check, cut out
+    as test_volume_read.py cuts its script out of its manifest."""
+    with tempfile.TemporaryDirectory() as t:
+        assert run(["train", "dinov3", "F"], t) == 0
+        doc = yaml.safe_load((Path(t) / R.file_name("dinov3", "F")).read_text())
+    lines = main_container(doc)["args"][0].splitlines()
+    i = [k for k, l in enumerate(lines) if BLOCK_FIRST in l]
+    j = [k for k, l in enumerate(lines) if BLOCK_LAST in l]
+    assert len(i) == 1 and len(j) == 1 and i[0] < j[0]
+    assert "FIT_TOTAL=$(python -c" in lines[i[0] - 2] and "echo \"FIT: $CARD torch total" in lines[i[0] - 1]
+    return "\n".join(lines[i[0]:j[0] + 1]) + "\n"
+
+
+def run_block(d, peaks, *trainer_args, kill_watcher=False):
+    d = Path(d)
+    (d / "src").mkdir()
+    (d / "work").mkdir()
+    (d / "bin").mkdir()
+    (d / "src" / "pretrained_train.py").write_text(TFW.FAKE_TRAINER)
+    (d / "src" / "fit_watch.py").write_text((SRC_DIR / "fit_watch.py").read_text())
+    (d / "bin" / "python").symlink_to(sys.executable)
+    block = launch_block().replace("/src/", f"{d}/src/").replace("/work/", f"{d}/work/")
+    common = "--peaks " + ",".join(str(x) for x in peaks) + " " + " ".join(trainer_args)
+    script = ("set -euo pipefail\n"
+              "fail() { exit $1; }\n"
+              "timeout() { shift 2; exec \"$@\"; }\n"
+              f"LOG={d}/pod.log; FIT_TOTAL={TFW.TOTAL}; FIT_STEPS=5; MICRO_BATCH=4; TRAIN_TIMEOUT_S=600\n"
+              f"COMMON='{common}'; CKPT_EVERY=300; OUT={d}/out\n"
+              "exec > >(tee -a $LOG) 2>&1\n" + block + "echo \"END rc=$rc\"\n")
+    (d / "launch.sh").write_text(script)
+    env = {"PATH": f"{d}/bin:/usr/bin:/bin"}
+    p = subprocess.Popen(["bash", str(d / "launch.sh")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                         env=env)
+    if kill_watcher:
+        end = time.time() + 20
+        while True:
+            assert time.time() < end, "watcher not seen"
+            r = subprocess.run(["pgrep", "-f", f"{d}/src/fit_watch.py"], capture_output=True, text=True)
+            if r.stdout.strip():
+                subprocess.run(["kill", "-9", *r.stdout.split()])
+                break
+            time.sleep(0.05)
+    out = p.communicate(timeout=120)[0]
+    return p.returncode, out
+
+
+def test_launch_block_bash():
+    with tempfile.TemporaryDirectory() as d:
+        rc, out = run_block(d, [74480000000, TFW.LINE + 1, 74590000000], "--delay", "0.2", "--tail-s", "30")
+        assert rc == 22, (rc, out)
+        assert "FIT: STOP: step line 2 (step 1)" in out and "ABORT: FIT: peak reserved over 0.9" in out
+        assert "TRAINER DONE" not in out and "NO VERDICT" not in out and "END rc" not in out
+    with tempfile.TemporaryDirectory() as d:
+        rc, out = run_block(d, TFW.OK, "--delay", "0.2", "--tail-s", "2.5")
+        assert rc == 0 and "END rc=0" in out and "TRAINER DONE" in out, (rc, out)
+        assert out.count("FIT: pass:") == 1 and "NO VERDICT" not in out and "ABORT" not in out
+    with tempfile.TemporaryDirectory() as d:
+        rc, out = run_block(d, TFW.OK[:3], "--delay", "0.2")
+        assert rc == 0 and "END rc=0" in out and "FIT: no verdict: trainer pid" in out and "is gone" in out, out
+        assert BLOCK_LAST in out
+    with tempfile.TemporaryDirectory() as d:
+        rc, out = run_block(d, TFW.OK, "--delay", "0.2", "--start-delay", "1.0", kill_watcher=True)
+        assert rc == 0 and "END rc=0" in out and "TRAINER DONE" in out, (rc, out)
+        assert "FIT: pass" not in out and "FIT: STOP" not in out and BLOCK_LAST in out, out
+    print("the rendered launch block under bash with the fake trainer: over the line -> exit 22 and the trainer "
+          "stopped; pass -> trainer to its end, one pass line; trainer ends early -> no verdict, NO VERDICT line; "
+          "watcher killed -> trainer to its end, NO VERDICT line")
 
 
 if __name__ == "__main__":
@@ -191,5 +252,5 @@ if __name__ == "__main__":
     test_replacements_exact()
     test_arithmetic()
     test_rendered_jobs()
-    test_fit_awk()
+    test_launch_block_bash()
     print("all ok")

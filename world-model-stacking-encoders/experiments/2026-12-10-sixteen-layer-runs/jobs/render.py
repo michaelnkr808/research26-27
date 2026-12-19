@@ -43,12 +43,14 @@ WRITE_S = {"none": 64.0, "dinov3": 55.1}
 CKPT_TARGET_S = 2700
 MEMORY = {"none": ("40Gi", "48Gi"), "dinov3": ("48Gi", "56Gi")}
 FIT_STEPS = 5
+QUEUE_S = 604800
+RESUMES_S = 14 * 3600
 NEED_GIB = {"fresh": 100, "resume": 60}
 RUN_ROOT = "/mnt/runs/runs"
 RUNS_PVC = "stacking-encoders-runs"
 CONFIGMAP = "stacking-encoders-l16-train-src"
 KEYS = ["pretrained_train.py", "pretrained_sizing.py", "two_card_split.py", "action_expert_init.py", "proxy_wam.py",
-        "diagnostics.py", "t5_cache.py", "setup_env.sh"]
+        "diagnostics.py", "t5_cache.py", "setup_env.sh", "fit_watch.py"]
 WAN_SHARD2 = ("diffusion_pytorch_model-00002-of-00003.safetensors",
               "09ec5ef720d8396f6cfa51fbdcbdb2327e37722afd6e89fd38f1e7e5e782c283")
 
@@ -82,13 +84,13 @@ def n_writes(total, every):
 def timing(config):
     """(ckpt_every, writes, projection_s, cap_h, train_timeout_s, pod_deadline_s, job_deadline_s) by the 8-layer
     template's TIME ARITHMETIC: cap = twice the projection rounded up to the hour; pod = cap + 4,680 s rounded up to the
-    hour; Job = cap + 34 h."""
+    hour; Job = cap + 7 days of queue (QUEUE_S, in place of the template's 20 h) + 14 h for three resumes."""
     ck = ckpt_every(STEP_S[config])
     w = n_writes(STEPS, ck)
     proj = STEPS * STEP_S[config] + w * WRITE_S[config]
     cap_h = math.ceil(2 * proj / 3600)
     cap = cap_h * 3600
-    return ck, w, proj, cap_h, cap, ceil_to(cap + 4680, 3600), (cap_h + 34) * 3600
+    return ck, w, proj, cap_h, cap, ceil_to(cap + 4680, 3600), cap + QUEUE_S + RESUMES_S
 
 
 def job_name(config, mask):
@@ -147,26 +149,17 @@ LAUNCH_OLD = (I10 + "T1=$SECONDS; rc=0\n"
               + I10 + "timeout --kill-after=60 $TRAIN_TIMEOUT_S python /src/pretrained_train.py $COMMON --ckpt-every "
                       "$CKPT_EVERY --out $OUT || rc=$?\n")
 LAUNCH_NEW = r"""          FIT_TOTAL=$(python -c 'import torch; print(torch.cuda.get_device_properties(0).total_memory)') || { echo "ABORT: torch could not read the card's total memory (a faulty GPU node; retryable)"; exit 1; }
-          FIT_LINE=$(( FIT_TOTAL * 9 / 10 ))
-          echo "FIT: $CARD torch total $FIT_TOTAL B, 0.9 line $FIT_LINE B; the first $FIT_STEPS optimizer steps of this pod must peak at or under it at micro-batch $MICRO_BATCH (PLAN difference 2 and step 6), else exit 22"
-          rm -f /work/fit-stop
-          fit_watch() {
-            local r
-            r=$(tail -n +1 -F --pid=$TP $LOG 2>/dev/null | awk -v line=$FIT_LINE -v k=$FIT_STEPS 'match($0, /"peak_reserved_bytes": [0-9]+/) { v = substr($0, RSTART + 23, RLENGTH - 23) + 0; n++; if (v > line) { printf "OVER %d %.0f\n", n, v; exit } if (n >= k) { printf "OK %d %.0f\n", n, v; exit } }') || true
-            case "$r" in
-              OVER*) echo "STOP: FIT: step line $(echo $r | cut -d' ' -f2) of this pod peaked at $(echo $r | cut -d' ' -f3) B, over the 0.9 line $FIT_LINE B at micro-batch $MICRO_BATCH on $CARD; stopping the trainer"; echo "$r" > /work/fit-stop; kill $TP 2>/dev/null || true ;;
-              OK*) echo "FIT: pass: the first $FIT_STEPS step lines of this pod peaked at or under the 0.9 line $FIT_LINE B (step line $(echo $r | cut -d' ' -f2): $(echo $r | cut -d' ' -f3) B)" ;;
-              *) echo "FIT: no verdict: the trainer ended before $FIT_STEPS step lines" ;;
-            esac
-          }
+          echo "FIT: $CARD torch total $FIT_TOTAL B; the first $FIT_STEPS optimizer steps of this pod must peak at or under 0.9 x it at micro-batch $MICRO_BATCH (PLAN difference 2 and step 6; /src/fit_watch.py), else exit 22"
+          rm -f /work/fit-stop /work/fit-verdict
           T1=$SECONDS; rc=0
           timeout --kill-after=60 $TRAIN_TIMEOUT_S python /src/pretrained_train.py $COMMON --ckpt-every $CKPT_EVERY --out $OUT &
           TP=$!
-          fit_watch &
+          python /src/fit_watch.py --pid $TP --log $LOG --total $FIT_TOTAL --fraction 0.9 --count $FIT_STEPS --stop-file /work/fit-stop --verdict-file /work/fit-verdict 2>&1 &
           FW=$!
           wait $TP || rc=$?
           wait $FW || true
           if [ -f /work/fit-stop ]; then echo "ABORT: FIT: peak reserved over 0.9 x the card's torch total at micro-batch $MICRO_BATCH ($(cat /work/fit-stop)); micro-batch 4 is common to the four runs (PLAN difference 2): a stop for the user, not a change"; fail 22; fi
+          grep -q -E '^FIT: (pass|STOP):' /work/fit-verdict 2>/dev/null || echo "FIT: NO VERDICT, tell the planning lead before reading anything from this run"
 """
 
 OOM_OLD = ("echo \"ABORT: CUDA out of memory at micro-batch $MICRO_BATCH (PLAN micro-batch rule: re-render with 4, "
@@ -212,6 +205,9 @@ REPLACEMENTS = [
     ("          FILL_SHA_pretrained_sizing.py  pretrained_sizing.py\n",
      "          FILL_SHA_pretrained_sizing.py  pretrained_sizing.py\n"
      "          FILL_SHA_two_card_split.py  two_card_split.py\n", 1),
+    ("          FILL_SHA_setup_env.sh  setup_env.sh\n",
+     "          FILL_SHA_setup_env.sh  setup_env.sh\n"
+     "          FILL_SHA_fit_watch.py  fit_watch.py\n", 1),
     (CARD_OLD, CARD_NEW, 1),
     ("case $MODE in fresh) NEED=70;; resume) NEED=40;; *) NEED=5;; esac",
      f"case $MODE in fresh) NEED={NEED_GIB['fresh']};; resume) NEED={NEED_GIB['resume']};; *) NEED=5;; esac", 1),
@@ -241,12 +237,15 @@ HDR = """# SIXTEEN-LAYER TRAINING (experiments/2026-12-10-sixteen-layer-runs/PLA
 #       the trainer's default value) or first_frame (F); env KEEP, MICRO_BATCH, ACTION_MASK, MK; the pod checks them.
 #   L2. One nvidia.com/a100 card, node affinity gpu.product In the two 80 GB A100 products; the template's driver,
 #       region and host rules unchanged. A card that is not an A100 80GB by nvidia-smi exits 15.
-#   L3. --ckpt-every CKPT_A100 per configuration; TRAIN_TIMEOUT_S and the deadlines from the A100 step times.
-#   L4. FIT stop: the first FIT_STEPS step lines of every pod (fresh or resume) must peak at or under 0.9 x the card's
-#       torch total memory; else the trainer is stopped and the Job fails with exit 22 (FailJob), a stop for the user.
+#   L3. --ckpt-every CKPT_A100 per configuration; TRAIN_TIMEOUT_S and the pod deadline from the A100 step times; the Job
+#       deadline allows 7 days of queue.
+#   L4. FIT stop (/src/fit_watch.py beside the trainer): the first FIT_STEPS step lines of every pod (fresh or resume)
+#       must peak at or under 0.9 x the card's torch total memory; else the trainer is stopped and the Job fails with
+#       exit 22 (FailJob), a stop for the user. No verdict prints "FIT: NO VERDICT" at the end (the run is not failed).
 #       CUDA out of memory (exit 20) is the same stop; there is no micro-batch fallback.
 #   L5. Wan shard 00002 staged and sha256 checked as well (blocks 8 to 15 are read from it).
-#   L6. ConfigMap stacking-encoders-l16-train-src with 8 keys (two_card_split.py added: pretrained_train.py imports it).
+#   L6. ConfigMap stacking-encoders-l16-train-src with 9 keys (two_card_split.py: pretrained_train.py imports it;
+#       fit_watch.py: the FIT watcher).
 #   L7. Names: Job stacking-encoders-l16-train-<cfgk>-<j|f>-s0, label experiment=stacking-l16 and mask, out folder
 #       /mnt/runs/runs/l16-<cfgk>-<j|f>-s0 (TAG l16-...), its claim l16-...-s0.claim (the template's claim guard).
 #   L8. Free-space guard 100 GiB fresh / 60 GiB resume; /work 28Gi, ephemeral 42Gi / 50Gi; host memory per config;
