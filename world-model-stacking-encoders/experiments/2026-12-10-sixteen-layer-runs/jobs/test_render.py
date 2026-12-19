@@ -247,6 +247,80 @@ def test_launch_block_bash():
           "watcher killed -> trainer to its end, NO VERDICT line")
 
 
+TERM_LINE = "trap 'echo \"[signal] SIGTERM: the pod is being deleted or preempted; exit 143\"; exit 143' TERM"
+
+
+def script_of(c, m, priority="quota"):
+    with tempfile.TemporaryDirectory() as t:
+        assert run(["train", c, m, "--priority", priority], t) == 0
+        doc = yaml.safe_load((Path(t) / R.file_name(c, m, priority)).read_text())
+    return main_container(doc)["args"][0]
+
+
+def test_term_trap_present():
+    for c, m in sorted(PLAN_RUNS):
+        for pr in R.PRIORITIES:
+            lines = [l.strip() for l in script_of(c, m, pr).splitlines()]
+            assert lines.count(TERM_LINE) == 1 and lines.count("trap finish EXIT") == 1
+            assert lines.index(TERM_LINE) == lines.index("trap finish EXIT") + 1
+            raw = script_of(c, m, pr).splitlines()
+            assert len(raw[lines.index(TERM_LINE)]) - len(raw[lines.index(TERM_LINE)].lstrip()) == \
+                len(raw[lines.index("trap finish EXIT")]) - len(raw[lines.index("trap finish EXIT")].lstrip())
+    print("the TERM trap line is in all eight renders exactly once, right after trap finish EXIT, same indentation")
+
+
+def term_harness(d):
+    lines = script_of("dinov3", "F").splitlines()
+    i = [k for k, l in enumerate(lines) if l.strip().startswith("finish() {")]
+    j = [k for k, l in enumerate(lines) if l.strip() == TERM_LINE]
+    assert len(i) == 1 and len(j) == 1 and i[0] < j[0]
+    d = Path(d)
+    (d / "src").mkdir()
+    (d / "work").mkdir()
+    (d / "bin").mkdir()
+    (d / "src" / "fit_watch.py").write_text((SRC_DIR / "fit_watch.py").read_text())
+    (d / "bin" / "python").symlink_to(sys.executable)
+    (d / "src" / "pretrained_train.py").write_text("import time\ntime.sleep(300)\n")
+    body = "\n".join(lines[i[0]:j[0] + 1]) + "\n" + launch_block()
+    body = body.replace("/src/", f"{d}/src/").replace("/work/", f"{d}/work/")
+    script = ("set -euo pipefail\n"
+              "fail() { DECLARED=1; exit $1; }\n"
+              "timeout() { shift 2; exec \"$@\"; }\n"
+              f"SMI=''; OWN=0; DECLARED=0; GPUCSV={d}/gpu.csv; : > $GPUCSV; true & TEE=$!\n"
+              f"LOG={d}/pod.log; FIT_TOTAL={TFW.TOTAL}; FIT_STEPS=5; MICRO_BATCH=4; TRAIN_TIMEOUT_S=600\n"
+              f"COMMON=''; CKPT_EVERY=300; OUT={d}/out; CARD=x\n" + body + "echo \"END rc=$rc\"\n")
+    (d / "term.sh").write_text(script)
+    return d
+
+
+def test_term_trap_exit_143():
+    with tempfile.TemporaryDirectory() as t:
+        d = term_harness(t)
+        p = subprocess.Popen(["bash", str(d / "term.sh")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                             env={"PATH": f"{d}/bin:/usr/bin:/bin"})
+        try:
+            end = time.time() + 20
+            while True:
+                assert time.time() < end, "trainer not started"
+                r = subprocess.run(["pgrep", "-f", f"{d}/src/pretrained_train.py"], capture_output=True, text=True)
+                if r.stdout.strip():
+                    break
+                time.sleep(0.05)
+            time.sleep(0.3)
+            p.terminate()
+            p.wait(timeout=30)
+            subprocess.run(["pkill", "-f", f"{d}/src/"])
+            out = p.stdout.read()
+            assert p.returncode == 143, (p.returncode, out)
+            assert "[signal] SIGTERM: the pod is being deleted or preempted; exit 143" in out, out
+            assert "=== exit 143" in out and "END rc" not in out, out
+        finally:
+            if p.poll() is None:
+                p.kill()
+            subprocess.run(["pkill", "-f", f"{d}/src/"])
+    print("SIGTERM to the bash running the launch block during wait: the TERM trap prints its line, finish runs, exit 143")
+
+
 def render_variant(c, m, priority=None):
     with tempfile.TemporaryDirectory() as t:
         args = ["train", c, m] + ([] if priority is None else ["--priority", priority])
@@ -343,6 +417,8 @@ if __name__ == "__main__":
     test_arithmetic()
     test_rendered_jobs()
     test_launch_block_bash()
+    test_term_trap_present()
+    test_term_trap_exit_143()
     test_priority_quota_is_default()
     test_priority_opportunistic_adds_one_line()
     test_priority_other_values_refused()

@@ -182,6 +182,8 @@ ENV_NEW = (f'        - {{name: MICRO_BATCH, value: "{MICRO_BATCH}"}}\n'
            '        - {name: CKPT_A100, value: "__CKPT_A100__"}\n'
            f'        - {{name: FIT_STEPS, value: "{FIT_STEPS}"}}\n')
 
+TERM_TRAP = "          trap 'echo \"[signal] SIGTERM: the pod is being deleted or preempted; exit 143\"; exit 143' TERM\n"
+
 WAN1 = "          720b06c4ade5e87c1246bba8ac95b664c638749cd9b102cf84d823bb44c026a1  diffusion_pytorch_model-00001-of-00003.safetensors\n"
 
 REPLACEMENTS = [
@@ -226,6 +228,7 @@ REPLACEMENTS = [
      "--micro-batch $MICRO_BATCH --first-batch-report --keep $KEEP --action-mask $ACTION_MASK\"", 1),
     (LAUNCH_OLD, LAUNCH_NEW, 1),
     (OOM_OLD, OOM_NEW, 1),
+    ("          trap finish EXIT\n", "          trap finish EXIT\n" + TERM_TRAP, 1),
     (ENV_OLD, ENV_NEW, 1),
     ('nvidia.com/gpu: "1"', f'{GPU_RESOURCE}: "1"', 2),
     ("ephemeral-storage: 38Gi}", "ephemeral-storage: 42Gi}", 1),
@@ -255,6 +258,8 @@ HDR = """# SIXTEEN-LAYER TRAINING (experiments/2026-12-10-sixteen-layer-runs/PLA
 #       /mnt/runs/runs/l16-<cfgk>-<j|f>-s0 (TAG l16-...), its claim l16-...-s0.claim (the template's claim guard).
 #   L8. Free-space guard 100 GiB fresh / 60 GiB resume; /work 28Gi, ephemeral 42Gi / 50Gi; host memory per config;
 #       ttlSecondsAfterFinished 604800.
+#   L9. trap '...; exit 143' TERM after trap finish EXIT: a SIGTERM (pod deleted or preempted) ends the script with exit 143
+#       through finish, which passes 143 on unchanged (not in the FailJob list).
 """
 
 
