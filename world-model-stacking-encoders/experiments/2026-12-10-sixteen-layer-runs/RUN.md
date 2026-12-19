@@ -76,3 +76,77 @@ Every number in the rendered Job, with its source (file and line; arithmetic sho
       - trainer, 8 layers: step lines 0 to 4 peak at 38,048,628,736 B (step 0) and 38,470,156,288 B (steps 1 to 4) (`../2026-11-30-action-first-frame-mask/results/vast/instance-logs/proxy-logs/afm-none-s0-20261202-000320.log`, `CARD NVIDIA L40S`, `micro_batch` 8).
       - The trainer's largest first-5 peak is 2,493,513,728 B (2.49 GB) **below** the sizing peak, not above it. By the lead's rule (more than 0.5 GB higher, or no comparable pair, adds an `empty_cache()` before the first step) the trainer stays unchanged.
       - Named limits of the pair: the trainer run is the first-frame mask run (the sizing harness of 2026-11-12 has no mask switch); the J-mask `none` trainer ran on an L40, not an L40S, and peaked at 38,088,474,624 B then 38,702,940,160 B (`../2026-11-15-pretrained-start-baseline/results/full-train/stacking-encoders-baseline-full-train-vzc7p.log`). For `dinov3` no same-card pair exists: sizing on an L40S 41,557,164,032 B (`measure-dinov3.json`), trainer on an L40 38,491,127,808 B then 39,113,981,952 B (`../2026-11-15-pretrained-start-pairings/results/train/dinov3-s0/stacking-encoders-pairings-train-dinov3-s0-2cflk.log`), also below. This is 8 layers at micro-batch 8; the 16-layer trainer path at micro-batch 4 is still first measured by the first pod.
+
+
+## Opportunistic variant (quota 0)
+
+Written 2026-12-19 on branch `exp-l16-opportunistic`. Nothing here has run on a real pod: no opportunistic Job has been created, preempted or resumed. Each statement about pod behaviour carries its basis. "By reading the script" gives line numbers of the afm template (`experiments/2026-11-30-action-first-frame-mask/jobs/job-train.template.yaml`, "T:" below) or of `src/pretrained_train.py` ("P:"); the launch block of the rendered Job is `LAUNCH_NEW` in `jobs/render.py` (trainer in the background under `timeout`, then `wait`). "From NRP / _standards/08 line N" is NRP's page as recorded there. "Recalled" is Kubernetes behaviour not read from a file in this repository.
+
+### a. When it applies and how to render
+
+It applies only while the namespace A100 quota is 0 (`_standards/08` line 79) and only on the owner's decision; only `opportunistic`, never `opportunistic2` (`_standards/08` line 80: any other priority class can be rejected at admission). The default render is still the quota Job, unchanged byte for byte (`jobs/test_render.py` checks this against the render with no flag). The opportunistic Job:
+
+`/opt/homebrew/bin/python3.11 jobs/render.py train <cfg> <J|F> --commit $C --priority opportunistic`
+
+writes `jobs/rendered/job-train-<cfg>-<j|f>-s0-opportunistic.yaml`. It differs from the quota file in the "# RENDERED by" line (ends with ", priority opportunistic") and in one added line, `priorityClassName: opportunistic`, in the pod spec right after `restartPolicy: Never`. The Job name, labels, out folder, claim, deadlines, resources, script and podFailurePolicy are identical. Steps 1 to 11 above apply as written, one go per Job; two changes to the checks: in step 4 the "no priorityClass outside comments" check holds for the quota render only, the opportunistic render has that one line and no other; in step 5 a server dry run of the opportunistic file does not need the A100 quota. Both files must never exist as Jobs at once (same name).
+
+### b. What a preemption looks like, and what the container does
+
+In the pod list (from NRP's page and recalled Kubernetes behaviour): the running pod shows Terminating and then disappears, a new pod of the same Job (new suffix) shows Pending, then Running when a card frees. Events: a "Preempted" event from the scheduler on the old pod. Pod JSON: condition `DisruptionTarget` with status True (the reason names preemption), phase Failed, and the main container's terminated exit code. All of this is to be read at the first real preemption; none was seen.
+
+What the container does on SIGTERM, by reading the script:
+- PID 1 is `bash -c` (T line 140), not an exec of the trainer; the trainer is a child of bash (T 294; in the rendered Job, a background child under `timeout`, `LAUNCH_NEW`), and `timeout` puts it in its own process group (recalled, coreutils).
+- No TERM trap exists. The only trap is `trap finish EXIT` (T 244; `finish` is T 214 to 243). The trainer has no signal handler: `grep -i signal src/pretrained_train.py` finds nothing; the only SIGTERM sender in the code is the FIT watcher, to the trainer's own pid (`src/fit_watch.py` line 78).
+- So the trainer does not receive the container's SIGTERM (the runtime signals PID 1 only, recalled). It ends when PID 1 ends or when the kubelet's SIGKILL arrives after the grace period. The template sets no `terminationGracePeriodSeconds`, so the default 30 s applies (recalled).
+- Exit code: not established. A Linux PID 1 without an installed handler drops SIGTERM (recalled), and the container is then SIGKILLed at the end of the grace period: exit 137. If the image's bash does handle TERM, `finish` runs once and the exit code is 143 (or whatever `finish` reports). A test on the Mac under bash 3.2 (not the image's bash, not PID 1) showed the EXIT trap running on SIGTERM with `$?` equal to 0 inside it, and the shell still ending as terminated by signal 15 (exit 143). Whether a PID 1 bash would exit 0 there is not established: **the first preemption's pod JSON (`containerStatuses[].state.terminated.exitCode` and the pod phase) is the answer; read it and write it into LOG.md.** If a preempted pod ever shows exit 0 or phase Succeeded, stop and tell the planning lead before anything else.
+- Neither 137 nor 143 is in the FailJob list. The list is `[2, 10, 13, 14, 15, 18, 19, 20, 21, 22]` (T 115 plus 22 from `render.py`; the rule is first, T 111 to 115, the Ignore rule second, T 116 to 119). A preempted pod therefore matches no FailJob rule and goes to Ignore on `DisruptionTarget` (Ignore: the pod does not count against `backoffLimit`, recalled). The script's own exit-code guard (T 216) only rewrites the codes of the FailJob list, so it does not touch 137 or 143.
+- Which log survives: the pod's kubectl log goes with the deleted pod. The run's full log is the file on the runs volume: `$LOG = /mnt/proxy/logs/l16-<cfg>-<j|f>-s0-<YYYYmmdd-HHMMSS>.log` (T 146, 149; `tee -a $LOG` at T 154), one file per pod because the timestamp is taken at pod start, plus the per-pod `-gpu-<date>.csv`; in the run folder `history.jsonl` gets every step record (P docstring of `train`, "survives a lost pod"). The exit trap's summary (T 214 to 243) does not print on a SIGKILL. So: at every check of a running pod, save `kubectl logs` and `kubectl get pod -o json` of every pod of the Job into `results/<job>/` first (a pod lost between two checks takes its kubectl log with it), then read the volume log's tail.
+
+### c. Check after every preemption
+
+1. `kubectl get job <name> -o jsonpath='{.status.failed}'`: it did not go up compared with the last check (the Ignore rule worked). If it went up: stop and tell the planning lead (`backoffLimit` is 3, T 106).
+2. The new pod's log: `MODE: resume` (T 196 to 197, 204), `resuming from <...>/ckpt.pt at step N` (P 706), the claim line `CLAIM: ... is held by this Job (<name>): a retry or a recreate under the same name; going on` (T 190), the `FIT: pass:` line again (the first 5 steps of every pod, L4 of the header), no `MICRO-BATCH CHANGED` line (P 708 to 709), and `CARD ... -> --ckpt-every 300`.
+3. A `STALE:` line (T 198 to 203) instead of `MODE: resume` means the pod was lost before the first write: see e.
+
+### d. Log every resume
+
+Each resume gets a line in the experiment LOG.md and a running count per run: time of the preemption (from the pod JSON), last step line seen (volume log), checkpoint step resumed from (`resuming from ... at step N`), steps lost (last step line minus N), requeue wait (new pod creation to container started, from the pod JSON), setup time (container started to the first step line of the new pod), the running total of lost hours and the number of resumes of that run.
+
+### e. Worst loss per preemption
+
+Up to 300 steps: 300 x 8.250 s = 2,475 s (41.3 min, dinov3) or 300 x 8.142 s = 2,443 s (40.7 min, none; step times above, "Checkpoint interval"), plus setup (the template allows 3,600 s for it, header line 73; no 16-layer setup time was measured) plus the checkpoint load and the requeue wait (unbounded). The trainer writes no checkpoint on SIGTERM: it has no handler (see b) and writes `ckpt.pt` only at `(s + 1) % ckpt_every == 0` (P 435 to 440, `save_ckpt` P 486 to 489; tmp file, fsync, rename, P 580 to 586). A pod lost before its first write (before step 300, about 41 min of training) leaves files in the run folder and no `ckpt.pt`: the next pod moves the folder to `<OUT>.stale-<date>` and starts at step 0 (T 198 to 203; nothing deleted, so the stale folder holds disk until removed, which needs the user's OK).
+
+### f. First real 16-layer resume: host memory
+
+A resume holds the whole 39.41 GB (36.7 GiB) state in host memory while loading (`torch.load`, P 680; `del state`, P 705; reading 5 above); host memory at 16 layers is not measured anywhere. At the first resume of the first run, read `container_memory_working_set_bytes` of the main container from Prometheus during the load (from `MODE: resume` to the first step line) against the limit (dinov3 56Gi, none 48Gi). Stop and tell the planning lead before the run is left alone: either the peak is under the limit with room, or the limit is re-sized (a new Job, so a stop). An OOM kill shows as exit 137 with reason OOMKilled and no `DisruptionTarget` condition: it matches no FailJob rule and no Ignore rule, so it counts against `backoffLimit` (recalled: a failed pod without an ignored condition counts). Tell the lead at the first one.
+
+### g. Deadlines
+
+The Job deadline counts all wall time since the Job was created (queue, running, requeues, lost work), recalled from Kubernetes (`activeDeadlineSeconds` on a Job counts from its start time). Each new pod gets its own pod deadline and its own `TRAIN_TIMEOUT_S` (both restart with the pod). From the rendered numbers (`render.py timing`), slack = Job deadline minus the projection (steps and writes at the measured times):
+- dinov3: 1,022,400 s minus 182,959 s = 839,441 s = 233.2 h;
+- none: 1,018,800 s minus 181,257 s = 837,543 s = 232.7 h.
+The queue allowance (168 h) is inside that, so with the whole 7 days of queue spent the room left for lost work and re-setup is the rest, about 65 h (dinov3) and 65 h (none); at 41 min of lost steps plus about 1 h of setup per resume, that is on the order of 35 to 40 resumes for the time alone (speculative arithmetic; the real setup and requeue wait are not measured). Rule: at each resume, compute projected end = now + steps left x s/step (from the new pod's `[projection]` line) + writes left x write time + one setup; if it passes Job creation time + Job deadline, stop and tell the user (a Job's deadline cannot be extended; it would be a new Job under the same name after the old one is deleted, the user's go).
+
+### h. NRP's 40% GPU-use check and our gate
+
+NRP's check does not look at opportunistic pods (`_standards/08` line 49: "Opportunistic (negative-priority) pods ... are not checked"). Our own gate still counts the pod: GPUs held or Pending at most 16 and Jobs at most 20 (step 2 above; `STANDARDS.md`, the gate). The step-7 `[gpu]` reading stays as a health check of the run, not of the NRP rule.
+
+### i. Moving a run to the quota Job when the A100 allowance arrives
+
+1. Read the quota: `kubectl get resourcequota a100-limit` (name as given by the planning lead; check it exists first, `kubectl get resourcequota`).
+2. Wait for a `[ckpt] step N written` line in the volume log (about every 41 min); the loss is then only the steps after that line.
+3. The owner's word to delete the opportunistic Job and the owner's go for the quota Job, in the experiment window (one go each).
+4. Save the pod log and pod JSON of every pod of the Job (step 9 files), then `kubectl delete job <name>`, then confirm no pod of the Job is left (`kubectl get pods -l job-name=<name>` empty; a pod still Terminating holds the card and the run folder).
+5. `jobs/render.py train <cfg> <J|F> --commit $C --priority quota` (same name, same out folder), commit the file, server dry run (a quota error means the allowance is not in effect: stop), create.
+6. Expected in the new pod: `CLAIM: ... is held by this Job` (T 190), `MODE: resume`, `resuming from ... at step N`, `FIT: pass:`.
+The claim guard needs nothing, because the name is the same (T 188 to 190). A Job under another name would find the claim held by the old name and stop with exit 21 (T 191), by reading the script. Loss: the steps since the last write (up to 300) plus setup. The quota Job's deadline starts at its own creation, so it is a fresh Job deadline for the steps left.
+
+### j. Implementation readings for the planning lead to confirm
+
+1. **Same Job name for both variants** (the claim guard is keyed by Job name; the quota Job created after the opportunistic Job is deleted resumes the same folder; two Jobs of one name cannot exist at once).
+2. **Everything else unchanged for opportunistic:** `backoffLimit` 3, deadlines, resources, memory, affinity (the 80 GB A100 products, region, driver), `ttlSecondsAfterFinished`, FIT stop, podFailurePolicy (Ignore on `DisruptionTarget` already present).
+3. **File name suffix** `-opportunistic` before `.yaml`; `--out-dir` default unchanged (`jobs/rendered/`); the added line sits in the pod spec right after `restartPolicy: Never` and the "# RENDERED by" line and printed summary end with ", priority opportunistic".
+4. **No change to the trainer or the script:** no TERM trap, no checkpoint on SIGTERM, no `terminationGracePeriodSeconds` added; a preemption costs up to 300 steps by design (e). A change there is the planning lead's decision, not made here.
+5. **Open: the exit code of a preempted container** (b: 137, 143, or possibly 0) is not established; it does not change the FailJob list match for 137 and 143, but it is read from the first preemption's pod JSON and a 0 or Succeeded is a stop.
+6. **Slack figures** (g) use the Job deadline as rendered (7 days of queue allowance, 14 h of resumes); with preemptions, the 14 h term was sized for three resumes at 8 layers, so it no longer bounds the number of resumes; the rule in g (stop for the user at a projected overrun) replaces it.
+7. **`resourcequota` name `a100-limit`** is the planning lead's; not checked against the cluster.

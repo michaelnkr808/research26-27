@@ -247,10 +247,104 @@ def test_launch_block_bash():
           "watcher killed -> trainer to its end, NO VERDICT line")
 
 
+def render_variant(c, m, priority=None):
+    with tempfile.TemporaryDirectory() as t:
+        args = ["train", c, m] + ([] if priority is None else ["--priority", priority])
+        assert run(args, t) == 0
+        name = R.file_name(c, m, priority or "quota")
+        return name, (Path(t) / name).read_text()
+
+
+def test_priority_quota_is_default():
+    for c, m in sorted(PLAN_RUNS):
+        n0, plain = render_variant(c, m)
+        n1, quota = render_variant(c, m, "quota")
+        assert n0 == n1 == f"job-train-{c}-{ {'J': 'j', 'F': 'f'}[m] }-s0.yaml"
+        assert plain == quota
+        assert "priorityClassName" not in plain
+    print("--priority quota renders byte-equal to the render with no flag, for the four runs")
+
+
+def test_priority_opportunistic_adds_one_line():
+    for c, m in sorted(PLAN_RUNS):
+        _, quota = render_variant(c, m)
+        name, opp = render_variant(c, m, "opportunistic")
+        assert name == f"job-train-{c}-{ {'J': 'j', 'F': 'f'}[m] }-s0-opportunistic.yaml"
+        ql, ol = quota.splitlines(), opp.splitlines()
+        assert ql[0].startswith("# RENDERED by jobs/render.py: ") and ol[0].startswith("# RENDERED by jobs/render.py: ")
+        assert ol[0] == ql[0] + ", priority opportunistic"
+        assert len(ol) == len(ql) + 1
+        added = [l for l in ol[1:] if l not in ql[1:]]
+        assert [l.strip() for l in added] == ["priorityClassName: opportunistic"]
+        rest = list(ol[1:])
+        rest.remove(added[0])
+        assert rest == ql[1:]
+        restart = [l for l in ol if l.strip() == "restartPolicy: Never"]
+        assert len(restart) == 1 and len(added[0]) - len(added[0].lstrip()) == len(restart[0]) - len(restart[0].lstrip())
+        assert ol.index(added[0]) == ol.index(restart[0]) + 1
+        doc = yaml.safe_load(opp)
+        assert doc["spec"]["template"]["spec"]["priorityClassName"] == "opportunistic"
+        assert "priorityClassName" not in doc["spec"] and opp.count("priorityClassName") == 1
+        assert subprocess.run(["bash", "-n"], input=main_container(doc)["args"][0], text=True).returncode == 0
+    print("--priority opportunistic differs from quota in the RENDERED line and one priorityClassName line beside "
+          "restartPolicy, for the four runs")
+
+
+def test_priority_other_values_refused():
+    for c, m in sorted(PLAN_RUNS):
+        for pr in (None, "quota", "opportunistic"):
+            assert "opportunistic2" not in render_variant(c, m, pr)[1]
+    with tempfile.TemporaryDirectory() as t:
+        for bad in ("opportunistic2", "Opportunistic", "", "high"):
+            assert run(["train", "none", "J", "--priority", bad], t) != 0
+        assert list(Path(t).iterdir()) == []
+    try:
+        R.render_text("none", "J", priority="opportunistic2")
+        raise AssertionError("render_text accepted opportunistic2")
+    except R.RenderError:
+        pass
+    template = R.TEMPLATE.read_text()
+    anchor = R.POD_PRIORITY_OLD
+    head, body = R.body_of(template)
+    assert body.count(anchor) == 1
+    for broken in (head + body.replace(anchor, anchor + anchor, 1), head + body.replace(anchor, "", 1)):
+        try:
+            R.render_text("none", "J", template_text=broken, priority="opportunistic")
+            raise AssertionError("opportunistic render went on with the restartPolicy anchor not matching once")
+        except R.RenderError:
+            pass
+    print("opportunistic2 appears in no render; any --priority value but quota and opportunistic is refused; the "
+          "restartPolicy anchor must match exactly once")
+
+
+def test_priority_keeps_job_identity():
+    for c, m in sorted(PLAN_RUNS):
+        dq = yaml.safe_load(render_variant(c, m, "quota")[1])
+        do = yaml.safe_load(render_variant(c, m, "opportunistic")[1])
+        assert dq["metadata"] == do["metadata"]
+        assert dq["spec"]["podFailurePolicy"] == do["spec"]["podFailurePolicy"]
+        assert dq["spec"]["backoffLimit"] == do["spec"]["backoffLimit"] == 3
+        assert dq["spec"]["activeDeadlineSeconds"] == do["spec"]["activeDeadlineSeconds"]
+        assert env_of(dq) == env_of(do)
+        sq, so = main_container(dq)["args"][0], main_container(do)["args"][0]
+        assert sq == so
+        assert f"OUT=$RUN_ROOT/$TAG\n" in so and "CLAIM=$OUT.claim" in so
+        assert env_of(do)["RUN_ROOT"] == "/mnt/runs/runs" and "TAG=l16-$CFGK-$MK-s$SEED;" in so
+        pq, po = dict(dq["spec"]["template"]["spec"]), dict(do["spec"]["template"]["spec"])
+        assert po.pop("priorityClassName") == "opportunistic" and pq == po
+        assert dq["spec"]["template"]["metadata"] == do["spec"]["template"]["metadata"]
+    print("Job name, labels, out folder, claim, podFailurePolicy, deadlines, env, script and resources are identical in "
+          "both variants")
+
+
 if __name__ == "__main__":
     test_accepted_runs_equal_plan()
     test_replacements_exact()
     test_arithmetic()
     test_rendered_jobs()
     test_launch_block_bash()
+    test_priority_quota_is_default()
+    test_priority_opportunistic_adds_one_line()
+    test_priority_other_values_refused()
+    test_priority_keeps_job_identity()
     print("all ok")
