@@ -247,10 +247,180 @@ def test_launch_block_bash():
           "watcher killed -> trainer to its end, NO VERDICT line")
 
 
+TERM_LINE = "trap 'echo \"[signal] SIGTERM: the pod is being deleted or preempted; exit 143\"; exit 143' TERM"
+
+
+def script_of(c, m, priority="quota"):
+    with tempfile.TemporaryDirectory() as t:
+        assert run(["train", c, m, "--priority", priority], t) == 0
+        doc = yaml.safe_load((Path(t) / R.file_name(c, m, priority)).read_text())
+    return main_container(doc)["args"][0]
+
+
+def test_term_trap_present():
+    for c, m in sorted(PLAN_RUNS):
+        for pr in R.PRIORITIES:
+            lines = [l.strip() for l in script_of(c, m, pr).splitlines()]
+            assert lines.count(TERM_LINE) == 1 and lines.count("trap finish EXIT") == 1
+            assert lines.index(TERM_LINE) == lines.index("trap finish EXIT") + 1
+            raw = script_of(c, m, pr).splitlines()
+            assert len(raw[lines.index(TERM_LINE)]) - len(raw[lines.index(TERM_LINE)].lstrip()) == \
+                len(raw[lines.index("trap finish EXIT")]) - len(raw[lines.index("trap finish EXIT")].lstrip())
+    print("the TERM trap line is in all eight renders exactly once, right after trap finish EXIT, same indentation")
+
+
+def term_harness(d):
+    lines = script_of("dinov3", "F").splitlines()
+    i = [k for k, l in enumerate(lines) if l.strip().startswith("finish() {")]
+    j = [k for k, l in enumerate(lines) if l.strip() == TERM_LINE]
+    assert len(i) == 1 and len(j) == 1 and i[0] < j[0]
+    d = Path(d)
+    (d / "src").mkdir()
+    (d / "work").mkdir()
+    (d / "bin").mkdir()
+    (d / "src" / "fit_watch.py").write_text((SRC_DIR / "fit_watch.py").read_text())
+    (d / "bin" / "python").symlink_to(sys.executable)
+    (d / "src" / "pretrained_train.py").write_text("import time\ntime.sleep(300)\n")
+    body = "\n".join(lines[i[0]:j[0] + 1]) + "\n" + launch_block()
+    body = body.replace("/src/", f"{d}/src/").replace("/work/", f"{d}/work/")
+    script = ("set -euo pipefail\n"
+              "fail() { DECLARED=1; exit $1; }\n"
+              "timeout() { shift 2; exec \"$@\"; }\n"
+              f"SMI=''; OWN=0; DECLARED=0; GPUCSV={d}/gpu.csv; : > $GPUCSV; true & TEE=$!\n"
+              f"LOG={d}/pod.log; FIT_TOTAL={TFW.TOTAL}; FIT_STEPS=5; MICRO_BATCH=4; TRAIN_TIMEOUT_S=600\n"
+              f"COMMON=''; CKPT_EVERY=300; OUT={d}/out; CARD=x\n" + body + "echo \"END rc=$rc\"\n")
+    (d / "term.sh").write_text(script)
+    return d
+
+
+def test_term_trap_exit_143():
+    with tempfile.TemporaryDirectory() as t:
+        d = term_harness(t)
+        p = subprocess.Popen(["bash", str(d / "term.sh")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                             env={"PATH": f"{d}/bin:/usr/bin:/bin"})
+        try:
+            end = time.time() + 20
+            while True:
+                assert time.time() < end, "trainer not started"
+                r = subprocess.run(["pgrep", "-f", f"{d}/src/pretrained_train.py"], capture_output=True, text=True)
+                if r.stdout.strip():
+                    break
+                time.sleep(0.05)
+            time.sleep(0.3)
+            p.terminate()
+            p.wait(timeout=30)
+            subprocess.run(["pkill", "-f", f"{d}/src/"])
+            out = p.stdout.read()
+            assert p.returncode == 143, (p.returncode, out)
+            assert "[signal] SIGTERM: the pod is being deleted or preempted; exit 143" in out, out
+            assert "=== exit 143" in out and "END rc" not in out, out
+        finally:
+            if p.poll() is None:
+                p.kill()
+            subprocess.run(["pkill", "-f", f"{d}/src/"])
+    print("SIGTERM to the bash running the launch block during wait: the TERM trap prints its line, finish runs, exit 143")
+
+
+def render_variant(c, m, priority=None):
+    with tempfile.TemporaryDirectory() as t:
+        args = ["train", c, m] + ([] if priority is None else ["--priority", priority])
+        assert run(args, t) == 0
+        name = R.file_name(c, m, priority or "quota")
+        return name, (Path(t) / name).read_text()
+
+
+def test_priority_quota_is_default():
+    for c, m in sorted(PLAN_RUNS):
+        n0, plain = render_variant(c, m)
+        n1, quota = render_variant(c, m, "quota")
+        assert n0 == n1 == f"job-train-{c}-{ {'J': 'j', 'F': 'f'}[m] }-s0.yaml"
+        assert plain == quota
+        assert "priorityClassName" not in plain
+    print("--priority quota renders byte-equal to the render with no flag, for the four runs")
+
+
+def test_priority_opportunistic_adds_one_line():
+    for c, m in sorted(PLAN_RUNS):
+        _, quota = render_variant(c, m)
+        name, opp = render_variant(c, m, "opportunistic")
+        assert name == f"job-train-{c}-{ {'J': 'j', 'F': 'f'}[m] }-s0-opportunistic.yaml"
+        ql, ol = quota.splitlines(), opp.splitlines()
+        assert ql[0].startswith("# RENDERED by jobs/render.py: ") and ol[0].startswith("# RENDERED by jobs/render.py: ")
+        assert ol[0] == ql[0] + ", priority opportunistic"
+        assert len(ol) == len(ql) + 1
+        added = [l for l in ol[1:] if l not in ql[1:]]
+        assert [l.strip() for l in added] == ["priorityClassName: opportunistic"]
+        rest = list(ol[1:])
+        rest.remove(added[0])
+        assert rest == ql[1:]
+        restart = [l for l in ol if l.strip() == "restartPolicy: Never"]
+        assert len(restart) == 1 and len(added[0]) - len(added[0].lstrip()) == len(restart[0]) - len(restart[0].lstrip())
+        assert ol.index(added[0]) == ol.index(restart[0]) + 1
+        doc = yaml.safe_load(opp)
+        assert doc["spec"]["template"]["spec"]["priorityClassName"] == "opportunistic"
+        assert "priorityClassName" not in doc["spec"] and opp.count("priorityClassName") == 1
+        assert subprocess.run(["bash", "-n"], input=main_container(doc)["args"][0], text=True).returncode == 0
+    print("--priority opportunistic differs from quota in the RENDERED line and one priorityClassName line beside "
+          "restartPolicy, for the four runs")
+
+
+def test_priority_other_values_refused():
+    for c, m in sorted(PLAN_RUNS):
+        for pr in (None, "quota", "opportunistic"):
+            assert "opportunistic2" not in render_variant(c, m, pr)[1]
+    with tempfile.TemporaryDirectory() as t:
+        for bad in ("opportunistic2", "Opportunistic", "", "high"):
+            assert run(["train", "none", "J", "--priority", bad], t) != 0
+        assert list(Path(t).iterdir()) == []
+    try:
+        R.render_text("none", "J", priority="opportunistic2")
+        raise AssertionError("render_text accepted opportunistic2")
+    except R.RenderError:
+        pass
+    template = R.TEMPLATE.read_text()
+    anchor = R.POD_PRIORITY_OLD
+    head, body = R.body_of(template)
+    assert body.count(anchor) == 1
+    for broken in (head + body.replace(anchor, anchor + anchor, 1), head + body.replace(anchor, "", 1)):
+        try:
+            R.render_text("none", "J", template_text=broken, priority="opportunistic")
+            raise AssertionError("opportunistic render went on with the restartPolicy anchor not matching once")
+        except R.RenderError:
+            pass
+    print("opportunistic2 appears in no render; any --priority value but quota and opportunistic is refused; the "
+          "restartPolicy anchor must match exactly once")
+
+
+def test_priority_keeps_job_identity():
+    for c, m in sorted(PLAN_RUNS):
+        dq = yaml.safe_load(render_variant(c, m, "quota")[1])
+        do = yaml.safe_load(render_variant(c, m, "opportunistic")[1])
+        assert dq["metadata"] == do["metadata"]
+        assert dq["spec"]["podFailurePolicy"] == do["spec"]["podFailurePolicy"]
+        assert dq["spec"]["backoffLimit"] == do["spec"]["backoffLimit"] == 3
+        assert dq["spec"]["activeDeadlineSeconds"] == do["spec"]["activeDeadlineSeconds"]
+        assert env_of(dq) == env_of(do)
+        sq, so = main_container(dq)["args"][0], main_container(do)["args"][0]
+        assert sq == so
+        assert f"OUT=$RUN_ROOT/$TAG\n" in so and "CLAIM=$OUT.claim" in so
+        assert env_of(do)["RUN_ROOT"] == "/mnt/runs/runs" and "TAG=l16-$CFGK-$MK-s$SEED;" in so
+        pq, po = dict(dq["spec"]["template"]["spec"]), dict(do["spec"]["template"]["spec"])
+        assert po.pop("priorityClassName") == "opportunistic" and pq == po
+        assert dq["spec"]["template"]["metadata"] == do["spec"]["template"]["metadata"]
+    print("Job name, labels, out folder, claim, podFailurePolicy, deadlines, env, script and resources are identical in "
+          "both variants")
+
+
 if __name__ == "__main__":
     test_accepted_runs_equal_plan()
     test_replacements_exact()
     test_arithmetic()
     test_rendered_jobs()
     test_launch_block_bash()
+    test_term_trap_present()
+    test_term_trap_exit_143()
+    test_priority_quota_is_default()
+    test_priority_opportunistic_adds_one_line()
+    test_priority_other_values_refused()
+    test_priority_keeps_job_identity()
     print("all ok")
