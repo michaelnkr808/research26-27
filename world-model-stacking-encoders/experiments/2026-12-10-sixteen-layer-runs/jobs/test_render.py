@@ -247,7 +247,7 @@ def test_launch_block_bash():
           "watcher killed -> trainer to its end, NO VERDICT line")
 
 
-TERM_LINE = "trap 'echo \"[signal] SIGTERM: the pod is being deleted or preempted; exit 143\"; exit 143' TERM"
+TERM_LINE = "trap 'echo \"[signal] SIGTERM: the pod is being deleted or preempted; stopping the trainer; exit 143\"; kill -TERM ${TP:-} ${FW:-} 2>/dev/null || true; exit 143' TERM"
 
 
 def script_of(c, m, priority="quota"):
@@ -281,12 +281,14 @@ def term_harness(d):
     (d / "src" / "fit_watch.py").write_text((SRC_DIR / "fit_watch.py").read_text())
     (d / "bin" / "python").symlink_to(sys.executable)
     (d / "src" / "pretrained_train.py").write_text("import time\ntime.sleep(300)\n")
-    body = "\n".join(lines[i[0]:j[0] + 1]) + "\n" + launch_block()
+    e = [k for k, l in enumerate(lines) if l.startswith("exec > >(tee -a $LOG")]
+    assert len(e) == 1 and lines[e[0] + 1] == "TEE=$!"
+    body = lines[e[0]] + "\n" + lines[e[0] + 1] + "\n" + "\n".join(lines[i[0]:j[0] + 1]) + "\n" + launch_block()
     body = body.replace("/src/", f"{d}/src/").replace("/work/", f"{d}/work/")
     script = ("set -euo pipefail\n"
               "fail() { DECLARED=1; exit $1; }\n"
               "timeout() { shift 2; exec \"$@\"; }\n"
-              f"SMI=''; OWN=0; DECLARED=0; GPUCSV={d}/gpu.csv; : > $GPUCSV; true & TEE=$!\n"
+              f"SMI=''; OWN=0; DECLARED=0; GPUCSV={d}/gpu.csv; : > $GPUCSV\n"
               f"LOG={d}/pod.log; FIT_TOTAL={TFW.TOTAL}; FIT_STEPS=5; MICRO_BATCH=4; TRAIN_TIMEOUT_S=600\n"
               f"COMMON=''; CKPT_EVERY=300; OUT={d}/out; CARD=x\n" + body + "echo \"END rc=$rc\"\n")
     (d / "term.sh").write_text(script)
@@ -296,29 +298,35 @@ def term_harness(d):
 def test_term_trap_exit_143():
     with tempfile.TemporaryDirectory() as t:
         d = term_harness(t)
-        p = subprocess.Popen(["bash", str(d / "term.sh")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        p = subprocess.Popen(["bash", str(d / "term.sh")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              env={"PATH": f"{d}/bin:/usr/bin:/bin"})
         try:
             end = time.time() + 20
             while True:
                 assert time.time() < end, "trainer not started"
                 r = subprocess.run(["pgrep", "-f", f"{d}/src/pretrained_train.py"], capture_output=True, text=True)
-                if r.stdout.strip():
+                if r.stdout.strip() and subprocess.run(["pgrep", "-f", f"{d}/src/fit_watch.py"],
+                                                       capture_output=True).returncode == 0:
                     break
                 time.sleep(0.05)
             time.sleep(0.3)
             p.terminate()
-            p.wait(timeout=30)
-            subprocess.run(["pkill", "-f", f"{d}/src/"])
-            out = p.stdout.read()
-            assert p.returncode == 143, (p.returncode, out)
-            assert "[signal] SIGTERM: the pod is being deleted or preempted; exit 143" in out, out
-            assert "=== exit 143" in out and "END rc" not in out, out
+            try:
+                p.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                raise AssertionError("the script did not end within 20 s of SIGTERM (finish blocked on the log pipe)")
+            log = (d / "pod.log").read_text()
+            assert p.returncode == 143, (p.returncode, log)
+            assert "[signal] SIGTERM: the pod is being deleted or preempted; stopping the trainer; exit 143" in log, log
+            assert "=== exit 143" in log and "END rc" not in log, log
+            alive = subprocess.run(["pgrep", "-f", f"{d}/src/"], capture_output=True, text=True).stdout.split()
+            assert alive == [], alive
         finally:
             if p.poll() is None:
                 p.kill()
             subprocess.run(["pkill", "-f", f"{d}/src/"])
-    print("SIGTERM to the bash running the launch block during wait: the TERM trap prints its line, finish runs, exit 143")
+    print("SIGTERM to the bash running the launch block during wait, with the script's real tee line: the TERM trap "
+          "stops the trainer and the watcher, finish runs, exit 143, the log file ends with === exit 143")
 
 
 def render_variant(c, m, priority=None):
@@ -347,21 +355,26 @@ def test_priority_opportunistic_adds_one_line():
         ql, ol = quota.splitlines(), opp.splitlines()
         assert ql[0].startswith("# RENDERED by jobs/render.py: ") and ol[0].startswith("# RENDERED by jobs/render.py: ")
         assert ol[0] == ql[0] + ", priority opportunistic"
-        assert len(ol) == len(ql) + 1
+        assert len(ol) == len(ql) + 2
+        assert not any("L10." in l for l in ql) and sum("#   L10. PRIORITY" in l for l in ol) == 1
         added = [l for l in ol[1:] if l not in ql[1:]]
-        assert [l.strip() for l in added] == ["priorityClassName: opportunistic"]
+        assert [l.strip()[:11] for l in added] == ["#   L10. PR", "priorityCla"]
+        assert added[1].strip() == "priorityClassName: opportunistic"
         rest = list(ol[1:])
-        rest.remove(added[0])
+        for a in added:
+            rest.remove(a)
         assert rest == ql[1:]
+        added = added[1:]
         restart = [l for l in ol if l.strip() == "restartPolicy: Never"]
         assert len(restart) == 1 and len(added[0]) - len(added[0].lstrip()) == len(restart[0]) - len(restart[0].lstrip())
         assert ol.index(added[0]) == ol.index(restart[0]) + 1
         doc = yaml.safe_load(opp)
         assert doc["spec"]["template"]["spec"]["priorityClassName"] == "opportunistic"
-        assert "priorityClassName" not in doc["spec"] and opp.count("priorityClassName") == 1
+        assert "priorityClassName" not in doc["spec"]
+        assert [l.strip() for l in ol].count("priorityClassName: opportunistic") == 1
         assert subprocess.run(["bash", "-n"], input=main_container(doc)["args"][0], text=True).returncode == 0
-    print("--priority opportunistic differs from quota in the RENDERED line and one priorityClassName line beside "
-          "restartPolicy, for the four runs")
+    print("--priority opportunistic differs from quota in the RENDERED line, the L10 header line and one priorityClassName "
+          "line beside restartPolicy, for the four runs")
 
 
 def test_priority_other_values_refused():

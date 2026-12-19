@@ -182,7 +182,7 @@ ENV_NEW = (f'        - {{name: MICRO_BATCH, value: "{MICRO_BATCH}"}}\n'
            '        - {name: CKPT_A100, value: "__CKPT_A100__"}\n'
            f'        - {{name: FIT_STEPS, value: "{FIT_STEPS}"}}\n')
 
-TERM_TRAP = "          trap 'echo \"[signal] SIGTERM: the pod is being deleted or preempted; exit 143\"; exit 143' TERM\n"
+TERM_TRAP = "          trap 'echo \"[signal] SIGTERM: the pod is being deleted or preempted; stopping the trainer; exit 143\"; kill -TERM ${TP:-} ${FW:-} 2>/dev/null || true; exit 143' TERM\n"
 
 WAN1 = "          720b06c4ade5e87c1246bba8ac95b664c638749cd9b102cf84d823bb44c026a1  diffusion_pytorch_model-00001-of-00003.safetensors\n"
 
@@ -236,6 +236,11 @@ REPLACEMENTS = [
     ("        emptyDir: {sizeLimit: 24Gi}\n", "        emptyDir: {sizeLimit: 28Gi}\n", 1),
 ]
 
+L10 = ("#   L10. PRIORITY (only in a render made with --priority opportunistic): the pod spec carries priorityClassName: "
+       "opportunistic (_standards/08 line 80: bypasses the GPU quota, preemptable at any time); the inherited header text "
+       "\"no priority class\" does not hold for this render.\n")
+L9_END = "#       or during a foreground command, the signal is not acted on in time: the kubelet's SIGKILL gives 137.\n"
+
 HDR = """# SIXTEEN-LAYER TRAINING (experiments/2026-12-10-sixteen-layer-runs/PLAN.md "Runs"; RUN.md). Rendered by jobs/render.py;
 # one Job per run (config none or dinov3, mask J or F, training seed 0), each on the user's go in the experiment window.
 # DERIVED from ../../2026-11-30-action-first-frame-mask/jobs/job-train.template.yaml (its header follows, unchanged, and
@@ -258,8 +263,10 @@ HDR = """# SIXTEEN-LAYER TRAINING (experiments/2026-12-10-sixteen-layer-runs/PLA
 #       /mnt/runs/runs/l16-<cfgk>-<j|f>-s0 (TAG l16-...), its claim l16-...-s0.claim (the template's claim guard).
 #   L8. Free-space guard 100 GiB fresh / 60 GiB resume; /work 28Gi, ephemeral 42Gi / 50Gi; host memory per config;
 #       ttlSecondsAfterFinished 604800.
-#   L9. trap '...; exit 143' TERM after trap finish EXIT: a SIGTERM (pod deleted or preempted) ends the script with exit 143
-#       through finish, which passes 143 on unchanged (not in the FailJob list).
+#   L9. trap '...; kill -TERM $TP $FW; exit 143' TERM after trap finish EXIT: a SIGTERM (pod deleted or preempted) during
+#       a wait on the trainer or the FIT watcher sends TERM to both (timeout forwards it to the trainer) and ends the script
+#       with exit 143 through finish, which passes 143 on unchanged (not in the FailJob list). Before the trap is installed,
+#       or during a foreground command, the signal is not acted on in time: the kubelet's SIGKILL gives 137.
 """
 
 
@@ -312,6 +319,9 @@ def render_text(config, mask, commit=None, template_text=None, priority="quota")
     t = derive(template_text if template_text is not None else TEMPLATE.read_text())
     if priority == "opportunistic":
         t = rep(t, POD_PRIORITY_OLD, POD_PRIORITY_NEW)
+        if t.count(L9_END) != 1:
+            die("the L9 header line was not found exactly once")
+        t = t.replace(L9_END, L9_END + L10)
     for k, v in subs_of(config, mask).items():
         t = t.replace(k, str(v))
     if commit:
