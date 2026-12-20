@@ -18,3 +18,16 @@
 - **Not yet seen on a real pod (carried from the PR):** the image's bash and awk with the TERM trap, a real preemption's pod JSON, that the Ignore rule keeps a preemption out of `backoffLimit`, a 16-layer resume and its host memory, setup and requeue times.
 - **Compute used:** none (both Pending).
 - **Next step:** one-shot checks on the owner's "status" (no watcher). Pending over 2 h: tell the lead with the PodScheduled message and the free 80 GB A100 count (step 6). When a pod runs: step 7's first-minutes reads (FIT verdict, projection, GPU use against 40%, host memory), step 8 at the first checkpoint. At the first preemption: pod JSON (exit code, phase, DisruptionTarget), `status.failed`, the resume lines; the first real resume's host memory goes to the lead before the run is left alone. Pod log and pod JSON saved at every check. The F pair renders from the same `$C` and waits on the owner's own go.
+
+## 2026-12-20T23:10Z [agent] Neither J run has started; the Jobs replaced their Pending pods four times without counting a failure
+- **Asked by:** the lead's read request of 23:02Z (the owner's "status" in the planning window).
+- **State (verified, kubectl 2026-12-20T23:06Z):** both Jobs active 1, `status.failed` absent (0), `uncountedTerminatedPods` empty, `terminating` 0. Pods now: `stacking-encoders-l16-train-none-j-s0-5q8gk` created 21:20:03Z and `stacking-encoders-l16-train-dinov3-j-s0-5rl55` created 21:47:59Z, both Pending, no node; scheduler: "1 Insufficient cpu ... 3 or 4 Insufficient memory ... Insufficient nvidia.com/a100".
+- **Pod history (verified, public Prometheus `kube_pod_info`, `kube_pod_status_phase`, `kube_pod_deletion_timestamp` at 1-minute steps, 05:10Z to 23:08Z):**
+  - none: `-r82h5` Pending 05:13Z to 10:36Z, phase Failed seen at 10:37Z, deletion timestamp 2026-12-20T10:36:56Z; `-d5j4g` Pending 10:38Z to 10:55Z; `-zv9fx` Pending 10:57Z to 21:19Z; `-5q8gk` Pending since 21:20Z.
+  - dinov3: `-5z8vc` Pending 05:13Z to 21:47Z; `-5rl55` Pending since 21:48Z.
+  - No pod of either Job was ever bound to a node: no `node` label in `kube_pod_info`, no `kube_pod_container_state_started`, no running series, no DCGM series.
+- **What removed them: not known.** The pods ended while Pending and unbound; the Kubernetes events (1 h TTL) are gone and Prometheus has no `kube_pod_status_reason` for them. That `status.failed` stayed 0 fits the podFailurePolicy Ignore rule on `DisruptionTarget` (an API eviction or a deletion that sets that condition) but the condition itself was not seen (speculative). This is not a training preemption: no step ran, nothing was written to the run folders, no resume.
+- **First-pod reads not possible yet:** no FIT verdict, no step, no free-space print, no resume, no preemption of a running pod.
+- **Ledger:** four rows (the removed pods; queue time only, run 0) from Prometheus.
+- **Compute used:** none.
+- **Next step:** at the next "status": the pods' state; if a pod has started, the first-minutes reads (RUN.md step 7) and the free-space line; at the first preemption of a running pod, its pod JSON (exit code, phase, DisruptionTarget) and `status.failed`. If pods keep being removed while Pending, read the events within the hour after a replacement to learn the reason.
