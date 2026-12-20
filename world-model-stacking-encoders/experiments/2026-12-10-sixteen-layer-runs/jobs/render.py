@@ -7,7 +7,7 @@ The manifest is DERIVED from ../../2026-11-30-action-first-frame-mask/jobs/job-t
 Job that ran) by exact string replacements (REPLACEMENTS), each asserted to match the stated number of times below the
 template's comment header, so a template that changed underneath fails the render instead of rendering something else.
 
-  render.py train <config> <mask> [--commit C] [--out-dir DIR]
+  render.py train <config> <mask> [--commit C] [--out-dir DIR] [--priority quota|opportunistic]
   render.py derive          derive the manifest and report (no file)
 runs: (none, J), (dinov3, J), (none, F), (dinov3, F), training seed 0; anything else is refused. Every value and its
 source: RUN.md "Values and where they come from".
@@ -101,8 +101,9 @@ def out_dir(config, mask):
     return f"{RUN_ROOT}/l16-{cfgk(config)}-{MASKS[mask][1]}-s{SEED}"
 
 
-def file_name(config, mask):
-    return f"job-train-{cfgk(config)}-{MASKS[mask][1]}-s{SEED}.yaml"
+def file_name(config, mask, priority="quota"):
+    suffix = "" if priority == "quota" else f"-{priority}"
+    return f"job-train-{cfgk(config)}-{MASKS[mask][1]}-s{SEED}{suffix}.yaml"
 
 
 def body_of(text):
@@ -122,6 +123,10 @@ def rep(text, old, new, count=1):
         die(f"expected {count} match(es), found {n}: {old[:90]!r}")
     return head + body.replace(old, new)
 
+
+PRIORITIES = ("quota", "opportunistic")
+POD_PRIORITY_OLD = "      restartPolicy: Never\n"
+POD_PRIORITY_NEW = POD_PRIORITY_OLD + "      priorityClassName: opportunistic\n"
 
 I10 = " " * 10
 
@@ -177,6 +182,8 @@ ENV_NEW = (f'        - {{name: MICRO_BATCH, value: "{MICRO_BATCH}"}}\n'
            '        - {name: CKPT_A100, value: "__CKPT_A100__"}\n'
            f'        - {{name: FIT_STEPS, value: "{FIT_STEPS}"}}\n')
 
+TERM_TRAP = "          trap 'echo \"[signal] SIGTERM: the pod is being deleted or preempted; stopping the trainer; exit 143\"; kill -TERM ${TP:-} ${FW:-} 2>/dev/null || true; exit 143' TERM\n"
+
 WAN1 = "          720b06c4ade5e87c1246bba8ac95b664c638749cd9b102cf84d823bb44c026a1  diffusion_pytorch_model-00001-of-00003.safetensors\n"
 
 REPLACEMENTS = [
@@ -221,12 +228,18 @@ REPLACEMENTS = [
      "--micro-batch $MICRO_BATCH --first-batch-report --keep $KEEP --action-mask $ACTION_MASK\"", 1),
     (LAUNCH_OLD, LAUNCH_NEW, 1),
     (OOM_OLD, OOM_NEW, 1),
+    ("          trap finish EXIT\n", "          trap finish EXIT\n" + TERM_TRAP, 1),
     (ENV_OLD, ENV_NEW, 1),
     ('nvidia.com/gpu: "1"', f'{GPU_RESOURCE}: "1"', 2),
     ("ephemeral-storage: 38Gi}", "ephemeral-storage: 42Gi}", 1),
     ("ephemeral-storage: 44Gi}", "ephemeral-storage: 50Gi}", 1),
     ("        emptyDir: {sizeLimit: 24Gi}\n", "        emptyDir: {sizeLimit: 28Gi}\n", 1),
 ]
+
+L10 = ("#   L10. PRIORITY (only in a render made with --priority opportunistic): the pod spec carries priorityClassName: "
+       "opportunistic (_standards/08 line 80: bypasses the GPU quota, preemptable at any time); the inherited header text "
+       "\"no priority class\" does not hold for this render.\n")
+L9_END = "#       or during a foreground command, the signal is not acted on in time: the kubelet's SIGKILL gives 137.\n"
 
 HDR = """# SIXTEEN-LAYER TRAINING (experiments/2026-12-10-sixteen-layer-runs/PLAN.md "Runs"; RUN.md). Rendered by jobs/render.py;
 # one Job per run (config none or dinov3, mask J or F, training seed 0), each on the user's go in the experiment window.
@@ -250,6 +263,10 @@ HDR = """# SIXTEEN-LAYER TRAINING (experiments/2026-12-10-sixteen-layer-runs/PLA
 #       /mnt/runs/runs/l16-<cfgk>-<j|f>-s0 (TAG l16-...), its claim l16-...-s0.claim (the template's claim guard).
 #   L8. Free-space guard 100 GiB fresh / 60 GiB resume; /work 28Gi, ephemeral 42Gi / 50Gi; host memory per config;
 #       ttlSecondsAfterFinished 604800.
+#   L9. trap '...; kill -TERM $TP $FW; exit 143' TERM after trap finish EXIT: a SIGTERM (pod deleted or preempted) during
+#       a wait on the trainer or the FIT watcher sends TERM to both (timeout forwards it to the trainer) and ends the script
+#       with exit 143 through finish, which passes 143 on unchanged (not in the FailJob list). Before the trap is installed,
+#       or during a foreground command, the signal is not acted on in time: the kubelet's SIGKILL gives 137.
 """
 
 
@@ -286,17 +303,25 @@ def subs_of(config, mask):
             "__MEM_LIM__": MEMORY[config][1], "__RUN_ROOT__": RUN_ROOT, "__RUNS_PVC__": RUNS_PVC}
 
 
-def summary_of(config, mask):
+def summary_of(config, mask, priority="quota"):
     ck, w, proj, cap_h, cap, pod, jobd = timing(config)
+    tail = "" if priority == "quota" else f", priority {priority}"
     return (f"train {config} mask {mask} ({MASKS[mask][0]}) seed {SEED}: keep {KEEP}, micro-batch {MICRO_BATCH}, "
             f"{STEPS} steps, ckpt-every {ck} ({w} writes), projection {proj / 3600:.2f} h, cap {cap_h} h, pod {pod} s, "
-            f"Job {jobd} s, memory {MEMORY[config][0]} / {MEMORY[config][1]}, {GPU_RESOURCE} 1, out {out_dir(config, mask)}")
+            f"Job {jobd} s, memory {MEMORY[config][0]} / {MEMORY[config][1]}, {GPU_RESOURCE} 1, out {out_dir(config, mask)}{tail}")
 
 
-def render_text(config, mask, commit=None, template_text=None):
+def render_text(config, mask, commit=None, template_text=None, priority="quota"):
     if (config, mask) not in RUNS:
         die(f"run ({config!r}, {mask!r}) is not one of the PLAN's four: {RUNS}")
+    if priority not in PRIORITIES:
+        die(f"priority {priority!r} is not one of {PRIORITIES}")
     t = derive(template_text if template_text is not None else TEMPLATE.read_text())
+    if priority == "opportunistic":
+        t = rep(t, POD_PRIORITY_OLD, POD_PRIORITY_NEW)
+        if t.count(L9_END) != 1:
+            die("the L9 header line was not found exactly once")
+        t = t.replace(L9_END, L9_END + L10)
     for k, v in subs_of(config, mask).items():
         t = t.replace(k, str(v))
     if commit:
@@ -305,7 +330,7 @@ def render_text(config, mask, commit=None, template_text=None):
     left = sorted(set(re.findall(r"__[A-Z0-9_]+__", body)))
     if left:
         die(f"placeholders left: {left}")
-    return f"# RENDERED by jobs/render.py: {summary_of(config, mask)}\n" + t
+    return f"# RENDERED by jobs/render.py: {summary_of(config, mask, priority)}\n" + t
 
 
 def render(argv=None):
@@ -313,6 +338,7 @@ def render(argv=None):
     ap.add_argument("kind", choices=("train", "derive"))
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--commit")
+    ap.add_argument("--priority", choices=PRIORITIES, default="quota")
     ap.add_argument("--out-dir", default=str(HERE / "rendered"))
     a = ap.parse_args(argv)
     if a.kind == "derive":
@@ -323,14 +349,14 @@ def render(argv=None):
     if len(a.rest) != 2:
         die("train needs <config> <mask>")
     config, mask = a.rest
-    text = render_text(config, mask, a.commit)
+    text = render_text(config, mask, a.commit, priority=a.priority)
     out = Path(a.out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    p = out / file_name(config, mask)
+    p = out / file_name(config, mask, a.priority)
     p.write_text(text)
     fills = sorted(set(re.findall(r"FILL_[A-Za-z_]+[A-Za-z0-9_.]*",
                                   "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#")))))
-    print(f"wrote {p}\n  {summary_of(config, mask)}\n  remaining FILL_ placeholders: {' '.join(fills) or 'none'}")
+    print(f"wrote {p}\n  {summary_of(config, mask, a.priority)}\n  remaining FILL_ placeholders: {' '.join(fills) or 'none'}")
     return 0
 
 
