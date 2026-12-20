@@ -336,3 +336,8 @@
 - **Seal (run sheet 2.0):** if Job 2 finishes before the re-check's verdict is read, only the copy-off, the completeness checks, the pod's phase and times are recorded; no measurement of Job 2 is relayed or logged until the lead has read the re-check.
 - **Compute used:** none.
 - **Next step:** one-shot checks on the owner's "status". Job 2: first-minutes check when its pod runs, copy-off the same day it ends. A Job 2 that never runs by its deadline is decision item 8, told to the lead at once.
+
+## 2026-12-20T23:10Z [agent] Re-check and Job 2 both still Pending
+- **State (verified, kubectl 2026-12-20T23:06Z):** `stacking-encoders-fd16-split-recheck-l40-r4xlw` Pending since 2026-12-19T07:26:11Z; `stacking-encoders-fd16-split-check-p2-l40-dwxmc` Pending since 2026-12-20T05:08:56Z; neither ever scheduled; scheduler: no node with two free L40 among those that match.
+- **Deadlines:** re-check Job 2026-12-21T07:26:11Z (8.3 h away); a pod that starts after about 2026-12-21T04:56Z can be cut by it before the 9,000 s pod limit (decision item 8). Job 2 Job deadline 2026-12-22T05:08:56Z.
+- **Compute used:** none. **Next step:** unchanged; if the re-check expires, save its status and tell the lead (decision item 8).
