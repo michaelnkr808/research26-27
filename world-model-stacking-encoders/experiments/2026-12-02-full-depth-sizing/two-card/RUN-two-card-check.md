@@ -2,7 +2,7 @@
 
 Written 2026-12-10 and restructured 2026-12-11 by a vis-experiment worker from `../PLAN.md`, amendment "2026-12-10, planning lead" (line 171 onward), sections 3, 5 and 6, and its 2026-12-11 clarification (PLAN line 210: two Jobs, each on the user's own go). Nothing here has been rendered for submission, created on the cluster or submitted. Labels: verified (read in the file and line named, or run this session), relayed (passed on by the lead), recalled (memory, not re-read today), speculative (arithmetic or a guess). Paths are from this folder unless they say otherwise.
 
-**The order.** Job 1 is part 1: the 8-layer equality runs, the harness item and the trainer legs. Job 2 is part 2: the 16-layer measurement with the placement check. Job 2 is asked for only after Job 1 has passed, its verdict JSON and raw comparison tables have gone to the planning lead, and the lead has read them. Decision item 1 (PLAN line 239) is read after Job 1; items 2 to 7 (lines 240 to 245) after Job 2; item 8 (line 246) applies to each Job. If Job 1 fails, Job 2 is not asked for. The driver runs one part per Job (`PART` 1 or 2, required; anything else stops it with exit 10).
+**The order.** Job 1 is part 1: the 8-layer equality runs, the harness item and the trainer legs. Job 2 is part 2: the 16-layer measurement with the placement check. Since the PLAN amendment of 2026-12-19 ("Job 2 of the two-card check may be submitted before the re-check's verdict") Job 2 may be asked for and submitted while the re-check of part 1 is Pending, running or unread; it is still its own Job on the owner's own go, typed in the experiment window (section "Job 2 beside the re-check" below). What does not change is the order of reading: decision item 8 (PLAN line 246) first; then item 1 (line 239), on the re-check's verdict; items 2 to 7 (lines 240 to 245) are read from Job 2 only after the re-check's verdict is a pass and the planning lead has read it. If part 1 failed, item 1 decides and part 2 is not used for any run. The driver runs one part per Job (`PART` 1 or 2, required; anything else stops it with exit 10).
 
 ## Time and disk per Job
 
@@ -57,7 +57,7 @@ and from `world-model-stacking-encoders/src`, one at a time, `test_two_card_spli
     C=<the 40-hex commit>
     python3.11 render_split_check.py configmap --commit $C --dir <scratchpad>/cm-$C
 
-It writes the 12 files from `git show $C:<path>`, prints each sha256 and the kubectl commands. Create with `--dry-run=server -o yaml` first, then without. If a ConfigMap of that name exists from an earlier try made by this session, delete it first; nothing else may be touched. Read back:
+It writes the 12 files from `git show $C:<path>`, prints each sha256 and the kubectl commands. Create with `--dry-run=server -o yaml` first, then without. If a ConfigMap of that name exists from an earlier try made by this session, delete it first, but never while any Job that mounts it exists (Job 1, Job 2 or the re-check; `kubectl -n aria-world get jobs -l experiment=stacking-fd16` must be empty): with such a Job present, stop and tell the planning lead. Nothing else may be touched. Read back:
 
     kubectl -n aria-world get configmap stacking-encoders-fd16-split-check-src -o json > <scratchpad>/cm.json
     python3.11 render_split_check.py readback --commit $C --json <scratchpad>/cm.json
@@ -84,7 +84,7 @@ One message, with:
 - the limits: 2.5 h pod deadline from the pod's start, 48 h Job deadline from creation; the estimate (about 53 min, about 103 at the slow end);
 - the queue: a two-card pod may wait a day or more (PLAN line 246); at 24 h the session tells the user, nothing is cancelled automatically;
 - that a failed or lost pod is not rerun without the user's word (backoffLimit 0), and that an out-of-memory kill counts as a failed check;
-- that Job 2 is a separate ask, after Job 1 passes and the lead has read it.
+- that Job 2 is a separate ask on the owner's own go (since the PLAN amendment of 2026-12-19 it may be asked for before part 1's verdict is read; its numbers are used only after a pass).
 
 Only the user's own go in that window counts; an OK relayed by another agent does not.
 
@@ -106,7 +106,7 @@ Stops and what they mean: exit 19 the ConfigMap changed after the render (redo 1
 ### 1.8 What to read, in this order
 
 1. The last line, `=== exit N`: 0 every check passed; 1 a check failed or a step did not finish; 143 a deadline or a signal (the driver first stops the running step and prints `[stop]` lines); other codes, 1.7. An out-of-memory kill is decision item 8 in either form: `OOMKilled` in `pod-status.yaml` with no exit line, or a step that ended with exit 137 (or a child killed by signal 9) in a pod that printed its exit lines (see "Host memory").
-2. `=== SUMMARY`. Its first line says `PART 1 FAILED (decision item 1; Job 2 is not asked for)` if any part 1 check failed.
+2. `=== SUMMARY`. Its first line says `PART 1 FAILED (decision item 1; Job 2 is not asked for)` if any part 1 check failed. That line is the driver's text at commit 5b88496f, written before the PLAN amendment of 2026-12-19; it is now read as "decision item 1 decides and part 2 is not used for any run".
 3. `checks.txt`: one line per check.
 4. Per configuration: `p1/<cfg>/verdict-table-<cfg>.txt` (each quantity's D, F and rule by step, and the ten worst tensors of the gradients and of the updates), then `verdict-<cfg>.json`; `resume-compare-A1.json` and `resume-compare-S1.json` (the harness item, reading 1); `model-check-S1.json` and `model-check-trainer-b.json` (the trainer's split-written model.pt loaded on one card); `layout-checks.json` (each run's layout as the run recorded it, and the verdict's step count); `trainer-compare-a.json` and `trainer-compare-b.json` (the judged step 3, the resume step printed, the ten worst tensors); `records/*.json` (per-step scalars and hashes of every run).
 5. The exit lines: `[gpu-summary]` per phase and card, `[cgroup] memory.peak`, `[disk] peak use`.
@@ -122,7 +122,7 @@ The same day the pod ends, into the main checkout's `experiments/2026-12-02-full
 
 Split the FILE blocks out of `pod.log` and check each against the sha256 and byte count in its header (a few lines of python3.11: for each `=== FILE <name> sha256 <h> bytes <n>` take the lines up to `=== END <name>`, drop the one newline the driver adds, compare). Every block must match. A mismatch means the log was cut; the folder on the runs volume is the fallback, copied by a pod-to-destination Job (exec copies have failed before), which needs its own go.
 
-**Then, before anything about Job 2:** send the planning lead both `verdict-<cfg>.json`, both `verdict-table-<cfg>.txt`, the resume, model and trainer compare JSONs, `checks.txt` and the SUMMARY, and wait for the lead's reading.
+**Then, before anything from Job 2 is read or relayed:** send the planning lead both `verdict-<cfg>.json`, both `verdict-table-<cfg>.txt`, the resume, model and trainer compare JSONs, `checks.txt` and the SUMMARY, and wait for the lead's reading.
 
 ### 1.10 Ledger row
 
@@ -132,11 +132,19 @@ Append to `../../../compute/nautilus-job-times.csv` (header, line 1: `pod,job,ex
 
     kubectl -n aria-world delete job stacking-encoders-fd16-split-check-p1-<card>
 
-Only after 1.9's checks pass. Keep the ConfigMap if Job 2 will use the same commit; otherwise delete it. The results folder on the runs volume is small and stays. No GPU pod is left running.
+Only after 1.9's checks pass. Keep the ConfigMap if Job 2 or the re-check will use the same commit or still exists; otherwise delete it. The results folder on the runs volume is small and stays. No GPU pod is left running.
 
 ## Job 2: part 2 (16-layer measurement)
 
-Only after Job 1 passed and the planning lead has read its results.
+Changed by the PLAN amendment of 2026-12-19: Job 2 may be asked for and submitted while the re-check is Pending, running or unread. Its own go from the owner, typed in the experiment window; the same card type as Job 1 (L40) unless the owner says otherwise; the same 2.5 h pod limit and 48 h Job deadline; decision item 8 applies to it as before.
+
+### 2.0 Job 2 beside the re-check (PLAN amendment 2026-12-19)
+
+- **Different paths on the runs volume, and neither Job deletes the other's files (by reading `split_check.sh` at commit 5b88496f).** Each Job has its own results folder, rendered into `RES`: `/mnt/runs/sizing/fd16-split-recheck-<card>-try<N>` and `/mnt/runs/sizing/fd16-split-check-p2-<card>-try<N>`. The driver makes it with `mkdir "$RES"` and stops with exit 11 if it exists (lines 122 and 123), so neither can enter the other's. Every write on the runs volume is under the Job's own `$RES` (the driver's log, checks, reports and per-step logs: for example lines 125 to 130, 162, 232 to 250, 267 and 268; part 2's report and checkpoint folder `$RES/p2/<cfg>`, lines 518 to 529; the re-check's reports under `$RES/rc/<cfg>`, line 972). Every delete is either under the pod's own local disk (`$WORK`: lines 221, 427, 455, 512, 544 and the re-check's 692 to 1075) or part 2's own checkpoint folder `$RES/p2/<cfg>/ckpt` (lines 223 to 226; the harness removes the two checkpoint files itself, `src/pretrained_sizing.py` lines 987 and 988). `SLICE_SRC` (`/mnt/runs/sizing/fd16-slice`) and `WAN_SRC` are only read and copied to local disk (the slice at lines 118 and 366, Wan at 119 and 349). The proxy volume is mounted read-only. A fresh read-only review of this section (2026-12-19) searched the driver, `split_check_tools.py` and the `src` modules they call and found no write or delete outside these. The two Jobs mount the same ConfigMap read-only.
+- **Free space on the runs volume for both at once.** What each needs there at its peak: the re-check writes reports only (JSON, text, CSV and logs; its record sets and checkpoints stay on the pod's local disk); Job 2 about 52.5 GB (48.9 GiB) while part 2's checkpoint and model.pt exist (the table above); each 16-layer training run up to 85.6 GiB with a 100 GiB guard in its own script (`../../2026-12-10-sixteen-layer-runs/RUN.md`, "Free-space guard"); the nine clean LIBERO Jobs of the diagnosis write their records to the proxy volume and only read the runs volume. So with two 16-layer runs: about 49 + 171 = 220 GiB; with four: about 391 GiB. What stays after each finished 16-layer run (52.55 GB, 48.9 GiB) is not added: it is less than that run's own peak, so the four-run figure also covers the two pairs run one after the other. Last reading of the volume: 1 TiB, 233.6 GiB used, 790.4 GiB free (Job 1's pod log, 2026-12-11, `df` line 43 of `results/split-check-p1-l40-try1/pod.log`; verified there). Nothing of this direction has written a checkpoint there since (speculative: read from the LOGs, not from the volume; no pod is running to read it now, and public Prometheus has no series for the claim). **Fresh reading:** the first pod of either Job prints `df -Pk "$WORK" "$RES"` (line 325) before staging; read it at the first-minutes check, and if the runs volume has less than 400 GiB free, tell the planning lead before any 16-layer run is submitted.
+- **Both Jobs ask for two L40 on one node,** so they compete for the same pairs of cards; the amendment accepts that.
+- **The ConfigMap** is shared with the re-check: it is read back before the submit and never replaced or deleted while either Job exists.
+- **If Job 2 finishes before the re-check's verdict has been read:** do 2.9's copy-off and its completeness checks only (the exit line is present, every FILE and FILEGZ block checks against its sha256 and byte count, the file list is whole), write the ledger row and the LOG entry with the pod's times, its phase and that the files are saved and checked. The first-minutes check (2.7) and the pod's GPU use against NRP's 40% line are operating checks and are done as written; the DCGM series over the timed window is saved into the results folder and is under the same hold. A Job 2 that never ran, or whose pod was lost before the driver printed its exit line, has no measurement to hold: that is decision item 8 and is told to the planning lead at once (the pod's phase and times may always be recorded). Do not relay any measurement of Job 2 (the SUMMARY, `checks.txt`, `p2-report-<cfg>.json`, `measure-<cfg>.json`, the exit lines' memory and GPU figures, the DCGM figures of the timed window) to the planning lead or the owner, do not write one into a LOG, and name no class, route or run from them, until the planning lead has read the re-check and decision item 1 is settled. If the re-check fails, Job 2's measurement stays on record and is used for no run.
 
 ### 2.1 Mac checks
 
@@ -144,7 +152,7 @@ As 1.1, on the commit Job 2 will use (if it is still `$C`, the earlier run stand
 
 ### 2.2 ConfigMap with read-back
 
-If `$C` is unchanged and the ConfigMap still exists, read it back again (1.2's read-back) and go on. Otherwise as 1.2.
+If `$C` is unchanged and the ConfigMap still exists, read it back again (1.2's read-back) and go on. Otherwise as 1.2, except while the re-check Job exists: then the ConfigMap is neither replaced nor deleted, and a Job 2 on another commit, or a read-back that fails, is a stop to tell the planning lead (2.0).
 
 ### 2.3 Render
 
@@ -160,7 +168,7 @@ Limits against requests: memory 38/32, cpu 2.4/2, ephemeral 86/72, all within 1.
 
 ### 2.5 The ask to the owner (vis-experiment window)
 
-As 1.5: the card type (the same type as Job 1 unless the user says otherwise; a fit holds only for the card type measured, PLAN line 231), the gate (the Part A Job holds 16 GPUs; this Job adds 2; counts read from kubectl at that moment), the 2.5 h pod limit and 48 h Job deadline, the estimate (about 41 min, about 83 at the slow end), the queue, no rerun without the user's word, and that host memory at 16 layers is unmeasured, an out-of-memory kill counting as a failed check.
+As 1.5: the card type (the same type as Job 1 unless the user says otherwise; a fit holds only for the card type measured, PLAN line 231), the gate (this Job adds 2 GPUs and 1 Job; both counts read from kubectl at that moment), the 2.5 h pod limit and 48 h Job deadline, the estimate (about 41 min, about 83 at the slow end), the queue, no rerun without the user's word, and that host memory at 16 layers is unmeasured, an out-of-memory kill counting as a failed check.
 
 ### 2.6 Submit
 
@@ -176,6 +184,8 @@ During the long runs, read DCGM utilization per card for the pod from NRP's publ
 
 ### 2.8 What to read, in this order
 
+Only once 2.0 allows it: the re-check's verdict is a pass and the planning lead has read it. Before that, only item 1's exit line is looked at, for completeness.
+
 1. `=== exit N`, as in 1.8.
 2. `=== SUMMARY` and `checks.txt`.
 3. Per configuration, `p2/<cfg>/p2-report-<cfg>.json`: per card, peak reserved by micro-batch against 0.9 of that card's torch total, margins in GB, the under-1.5 GB flag, the largest micro-batch that fits both cards; the global-batch steps; the long run's seconds per step and steps run; the checkpoint and model.pt write times and sizes on the runs volume; placement; parameters per card (dinov3 against 1,693,031,424 and 1,591,248,071, PLAN line 180); GPU use per card over the timed steps. Beside it, the first-batch loss against fd16-run1's `sanity-dinov3.json` (main checkout, `../results/fd16-run1/`), for information only. Then `measure-<cfg>.json`.
@@ -184,7 +194,7 @@ During the long runs, read DCGM utilization per card for the pod from NRP's publ
 
 ### 2.9 Copy-off and checks
 
-As 1.9, with `p2` in the names, into `results/split-check-p2-<card>-try<N>/`. The results go to the lead with the decision item they point to.
+As 1.9, with `p2` in the names, into `results/split-check-p2-<card>-try<N>/`. The results go to the lead with the decision item they point to, but only once the re-check's verdict is a pass and the lead has read it (2.0).
 
 ### 2.10 Ledger row
 
@@ -195,11 +205,11 @@ As 1.10, note "part 2".
     kubectl -n aria-world delete job stacking-encoders-fd16-split-check-p2-<card>
     kubectl -n aria-world delete configmap stacking-encoders-fd16-split-check-src
 
-Only after 2.9's checks pass. No GPU pod is left running.
+Only after 2.9's checks pass. The ConfigMap is deleted only when neither the re-check Job nor Job 2 exists any more. No GPU pod is left running.
 
 ## The re-check of part 1 (PART=recheck)
 
-Added 2026-12-15 by a vis-experiment worker from `../PLAN.md`, amendment "2026-12-14, planning lead (re-check of part 1 ...)", sections 4 to 13, its Outcomes (a) to (e) and Sign-off 12 (option (ii)) and 13 (yes), and the 2026-12-10 amendment's section 3 and decision items 1 and 8. It is its own Job, never Job 1's: Job `stacking-encoders-fd16-split-recheck-<card>`, results `/mnt/runs/sizing/fd16-split-recheck-<card>-try<N>/` (the driver refuses a folder that exists, exit 11). Job 2 (part 2) is asked for only after this Job passes and the planning lead has read it, and still runs with `PART=2`. Nothing here has been rendered for submission, created on the cluster or submitted.
+Added 2026-12-15 by a vis-experiment worker from `../PLAN.md`, amendment "2026-12-14, planning lead (re-check of part 1 ...)", sections 4 to 13, its Outcomes (a) to (e) and Sign-off 12 (option (ii)) and 13 (yes), and the 2026-12-10 amendment's section 3 and decision items 1 and 8. It is its own Job, never Job 1's: Job `stacking-encoders-fd16-split-recheck-<card>`, results `/mnt/runs/sizing/fd16-split-recheck-<card>-try<N>/` (the driver refuses a folder that exists, exit 11). Job 2 (part 2) still runs with `PART=2` and, since the PLAN amendment of 2026-12-19, may be asked for before this Job's verdict is read (section 2.0); its numbers are used only after this Job passes and the planning lead has read it. Nothing here has been rendered for submission, created on the cluster or submitted.
 
 ### The order (`split_check.sh`, `recheck`; verified, read in the driver)
 
@@ -240,7 +250,7 @@ One message, as 1.5, naming:
 - the limits (2.5 h pod, 48 h Job) and the time (26 to 57 min per configuration in the primary arm, the longest ordinary path 8,299 s), and that on that path the check before `none`'s repeats arm clears by about 34 s with the 300 s allowance (speculative inputs), so a slow staging ends it as decision item 8;
 - the disk request (192Gi / 230Gi), which fewer 48 GB nodes may meet, so the queue may be longer (speculative, PLAN section 6);
 - that a failed or lost pod, a remaining-time stop or an out-of-memory kill is decision item 8 and is not rerun without the owner's word;
-- that Job 2 is a separate ask, after this Job passes and the planning lead has read it.
+- that Job 2 is a separate ask on the owner's own go (it may be queued beside this Job since the PLAN amendment of 2026-12-19; its numbers are used only after this Job passes and the planning lead has read it).
 
 ### First-minutes check
 
