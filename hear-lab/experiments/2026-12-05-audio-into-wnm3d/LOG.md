@@ -814,3 +814,70 @@ queries in one episode are not independent; one model, one seed.
 (no ids, scanned), the `.gitignore` line, the PLAN amendment.
 
 **Next step:** hear-planning checks this against the raw files and decides what goes to the owner for the PI meeting.
+
+## 2026-12-20 [agent, hear-experiment] (teacher-turn and pair check: does the A* teacher turn toward the sound, does the model's first turn follow it, do pose-matched pairs exist; read only by PLAN amendment "2026-12-20: post hoc check", committed before computing)
+
+**What ran** (verified, this session; Mac only, nothing rented or rendered). PLAN amendment "2026-12-20: post hoc check,
+does the teacher turn toward the sound ..." was committed and pushed at 2026-12-20T17:27:12-08:00 (commit 1628e7f9)
+before any teacher share, agreement or pair count was computed (what had been computed before it is listed in the
+amendment). On the owner's words typed in this window ("okay to downkload the two GN-matrix files", 2026-12-20 PST),
+GN-Matrix `InteriorGS/InteriorGS_test_unseen.parquet` and `InteriorGS/InteriorGS_train_seen.parquet` were downloaded at
+revision 50a68253b5436f0595779cd3f91baf65228a0238 into the main checkout's gitignored
+`results/gn-matrix-50a68253/` (sha256 de4fd64a...0e1347 and dadaedec...10259c, equal to the Hub's LFS ids). Then
+`src/teacher_turns.py --results ../results --out ../results/teacher-turns-v1/teacher_turns.json --gn-matrix
+../results/gn-matrix-50a68253/InteriorGS` in `src/`; tests `python3.11 -m unittest test_teacher_turns
+test_evalfs1_query_turns test_evalfs1_read` in `src/`, all OK. **Post hoc and descriptive: no bar; M1, M2, the grid and the
+2026-12-16 reading are unchanged.** The teacher's labels come from WNM-3D's own code at 7fe2d5f (read on GitHub, file and
+lines in the script's docstring), re-implemented.
+
+**Checks fixed in the amendment.** Sign: the per-frame change in lateral angle against the change in world yaw over
+36693 stop D steps has slope -0.647 (negative), so "toward" = the turn has the lateral angle's sign.
+Teacher rebuilt from stop D's poses against the 544 saved training labels: block sign 522 of 544,
+456 of 458 where the saved turn is at least 5 degrees. Teacher rebuilt from the train_seen parquet (spacing
+0.0511 m, the median over 686 stop D ids): 532 of 544, 458 of 458 at 5 degrees (at least 0.99
+required: passes). Source placement for (a4) on the training ids: 7294 of 7344 steps with stop D's sign (0.993, passes).
+Every one of the 279 ids has its parquet row.
+
+**(a1) The 279 evaluation ids, M1's form (the 208 eligible ids, 174 scenes).** The teacher's first block turns toward
+the sound's side in 149 of 208, 0.716 [0.652, 0.780]: "the teacher turns toward the sound's side more often than not". Teacher minus model, per
+episode: intact +0.173 [0.089, 0.261], ears exchanged +0.207 [0.119, 0.297], audio off +0.202 [0.114, 0.291]: in every condition "the teacher's first turn goes toward the sound's side more often than the model's".
+With line of sight at the start: 9 of 12 (too few to read). Reported only: the teacher's first
+move (the block's displacement) is on the sound's side of its facing in 168 of 208, 0.808 [0.752, 0.862].
+
+**(a2) train-fs1's 377 training ids, first block:** 155 of 217 eligible (55 scenes), 0.714 [0.648, 0.777]: "the teacher turns toward the sound's side more often than not". Not in
+the amendment, reported only: visible start 69 of 89, 0.775; not visible 86 of 128, 0.672 [0.595, 0.755].
+First move on the sound's side: 175 of 217.
+
+**(a3) Every training sample** (10152 samples, 5553 eligible). With acoustic line of sight: 805 of 938 (46 scenes),
+0.858 [0.788, 0.919]; without: 3777 of 4615 (50 scenes), 0.818 [0.790, 0.851]; both "the teacher turns toward the
+sound's side more often than not". Secondary (|turn| at least 15 degrees): with line of sight 540 of 549, 0.984;
+without 2168 of 2237, 0.969; share turning that much 0.585 and 0.485, same sentence. For comparison
+only (other episodes and paths, no test): the model's per-query shares of 2026-12-16, intact, 0.503 and 0.465.
+
+**(a4) Every reference step of the 279 ids** (no line-of-sight split): 8170 of 10308 eligible reference steps in 222 scenes, 0.793 [0.777, 0.808]: "the teacher turns toward the sound's side more often than not".
+
+**(b) Does the model's first turn follow the teacher's?** Same sign as the teacher's first turn, on the 279 ids: intact 168 of 279, 0.602 [0.543, 0.659] (chance 0.504; model left 0.860, teacher left 0.505); ears exchanged 162 of 279, 0.581 [0.522, 0.638] (chance 0.504; model left 0.867, teacher left 0.505); audio off 163 of 279, 0.584 [0.525, 0.640] (chance 0.504; model left 0.871, teacher left 0.505).
+On the 208 eligible: intact 127 of 208, 0.611 [0.543, 0.678] (chance 0.503; model left 0.846, teacher left 0.505); ears exchanged 120 of 208, 0.577 [0.509, 0.645] (chance 0.503; model left 0.851, teacher left 0.505); audio off 121 of 208, 0.582 [0.512, 0.650] (chance 0.503; model left 0.856, teacher left 0.505). Every primary reads "the model's first turn follows the teacher's more than chance".
+Secondary (teacher's |turn| at least 5 degrees): all 138 ids, intact 85, ears exchanged 79, audio off 80 (each "follows ... more than chance"); the
+111 eligible, intact 69 [0.532, 0.710] and audio off 64 [0.482, 0.670] "follows", ears exchanged 63 [0.476, 0.658]
+"not shown to follow the teacher's beyond chance" (chance 0.477); the primary's sentence stands.
+
+**(c) Pairs for a pairing loss** (training ids; same scene, different episodes). Within 0.3 m and 15 degrees: 13103
+pose-matched pairs; P1 (sources on opposite sides) 694 pairs, 447 samples, 19 scenes; P2 (teacher turns opposite, each at least 10
+degrees) 134 pairs, 96 samples, 19 episodes, 7 scenes; P3 (each toward its own source) the same 134 pairs. Read:
+"few usable pairs exist". Looser 0.5 m and 30 degrees, reported only: P1 1795 pairs (665 samples, 22 scenes), P3 422 pairs (188 samples, 14 scenes).
+
+**Our reading** (`speculative`). The teacher the model imitates does turn toward the sound's side, on the evaluation
+episodes as on the training ones, clearly more often than the model does in closed loop; so imitation of these paths
+could in principle teach "turn toward the sound", and the model has not learned it. Part of the gap is a habit: the model
+turns left at the first block in about 85 % of the 279 episodes in every condition, while the teacher turns left in about
+half; its agreement with the teacher is above chance but modest, and about the same with the ears exchanged or the audio
+off, so what it follows is not the sound. Usable pose-matched pairs for a pairing loss are few in this data.
+
+**Limits:** the teacher is rebuilt, not read from the training data (validated above); the evaluation teacher depends on
+the frame-spacing rule; no line of sight along the evaluation reference paths; the teacher's goal point sits near the
+source, so its turning toward the sound's side need not come from the sound; "same view" in (c) is by pose only; one
+model, one seed.
+
+**Files:** `src/teacher_turns.py`, `src/test_teacher_turns.py`; `results/teacher-turns-v1/teacher_turns.json` (committed,
+no ids); the two parquets stay local (`results/gn-matrix-50a68253/`).
