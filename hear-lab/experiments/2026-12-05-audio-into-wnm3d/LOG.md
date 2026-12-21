@@ -824,11 +824,11 @@ Found on the Mac from code and saved files. Nothing was rented. Code: `src/close
 - WNM-3D's `WNM3DInferencePolicy` takes the statistics it uses to un-normalise actions from `<model_path>/experiment_cfg/metadata.json` (WNM-3D 7fe2d5f, `gammanav/vln/model/wnm_3d/inference_policy.py` lines 61 to 117).
 - `src/stope_server.py` loads train-fs1's trained weights over that model and does not replace the metadata.
 - train-fs1's trainer recomputed the `action.nav_delta` statistics on its own episodes (`results/train-fs1/runs/train/action_normalization.json`, the same file as train-v1's): q01 [-0.410, -0.594, -0.868], q99 [0.613, 0.599, 0.820].
-- The release's statistics are q01 [-0.656, -0.871, -1.105], q99 [1.497, 0.862, 1.276]. Source: `action_normalization.json` of `TeleEmbodied/WNM-3D` at 5b8c08dd, 1,026 bytes, sha256 02b7762643280648f3dd4f7a79872a65dc83ea71f2e97406400651848cd5fe4a, kept locally in `results/wnm3d-release-5b8c08dd/`. It was fetched into the session scratchpad before the owner was asked; the owner was told.
+- The release's statistics are q01 [-0.656, -0.871, -1.105], q99 [1.497, 0.862, 1.276]. Source: `action_normalization.json` of `TeleEmbodied/WNM-3D` at 5b8c08dd, 1,025 bytes, sha256 02b7762643280648f3dd4f7a79872a65dc83ea71f2e97406400651848cd5fe4a, kept locally in `results/wnm3d-release-5b8c08dd/`. It was fetched into the session scratchpad before the owner was asked; the owner was told.
 
 So the closed loop ran train-fs1's outputs through the wrong scale.
 
-**What the decode formula predicts** (`verified` arithmetic on train-fs1's saved open-loop predictions, 544 held-out intact samples):
+**What the decode formula predicts** (`verified` arithmetic on train-fs1's saved open-loop predictions: the targeted test's 544 decision-step samples with intact audio, so the step and turn figures below describe decision steps only):
 - An output that means "no move" under train-fs1's statistics decodes to 0.052 m forward and +1.7 degrees (left) per step, which is 0.41 m per 8-step chunk. That is above the client's 0.15 m low-translation stop, so the policy cannot stop itself.
 - Median step: 0.142 m under its own statistics (the teacher's 0.143), 0.345 m under the release's.
 - Mean turn per step: -0.22 degrees under its own, +1.39 under the release's.
@@ -849,7 +849,7 @@ The left habit, the oversized first moves and the stall endings are what the mis
 - eval-fs1-r2's M1, M2 and the grid reading (LOG 2026-12-16);
 - the per-query post hoc check (LOG 2026-12-16);
 - the comparison with the released model below;
-- the model side of PR #236: the teacher-minus-model differences in (a1), the sign agreement in (b), and the model's left-first counts.
+- the model side of PR #236: the teacher-minus-model differences in (a1), the sign agreement in (b), the model's left-first counts, and the model's per-query shares quoted for comparison in (a3).
 
 **What stands.** These are open loop, decoded or scored with train-fs1's own statistics (`stopa_measure.py --action-normalization`, and M0 in the trainer's own normalised space):
 - train-fs1's M0, the targeted gate (step 5) and its open-loop secondary (LOG 2026-12-14);
