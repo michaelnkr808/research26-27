@@ -50,6 +50,15 @@ server:
   trained_weights:
     file: results/train-fs1/runs/train/model.safetensors
     sha256: 61378d677b2721abe67b9141a31cad33e9f43169f8776882cf2006d7405119da
+    metadata:
+      file: results/train-fs1/runs/train/experiment_cfg/metadata.json
+      sha256: 16448a73069912b9f37a8beed3e1bbb6f9b75f876029afee873c00ac871b9c2f
+    conf:
+      file: results/train-fs1/runs/train/experiment_cfg/conf.yaml
+      sha256: 93744d0a8ad2ef1cd7200d663355bb558a60e41af6fb95adae6c48692b3f3c8b
+    model_config:
+      file: results/train-fs1/runs/train/config.json
+      sha256: c62a3fd4d1c78f20b5cb8f8fe158214f63bc167ce6435fc7825512ddf469d042
 instruction:
   always_use_default_instruction: true
   default_instruction: Go to the sound.

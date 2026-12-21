@@ -478,6 +478,59 @@ itself 20 min after `WORK_DONE`, so the hours above the run's own length are not
 fewer than the 279, or a second rental would be needed.
 
 
+## 11. Plumbing check for trained weights (PROPOSED for the lead, 2026-12-20; not run, not approved)
+
+Why: eval-fs1-r2's T passes decoded train-fs1's outputs with the release's action statistics (LOG 2026-12-20; CODE.md
+"Closed-loop decoding of trained weights (audit 2026-12-20)"). The fix makes the server read the training run's
+`metadata.json` and refuse a release folder whose `conf.yaml` or `config.json` builds differently. This check would
+show on the machine, before any 279-id pass, that trained weights now decode at their training scale.
+
+**Upload (an addition to 3b):** the training run's three files, to the paths `server.trained_weights.metadata.file`,
+`.conf.file` and `.model_config.file` name, in the same awaited command before `WEIGHTS_DONE`:
+
+    ssh -p <port> root@<host> 'mkdir -p /workspace/evalfs1/repo/'$E'/results/train-fs1/runs/train/experiment_cfg'
+    rsync -av -e "ssh -p <port>" <REPO>/$E/results/train-fs1/runs/train/experiment_cfg/metadata.json <REPO>/$E/results/train-fs1/runs/train/experiment_cfg/conf.yaml root@<host>:/workspace/evalfs1/repo/$E/results/train-fs1/runs/train/experiment_cfg/
+    rsync -av -e "ssh -p <port>" <REPO>/$E/results/train-fs1/runs/train/config.json root@<host>:/workspace/evalfs1/repo/$E/results/train-fs1/runs/train/
+
+The server checks each file's sha256 against the config at start and dies on a mismatch or a missing file.
+
+**On the machine, after the recheck passes and before the first 279-id T pass** (the run sheet's `run.sh`, where the
+recheck ends):
+
+1. `python stope_ckpt.py compare --config $CFG --model-path <WNM-3D root>/checkpoints/wnm_3d_stage3_release --out
+   $R/env/checkpoint_compare.json` (bae environment; reads files only). Exit 9: stop with a new marker
+   `CHECKPOINT_DIFFERS` beside `RUN_FAILED`, copy off, and the lead decides which value the trained model should see.
+2. One T pass, condition intact, on the recheck's ids (`head -n $NR $R/ids.txt`, the first 10 picked ids), in its own run
+   root (`$R/plumbing`), with the same `stope_run.sh` line as the T passes.
+
+**Pass rule (written before any run; all three must hold, else stop before the 279-id passes, copy off, the lead
+reads):**
+
+1. Files: `runs/T/stope_server_checkpoint.json` has `complete` true, one read from each of the two readers, each with
+   `served_sha256` equal to `server.trained_weights.metadata.sha256`, and `comparison.passed` true.
+2. Decoded step scale against the training labels: over the 10 episodes' `stope_client_frames.jsonl`, the median
+   first step (the horizontal eye movement from frame 0 to frame 1) lies between 0.5 and 1.5 times the training labels'
+   median step, 0.143 m (the teacher's median step over train-fs1's 544 held-out intact samples,
+   `results/decode-fix-check-v1/decode_fix_check.json`), so between 0.071 m and 0.214 m; and at most 0.65 of the frames
+   turn left. For scale (LOG 2026-12-20, descriptive): the mis-decoded pass gave a median first step of 0.352 m and 0.823
+   of frames turning left; the released model on stop E's 10 ids (Z0) gave 0.156 m and 0.553.
+3. Self-stops return: at least 1 of the 10 episodes ends by `chunk_low_translation` or `action_near_zero` (field
+   `stop` of `rung1_episodes.jsonl`). The mis-decoded pass ended none of its 279 that way (all by
+   `distance_to_goal_unchanged`); Step 1's released model ended 641 of 1,000 by `chunk_low_translation`.
+
+Rules 2 and 3 test the plumbing, not the policy: a correctly decoded but weak policy could fail rule 3, which is then a
+stop for a look, not a reading. No code reads rules 2 and 3 yet (the frame arithmetic is `frames` in PR #237's
+`closedloop_decode_check.py`); whether to add a reader before the quote is the lead's call. Time: one server load and
+10 episodes, about the recheck's Z0 leg (the `timing` block); the quote is the lead's.
+
+**Why stop E's rule 2 could not catch this.** Rule 2 (Z0 equals R) compares the release's weights with the audio modules
+added at zero against the release's weights alone, and both start the server from the same release folder, so both
+decode with the release's statistics, which are the right ones for the release's weights. Weights and statistics agree
+in both variants, the decode is the same in both, and the rule can only show that the audio plumbing changes nothing
+at step 0. The mismatch appears only when weights trained on other statistics are loaded into that folder's model, and
+no check before eval-fs1-r2 compared a trained model's decoded steps with the training labels' scale or checked which
+metadata file the server read.
+
 ## Disk and downloads
 
 Disk 200 GB, as stope-v1 (Step 1's checkpoint and the 839 test_unseen scene folders, the wnm_3d, bae, step2audio and

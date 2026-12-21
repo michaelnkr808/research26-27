@@ -450,3 +450,101 @@ checks it equals `lr_block`'s plain interval on 0/1 values). Scene = the id with
   `stopa_trainable.json`, `stopa_saves/saves.jsonl`, `model.safetensors`: the final trainable weights, local only),
   `adapter_train.json` (section 7).
 - `m0/losses.jsonl`, `m0/losses_summary.json`, `m0/m0.json` (section 8). `manifest.sha256`, `weights_on_machine.txt`.
+
+## Closed-loop decoding of trained weights (audit 2026-12-20)
+
+**What went wrong** (LOG 2026-12-20, PR #237): eval-fs1-r2 started WNM-3D's server with `--model-path
+checkpoints/wnm_3d_stage3_release`, and variant T loads train-fs1's trained weights over that model
+(`stope_server.load_trained`). WNM-3D reads the statistics it un-normalises actions with from
+`<model_path>/experiment_cfg/metadata.json`, so T's outputs were decoded with the release's statistics, not the ones
+train-fs1 was trained with.
+
+**Audit.** Every value the server or the inference policy takes from `<model_path>` (`experiment_cfg/conf.yaml`,
+`experiment_cfg/metadata.json`, `config.json`; `action_normalization.json` is not read) or from the server's arguments.
+Line numbers are WNM-3D 7fe2d5f: `IP` = `gammanav/vln/model/wnm_3d/inference_policy.py`, `SRV` =
+`scripts/inference/wnm_3d_server.py`, `COM` = `scripts/inference/wnm_3d_common.py`, `SA` =
+`gammanav/vln/data/transform/state_action.py`. "Closed loop" is eval-fs1-r2's T pass (its `server.log` "Metadata:" and
+"Inference schedule" lines, `stope_server_install.json`, `stope_server_instruction.json`; main checkout). "Trained" is
+`results/train-fs1/runs/train/` (`experiment_cfg/metadata.json`, `experiment_cfg/conf.yaml`, `config.json`,
+`action_normalization.json`). The release's `experiment_cfg/` and `config.json` are not on the Mac (no download was
+asked); only its `action_normalization.json` is (`results/wnm3d-release-5b8c08dd/`).
+
+| Item | Read at | Closed loop used | train-fs1 trained with | Verdict |
+|---|---|---|---|---|
+| action statistics `statistics.action.nav_delta` q01, q99 | IP 94-98, set on the transform at IP 117 (SA 121-127), inverted in `unapply` (IP 133-138, SA 32-35, 146-158) | the release's metadata.json; its action_normalization.json has q01 [-0.656, -0.871, -1.105], q99 [1.497, 0.862, 1.276], and the closed-loop steps match those (LOG 2026-12-20) | q01 [-0.410, -0.594, -0.868], q99 [0.613, 0.599, 0.820] (metadata.json equal to action_normalization.json) | differs |
+| state statistics `statistics.state.nav_pose` | IP 94-98, 117; normalised on the way in (SA 18-30, 129-144) | release value not on the Mac | q01 [-1, -1, -1], q99 [1, 1, 1], min = max = 0 (the converted state is all zero) | release value not on the Mac |
+| video metadata `modalities.video.rgb` | IP 100-105 (resolution replaced by the model's target size), 117; COM 117-120 read again by SRV 770-782 (`raw_resolution`) and COM 123-141 (video transforms reset) | raw resolution (480, 360); channels and fps not on the Mac | 480 x 360, 3 channels, 3.33 fps | resolution same as trained; channels and fps: release value not on the Mac |
+| model class `model._target_` | IP 67-69 | WNM3DModel (the hook's wrap of `WNM3DModel.post_initialize` ran) | WNM3DModel | same as trained |
+| `save_lora_only` | IP 70-75 | false ("Loading WNM-3D full checkpoint") | false | same as trained |
+| `eval_bf16` | IP 83-85 | release value not on the Mac (the DiT was bf16 after `post_initialize` either way) | true | release value not on the Mac |
+| eval transform `transforms.interiorgs` (list and parameters) | IP 107-119 | video transforms VideoToTensor, VideoCrop, VideoResize, VideoColorJitter, VideoToNumpy (`reset_video_transforms`); parameters not on the Mac | VideoCrop 0.95, VideoResize 160 x 320 linear, ColorJitter, q99 for state and action, WNM3DTransform max_length 512, max_state_dim 64, max_action_dim 32, action_horizon 8 | names same as trained; parameters: release value not on the Mac |
+| instruction (`WNM3DTransform` default_instruction, always_use_default_instruction) | IP 112, then `stope_instruction.set_on_policy` | "Go to the sound.", true | "Go to the sound.", true | same as trained |
+| `WNM3DTransform.state_horizon` | set by the server from `num_state_per_block`: SRV 778, COM 144-156 | 1 | 4 in conf.yaml, with `num_state_per_block` 1 | the release's own server rule, applied to every checkpoint; not a checkpoint value |
+| `tokenizer_path` | IP 112 (conf.yaml transforms) | release value not on the Mac | /workspace/WNM-3D/checkpoints/umt5-xxl | release value not on the Mac (a path) |
+| modality configs `modality_configs.interiorgs` | IP 121-126 | keys video.rgb, state.nav_pose, action.nav_delta, annotation.language.language_instruction; delta indices not on the Mac | same keys; video eval_delta_indices [0], language delta_indices [0], the others [] | keys same as trained; indices: release value not on the Mac |
+| `nav_action_scale` (`train_dataset.dataset_kwargs`; `--nav-action-scale` not given) | COM 70-91 from SRV 801-805; applied at SRV 277 | 4.0 | 4.0 | same as trained |
+| `action_horizon` (config.json) | model build IP 75; SRV 223, 508-513 | 8 | 8 | same as trained |
+| `num_frames` (config.json) | SRV 224, 440-458 | 33 | 33 | same as trained |
+| `num_state_per_block` (config.json) | COM 148 | 1 | 1 | same as trained |
+| `target_video_height`, `target_video_width` (config.json) | IP 100-105 | release value not on the Mac | 160, 320 | release value not on the Mac |
+| `max_chunk_size` (config.json; `--max-chunk-size` not given) | SRV 766-767 | release value not on the Mac | 4 | release value not on the Mac |
+| the rest of config.json (DiT, VAE, VGGT adapter, blocks) | IP 75 | release value not on the Mac (the release weights loaded into it) | as `config.json` | release value not on the Mac |
+| sampling: `--num-inference-steps`, DiT cache, CFG | SRV 727-748 (server arguments, Step 1's) | 16 steps, cache 8 of 16, CFG on, scale 5 | config.json `num_inference_timesteps` 4 (a training-time value) | server arguments, the same for every variant; not a checkpoint value |
+| `--history-sampling`, `--history-long-range-anchors` | SRV 93-94, 449-506 | uniform, 8 | dataset `history_sampling` uniform | same as trained |
+| `--return-scaled-action`, `--resize-input-to-checkpoint-resolution` | SRV 91-92 | false, false | (not a training setting) | not a trained setting |
+| `action_normalization.json` | not read at inference (no reference in IP, SRV or COM) | | written by the trainer | not read |
+| trained weights | `stope_server.load_trained` | sha256 61378d67... | the same file | same as trained |
+| audio feature standardisation (config-train.yaml) | `stopa_patch.install` | train_feature_stats_h20.json, its sha256, train ids check "equal" | the same | same as trained |
+
+So one item is known to differ (the action statistics); the state statistics and every conf.yaml and config.json
+parameter that is not in the logs are not on the Mac.
+
+**The fix** (`src/stope_ckpt.py`, `src/stope_server.py`, `config-eval-fs1.yaml`). The evaluation config names the
+training run's three files beside its weights, each with its sha256: `server.trained_weights.metadata`
+(`experiment_cfg/metadata.json`), `.conf` (`experiment_cfg/conf.yaml`) and `.model_config` (`config.json`).
+`runtime_from_env` refuses variant T without all three (`eval_checkpoint`). `install` reads them and checks their
+sha256 at process start (`stope_ckpt.MetadataSwap`), then, through stop E's import hook, replaces the module-level
+`json` of the two WNM-3D modules that read checkpoint metadata (IP 94-98 and COM 117-120) with `stope_ckpt.JsonShim`:
+its `load` of a file `<dir>/experiment_cfg/metadata.json` returns the training run's metadata.json, any other file is
+read as before. So both readers (the policy's transform, which un-normalises actions and normalises state, and the
+server's raw-resolution and video-transform reset) get the training run's statistics and video metadata, and the
+release's code runs as written. At the first such read the release folder's `conf.yaml` and `config.json` are compared
+with the training run's on what the server builds from them (`conf_view`: model class, `save_lora_only`,
+`eval_bf16`, the eval transform, the modality configs, `nav_action_scale`; `model_view`: all of config.json); file
+paths, the two instruction fields (set by `stope_instruction`) and config.json's `transformers_version` and
+`torch_dtype` are listed as ignored, any other difference stops the server. Every read goes to
+`stope_server_checkpoint.json` (run folder: the release file's sha256, the served file's sha256, the comparison), and
+`Runtime.forward` refuses the first forward until both modules have read. Z0, Z and R are unchanged (release weights
+with release files). `stope_ckpt.py compare --config CFG --model-path DIR --out JSON` runs the comparison alone on the
+machine (exit 9 on a difference) and lists how the two metadata.json files differ.
+
+Why this mechanism (ours): the release reads metadata only through `json.load` in those two modules, so replacing that
+one name substitutes one file's bytes, sha256-checked, and leaves every line of WNM-3D unchanged; the alternatives were
+worse. A new `--model-path` folder holding the release weights with train-fs1's `experiment_cfg/` would also swap the
+whole conf.yaml (its `pretrained_model_path`, data paths, training-only keys) unchecked and needs a second copy of the
+release on the machine; redoing IP 94-119 after `__init__` would restate release code. The conf.yaml and config.json
+items whose release value is not on the Mac are compared, not replaced: if they differ, which one the trained model
+should see is the lead's decision, so the server stops and says which.
+
+**Test** (`src/test_closedloop_decode.py`): made-up release modules restate the two reads, SA's q99 inverse and the
+division at SRV 277; train-fs1's and the release's action statistics. `ServedStatistics` uses only stop E's entry
+points (`runtime_from_env`, `install`) and asserts the policy un-normalises with the training run's statistics and
+`load_checkpoint_metadata` returns them. On e761728 (before the fix) it fails ("the server un-normalises with
+statistics other than the training run's", 12 of 12 values differ, largest by 0.221); on the fix it passes.
+`CheckpointFiles` covers the refusals (another sha256, a missing file, T only, a release conf.yaml or config.json that
+builds differently, a second release folder), pass-through of other json reads, the forward gate, the report and the
+`compare` command; `TrainFs1Files` (main checkout only) checks the pinned files against train-fs1's
+action_normalization.json.
+
+**Mac check of the decode** (`src/closedloop_decode_fixcheck.py`; output `results/decode-fix-check-v1/decode_fix_check.json`
+in the main checkout, counts only). It does not run WNM-3D (not on the Mac): it decodes train-fs1's saved open-loop
+predictions (`results/train-fs1/actions/actions.jsonl`, the 544 intact rows) with the statistics `MetadataSwap` serves
+from the files the config names, by SA's inverse and SRV 277, after encoding them back with the trainer's own formula;
+the pass rule is in its docstring, written before the first run. Run 2026-12-20:
+
+    cd src && /opt/homebrew/bin/python3.11 closedloop_decode_fixcheck.py --config ../config-eval-fs1.yaml --files-base <REPO>/$E --actions <REPO>/$E/results/train-fs1/actions/actions.jsonl --trained-norm <REPO>/$E/results/train-fs1/runs/train/action_normalization.json --release-norm <REPO>/$E/results/wnm3d-release-5b8c08dd/action_normalization.json --out <REPO>/$E/results/decode-fix-check-v1/decode_fix_check.json
+
+Passed: the fixed decode returns the saved predictions exactly (largest difference 0), and its step scale is the
+teacher's (median step 0.142 m against 0.143 m; near-zero steps, shorter than 0.15 m / 8, 1.5 % against 0 %; left share
+0.503 against 0.471), where the release's statistics give a median step of 0.345 m and a left share of 0.690. A "no move"
+output decodes to zero with the fix and to 0.052 m forward with the release's statistics.
