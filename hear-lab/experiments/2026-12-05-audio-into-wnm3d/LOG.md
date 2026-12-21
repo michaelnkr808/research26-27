@@ -870,9 +870,9 @@ degrees) 134 pairs, 96 samples, 19 episodes, 7 scenes; P3 (each toward its own s
 **Our reading** (`speculative`). The teacher the model imitates does turn toward the sound's side, on the evaluation
 episodes as on the training ones, clearly more often than the model does in closed loop; so imitation of these paths
 could in principle teach "turn toward the sound", and the model has not learned it. Part of the gap is a habit: the model
-turns left at the first block in about 85 % of the 279 episodes in every condition, while the teacher turns left in about
+turns left at the first block in about 86 to 87 % of the 279 episodes in every condition, while the teacher turns left in about
 half; its agreement with the teacher is above chance but modest, and about the same with the ears exchanged or the audio
-off, so what it follows is not the sound. Usable pose-matched pairs for a pairing loss are few in this data.
+off, so it is not shown to follow the sound (no difference between conditions was computed). Usable pose-matched pairs for a pairing loss are few in this data.
 
 **Limits:** the teacher is rebuilt, not read from the training data (validated above); the evaluation teacher depends on
 the frame-spacing rule; no line of sight along the evaluation reference paths; the teacher's goal point sits near the

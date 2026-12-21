@@ -1,5 +1,6 @@
 import json
 import math
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -76,6 +77,27 @@ class TeacherTurns(unittest.TestCase):
         self.assertEqual(r.shape, (21, 2))
         self.assertTrue(np.allclose(r[0], [0, 0]) and np.allclose(r[-1], [1, 1]))
         self.assertTrue(np.allclose(r[10], [1, 0]))
+
+
+RESULTS = Path(os.environ.get("HEARLAB_RESULTS", Path(__file__).resolve().parents[1] / "results"))
+ACTIONS = RESULTS / "train-fs1" / "actions" / "actions.jsonl"
+POSES = RESULTS / "stopd-v1" / "export" / "poses"
+
+
+@unittest.skipUnless(ACTIONS.exists() and POSES.exists(), "saved labels and kept poses are local to the main checkout")
+class SavedLabels(unittest.TestCase):
+    def test_rebuilt_labels_match_the_saved_ones(self):
+        cache = {}
+
+        def ext_of(e):
+            if e not in cache:
+                cache[e] = TT.collector_ext(json.loads((POSES / f"{e}.json").read_text(encoding="utf-8")))
+            return cache[e]
+
+        v = TT.validate_saved(RESULTS, ext_of)
+        self.assertEqual(v["n"], 544)
+        self.assertTrue(v["passes"])
+        self.assertLess(v["median_abs_err"]["dyaw_rad"], 0.05)
 
 
 if __name__ == "__main__":

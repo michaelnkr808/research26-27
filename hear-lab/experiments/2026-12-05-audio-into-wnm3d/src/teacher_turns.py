@@ -5,7 +5,7 @@ first turn follow it, and do pose-matched pairs with the source on opposite side
 The teacher's labels are WNM-3D's own (TeleHuman/WNM-3D at 7fe2d5f93a8dc4e2a5a2ec6fe174746928ecdcbb), re-implemented:
   resample_path, path_headings, build_camera_extrinsics: scripts/data/convert_interiorgs_to_lerobot.py lines 276-337
   compute_navigation_actions, local_nav_points, smooth_valid_nav_points, smooth_nav_xy, points_to_frame_xyt:
-  gammanav/vln/data/dataset/lerobot_sharded.py lines 577-711 (nav_smooth_window 7, nav_smooth_passes 2), with
+  gammanav/vln/data/dataset/lerobot_sharded.py lines 577-703 (nav_smooth_window 7, nav_smooth_passes 2), with
   nav_action_scale left at 1 (the saved ref_actions are unscaled; the sign of a turn does not depend on it).
 
   python teacher_turns.py --results RESULTS_DIR --out OUT_JSON [--gn-matrix DIR]
