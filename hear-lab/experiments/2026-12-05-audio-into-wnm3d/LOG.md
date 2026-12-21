@@ -881,3 +881,11 @@ model, one seed.
 
 **Files:** `src/teacher_turns.py`, `src/test_teacher_turns.py`; `results/teacher-turns-v1/teacher_turns.json` (committed,
 no ids); the two parquets stay local (`results/gn-matrix-50a68253/`).
+
+**Caveat added before merge (2026-12-20, LOG entry "train-fs1's closed loop decoded with the released model's action
+statistics", PR #237).** The model side of this check came from eval-fs1-r2, whose server decoded train-fs1's actions
+with the released model's action statistics instead of train-fs1's own. Under them a "no move" output turns +1.7 degrees
+left per step. So the teacher-minus-model differences in (a1), the sign agreement in (b) and the model's left-first
+counts (about 86 to 87 %) describe a mis-decoded policy, not train-fs1, and are void until a rerun. The reading above
+that "the model has not learned it" and that the habit is the model's is withdrawn with them. The teacher side ((a1)'s
+teacher counts, (a2) to (a4)) and the pairs (c) do not use the model and stand.
