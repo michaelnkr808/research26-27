@@ -12,11 +12,16 @@ MetadataSwap replaces the json name of those two modules by a JsonShim whose loa
 <dir>/experiment_cfg/metadata.json, returns the training run's metadata.json (server.trained_weights.metadata in the
 evaluation config, refused unless its sha256 matches) and reads every other file as before. At the first such read the
 release folder's conf.yaml and config.json are compared with the training run's (server.trained_weights.conf and
-.model_config) on what the server builds from them (conf_view, model_view); a difference is refused. Every read is
-written to stope_server_checkpoint.json, and stope_server refuses the first forward until both modules have read.
+.model_config): conf.yaml on the keys the inference path reads (CONF_TOP, MODALITIES, TRANSFORM_FIELDS, each with the
+release line that reads it), config.json on every key but IGNORED_MODEL_KEYS. A difference is refused, also for an asset
+path (a key naming "path") unless server.trained_weights.accepted_paths names that exact pair, and so is a ${...}
+placeholder in a compared key (load_conf_text does not resolve them, the same rule in the server and on the command
+line). Every read is written to stope_server_checkpoint.json, and stope_server refuses the first forward until both
+modules have read.
 
 Command line: compare --config <evaluation config> --model-path <release folder> --out <json> runs the comparison
-alone (exit 9 on a difference) and lists how the two metadata files differ.
+alone (exit 0 equal, 9 different; anything else is a failure of the command) and lists how the two metadata files
+differ.
 """
 from __future__ import annotations
 
@@ -32,14 +37,72 @@ KINDS = ("metadata", "conf", "model_config")
 RELEASE_FILES = {"metadata": ("experiment_cfg", "metadata.json"), "conf": ("experiment_cfg", "conf.yaml"),
                  "model_config": ("config.json",)}
 REPORT_NAME = "stope_server_checkpoint.json"
-INSTRUCTION_KEYS = ("default_instruction", "always_use_default_instruction")
 IGNORED_MODEL_KEYS = ("transformers_version", "torch_dtype")
 NAV_SCALE_PATH = ("train_dataset", "dataset_kwargs", "nav_action_scale")
 EXIT_DIFFERS = 9
+LOCATION_WORDS = ("path", "dir", "root")
+REQUIRED = "<required>"
+ABSENT = "<absent>"
+MODEL_READ_AT = "config.json: the model build, inference_policy.py 75 (model.py 300-329)"
+
+CONF_TOP = {
+    "model._target_": (("model", "_target_"), REQUIRED, "inference_policy.py 67-69"),
+    "save_lora_only": (("save_lora_only",), False, "inference_policy.py 70-75"),
+    "eval_bf16": (("eval_bf16",), False, "inference_policy.py 83-85, 164-170"),
+    "nav_action_scale": (NAV_SCALE_PATH, 1.0, "wnm_3d_common.py 70-91, wnm_3d_server.py 277, 801-805"),
+}
+MODALITIES = ("video", "state", "action", "language")
+MODALITY_READ_AT = "wnm_3d_server.py 219-222, 769 (instantiated at inference_policy.py 121-126)"
+VIDEO_BASE = {"apply_to": (REQUIRED, "base.py 14, video.py 101-121, 171, 220"),
+              "backend": ("torchvision", "video.py 20-22, 100-123, 186-214")}
+TRANSFORM_FIELDS = {
+    "VideoToTensor": dict(VIDEO_BASE, output_on_cuda=(False, "video.py 402-405, 416-420")),
+    "VideoCrop": dict(VIDEO_BASE, scale=(REQUIRED, "video.py 255-258, 283-288")),
+    "VideoResize": dict(VIDEO_BASE, height=(REQUIRED, "video.py 317, 342-349"), width=(REQUIRED, "video.py 318, 342-349"),
+                        interpolation=("linear", "video.py 319, 336-349"), antialias=(True, "video.py 320, 343")),
+    "VideoColorJitter": {},
+    "VideoToNumpy": dict(VIDEO_BASE),
+    "StateActionToTensor": {"apply_to": (REQUIRED, "state_action.py 67, 84"),
+                            "input_dtypes": ({}, "state_action.py 41, 91-95"),
+                            "output_dtypes": ({}, "state_action.py 42, 76-80")},
+    "StateActionTransform": {"apply_to": (REQUIRED, "state_action.py 130, 147"),
+                             "normalization_modes": ({}, "state_action.py 102, 121-127")},
+    "ConcatTransform": {"video_concat_order": (REQUIRED, "concat.py 15, 35-45"),
+                        "state_concat_order": (None, "concat.py 16, 47-53, 88-96, 110-111"),
+                        "action_concat_order": (None, "concat.py 17, 55-63, 77-87, 108-109")},
+    "WNM3DTransform": {"formalize_language": (False, "wnm_3d_cotrain.py 134, 241-245"),
+                       "max_state_dim": (REQUIRED, "wnm_3d_cotrain.py 139, 247-266"),
+                       "max_length": (512, "wnm_3d_cotrain.py 141, 153-157"),
+                       "tokenizer_path": ("google/umt5-xxl", "wnm_3d_cotrain.py 144, 153-157")},
+}
+NOT_READ = {
+    "VideoCrop.height": "overwritten before use, wnm_3d_common.py 135-137",
+    "VideoCrop.width": "overwritten before use, wnm_3d_common.py 135-137",
+    "VideoCrop.mode": "not a VideoCrop field (video.py 250-258); the eval crop is always central, video.py 287-288",
+    "VideoColorJitter": "no transform in eval mode, video.py 380-381, 157-159",
+    "WNM3DTransform.default_instruction": "set by stope_instruction for T and checked there",
+    "WNM3DTransform.always_use_default_instruction": "set by stope_instruction for T and checked there",
+    "WNM3DTransform.state_horizon": "overwritten before use, wnm_3d_common.py 144-156 (wnm_3d_server.py 778)",
+    "WNM3DTransform.action_horizon": "training only, wnm_3d_cotrain.py 268-289, 314-318",
+    "WNM3DTransform.max_action_dim": "training only, wnm_3d_cotrain.py 268-289, 314-318",
+    "WNM3DTransform.language_dropout_prob": "training only, wnm_3d_cotrain.py 231-236",
+}
 
 
 def sha256_bytes(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
+
+
+def accepted_pairs(tw) -> list:
+    pairs = (tw or {}).get("accepted_paths", []) if isinstance(tw, dict) else []
+    if not isinstance(pairs, list):
+        raise RuntimeError(f"server.trained_weights.accepted_paths must be a list, is {pairs!r}")
+    for p in pairs:
+        if (not isinstance(p, dict) or set(p) != {"file", "key", "release", "trained"}
+                or p["file"] not in ("conf", "model_config") or not is_path_key(str(p["key"]))):
+            raise RuntimeError(f"server.trained_weights.accepted_paths: each entry is {{file: conf or model_config, key "
+                               f"(an asset path key), release, trained}}, got {p!r}")
+    return pairs
 
 
 def trained_files(tw, base) -> dict:
@@ -51,6 +114,7 @@ def trained_files(tw, base) -> dict:
         if not isinstance(f, str) or not f or f == "pending" or not isinstance(s, str) or len(s) != 64:
             raise RuntimeError(f"variant T needs server.trained_weights.{k} with a file and its sha256, has {e!r}")
         out[k] = {"file": str(f if Path(f).is_absolute() else Path(base) / f), "sha256": s}
+    out["accepted_paths"] = accepted_pairs(tw)
     return out
 
 
@@ -63,12 +127,12 @@ def read_pinned(entry: dict) -> bytes:
 
 
 def load_conf_text(text: str) -> dict:
-    try:
-        from omegaconf import OmegaConf
-    except ImportError:
-        import yaml
-        return yaml.safe_load(text)
-    return OmegaConf.to_container(OmegaConf.create(text), resolve=True)
+    """The one loader for conf.yaml, in the server and on the command line: yaml as written, ${...} kept as text."""
+    import yaml
+    d = yaml.safe_load(text)
+    if not isinstance(d, dict):
+        raise RuntimeError(f"conf.yaml is not a mapping: {type(d).__name__}")
+    return d
 
 
 def leaves(x, prefix: str = "") -> dict:
@@ -93,44 +157,107 @@ def dig(d, path, default=None):
     return d
 
 
+def is_path_key(key: str) -> bool:
+    return "path" in key.rsplit(".", 1)[-1]
+
+
+def names_a_location(key: str) -> bool:
+    return any(w in seg for seg in key.split(".") for w in LOCATION_WORDS)
+
+
+def has_placeholder(v) -> bool:
+    return isinstance(v, str) and "${" in v
+
+
+def class_name(t) -> str:
+    return str((t or {}).get("_target_", "")).rsplit(".", 1)[-1] if isinstance(t, dict) else ""
+
+
 def conf_view(conf: dict, tag: str = TAG) -> dict:
-    """What the server builds from conf.yaml: the model class (inference_policy.py 67 to 69), the LoRA switch (70),
-    eval_bf16 (83), the eval transform (107 to 119), the modality configs (121 to 126) and nav_action_scale
-    (wnm_3d_common.py 70 to 91), with the release's defaults where a key is absent."""
+    """key -> (value, the release line that reads it), for the conf.yaml keys the inference path reads."""
+    out = {}
+    for name, (path, default, at) in CONF_TOP.items():
+        out[name] = (dig(conf, path, default), at)
     mc = conf.get("modality_configs") or {}
-    return leaves({"model._target_": dig(conf, ("model", "_target_")),
-                   "save_lora_only": conf.get("save_lora_only", False),
-                   "eval_bf16": conf.get("eval_bf16", False),
-                   "nav_action_scale": dig(conf, NAV_SCALE_PATH, 1.0),
-                   "transforms": dig(conf, ("transforms", tag)),
-                   "modality_configs": mc.get(tag, mc) if isinstance(mc, dict) else mc})
+    mc = mc.get(tag, mc) if isinstance(mc, dict) else {}
+    for m in MODALITIES:
+        out[f"modality_configs.{m}.modality_keys"] = (dig(mc, (m, "modality_keys"), REQUIRED), MODALITY_READ_AT)
+    tr = dig(conf, ("transforms", tag))
+    out["transforms._target_"] = (dig(tr, ("_target_",), REQUIRED), "inference_policy.py 107-116")
+    for i, t in enumerate((tr or {}).get("transforms") or [] if isinstance(tr, dict) else []):
+        name = class_name(t)
+        out[f"transforms.{i}._target_"] = (t.get("_target_") if isinstance(t, dict) else t,
+                                          "inference_policy.py 112 (base.py 90-108)")
+        if name in TRANSFORM_FIELDS:
+            for field, (default, at) in TRANSFORM_FIELDS[name].items():
+                out[f"transforms.{i}.{field}"] = (t.get(field, default), at)
+        else:
+            for k, v in leaves({k: v for k, v in (t or {}).items() if k != "_target_"} if isinstance(t, dict) else {}).items():
+                if k:
+                    out[f"transforms.{i}.{k}"] = (v, "a transform class not in TRANSFORM_FIELDS: every field compared")
+    return out
+
+
+def conf_not_compared(conf: dict, tag: str = TAG) -> list:
+    """The transform fields left out of conf_view, with the reason, and every path-named key of conf.yaml outside it
+    (data, output and training-time asset paths, which the inference path does not read)."""
+    rows = []
+    tr = dig(conf, ("transforms", tag))
+    for i, t in enumerate((tr or {}).get("transforms") or [] if isinstance(tr, dict) else []):
+        name = class_name(t)
+        if name not in TRANSFORM_FIELDS or not isinstance(t, dict):
+            continue
+        for field in t:
+            if field == "_target_" or field in TRANSFORM_FIELDS[name]:
+                continue
+            why = NOT_READ.get(f"{name}.{field}") or NOT_READ.get(name) or "not a field read at inference"
+            rows.append({"key": f"transforms.{tag}.transforms.{i}.{field}", "why": why})
+    for k in sorted(leaves(conf)):
+        if names_a_location(k) and not k.startswith(f"transforms.{tag}."):
+            rows.append({"key": k, "why": "a data, output or training-time path the inference path does not read "
+                                          "(only the keys in conf_view are)"})
+    return rows
 
 
 def model_view(model_config: dict) -> dict:
-    return leaves(model_config)
+    return {k: (v, MODEL_READ_AT) for k, v in leaves(model_config).items()}
 
 
-def ignored(kind: str, key: str) -> bool:
-    last = key.rsplit(".", 1)[-1]
-    if "path" in last:
-        return True
-    if kind == "conf":
-        return last in INSTRUCTION_KEYS
-    return key in IGNORED_MODEL_KEYS
-
-
-def compare(release_conf: dict, trained_conf: dict, release_model: dict, trained_model: dict, tag: str = TAG) -> dict:
-    """Leaf by leaf; file paths, the two instruction fields (set by stope_instruction for T) and config.json's
-    transformers_version and torch_dtype are listed under ignored, every other difference fails."""
-    differs, skipped = [], []
+def compare(release_conf: dict, trained_conf: dict, release_model: dict, trained_model: dict, accepted=(),
+            tag: str = TAG) -> dict:
+    differs, ignored, accepted_rows, asset_paths = [], [], [], []
+    acc = {(p["file"], p["key"], json.dumps(p["release"]), json.dumps(p["trained"])) for p in accepted}
     for kind, a, b in (("conf", conf_view(release_conf, tag), conf_view(trained_conf, tag)),
                        ("model_config", model_view(release_model), model_view(trained_model))):
         for k in sorted(set(a) | set(b)):
-            ra, tb = a.get(k, "<absent>"), b.get(k, "<absent>")
-            if ra == tb:
+            ra, at_a = a.get(k, (ABSENT, None))
+            tb, at_b = b.get(k, (ABSENT, None))
+            row = {"file": kind, "key": k, "release": ra, "trained": tb, "read_at": at_a or at_b}
+            placeholder = has_placeholder(ra) or has_placeholder(tb)
+            if is_path_key(k):
+                status = ("equal" if ra == tb and not placeholder else
+                          "accepted" if (kind, k, json.dumps(ra), json.dumps(tb)) in acc and not placeholder else
+                          "differs")
+                asset_paths.append(dict(row, status=status))
+                if status == "accepted":
+                    accepted_rows.append(row)
+                if status != "differs":
+                    continue
+                row["why"] = ("an unresolved ${...} placeholder" if placeholder else
+                              "an asset path that differs and is not in server.trained_weights.accepted_paths")
+                differs.append(row)
                 continue
-            (skipped if ignored(kind, k) else differs).append({"file": kind, "key": k, "release": ra, "trained": tb})
-    return {"passed": not differs, "differs": differs, "ignored": skipped}
+            if placeholder:
+                differs.append(dict(row, why="an unresolved ${...} placeholder"))
+            elif ra == tb:
+                continue
+            elif kind == "model_config" and k in IGNORED_MODEL_KEYS:
+                ignored.append(row)
+            else:
+                differs.append(dict(row, why="differs"))
+    return {"passed": not differs, "differs": differs, "ignored": ignored, "accepted": accepted_rows,
+            "asset_paths": asset_paths, "not_compared": {"release": conf_not_compared(release_conf, tag),
+                                                         "trained": conf_not_compared(trained_conf, tag)}}
 
 
 def action_stats(metadata: dict, tag: str = TAG) -> dict:
@@ -141,6 +268,7 @@ def action_stats(metadata: dict, tag: str = TAG) -> dict:
 class MetadataSwap:
     def __init__(self, files: dict, out_dir, tag: str = TAG):
         self.files, self.tag = files, tag
+        self.accepted = files.get("accepted_paths", [])
         raw = {k: read_pinned(files[k]) for k in KINDS}
         self.metadata_text = raw["metadata"].decode("utf-8")
         if not isinstance(json.loads(self.metadata_text), dict) or tag not in json.loads(self.metadata_text):
@@ -177,7 +305,7 @@ class MetadataSwap:
             rel = {k: model_dir.joinpath(*RELEASE_FILES[k]) for k in ("conf", "model_config")}
             self.comparison = compare(load_conf_text(rel["conf"].read_text(encoding="utf-8")), self.trained_conf,
                                       json.loads(rel["model_config"].read_text(encoding="utf-8")), self.trained_model,
-                                      self.tag)
+                                      self.accepted, self.tag)
             self.comparison["release_sha256"] = {k: sha256_bytes(p.read_bytes()) for k, p in rel.items()}
             self.write()
         elif model_dir != self.model_dir:
@@ -224,11 +352,12 @@ def compare_folder(cfg_path: Path, model_path: Path) -> dict:
     raw = {k: read_pinned(files[k]) for k in KINDS}
     rel = {k: model_path.joinpath(*RELEASE_FILES[k]) for k in KINDS}
     rep = compare(load_conf_text(rel["conf"].read_text(encoding="utf-8")), load_conf_text(raw["conf"].decode("utf-8")),
-                  json.loads(rel["model_config"].read_text(encoding="utf-8")), json.loads(raw["model_config"]))
+                  json.loads(rel["model_config"].read_text(encoding="utf-8")), json.loads(raw["model_config"]),
+                  files["accepted_paths"])
     rm, tm = json.loads(rel["metadata"].read_text(encoding="utf-8")), json.loads(raw["metadata"])
     a, b = leaves(rm.get(TAG, {})), leaves(tm.get(TAG, {}))
-    rep["metadata_differs"] = [{"key": k, "release": a.get(k, "<absent>"), "trained": b.get(k, "<absent>")}
-                               for k in sorted(set(a) | set(b)) if a.get(k, "<absent>") != b.get(k, "<absent>")]
+    rep["metadata_differs"] = [{"key": k, "release": a.get(k, ABSENT), "trained": b.get(k, ABSENT)}
+                               for k in sorted(set(a) | set(b)) if a.get(k, ABSENT) != b.get(k, ABSENT)]
     rep["release_sha256"] = {k: sha256_bytes(p.read_bytes()) for k, p in rel.items()}
     rep["trained_files"] = files
     return rep
@@ -246,8 +375,11 @@ def main(argv=None) -> int:
     rep = compare_folder(a.config, a.model_path)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(json.dumps(rep, indent=1, default=str) + "\n", encoding="utf-8")
-    print(("PASSED" if rep["passed"] else "DIFFERS") + f": {len(rep['differs'])} differing, {len(rep['ignored'])} "
-          f"ignored, {len(rep['metadata_differs'])} metadata leaves differ (served from the training run); {a.out}")
+    print(("PASSED" if rep["passed"] else "DIFFERS") + f": {len(rep['differs'])} differing, {len(rep['accepted'])} "
+          f"accepted asset paths, {len(rep['ignored'])} ignored, {len(rep['metadata_differs'])} metadata leaves differ "
+          f"(served from the training run); {a.out}")
+    for r in rep["differs"]:
+        print(f"  {r['file']} {r['key']}: release {r['release']!r}, trained {r['trained']!r} ({r['why']}; {r['read_at']})")
     return 0 if rep["passed"] else EXIT_DIFFERS
 
 

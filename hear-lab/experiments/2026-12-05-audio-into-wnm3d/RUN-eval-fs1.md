@@ -59,8 +59,8 @@ later; the hard stop stays `<STOP_AT>`); the stop call is retried until it succe
 (the instance's own key is read from the container's environment; the Hugging Face token lives in `/dev/shm/hft` only
 during setup and is deleted, and setup checks it is gone; the services' local key lives in `/dev/shm` for one pass); the
 manifest is written after the last `steps.log` line; the copy-off rsync never uses `--delete`; `--check` before destroy.
-Markers: `SETUP_FAILED`, `RUN_FAILED` (with `HOST_MISMATCH`, `RECHECK_FAILED` or `CHECK_V_REFUSED` beside it when that is
-the cause), `WORK_DONE`.
+Markers: `SETUP_FAILED`, `RUN_FAILED` (with `HOST_MISMATCH`, `RECHECK_FAILED`, `CHECKPOINT_DIFFERS`,
+`CHECKPOINT_COMPARE_FAILED`, `PLUMBING_FAILED` or `CHECK_V_REFUSED` beside it when that is the cause), `WORK_DONE`.
 
 ## 0. On the Mac, before renting (free)
 
@@ -183,7 +183,9 @@ unless `COPYING`, never past `STOP_AT`, the stop call retried), then
 folder), then the marker the run waits for. Run both in one awaited command on the Mac, so `WEIGHTS_DONE` cannot be left
 unwritten (targeted-v1's departure 2, LOG 2026-12-11):
 
-    ssh -p <port> root@<host> 'mkdir -p /workspace/evalfs1/repo/'$E'/results/train-fs1/runs/train'
+    ssh -p <port> root@<host> 'mkdir -p /workspace/evalfs1/repo/'$E'/results/train-fs1/runs/train/experiment_cfg'
+    rsync -av -e "ssh -p <port>" <REPO>/$E/results/train-fs1/runs/train/experiment_cfg/metadata.json <REPO>/$E/results/train-fs1/runs/train/experiment_cfg/conf.yaml root@<host>:/workspace/evalfs1/repo/$E/results/train-fs1/runs/train/experiment_cfg/
+    rsync -av -e "ssh -p <port>" <REPO>/$E/results/train-fs1/runs/train/config.json root@<host>:/workspace/evalfs1/repo/$E/results/train-fs1/runs/train/
     rsync -av -e "ssh -p <port>" <REPO>/$E/results/train-fs1/runs/train/model.safetensors root@<host>:/workspace/evalfs1/repo/$E/results/train-fs1/runs/train/ && ssh -p <port> root@<host> touch /workspace/evalfs1/inputs/WEIGHTS_DONE
 
 The run checks the file's sha256 against the config before the first T pass, and the server checks it again before it
@@ -210,7 +212,7 @@ RUN-stope.md section 3.
     cat > /workspace/evalfs1/run.sh <<'EOF'
     #!/bin/bash
     set -eEuo pipefail
-    W=/workspace/evalfs1; R=$W/out/eval-fs1; COMMIT=$1
+    W=/workspace/evalfs1; R=$W/out/eval-fs1; COMMIT=$1; WNM=/workspace/WNM-3D
     RE=$W/repo/hear-lab/experiments; E=$RE/2026-12-05-audio-into-wnm3d; S2=$RE/2026-11-26-step2-audio-check
     CFG=$E/config-eval-fs1.yaml
     RLR=$W/rlr-audio-propagation; HRTF=$W/hrtf/mit_kemar_normal_pinna.sofa; SND=$W/inputs/telephone.wav
@@ -262,6 +264,23 @@ RUN-stope.md section 3.
     t0=$(date +%s); until [ -f $W/inputs/WEIGHTS_DONE ]; do [ $(( $(date +%s) - t0 )) -lt 3600 ] || fail RUN_FAILED "the weights did not arrive within 60 min"; sleep 30; done
     echo "$WS  $WF" | sha256sum -c --quiet
     step "weights $WF sha256 $WS"
+    step "PLUMBING (section 11): the release folder's conf.yaml and config.json against train-fs1's. RULE: exit 0 goes on; 9 (they differ) is CHECKPOINT_DIFFERS; any other exit is CHECKPOINT_COMPARE_FAILED; both stop the run before any T pass"
+    cact bae
+    set +e; python stope_ckpt.py compare --config $CFG --model-path $WNM/checkpoints/wnm_3d_stage3_release --out $R/env/checkpoint_compare.json; rc=$?; set -e
+    cdeact
+    [ $rc -eq 9 ] && fail CHECKPOINT_DIFFERS "CHECKPOINT DIFFERS: the release folder builds differently from train-fs1's files ($R/env/checkpoint_compare.json)"
+    [ $rc -eq 0 ] || fail CHECKPOINT_COMPARE_FAILED "the checkpoint comparison exited $rc"
+    step "PLUMBING T intact on the recheck's $NR ids. RULE (section 11, written before any run): closedloop_plumbing.py prints PLUMBING PASS, else PLUMBING_FAILED and no 279-id pass"
+    cact bae; python stope_analyze.py --config $CFG init-run $R/plumbing; cdeact
+    cp $R/recheck/ids.txt $R/plumbing/ids.txt
+    set +e; bash stope_run.sh --variant T --condition intact --run-root $R/plumbing --ids $R/plumbing/ids.txt --repo-commit $COMMIT --config $CFG $AUD; rc=$?; set -e
+    step "plumbing pass ended with exit $rc"
+    cact bae
+    set +e; python closedloop_plumbing.py --config $CFG --run $R/plumbing/runs/T --ids $R/plumbing/ids.txt --out $R/plumbing/plumbing.json > $R/plumbing/plumbing.log 2>&1; set -e
+    cdeact
+    cat $R/plumbing/plumbing.log
+    grep -qx "PLUMBING PASS" $R/plumbing/plumbing.log || fail PLUMBING_FAILED "PLUMBING FAILED: $(tail -n 1 $R/plumbing/plumbing.log)"
+    step "PLUMBING PASSED"
     for C in intact swapped off; do
       step "P pass T $C (one server load). RULE (F1, check (v)): before its first episode the running server, sent a request whose instruction names an object, logs the text it passes on as the config's sentence; else CHECK_V_REFUSED, RUN_FAILED, no episode"
       set +e; bash stope_run.sh --variant T --condition $C --run-root $R/$C --ids $R/$C/ids.txt --repo-commit $COMMIT --config $CFG $AUD; rc=$?; set -e
@@ -485,23 +504,26 @@ Why: eval-fs1-r2's T passes decoded train-fs1's outputs with the release's actio
 `metadata.json` and refuse a release folder whose `conf.yaml` or `config.json` builds differently. This check would
 show on the machine, before any 279-id pass, that trained weights now decode at their training scale.
 
-**Upload (an addition to 3b):** the training run's three files, to the paths `server.trained_weights.metadata.file`,
-`.conf.file` and `.model_config.file` name, in the same awaited command before `WEIGHTS_DONE`:
+**Upload:** section 3b uploads the training run's three files (`server.trained_weights.metadata.file`, `.conf.file`,
+`.model_config.file`) with the weights, before `WEIGHTS_DONE`. The server checks each file's sha256 against the config at start and dies on a mismatch or a missing file.
 
-    ssh -p <port> root@<host> 'mkdir -p /workspace/evalfs1/repo/'$E'/results/train-fs1/runs/train/experiment_cfg'
-    rsync -av -e "ssh -p <port>" <REPO>/$E/results/train-fs1/runs/train/experiment_cfg/metadata.json <REPO>/$E/results/train-fs1/runs/train/experiment_cfg/conf.yaml root@<host>:/workspace/evalfs1/repo/$E/results/train-fs1/runs/train/experiment_cfg/
-    rsync -av -e "ssh -p <port>" <REPO>/$E/results/train-fs1/runs/train/config.json root@<host>:/workspace/evalfs1/repo/$E/results/train-fs1/runs/train/
+**On the machine, after the recheck passes and before the first 279-id T pass** (section 5's `run.sh`, the lines from
+`step "PLUMBING (section 11)` to `step "PLUMBING PASSED"`, which come before the T loop):
 
-The server checks each file's sha256 against the config at start and dies on a mismatch or a missing file.
-
-**On the machine, after the recheck passes and before the first 279-id T pass** (the run sheet's `run.sh`, where the
-recheck ends):
-
-1. `python stope_ckpt.py compare --config $CFG --model-path <WNM-3D root>/checkpoints/wnm_3d_stage3_release --out
-   $R/env/checkpoint_compare.json` (bae environment; reads files only). Exit 9: stop with a new marker
-   `CHECKPOINT_DIFFERS` beside `RUN_FAILED`, copy off, and the lead decides which value the trained model should see.
-2. One T pass, condition intact, on the recheck's ids (`head -n $NR $R/ids.txt`, the first 10 picked ids), in its own run
+1. `python stope_ckpt.py compare --config $CFG --model-path $WNM/checkpoints/wnm_3d_stage3_release --out
+   $R/env/checkpoint_compare.json` (bae environment; reads files only; `WNM=/workspace/WNM-3D`, `stope_run.sh`'s
+   default). Exit 0 goes on. Exit 9: marker `CHECKPOINT_DIFFERS` beside `RUN_FAILED`, copy off, and the lead decides
+   which value the trained model should see. Any other exit (a crash, a missing or mismatched file): marker
+   `CHECKPOINT_COMPARE_FAILED` beside `RUN_FAILED`. An asset path (VAE, text or image encoder, VGGT, tokenizer) that
+   differs is refused unless `server.trained_weights.accepted_paths` names that exact pair (`{file, key, release,
+   trained}`); the config names none, because the release's files are not on the Mac. Placeholders `${...}` in a compared
+   key are refused (neither side resolves them).
+2. One T pass, condition intact, on the recheck's ids (`$R/recheck/ids.txt`, the first 10 picked ids), in its own run
    root (`$R/plumbing`), with the same `stope_run.sh` line as the T passes.
+3. `python closedloop_plumbing.py --config $CFG --run $R/plumbing/runs/T --ids $R/plumbing/ids.txt --out
+   $R/plumbing/plumbing.json` applies the pass rule below and prints `PLUMBING PASS` or `PLUMBING FAIL: <reasons>`.
+   Unless the log's line is exactly `PLUMBING PASS` (also when the reader crashes): marker `PLUMBING_FAILED` beside
+   `RUN_FAILED`, and no 279-id pass starts.
 
 **Pass rule (written before any run; all three must hold, else stop before the 279-id passes, copy off, the lead
 reads):**
@@ -518,9 +540,10 @@ reads):**
    `stop` of `rung1_episodes.jsonl`). The mis-decoded pass ended none of its 279 that way (all by
    `distance_to_goal_unchanged`); Step 1's released model ended 641 of 1,000 by `chunk_low_translation`.
 
-Rules 2 and 3 test the plumbing, not the policy: a correctly decoded but weak policy could fail rule 3, which is then a
-stop for a look, not a reading. No code reads rules 2 and 3 yet (the frame arithmetic is `frames` in PR #237's
-`closedloop_decode_check.py`); whether to add a reader before the quote is the lead's call. Time: one server load and
+Every id needs an outcome row and frames 0 and 1; a missing file, row or frame fails. Rules 2 and 3 test the plumbing,
+not the policy: a correctly decoded but weak policy could fail rule 3, which is then a stop for a look, not a reading.
+On eval-fs1-r2's mis-decoded intact pass (main checkout, all 279 ids) the reader prints `PLUMBING FAIL` on all three
+rules (no checkpoint file; first step 0.352 m; left share 0.823; no self-stops). Time: one server load and
 10 episodes, about the recheck's Z0 leg (the `timing` block); the quote is the lead's.
 
 **Why stop E's rule 2 could not catch this.** Rule 2 (Z0 equals R) compares the release's weights with the audio modules

@@ -509,14 +509,45 @@ its `load` of a file `<dir>/experiment_cfg/metadata.json` returns the training r
 read as before. So both readers (the policy's transform, which un-normalises actions and normalises state, and the
 server's raw-resolution and video-transform reset) get the training run's statistics and video metadata, and the
 release's code runs as written. At the first such read the release folder's `conf.yaml` and `config.json` are compared
-with the training run's on what the server builds from them (`conf_view`: model class, `save_lora_only`,
-`eval_bf16`, the eval transform, the modality configs, `nav_action_scale`; `model_view`: all of config.json); file
-paths, the two instruction fields (set by `stope_instruction`) and config.json's `transformers_version` and
-`torch_dtype` are listed as ignored, any other difference stops the server. Every read goes to
+with the training run's (rules below; a difference stops the server). Every read goes to
 `stope_server_checkpoint.json` (run folder: the release file's sha256, the served file's sha256, the comparison), and
 `Runtime.forward` refuses the first forward until both modules have read. Z0, Z and R are unchanged (release weights
 with release files). `stope_ckpt.py compare --config CFG --model-path DIR --out JSON` runs the comparison alone on the
 machine (exit 9 on a difference) and lists how the two metadata.json files differ.
+
+**What the comparison covers** (PR #238 review). Both the server and the `compare` command read conf.yaml through one
+loader, `load_conf_text` (`yaml.safe_load`, no interpolation, whether or not omegaconf is installed); a `${...}`
+placeholder in a compared key, on either side, is refused as unresolved. conf.yaml is compared only on what the
+inference path reads, each key with the release line that reads it (`stope_ckpt.CONF_TOP`, `MODALITIES`,
+`TRANSFORM_FIELDS`; the line is in each row of the report): `model._target_` (IP 67-69), `save_lora_only` (IP 70-75),
+`eval_bf16` (IP 83-85, 164-170), `nav_action_scale` (COM 70-91, SRV 277, 801-805), the four `modality_keys` (SRV
+219-222, 769), the eval transform's class and the class and order of each step (IP 107-116, base.py 90-108), and per
+step the fields its eval-time code reads: the video steps' `apply_to` and `backend`, VideoToTensor `output_on_cuda`,
+VideoCrop `scale`, VideoResize `height`, `width`, `interpolation`, `antialias`, StateActionToTensor's dtypes,
+StateActionTransform's `normalization_modes`, ConcatTransform's three orders, WNM3DTransform's `formalize_language`,
+`max_state_dim`, `max_length`, `tokenizer_path` (file:line per field in `TRANSFORM_FIELDS`; a field left out is filled
+with the class default, a class not in the table is compared on every field). Not compared, and listed by name with
+the reason in the report's `not_compared`: VideoCrop's height and width and WNM3DTransform's `state_horizon`
+(overwritten before use, COM 135-137, 144-156), VideoColorJitter's parameters (no transform in eval mode, video.py
+380-381), WNM3DTransform's `language_dropout_prob`, `action_horizon`, `max_action_dim` (training only), the two
+instruction fields (set and checked by `stope_instruction`), and every data, output or training-time path of
+conf.yaml outside those keys (data roots, `output_dir`, the training copies of the asset paths). config.json is
+compared on every key but `transformers_version` and `torch_dtype`; it is what the model is built from (IP 75), so
+it may also hold training-only values (for example `num_inference_timesteps`) that would refuse a release whose value
+differs; that is checkable only with the release's config.json.
+
+Asset paths (a key naming "path": in conf_view `tokenizer_path`; in train-fs1's config.json the DiT, image encoder,
+text encoder, VAE and VGGT paths) are compared like any key, and each pair is listed in the report's `asset_paths`
+with its status (equal, accepted, differs). A differing pair is refused unless `server.trained_weights.accepted_paths`
+names it exactly (`{file: conf or model_config, key, release, trained}`). The config names no pair: the release's
+`experiment_cfg/` and `config.json` are not on the Mac, so whether its asset paths equal train-fs1's
+(`/workspace/WNM-3D/checkpoints/...`) is unknown, and the machine's `compare` may refuse until the lead adds pairs.
+
+**Plumbing reader** (`src/closedloop_plumbing.py`). Applies RUN-eval-fs1.md section 11's pass rule to the plumbing
+pass's `runs/T` folder and prints `PLUMBING PASS` or `PLUMBING FAIL: <reasons>` (exit 0 or 5; a missing file, row or
+frame is a fail, not a crash). Section 5's `run.sh` runs `compare`, the plumbing pass and the reader before the T
+loop, and starts no 279-id pass unless the reader's log line is exactly `PLUMBING PASS`; a comparison exit other than
+0 or 9 stops it too. On eval-fs1-r2's mis-decoded intact pass the reader fails on all three rules.
 
 Why this mechanism (ours): the release reads metadata only through `json.load` in those two modules, so replacing that
 one name substitutes one file's bytes, sha256-checked, and leaves every line of WNM-3D unchanged; the alternatives were
@@ -532,8 +563,11 @@ points (`runtime_from_env`, `install`) and asserts the policy un-normalises with
 `load_checkpoint_metadata` returns them. On e761728 (before the fix) it fails ("the server un-normalises with
 statistics other than the training run's", 12 of 12 values differ, largest by 0.221); on the fix it passes.
 `CheckpointFiles` covers the refusals (another sha256, a missing file, T only, a release conf.yaml or config.json that
-builds differently, a second release folder), pass-through of other json reads, the forward gate, the report and the
-`compare` command; `TrainFs1Files` (main checkout only) checks the pinned files against train-fs1's
+builds differently, a second release folder, an asset path not accepted, a placeholder in a compared key), that the
+server and the `compare` command give the same verdict and keys (also with omegaconf importable), that training-only
+fields do not refuse, pass-through of other json reads, the forward gate, the report and the `compare` command;
+`SheetPlumbing` runs section 5's plumbing lines with stubs (pass, comparison exit 9, 1 and 137, reader fail, crash or
+another line, a crashed plumbing pass) and checks they come before any T pass; `PlumbingReader` checks each rule; `TrainFs1Files` (main checkout only) checks the pinned files against train-fs1's
 action_normalization.json.
 
 **Mac check of the decode** (`src/closedloop_decode_fixcheck.py`; output `results/decode-fix-check-v1/decode_fix_check.json`
