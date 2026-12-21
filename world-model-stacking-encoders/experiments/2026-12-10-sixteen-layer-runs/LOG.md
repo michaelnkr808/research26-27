@@ -31,3 +31,11 @@
 - **Ledger:** four rows (the removed pods; queue time only, run 0) from Prometheus.
 - **Compute used:** none.
 - **Next step:** at the next "status": the pods' state; if a pod has started, the first-minutes reads (RUN.md step 7) and the free-space line; at the first preemption of a running pod, its pod JSON (exit code, phase, DisruptionTarget) and `status.failed`. If pods keep being removed while Pending, read the events within the hour after a replacement to learn the reason.
+
+## 2026-12-21T00:40Z [agent] Cause seen: the dinov3 pod was bound to an A100 and preempted half a second later; still no pod has started
+- **Asked by:** the owner's "status" in this window (2026-12-20 16:39 PST).
+- **Seen in the events (verified, `kubectl get events` at 00:39Z, default-scheduler):** `stacking-encoders-l16-train-dinov3-j-s0-5rl55` "Successfully assigned aria-world/... to node-1-4.sdsc.optiputer.net" at 2026-12-20T23:47:17.391Z, then "Preempted by pod b7e6a96d-c932-443d-b16e-adc134a30c8f on node node-1-4.sdsc.optiputer.net" at 23:47:17.924Z. Its two volumes attached at 23:47:18Z; no container start (Prometheus `kube_pod_container_state_started` none). The Job created `-hgqd4` at 23:47:37Z. `status.failed` still 0 on both Jobs.
+- **Reading (the cause of this one is known; the earlier four are not, but fit the same pattern, speculative):** a card on one of the open 80 GB nodes frees, the scheduler binds our opportunistic pod to it, and within a second a waiting pod of higher priority (the quota-class A100 queue; 34 such pods were Pending on 2026-12-19) preempts it. While that queue is non-empty our pods may rarely keep a card. The Ignore rule on `DisruptionTarget` kept all five removals out of `backoffLimit` 3 (verified for the counter; the condition itself not read on a pod).
+- **State (verified, 00:39Z):** none `-5q8gk` Pending since 21:20:03Z; dinov3 `-hgqd4` Pending since 23:47:37Z; scheduler "3 Insufficient memory, 8 Insufficient nvidia.com/a100 ... 8 No preemption victims found". No FIT verdict, no step, no free-space print, no resume yet. Quota `a100-limit` still 0.
+- **Ledger:** one row for `-5rl55` (queue 2.00 h, run 0).
+- **Next step:** told to the lead for the owner. Nothing changed on the Jobs.
