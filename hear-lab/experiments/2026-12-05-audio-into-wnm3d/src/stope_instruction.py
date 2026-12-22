@@ -23,7 +23,8 @@ REPORT_NAME = "stope_server_instruction.json"
 PROBE_LOG_NAME = "stope_server_probe.jsonl"
 ALLOWED_DIFF = ("plan_confirmed", "server.stopa_config_sha256", "server.trained_weights", "instruction", "episodes.n",
                 "episodes.candidates_first_n", "episodes.recheck_n", "episodes.candidates_file", "episodes.candidates_sha256", "rental.machine", "rental.disk_gb",
-                "rental.quote_usd", "rental.stop_after_create_h", "rental.run_name")
+                "rental.quote_usd", "rental.stop_after_create_h", "rental.run_name",
+                "upstream.files_sha256.WNM-3D/scripts/inference/wnm_3d_common.py")
 
 
 def settings(cfg: dict, variant: str, known_variants) -> dict | None:

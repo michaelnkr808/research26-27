@@ -450,3 +450,159 @@ checks it equals `lr_block`'s plain interval on 0/1 values). Scene = the id with
   `stopa_trainable.json`, `stopa_saves/saves.jsonl`, `model.safetensors`: the final trainable weights, local only),
   `adapter_train.json` (section 7).
 - `m0/losses.jsonl`, `m0/losses_summary.json`, `m0/m0.json` (section 8). `manifest.sha256`, `weights_on_machine.txt`.
+
+## Closed-loop decoding of trained weights (audit 2026-12-20)
+
+**What went wrong** (LOG 2026-12-20, PR #237): eval-fs1-r2 started WNM-3D's server with `--model-path
+checkpoints/wnm_3d_stage3_release`, and variant T loads train-fs1's trained weights over that model
+(`stope_server.load_trained`). WNM-3D reads the statistics it un-normalises actions with from
+`<model_path>/experiment_cfg/metadata.json`, so T's outputs were decoded with the release's statistics, not the ones
+train-fs1 was trained with.
+
+**Audit.** Every value the server or the inference policy takes from `<model_path>` (`experiment_cfg/conf.yaml`,
+`experiment_cfg/metadata.json`, `config.json`; `action_normalization.json` is not read) or from the server's arguments.
+Line numbers are WNM-3D 7fe2d5f: `IP` = `gammanav/vln/model/wnm_3d/inference_policy.py`, `SRV` =
+`scripts/inference/wnm_3d_server.py`, `COM` = `scripts/inference/wnm_3d_common.py`, `SA` =
+`gammanav/vln/data/transform/state_action.py`. "Closed loop" is eval-fs1-r2's T pass (its `server.log` "Metadata:" and
+"Inference schedule" lines, `stope_server_install.json`, `stope_server_instruction.json`; main checkout). "Trained" is
+`results/train-fs1/runs/train/` (`experiment_cfg/metadata.json`, `experiment_cfg/conf.yaml`, `config.json`,
+`action_normalization.json`). "Release" is `results/wnm3d-release-5b8c08dd/` (main checkout, gitignored): its
+`action_normalization.json`, and since 2026-12-21 (downloaded with the owner's OK from the Hugging Face repo
+TeleEmbodied/WNM-3D at 5b8c08dd52028ef4a29e7b87966f27582032fb4f, folder `wnm_3d_stage3_release/`; git blob sha1
+checked against the Hub's tree by the lead) `config.json` (sha256 d84fcf0a3eee6b1376cdc80d7a456444d10b8b2ebf0e88cd873849b211561835),
+`experiment_cfg/conf.yaml` (2a0e0e1efe184b8d17be219fc0b432cda8ab59c72b8d0b65b348ad1254c01510) and
+`experiment_cfg/metadata.json` (623f9ce09e63632a925ed2af5132320ec809aa8fac5150e987c4ea5b9081d78d). The closed loop read
+those three files, so the "Closed loop used" column gives their values, by file and key.
+
+| Item | Read at | Closed loop used | train-fs1 trained with | Verdict |
+|---|---|---|---|---|
+| action statistics `statistics.action.nav_delta` q01, q99 | IP 94-98, set on the transform at IP 117 (SA 121-127), inverted in `unapply` (IP 133-138, SA 32-35, 146-158) | release metadata.json `interiorgs.statistics.action.nav_delta`: q01 [-0.656, -0.871, -1.105], q99 [1.497, 0.862, 1.276], equal to its action_normalization.json, and the closed-loop steps match those (LOG 2026-12-20) | q01 [-0.410, -0.594, -0.868], q99 [0.613, 0.599, 0.820] (metadata.json equal to action_normalization.json) | differs |
+| state statistics `statistics.state.nav_pose` | IP 94-98, 117; normalised on the way in (SA 18-30, 129-144) | release metadata.json `interiorgs.statistics.state.nav_pose`: q01 [-1, -1, -1], q99 [1, 1, 1], min = max = mean = std = 0 | q01 [-1, -1, -1], q99 [1, 1, 1], min = max = 0 (the converted state is all zero) | same as trained |
+| video metadata `modalities.video.rgb` | IP 100-105 (resolution replaced by the model's target size), 117; COM 117-120 read again by SRV 770-782 (`raw_resolution`) and COM 123-141 (video transforms reset) | release metadata.json `interiorgs.modalities.video.rgb`: resolution [480, 360], channels 3, fps 3.33 (the server log's raw resolution (480, 360) agrees) | 480 x 360, 3 channels, 3.33 fps | same as trained |
+| state and action modality metadata `modalities.state.nav_pose`, `modalities.action.nav_delta` | IP 96-98 (`DatasetMetadata`; `StateActionMetadata` has only `shape`, `gammanav/vln/data/schema/lerobot.py` 132-133) | release metadata.json: shape [3] each, plus `absolute`, `rotation_type`, `continuous` | shape [3] each, without the other three fields | same on the one field the schema reads (`shape`); the other three are not schema fields |
+| model class `model._target_` | IP 67-69 | WNM3DModel (the hook's wrap of `WNM3DModel.post_initialize` ran) | WNM3DModel | same as trained |
+| `save_lora_only` | IP 70-75 | false ("Loading WNM-3D full checkpoint") | false | same as trained |
+| `eval_bf16` | IP 83-85 | release conf.yaml `eval_bf16`: true | true | same as trained |
+| eval transform `transforms.interiorgs` (list and parameters) | IP 107-119 | release conf.yaml `transforms.interiorgs`: the same eleven steps and parameters (VideoCrop 0.95, VideoResize 160 x 320 linear, ColorJitter, q99 for state and action, WNM3DTransform max_length 512, max_state_dim 64, max_action_dim 32, action_horizon 8) | as in the release | same as trained: every leaf equal except the two instruction fields (next row) and `tokenizer_path` (row after next) |
+| instruction (`WNM3DTransform` default_instruction, always_use_default_instruction) | IP 112, then `stope_instruction.set_on_policy` | "Go to the sound.", true | "Go to the sound.", true | same as trained |
+| `WNM3DTransform.state_horizon` | set by the server from `num_state_per_block`: SRV 778, COM 144-156 | 1 | 4 in conf.yaml, with `num_state_per_block` 1 | the release's own server rule, applied to every checkpoint; not a checkpoint value |
+| `tokenizer_path` | IP 112 (conf.yaml transforms) | release conf.yaml `transforms.interiorgs.transforms.10.tokenizer_path`: ./checkpoints/umt5-xxl | /workspace/WNM-3D/checkpoints/umt5-xxl | the same file: the server's working directory is /workspace/WNM-3D (`stope_run.sh` 28, 208); an accepted pair in the config |
+| modality configs `modality_configs.interiorgs` | IP 121-126 | release conf.yaml `modality_configs.interiorgs`: keys video.rgb, state.nav_pose, action.nav_delta, annotation.language.language_instruction; video eval_delta_indices [0], language delta_indices [0], the others [] | the same keys and indices | same as trained |
+| `nav_action_scale` (`train_dataset.dataset_kwargs`; `--nav-action-scale` not given) | COM 70-91 from SRV 801-805; applied at SRV 277 | 4.0 | 4.0 | same as trained |
+| `action_horizon` (config.json) | model build IP 75; SRV 223, 508-513 | 8 | 8 | same as trained |
+| `num_frames` (config.json) | SRV 224, 440-458 | 33 | 33 | same as trained |
+| `num_state_per_block` (config.json) | COM 148 | 1 | 1 | same as trained |
+| `target_video_height`, `target_video_width` (config.json) | IP 100-105 | release config.json `action_head_cfg.config.target_video_height`, `.target_video_width`: 160, 320 | 160, 320 | same as trained |
+| `max_chunk_size` (config.json; `--max-chunk-size` not given) | SRV 766-767 | release config.json `action_head_cfg.config.diffusion_model_cfg.max_chunk_size`: 4 | 4 | same as trained |
+| the rest of config.json (DiT, VAE, VGGT adapter, blocks) | IP 75 | release config.json: every leaf equal to train-fs1's (`transformers_version`, `torch_dtype` and `num_inference_timesteps` included) but five asset paths, `./checkpoints/...` against train-fs1's `/workspace/WNM-3D/checkpoints/...` (DiT, image encoder, text encoder, VAE) and `checkpoints/vggt_omega_1b_512.pt` (VGGT) | as `config.json` | same as trained; the five paths name the same files from the server's working directory /workspace/WNM-3D; accepted pairs in the config |
+| sampling: `--num-inference-steps`, DiT cache, CFG | SRV 727-748 (server arguments, Step 1's) | 16 steps, cache 8 of 16, CFG on, scale 5 | config.json `num_inference_timesteps` 4 (a training-time value) | server arguments, the same for every variant; not a checkpoint value |
+| `--history-sampling`, `--history-long-range-anchors` | SRV 93-94, 449-506 | uniform, 8 | dataset `history_sampling` uniform | same as trained |
+| `--return-scaled-action`, `--resize-input-to-checkpoint-resolution` | SRV 91-92 | false, false | (not a training setting) | not a trained setting |
+| `action_normalization.json` | not read at inference (no reference in IP, SRV or COM) | | written by the trainer | not read |
+| trained weights | `stope_server.load_trained` | sha256 61378d67... | the same file | same as trained |
+| audio feature standardisation (config-train.yaml) | `stopa_patch.install` | train_feature_stats_h20.json, its sha256, train ids check "equal" | the same | same as trained |
+
+So one item the inference path reads differs (the action statistics, with the rest of
+`statistics.action.nav_delta`: max, min, mean, std); everything else in the three files that the inference path reads is
+the same as trained, except six asset paths that name the same files (rows above) and the two instruction fields that
+`stope_instruction` sets.
+
+**The fix** (`src/stope_ckpt.py`, `src/stope_server.py`, `config-eval-fs1.yaml`). The evaluation config names the
+training run's three files beside its weights, each with its sha256: `server.trained_weights.metadata`
+(`experiment_cfg/metadata.json`), `.conf` (`experiment_cfg/conf.yaml`) and `.model_config` (`config.json`).
+`runtime_from_env` refuses variant T without all three (`eval_checkpoint`). `install` reads them and checks their
+sha256 at process start (`stope_ckpt.MetadataSwap`), then, through stop E's import hook, replaces the module-level
+`json` of the two WNM-3D modules that read checkpoint metadata (IP 94-98 and COM 117-120) with `stope_ckpt.JsonShim`:
+its `load` of a file `<dir>/experiment_cfg/metadata.json` returns the training run's metadata.json, any other file is
+read as before. So both readers (the policy's transform, which un-normalises actions and normalises state, and the
+server's raw-resolution and video-transform reset) get the training run's statistics and video metadata, and the
+release's code runs as written. At the first such read the release folder's `conf.yaml` and `config.json` are compared
+with the training run's (rules below; a difference stops the server). Every read goes to
+`stope_server_checkpoint.json` (run folder: the release file's sha256, the served file's sha256, the comparison), and
+`Runtime.forward` refuses the first forward until both modules have read. Z0, Z and R are unchanged (release weights
+with release files). `stope_ckpt.py compare --config CFG --model-path DIR --out JSON` runs the comparison alone on the
+machine (exit 9 on a difference) and lists how the two metadata.json files differ.
+
+**What the comparison covers** (PR #238 review). Both the server and the `compare` command read conf.yaml through one
+loader, `load_conf_text` (`yaml.safe_load`, no interpolation, whether or not omegaconf is installed); a `${...}`
+placeholder in a compared key, on either side, is refused as unresolved. conf.yaml is compared only on what the
+inference path reads, each key with the release line that reads it (`stope_ckpt.CONF_TOP`, `MODALITIES`,
+`TRANSFORM_FIELDS`; the line is in each row of the report): `model._target_` (IP 67-69), `save_lora_only` (IP 70-75),
+`eval_bf16` (IP 83-85, 164-170), `nav_action_scale` (COM 70-91, SRV 277, 801-805), the four `modality_keys` (SRV
+219-222, 769), the eval transform's class and the class and order of each step (IP 107-116, base.py 90-108), and per
+step the fields its eval-time code reads: the video steps' `apply_to` and `backend`, VideoToTensor `output_on_cuda`,
+VideoCrop `scale`, VideoResize `height`, `width`, `interpolation`, `antialias`, StateActionToTensor's dtypes,
+StateActionTransform's `normalization_modes`, ConcatTransform's three orders, WNM3DTransform's `formalize_language`,
+`max_state_dim`, `max_length`, `tokenizer_path` (file:line per field in `TRANSFORM_FIELDS`; a field left out is filled
+with the class default, a class not in the table is compared on every field). Not compared, and listed by name with
+the reason in the report's `not_compared`: VideoCrop's height and width and WNM3DTransform's `state_horizon`
+(overwritten before use, COM 135-137, 144-156), VideoColorJitter's parameters (no transform in eval mode, video.py
+380-381), WNM3DTransform's `language_dropout_prob`, `action_horizon`, `max_action_dim` (training only), the two
+instruction fields (set and checked by `stope_instruction`), and every data, output or training-time path of
+conf.yaml outside those keys (data roots, `output_dir`, the training copies of the asset paths). config.json is
+compared on every key but `transformers_version` and `torch_dtype`; it is what the model is built from (IP 75), so
+it may also hold training-only values (for example `num_inference_timesteps`). With the release's config.json on the Mac
+(2026-12-21) every such value equals train-fs1's; only the five asset paths below differ.
+
+Asset paths (a key naming "path": in conf_view `tokenizer_path`; in train-fs1's config.json the DiT, image encoder,
+text encoder, VAE and VGGT paths) are compared like any key, and each pair is listed in the report's `asset_paths`
+with its status (equal, accepted, differs). A differing pair is refused unless `server.trained_weights.accepted_paths`
+names it exactly (`{file: conf or model_config, key, release, trained}`). `config-eval-fs1.yaml` names six pairs, the
+only differences `compare` found between the release's files and train-fs1's (2026-12-21): `tokenizer_path`
+(`./checkpoints/umt5-xxl` against `/workspace/WNM-3D/checkpoints/umt5-xxl`), the DiT, image encoder, text encoder and
+VAE paths (`./checkpoints/...` against `/workspace/WNM-3D/checkpoints/...`) and the VGGT path
+(`./checkpoints/vggt_omega_1b_512.pt` against `checkpoints/vggt_omega_1b_512.pt`). Why they are accepted: the server
+runs with its working directory at `$WNM3D_ROOT`, /workspace/WNM-3D (`stope_run.sh` 28, 208), so each relative release
+path names the same file as train-fs1's; and the server reads these values from the release folder's conf.yaml and
+config.json anyway (only metadata.json is served from the training run), so the accepted pairs change what is checked,
+not what is loaded. Run on the Mac from a folder holding a copy of the config and a `results` link to the main
+checkout's: `compare --model-path results/wnm3d-release-5b8c08dd` printed "PASSED: 0 differing, 6 accepted asset paths,
+0 ignored, 24 metadata leaves differ (served from the training run)" and exited 0. The 24 metadata leaves are the
+action statistics (q01, q99, min, max, mean, std of the three channels) and six fields of the state and action modality
+metadata that the schema does not read (audit table).
+
+The pairs and the pin of `WNM-3D/scripts/inference/wnm_3d_common.py` (the second metadata reader, sha256
+8b0513d62001171b09b537607b8ecd00d063aa087d3ef2fe8e0fd99bfc8865cc at 7fe2d5f; setup's upstream check, RUN-eval-fs1.md
+section 4, now hashes ten files) are added to `config-eval-fs1.yaml` itself rather than a new config: eval-fs1-r2's
+config stays in git at e761728 and in that run's `env` copy, and the next eval-fs1 run is a rerun of the same
+evaluation with the fix. `stope_instruction.py`'s `ALLOWED_DIFF` allows that one new pin against config-eval.yaml.
+
+**Plumbing reader** (`src/closedloop_plumbing.py`). Applies RUN-eval-fs1.md section 11's pass rule to the plumbing
+pass's `runs/T` folder and prints `PLUMBING PASS` or `PLUMBING FAIL: <reasons>` (exit 0 or 5; a missing file, row or
+frame is a fail, not a crash). Section 5's `run.sh` runs `compare`, the plumbing pass and the reader before the T
+loop, and starts no 279-id pass unless the reader's log line is exactly `PLUMBING PASS`; a comparison exit other than
+0 or 9 stops it too. On eval-fs1-r2's mis-decoded intact pass the reader fails on all three rules.
+
+Why this mechanism (ours): the release reads metadata only through `json.load` in those two modules, so replacing that
+one name substitutes one file's bytes, sha256-checked, and leaves every line of WNM-3D unchanged; the alternatives were
+worse. A new `--model-path` folder holding the release weights with train-fs1's `experiment_cfg/` would also swap the
+whole conf.yaml (its `pretrained_model_path`, data paths, training-only keys) unchecked and needs a second copy of the
+release on the machine; redoing IP 94-119 after `__init__` would restate release code. The conf.yaml and config.json
+items are compared, not replaced: if one differs, which value the trained model should see is the lead's decision, so
+the server stops and says which. On the release's files (2026-12-21) none differs but the six accepted asset paths.
+
+**Test** (`src/test_closedloop_decode.py`): made-up release modules restate the two reads, SA's q99 inverse and the
+division at SRV 277; train-fs1's and the release's action statistics. `ServedStatistics` uses only stop E's entry
+points (`runtime_from_env`, `install`) and asserts the policy un-normalises with the training run's statistics and
+`load_checkpoint_metadata` returns them. On e761728 (before the fix) it fails ("the server un-normalises with
+statistics other than the training run's", 12 of 12 values differ, largest by 0.221); on the fix it passes.
+`CheckpointFiles` covers the refusals (another sha256, a missing file, T only, a release conf.yaml or config.json that
+builds differently, a second release folder, an asset path not accepted, a placeholder in a compared key), that the
+server and the `compare` command give the same verdict and keys (also with omegaconf importable), that training-only
+fields do not refuse, pass-through of other json reads, the forward gate, the report and the `compare` command;
+`SheetPlumbing` runs section 5's plumbing lines with stubs (pass, comparison exit 9, 1 and 137, reader fail, crash or
+another line, a crashed plumbing pass) and checks they come before any T pass; `PlumbingReader` checks each rule; `FixCheckRun` calls the Mac check's `run()` on made-up files with an accepted pair; `TrainFs1Files` (main checkout only) checks the pinned files against train-fs1's
+action_normalization.json.
+
+**Mac check of the decode** (`src/closedloop_decode_fixcheck.py`; output `results/decode-fix-check-v1/decode_fix_check.json`
+in the main checkout, counts only). It does not run WNM-3D (not on the Mac): it decodes train-fs1's saved open-loop
+predictions (`results/train-fs1/actions/actions.jsonl`, the 544 intact rows) with the statistics `MetadataSwap` serves
+from the files the config names, by SA's inverse and SRV 277, after encoding them back with the trainer's own formula;
+the pass rule is in its docstring, written before the first run. Run 2026-12-20, and again 2026-12-21 after `run()` was fixed to read only the three pinned files beside the accepted pairs (same output in every field but `command`):
+
+    cd src && /opt/homebrew/bin/python3.11 closedloop_decode_fixcheck.py --config ../config-eval-fs1.yaml --files-base <REPO>/$E --actions <REPO>/$E/results/train-fs1/actions/actions.jsonl --trained-norm <REPO>/$E/results/train-fs1/runs/train/action_normalization.json --release-norm <REPO>/$E/results/wnm3d-release-5b8c08dd/action_normalization.json --out <REPO>/$E/results/decode-fix-check-v1/decode_fix_check.json
+
+Passed: the fixed decode returns the saved predictions exactly (largest difference 0), and its step scale is the
+teacher's (median step 0.142 m against 0.143 m; near-zero steps, shorter than 0.15 m / 8, 1.5 % against 0 %; left share
+0.503 against 0.471), where the release's statistics give a median step of 0.345 m and a left share of 0.690. A "no move"
+output decodes to zero with the fix and to 0.052 m forward with the release's statistics.

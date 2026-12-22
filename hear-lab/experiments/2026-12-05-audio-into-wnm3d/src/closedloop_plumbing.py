@@ -1,0 +1,147 @@
+"""The plumbing check for trained weights (RUN-eval-fs1.md section 11): its pass rule applied to one T pass's run
+folder. Ours. Prints PLUMBING PASS or PLUMBING FAIL with the reasons, writes the reading as json, exits 0 or 5; the run
+sheet starts the 279-id passes only after the line PLUMBING PASS.
+
+Rule (section 11, written before any run):
+1. stope_server_checkpoint.json: complete, one read from each of stope_ckpt.READERS, each serving the metadata.json
+   sha256 the config names, and the comparison passed.
+2. Over the episodes of the ids file, the median first step (horizontal eye movement, frame 0 to frame 1, in
+   stope_client_frames.jsonl) lies within FIRST_STEP_RANGE times TEACHER_STEP_M, and at most LEFT_SHARE_MAX of the frame
+   steps turn left (the yaw of the forward vector grows).
+3. At least MIN_SELF_STOPS episodes end by one of SELF_STOPS (rung1_episodes.jsonl, field stop).
+Every id of the ids file needs a row in rung1_episodes.jsonl and frames 0 and 1; a missing file, row or frame fails.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import statistics
+import sys
+from pathlib import Path
+
+import stope_ckpt as CK
+
+TEACHER_STEP_M = 0.14283093191172402
+FIRST_STEP_RANGE = (0.5, 1.5)
+LEFT_SHARE_MAX = 0.65
+SELF_STOPS = ("chunk_low_translation", "action_near_zero")
+MIN_SELF_STOPS = 1
+EXIT_FAIL = 5
+
+
+def rows(path: Path) -> list:
+    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
+
+
+def yaw(forward) -> float:
+    return math.atan2(forward[1], forward[0])
+
+
+def turn(a, b) -> float:
+    return (yaw(b) - yaw(a) + math.pi) % (2 * math.pi) - math.pi
+
+
+def files_check(rep: dict, metadata_sha256: str) -> list:
+    bad = []
+    if not rep.get("complete"):
+        bad.append("the checkpoint metadata was not read by both readers")
+    readers = [r.get("reader") for r in rep.get("reads", [])]
+    if sorted(readers) != sorted(CK.READERS):
+        bad.append(f"reads by {readers}, expected one by each of {list(CK.READERS)}")
+    if any(r.get("served_sha256") != metadata_sha256 for r in rep.get("reads", [])):
+        bad.append("a read served a metadata.json other than the config's")
+    if not (rep.get("comparison") or {}).get("passed"):
+        bad.append("the release folder's conf.yaml or config.json comparison did not pass")
+    return bad
+
+
+def frames_check(frames: list, ids: list) -> tuple:
+    by = {}
+    for r in frames:
+        by.setdefault(r["episode_id"], {})[r["frame"]] = r
+    bad, first, turns = [], [], []
+    for e in ids:
+        f = by.get(e, {})
+        if 0 not in f or 1 not in f:
+            bad.append("an episode without frames 0 and 1")
+            continue
+        first.append(math.hypot(f[1]["eye"][0] - f[0]["eye"][0], f[1]["eye"][1] - f[0]["eye"][1]))
+        for k in range(1, max(f) + 1):
+            if k - 1 in f and k in f:
+                turns.append(turn(f[k - 1]["forward"], f[k]["forward"]))
+    out = {"episodes_with_first_step": len(first), "frame_steps": len(turns)}
+    if first:
+        lo, hi = (FIRST_STEP_RANGE[0] * TEACHER_STEP_M, FIRST_STEP_RANGE[1] * TEACHER_STEP_M)
+        out.update(first_step_m_median=statistics.median(first), first_step_range_m=[lo, hi])
+        if not lo <= out["first_step_m_median"] <= hi:
+            bad.append(f"median first step {out['first_step_m_median']:.3f} m outside [{lo:.3f}, {hi:.3f}] m")
+    else:
+        bad.append("no first step")
+    if turns:
+        out["left_share"] = sum(t > 0 for t in turns) / len(turns)
+        if out["left_share"] > LEFT_SHARE_MAX:
+            bad.append(f"left share {out['left_share']:.3f} above {LEFT_SHARE_MAX}")
+    else:
+        bad.append("no frame steps")
+    return sorted(set(bad), key=bad.index), out
+
+
+def ends_check(ends: list, ids: list) -> tuple:
+    by = {r.get("id"): r for r in ends}
+    missing = sum(1 for e in ids if e not in by)
+    n_self = sum(1 for e in ids if e in by and by[e].get("stop") in SELF_STOPS)
+    bad = []
+    if missing:
+        bad.append(f"{missing} ids without an outcome")
+    if n_self < MIN_SELF_STOPS:
+        bad.append(f"{n_self} episodes end by {list(SELF_STOPS)}, need at least {MIN_SELF_STOPS}")
+    return bad, {"episodes_with_outcome": len(ids) - missing, "self_stops": n_self}
+
+
+def read(cfg: dict, run: Path, ids: list) -> dict:
+    sha = (((cfg.get("server") or {}).get("trained_weights") or {}).get("metadata") or {}).get("sha256")
+    reasons, out = [], {"n_ids": len(ids)}
+    if not ids:
+        reasons.append("the ids file is empty")
+    try:
+        reasons += files_check(json.loads((run / CK.REPORT_NAME).read_text(encoding="utf-8")), sha)
+    except (OSError, ValueError) as exc:
+        reasons.append(f"{CK.REPORT_NAME}: {exc.__class__.__name__}")
+    try:
+        bad, o = frames_check(rows(run / "stope_client_frames.jsonl"), ids)
+        reasons += bad
+        out.update(o)
+    except (OSError, ValueError, KeyError, IndexError) as exc:
+        reasons.append(f"stope_client_frames.jsonl: {exc.__class__.__name__}")
+    try:
+        bad, o = ends_check(rows(run / "rung1_episodes.jsonl"), ids)
+        reasons += bad
+        out.update(o)
+    except (OSError, ValueError) as exc:
+        reasons.append(f"rung1_episodes.jsonl: {exc.__class__.__name__}")
+    out.update(passed=not reasons, reasons=reasons,
+               rule={"teacher_step_m": TEACHER_STEP_M, "first_step_range": list(FIRST_STEP_RANGE),
+                     "left_share_max": LEFT_SHARE_MAX, "self_stops": list(SELF_STOPS), "min_self_stops": MIN_SELF_STOPS})
+    return out
+
+
+def main(argv=None) -> int:
+    import yaml
+    ap = argparse.ArgumentParser(description="RUN-eval-fs1.md section 11: the plumbing check's pass rule")
+    ap.add_argument("--config", type=Path, required=True)
+    ap.add_argument("--run", type=Path, required=True, help="the T variant folder of the plumbing pass (runs/T)")
+    ap.add_argument("--ids", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True)
+    a = ap.parse_args(argv)
+    cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
+    ids = a.ids.read_text(encoding="utf-8").split()
+    rep = read(cfg, a.run, ids)
+    a.out.parent.mkdir(parents=True, exist_ok=True)
+    a.out.write_text(json.dumps(rep, indent=1) + "\n", encoding="utf-8")
+    print("PLUMBING PASS" if rep["passed"] else "PLUMBING FAIL: " + "; ".join(rep["reasons"]))
+    return 0 if rep["passed"] else EXIT_FAIL
+
+
+if __name__ == "__main__":
+    sys.exit(main())

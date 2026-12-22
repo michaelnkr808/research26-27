@@ -28,6 +28,14 @@ model: stop A's full change (stopa_patch.install), then stopa_patch.load_trainab
 config names (server.trained_weights), refused unless its sha256 equals the config's. Without a features block (stop
 E's config-stope.yaml) every path is stop E's and a request carrying features is refused.
 
+Variant T's checkpoint metadata (CODE.md "Closed-loop decoding of trained weights (audit 2026-12-20)"): the server's
+--model-path is the release folder, whose experiment_cfg/metadata.json holds the release's statistics. For T,
+runtime_from_env takes the training run's metadata.json, conf.yaml and config.json from the evaluation config
+(server.trained_weights.metadata, .conf, .model_config, each {file, sha256}), install reads and checks them
+(stope_ckpt.MetadataSwap) and replaces json in the two WNM-3D modules that read checkpoint metadata, so both read the
+training run's metadata.json; the release's conf.yaml and config.json must equal the training run's where the server
+builds from them. The first forward is refused until both modules have read.
+
 Environment: STOPE_CONFIG, STOPE_VARIANT (Z0, Z or T), STOPE_RUN_DIR.
 """
 from __future__ import annotations
@@ -141,8 +149,12 @@ def inject(action_input, item: dict, device=None, features: bool = False) -> Non
 
 
 class Runtime:
-    def __init__(self, scfg: dict, variant: str, run_dir, weights: dict = None, instruction: dict = None):
+    def __init__(self, scfg: dict, variant: str, run_dir, weights: dict = None, instruction: dict = None,
+                 ckpt: dict = None):
+        if ckpt is not None and variant != "T":
+            raise ValueError(f"checkpoint files given for variant {variant}")
         self.scfg, self.variant, self.weights = scfg, variant, weights
+        self.ckpt, self.swap = ckpt, None
         self.instruction = instruction
         self.features = bool((scfg.get("audio") or {}).get("features"))    # stopa_patch.features_configured
         self.box = Mailbox()
@@ -185,6 +197,10 @@ class Runtime:
 
     # lazy_joint_video_action wrapper body
     def forward(self, head, orig, backbone_output, action_input, *a, **k):
+        if self.ckpt is not None:
+            if self.swap is None:
+                raise RuntimeError("variant T's checkpoint files were never armed (install)")
+            self.swap.require_complete()
         item, sess = self.box.take()
         if item is None:
             raise RuntimeError("a forward without the request's audio")
@@ -246,7 +262,26 @@ def install(rt: Runtime):
     if rt.watch is not None:
         hooks.update(SI.targets(rt.watch, _say))
         _say(f"instruction hooks armed for variant {rt.variant}: {rt.instruction['sentence']!r}")
+    if rt.ckpt is not None:
+        import stope_ckpt as CK
+        rt.swap = CK.MetadataSwap(rt.ckpt, rt.out)
+        for name in CK.READERS:
+            _chain(hooks, name, lambda m: CK.arm_reader(m, rt.swap))
+        _say(f"checkpoint metadata of variant {rt.variant}: {rt.ckpt['metadata']['file']} for {list(CK.READERS)}")
     return ih.arm(hooks, _TAG)
+
+
+def _chain(hooks: dict, name: str, fn) -> None:
+    first = hooks.get(name)
+    if first is None:
+        hooks[name] = fn
+        return
+
+    def both(module):
+        first(module)
+        fn(module)
+
+    hooks[name] = both
 
 
 def runtime_from_env() -> Runtime:
@@ -264,7 +299,17 @@ def runtime_from_env() -> Runtime:
         raise RuntimeError("config-stopa.yaml differs from the sha256 in config-stope.yaml")
     scfg = SC.load_config(scfg_path)
     return Runtime(scfg, variant, os.environ["STOPE_RUN_DIR"], weights=eval_weights(cfg, scfg, variant, p.parent),
-                   instruction=SI.settings(cfg, variant, VARIANTS))
+                   instruction=SI.settings(cfg, variant, VARIANTS), ckpt=eval_checkpoint(cfg, variant, p.parent))
+
+
+def eval_checkpoint(cfg: dict, variant: str, base: Path):
+    """For T the training run's metadata.json, conf.yaml and config.json, named beside its weights
+    (server.trained_weights.metadata, .conf, .model_config, each {file (absolute, or relative to the config's folder),
+    sha256}; stope_ckpt.trained_files refuses a missing one), None for the other variants."""
+    if variant != "T":
+        return None
+    import stope_ckpt as CK
+    return CK.trained_files((cfg.get("server") or {}).get("trained_weights"), base)
 
 
 def eval_weights(cfg: dict, scfg: dict, variant: str, base: Path):
