@@ -43,3 +43,6 @@
 !eval-fs1-r2/query_turns.json
 !eval-fs1-r2/*/runs/T/instruction_probe.json
 !eval-fs1-r2/*/runs/T/stope_server_instruction.json
+# closed-loop decode check (LOG 2026-12-20): counts only, no ids
+!decode-check-v1/
+!decode-check-v1/decode_check.json
