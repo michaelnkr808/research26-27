@@ -602,8 +602,6 @@ class PlumbingReader(unittest.TestCase):
         self.assertFalse(json.loads((d / "p.json").read_text(encoding="utf-8"))["passed"])
 
 
-@unittest.skipUnless((E.MAIN_EXP / "results/train-fs1/runs/train/experiment_cfg/metadata.json").exists(),
-                     "main checkout only")
 class FixCheckRun(unittest.TestCase):
     def test_run_reads_the_pinned_files_beside_the_accepted_pairs(self):
         import closedloop_decode_fixcheck as FX
@@ -626,6 +624,8 @@ class FixCheckRun(unittest.TestCase):
         self.assertGreater(rep["release_decode"]["step_m_median"], rep["fixed_decode"]["step_m_median"])
 
 
+@unittest.skipUnless((E.MAIN_EXP / "results/train-fs1/runs/train/experiment_cfg/metadata.json").exists(),
+                     "main checkout only")
 class TrainFs1Files(unittest.TestCase):
     def test_pinned_files_and_their_statistics(self):
         import stope_ckpt as CK
