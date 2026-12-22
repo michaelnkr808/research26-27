@@ -42,11 +42,11 @@ EXPECTED_CHANGED = ["episodes.candidates_file", "episodes.candidates_first_n", "
                     "episodes.recheck_n",
                     "instruction.always_use_default_instruction", "instruction.default_instruction",
                     "instruction.probe_instruction", "instruction.variants", "rental.run_name",
-                    "server.stopa_config_sha256", "server.trained_weights.conf.file",
+                    "server.stopa_config_sha256", "server.trained_weights.accepted_paths", "server.trained_weights.conf.file",
                     "server.trained_weights.conf.sha256", "server.trained_weights.file",
                     "server.trained_weights.metadata.file", "server.trained_weights.metadata.sha256",
                     "server.trained_weights.model_config.file", "server.trained_weights.model_config.sha256",
-                    "server.trained_weights.sha256"]
+                    "server.trained_weights.sha256", "upstream.files_sha256.WNM-3D/scripts/inference/wnm_3d_common.py"]
 
 
 RUN_COMMIT_FIELDS = ["plan_confirmed", "rental.disk_gb", "rental.machine", "rental.quote_usd", "rental.stop_after_create_h"]

@@ -195,9 +195,25 @@ Step 1's setup downloads.
 ## 4. Setup (on the machine, in the background, with a done-marker)
 
 `RUN-stope.md` section 3's `setup.sh`, unchanged except: `W=/workspace/evalfs1; R=$W/out/eval-fs1`; `init-run` with
-`--config $E/config-eval-fs1.yaml`; the upstream check's python reads `$E/config-eval-fs1.yaml` (its
-`upstream.files_sha256` is config-eval.yaml's, equal to config-stope.yaml's); and these lines after the unit tests in the
-bae environment (both commands read only yaml):
+`--config $E/config-eval-fs1.yaml`; the upstream check reads `$E/config-eval-fs1.yaml`, whose
+`upstream.files_sha256` is config-eval.yaml's plus `WNM-3D/scripts/inference/wnm_3d_common.py` (the second metadata
+reader `stope_ckpt` replaces, pinned 2026-12-21), so its two lines are these (ten files):
+
+    ( cd /workspace && sha256sum WNM-3D/scripts/inference/wnm_3d_server.py WNM-3D/scripts/inference/wnm_3d_server.sh \
+        WNM-3D/scripts/inference/wnm_3d_common.py WNM-3D/gammanav/vln/model/wnm_3d/inference_policy.py \
+        WNM-3D/gammanav/vln/model/wnm_3d/model.py WNM-3D/gammanav/vln/model/wnm_3d/action_head/wan_flow_matching_action_tf.py \
+        GN0/gn0/agents/remote.py GN0/gn0/evaluation/remote.py GN0/gn0/remote/client.py \
+        GN0/scripts/evaluation/eval_remote.sh ) > $R/env/upstream.sha256
+    python3 - $E/config-eval-fs1.yaml $R/env/upstream.sha256 <<'PY'
+    import sys, re
+    want = dict(re.findall(r"^\s{4}(\S+\.(?:py|sh)): ([0-9a-f]{64})", open(sys.argv[1]).read(), re.M))
+    got = {p: h for h, p in (l.split() for l in open(sys.argv[2]) if l.strip())}
+    bad = {p: (got.get(p), h) for p, h in want.items() if got.get(p) != h}
+    assert len(want) == 10 and not bad, bad
+    print("upstream files at the pins")
+    PY
+
+and these lines after the unit tests in the bae environment (both commands read only yaml):
 
     ( cd $E/src && python stope_instruction.py config-diff --config $E/config-eval-fs1.yaml --base $E/config-eval.yaml ) > $R/env/config-diff.txt 2>&1
     ( cd $E/src && python stope_instruction.py training-instruction --config $E/config-eval-fs1.yaml --train-config $E/config-train-fs1.yaml ) > $R/env/training-instruction.txt 2>&1
@@ -516,8 +532,11 @@ show on the machine, before any 279-id pass, that trained weights now decode at 
    which value the trained model should see. Any other exit (a crash, a missing or mismatched file): marker
    `CHECKPOINT_COMPARE_FAILED` beside `RUN_FAILED`. An asset path (VAE, text or image encoder, VGGT, tokenizer) that
    differs is refused unless `server.trained_weights.accepted_paths` names that exact pair (`{file, key, release,
-   trained}`); the config names none, because the release's files are not on the Mac. Placeholders `${...}` in a compared
-   key are refused (neither side resolves them).
+   trained}`); the config names the six pairs the release's files and train-fs1's differ by (tokenizer, DiT, image encoder,
+   text encoder, VAE, VGGT; each a relative release path and the same file under `/workspace/WNM-3D`, the server's working
+   directory, CODE.md). On the Mac, with the release's three files (`results/wnm3d-release-5b8c08dd/`), `compare` prints
+   PASSED with those six accepted and nothing else differing. Placeholders `${...}` in a compared key are refused
+   (neither side resolves them).
 2. One T pass, condition intact, on the recheck's ids (`$R/recheck/ids.txt`, the first 10 picked ids), in its own run
    root (`$R/plumbing`), with the same `stope_run.sh` line as the T passes.
 3. `python closedloop_plumbing.py --config $CFG --run $R/plumbing/runs/T --ids $R/plumbing/ids.txt --out

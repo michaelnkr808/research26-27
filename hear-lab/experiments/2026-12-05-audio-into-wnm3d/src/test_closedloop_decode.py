@@ -268,7 +268,7 @@ class CheckpointFiles(unittest.TestCase):
         f = Folders()
         rt = runtime(f.entries())
         self.assertEqual(set(rt.ckpt), set(CK.KINDS) | {"accepted_paths"})
-        self.assertEqual(rt.ckpt["accepted_paths"], [])
+        self.assertEqual(rt.ckpt["accepted_paths"], E.FS1["server"]["trained_weights"]["accepted_paths"])
         with Imported(rt) as (pm, cm):
             pm.WNM3DInferencePolicy(str(f.release))
             with self.assertRaises(RuntimeError):
@@ -465,6 +465,20 @@ PLUMBING_STUBS = '''python() {
 '''
 
 
+class UpstreamPins(unittest.TestCase):
+    def test_setup_checks_every_pinned_file(self):
+        import re
+        text = (E.EXP / "RUN-eval-fs1.md").read_text(encoding="utf-8")
+        sec = text.split("## 4. Setup", 1)[1].split("## 5.", 1)[0]
+        listed = set(re.findall(r"((?:WNM-3D|GN0)/\S+\.(?:py|sh))", sec.split("sha256sum", 1)[1].split("> $R/env", 1)[0]))
+        cfg_text = E.FS1_PATH.read_text(encoding="utf-8")
+        want = dict(re.findall(r"^\s{4}(\S+\.(?:py|sh)): ([0-9a-f]{64})", cfg_text, re.M))
+        self.assertEqual(want, E.FS1["upstream"]["files_sha256"])
+        self.assertEqual(listed, set(want))
+        self.assertIn(f"assert len(want) == {len(want)} and not bad", sec)
+        self.assertIn("WNM-3D/scripts/inference/wnm_3d_common.py", want)
+
+
 class SheetPlumbing(unittest.TestCase):
     def run_block(self, compare=0, reader="PLUMBING PASS", reader_rc=0, pass_rc=0):
         import subprocess
@@ -604,6 +618,24 @@ class TrainFs1Files(unittest.TestCase):
         self.assertEqual(json.loads(raw["model_config"])["action_horizon"], norm["action_horizon_per_chunk"])
         self.assertTrue(CK.compare(tconf, tconf, json.loads(raw["model_config"]), json.loads(raw["model_config"]))["passed"])
         self.assertFalse([k for k, (v, _) in CK.conf_view(tconf).items() if CK.has_placeholder(v)])
+
+    @unittest.skipUnless((E.MAIN_EXP / "results/wnm3d-release-5b8c08dd/experiment_cfg/conf.yaml").exists(),
+                         "main checkout with the release's settings files only")
+    def test_the_release_folder_passes_with_the_accepted_pairs(self):
+        import stope_ckpt as CK
+        rel = E.MAIN_EXP / "results/wnm3d-release-5b8c08dd"
+        files = CK.trained_files(E.FS1["server"]["trained_weights"], E.MAIN_EXP)
+        raw = {k: CK.read_pinned(files[k]) for k in CK.KINDS}
+        rep = CK.compare(CK.load_conf_text((rel / "experiment_cfg/conf.yaml").read_text(encoding="utf-8")),
+                         CK.load_conf_text(raw["conf"].decode("utf-8")),
+                         json.loads((rel / "config.json").read_text(encoding="utf-8")), json.loads(raw["model_config"]),
+                         files["accepted_paths"])
+        self.assertTrue(rep["passed"], rep["differs"])
+        self.assertEqual(len(rep["accepted"]), len(files["accepted_paths"]))
+        self.assertEqual(rep["ignored"], [])
+        self.assertTrue(all(p["release"].startswith("./checkpoints/")
+                            and p["trained"].lstrip("/").replace("workspace/WNM-3D/", "", 1) == p["release"][2:]
+                            for p in files["accepted_paths"]))
 
     def test_the_teacher_step_is_the_mac_checks(self):
         import closedloop_plumbing as P
