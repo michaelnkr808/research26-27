@@ -1,0 +1,155 @@
+{
+  "against_release_descriptive": {
+    "intact": {
+      "boot_hi": -0.3461505190311419,
+      "boot_lo": -0.4788769329262286,
+      "diff": -0.4121863799283154,
+      "mcnemar_p": 3.112832046645853e-28,
+      "model": 40,
+      "model_only": 7,
+      "n": 279,
+      "released": 155,
+      "released_only": 122
+    },
+    "off": {
+      "boot_hi": -0.33563839669306333,
+      "boot_lo": -0.46622158819596976,
+      "diff": -0.4014336917562724,
+      "mcnemar_p": 8.99210650658525e-27,
+      "model": 43,
+      "model_only": 8,
+      "n": 279,
+      "released": 155,
+      "released_only": 120
+    },
+    "swapped": {
+      "boot_hi": -0.3578889742604688,
+      "boot_lo": -0.485187908496732,
+      "diff": -0.4229390681003584,
+      "mcnemar_p": 1.6197373698416143e-30,
+      "model": 37,
+      "model_only": 5,
+      "n": 279,
+      "released": 155,
+      "released_only": 123
+    }
+  },
+  "closed_loop": {
+    "intact": {
+      "episodes": 279,
+      "first_chunk_m_median": 2.065190761592241,
+      "first_step_m_median": 0.351813370288046,
+      "frames": 35193,
+      "left_share": 0.8230329895149604,
+      "moving_step_m_median": 0.0797233641272566,
+      "still_share": 0.541528144801523,
+      "yaw_deg_per_frame_mean": 1.3720827384769216
+    },
+    "off": {
+      "episodes": 279,
+      "first_chunk_m_median": 2.05973400581492,
+      "first_step_m_median": 0.35260936213007693,
+      "frames": 32204,
+      "left_share": 0.8240901751335238,
+      "moving_step_m_median": 0.07970024093990807,
+      "still_share": 0.5689665880014905,
+      "yaw_deg_per_frame_mean": 1.3215679985434035
+    },
+    "swapped": {
+      "episodes": 279,
+      "first_chunk_m_median": 2.0554820094743236,
+      "first_step_m_median": 0.35203952697619456,
+      "frames": 33468,
+      "left_share": 0.8175271901517868,
+      "moving_step_m_median": 0.07970956913069535,
+      "still_share": 0.5568005258754631,
+      "yaw_deg_per_frame_mean": 1.3228586723805718
+    }
+  },
+  "ends": {
+    "step1": {
+      "action_near_zero": 38,
+      "chunk_low_translation": 641,
+      "distance_to_goal_unchanged": 305,
+      "environment_done": 16
+    },
+    "train_fs1_intact": {
+      "distance_to_goal_unchanged": 279
+    }
+  },
+  "open_loop": {
+    "block_left_share_own": 0.48161764705882354,
+    "block_left_share_release": 0.6397058823529411,
+    "model_own_stats": {
+      "dyaw_deg_mean": -0.22160847607480444,
+      "left_share": 0.5034466911764706,
+      "step_m_median": 0.1420924772321605
+    },
+    "model_release_stats": {
+      "dyaw_deg_mean": 1.3928808316081593,
+      "left_share": 0.6900275735294118,
+      "step_m_median": 0.34512248815795066
+    },
+    "samples": 544,
+    "teacher": {
+      "dyaw_deg_mean": -0.5919833605578102,
+      "left_share": 0.4710477941176471,
+      "step_m_median": 0.14283093191172402
+    },
+    "zero_action_chunk_m": 0.41384897682684757,
+    "zero_action_decoded": [
+      0.05168996973450571,
+      -0.0020630130678709335,
+      0.029762947176057097
+    ],
+    "zero_action_dyaw_deg": 1.7052912590588836
+  },
+  "released_stope": {
+    "Z": {
+      "episodes": 10,
+      "first_chunk_m_median": 1.2750477422508961,
+      "first_step_m_median": 0.15663083459171573,
+      "frames": 974,
+      "left_share": 0.5349075975359343,
+      "moving_step_m_median": 0.15285268936517243,
+      "still_share": 0.32854209445585214,
+      "yaw_deg_per_frame_mean": -0.09320949492957326
+    },
+    "Z0": {
+      "episodes": 10,
+      "first_chunk_m_median": 1.2739346243111567,
+      "first_step_m_median": 0.15639328997916466,
+      "frames": 779,
+      "left_share": 0.5532734274711169,
+      "moving_step_m_median": 0.15595173749642768,
+      "still_share": 0.3491655969191271,
+      "yaw_deg_per_frame_mean": -0.43900349132683464
+    }
+  },
+  "stats": {
+    "release": {
+      "q01": [
+        -0.6557483077049255,
+        -0.8707880973815918,
+        -1.104737639427185
+      ],
+      "q99": [
+        1.4973504543304443,
+        0.861659824848175,
+        1.2756091356277466
+      ]
+    },
+    "trained": {
+      "q01": [
+        -0.40965691208839417,
+        -0.5942389369010925,
+        -0.8680955767631531
+      ],
+      "q99": [
+        0.6129789352416992,
+        0.5993204712867737,
+        0.8204044699668884
+      ]
+    }
+  }
+}

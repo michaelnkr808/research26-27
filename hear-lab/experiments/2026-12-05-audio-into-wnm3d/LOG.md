@@ -889,3 +889,57 @@ left per step. So the teacher-minus-model differences in (a1), the sign agreemen
 counts (about 86 to 87 %), and the model's per-query shares of 2026-12-16 quoted for comparison in (a3), describe a mis-decoded policy, not train-fs1, and are void until a rerun. The reading above
 that "the model has not learned it" and that the habit is the model's is withdrawn with them. The teacher side ((a1)'s
 teacher counts, (a2) to (a4)) and the pairs (c) do not use the model and stand.
+
+## 2026-12-20 [agent, hear-experiment] (train-fs1's closed loop decoded with the released model's action statistics: eval-fs1-r2's closed-loop readings are void until a rerun; S3-1 recorded as the PLAN has it)
+
+Found on the Mac from code and saved files. Nothing was rented. Code: `src/closedloop_decode_check.py` (tests: `python3.11 -m unittest test_closedloop_decode_check` in `src/`, 3 OK). Output: `results/decode-check-v1/decode_check.json` (counts only, no ids). Run: `python3.11 src/closedloop_decode_check.py --results results --release-norm results/wnm3d-release-5b8c08dd/action_normalization.json --step1-episodes ../2026-11-21-rung1-wnm3d-baseline/results/main/runs/main/rung1_episodes.jsonl --out results/decode-check-v1/decode_check.json`.
+
+**What happened** (`verified`, code read):
+- eval-fs1-r2 started the release server with `--model-path checkpoints/wnm_3d_stage3_release` (`results/eval-fs1-r2/intact/runs/T/launch_*/server_argv.txt`).
+- WNM-3D's `WNM3DInferencePolicy` takes the statistics it uses to un-normalise actions from `<model_path>/experiment_cfg/metadata.json` (WNM-3D 7fe2d5f, `gammanav/vln/model/wnm_3d/inference_policy.py` lines 61 to 117).
+- `src/stope_server.py` loads train-fs1's trained weights over that model and does not replace the metadata.
+- train-fs1's trainer recomputed the `action.nav_delta` statistics on its own episodes (`results/train-fs1/runs/train/action_normalization.json`, the same file as train-v1's): q01 [-0.410, -0.594, -0.868], q99 [0.613, 0.599, 0.820].
+- The release's statistics are q01 [-0.656, -0.871, -1.105], q99 [1.497, 0.862, 1.276]. Source: `action_normalization.json` of `TeleEmbodied/WNM-3D` at 5b8c08dd, 1,025 bytes, sha256 02b7762643280648f3dd4f7a79872a65dc83ea71f2e97406400651848cd5fe4a, kept locally in `results/wnm3d-release-5b8c08dd/`. It was fetched into the session scratchpad before the owner was asked; the owner was told.
+
+So the closed loop ran train-fs1's outputs through the wrong scale.
+
+**What the decode formula predicts** (`verified` arithmetic on train-fs1's saved open-loop predictions: the targeted test's 544 decision-step samples with intact audio, so the step and turn figures below describe decision steps only):
+- An output that means "no move" under train-fs1's statistics decodes to 0.052 m forward and +1.7 degrees (left) per step, which is 0.41 m per 8-step chunk. That is above the client's 0.15 m low-translation stop, so the policy cannot stop itself.
+- Median step: 0.142 m under its own statistics (the teacher's 0.143), 0.345 m under the release's.
+- Mean turn per step: -0.22 degrees under its own, +1.39 under the release's.
+- Share of steps turning left: 0.503 under its own, 0.690 under the release's.
+- Share of 8-step blocks turning left: 0.482 under its own, 0.640 under the release's.
+
+**What the closed loop shows** (`verified`, `stope_client_frames.jsonl`; descriptive). Intact first, then ears exchanged and audio off, with the released model on stop E's 10 episodes (Z0) beside it:
+- First step: 0.352 m (0.352, 0.353); Z0 0.156 m.
+- First 8 steps: 2.07 m; Z0 1.27 m.
+- Mean turn: +1.37 degrees per frame; Z0 -0.44.
+- Share of frames turning left: 0.823; Z0 0.553.
+- Share of frames standing still: 0.542; Z0 0.349.
+- How episodes end: train-fs1 intact ends all 279 by "distance_to_goal_unchanged"; Step 1 ends 641 of 1,000 by "chunk_low_translation".
+
+The left habit, the oversized first moves and the stall endings are what the mismatch predicts. Why later frames stand still or move little is not shown (`speculative`: oversized moves blocked by walls, and the stall recovery's backing-up moves of 0.08 m).
+
+**What is void until a rerun decodes with the trained statistics** (our reading, from the above). Each of these describes a mis-decoded policy, not train-fs1 as trained:
+- eval-fs1-r2's M1, M2 and the grid reading (LOG 2026-12-16);
+- the per-query post hoc check (LOG 2026-12-16);
+- the comparison with the released model below;
+- the model side of PR #236: the teacher-minus-model differences in (a1), the sign agreement in (b), the model's left-first counts, and the model's per-query shares quoted for comparison in (a3).
+
+**What stands.** These are open loop, decoded or scored with train-fs1's own statistics (`stopa_measure.py --action-normalization`, and M0 in the trainer's own normalised space):
+- train-fs1's M0, the targeted gate (step 5) and its open-loop secondary (LOG 2026-12-14);
+- train-v1's M0 and targeted-v1;
+- PR #236's teacher side ((a1)'s teacher counts, (a2) to (a4)) and its pairs (c).
+
+**S3-1, as the PLAN has it.** S3-1's check reads success more than 5 points below the released model with McNemar p < 0.05 as "the fine-tune degraded the policy". For train-fs1 the amendment "2026-12-12" F4 dropped it in advance, in its words: "S3-1's degradation check is dropped for this model", because with a sentence that names nothing, audio off is expected far below the released model by design. So no reading is printed, and the comparison is descriptive (`verified`). On the 279 ids the released model (Step 1, H100) succeeds in 155 and train-fs1 in 40 (intact), 37 (ears exchanged) and 43 (audio off). Audio off against released: 120 episodes reached only by the released model and 8 only by ours, exact McNemar p 9.0e-27, a difference of -0.401 with scene interval [-0.466, -0.336].
+
+Beside that comparison, three caveats:
+- The goal confound F4 names: "Go to the sound." does not name the goal, and the released model was told it.
+- The decode mismatch above.
+- The host difference: Step 1 ran on an H100 without our harness.
+
+Earlier on 2026-12-20 this specialist told planning that the rule reads "the fine-tune degraded the policy", and planning's hear-lab LOG addendum recorded it. Both were wrong: the rule was dropped for this model. Planning has appended the correction.
+
+**Why no earlier check caught it** (our reading). Stop E's rule 2 (Z0 equals R) ran the release's own weights with the release's own statistics, so weights and statistics agreed and nothing could differ. No closed-loop check compared trained weights' decoded steps with the training labels' scale. The fix goes in its own PR (the server decodes with the trained run's statistics, plus a test and a plumbing check in the run sheet). Then a rerun needs its own amendment, quote and the owner's yes.
+
+**Next step:** the fix PR with an audit of everything else the server takes from the release folder; then the quote for a plumbing check of about 10 ids and the 279-id rerun, as two asks. The auxiliary-output retraining stays paused until the rerun reads.

@@ -46,3 +46,6 @@
 # teacher-turn and pair check (PLAN amendment 2026-12-20; LOG 2026-12-20): counts only, no ids
 !teacher-turns-v1/
 !teacher-turns-v1/teacher_turns.json
+# closed-loop decode check (LOG 2026-12-20): counts only, no ids
+!decode-check-v1/
+!decode-check-v1/decode_check.json

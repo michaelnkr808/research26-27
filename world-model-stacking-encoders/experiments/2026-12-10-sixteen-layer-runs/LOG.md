@@ -39,3 +39,6 @@
 - **State (verified, 00:39Z):** none `-5q8gk` Pending since 21:20:03Z; dinov3 `-hgqd4` Pending since 23:47:37Z; scheduler "3 Insufficient memory, 8 Insufficient nvidia.com/a100 ... 8 No preemption victims found". No FIT verdict, no step, no free-space print, no resume yet. Quota `a100-limit` still 0.
 - **Ledger:** one row for `-5rl55` (queue 2.00 h, run 0).
 - **Next step:** told to the lead for the owner. Nothing changed on the Jobs.
+
+## 2026-12-22T00:05Z [agent] Both J Jobs deleted in the ConfigMap cleanup; neither ever trained
+- The namespace restriction and the cleanup are in the diagnosis LOG entry of the same time. `stacking-encoders-l16-train-none-j-s0` and `-dinov3-j-s0` were deleted about 2026-12-21T19:03Z with ConfigMap `stacking-encoders-l16-train-src` (not by this session). Neither had a pod start a container; nothing was written to `/mnt/runs/runs/l16-*` except possibly the claim directory (not read). At 18:56Z the dinov3 Job was on its sixth pod (`-zrztb`, Pending). No resubmit until the code comes from the volume or the image.

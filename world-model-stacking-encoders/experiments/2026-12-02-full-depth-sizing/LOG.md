@@ -341,3 +341,6 @@
 - **State (verified, kubectl 2026-12-20T23:06Z):** `stacking-encoders-fd16-split-recheck-l40-r4xlw` Pending since 2026-12-19T07:26:11Z; `stacking-encoders-fd16-split-check-p2-l40-dwxmc` Pending since 2026-12-20T05:08:56Z; neither ever scheduled; scheduler: no node with two free L40 among those that match.
 - **Deadlines:** re-check Job 2026-12-21T07:26:11Z (8.3 h away); a pod that starts after about 2026-12-21T04:56Z can be cut by it before the 9,000 s pod limit (decision item 8). Job 2 Job deadline 2026-12-22T05:08:56Z.
 - **Compute used:** none. **Next step:** unchanged; if the re-check expires, save its status and tell the lead (decision item 8).
+
+## 2026-12-22T00:05Z [agent] Re-check expired unrun; Job 2 deleted in the ConfigMap cleanup
+- `stacking-encoders-fd16-split-recheck-l40`: Failed DeadlineExceeded 2026-12-21T07:26:12Z, never scheduled (decision item 8); status saved in `results/split-check-recheck-l40-try1/job-status-expired-2026-12-21.yaml`. Job 2 `stacking-encoders-fd16-split-check-p2-l40`: never scheduled; deleted about 2026-12-21T19:03Z with ConfigMap `stacking-encoders-fd16-split-check-src` (not by this session). Details in the diagnosis LOG entry of the same time.
