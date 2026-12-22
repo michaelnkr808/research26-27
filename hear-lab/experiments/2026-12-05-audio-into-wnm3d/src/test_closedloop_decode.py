@@ -604,6 +604,28 @@ class PlumbingReader(unittest.TestCase):
 
 @unittest.skipUnless((E.MAIN_EXP / "results/train-fs1/runs/train/experiment_cfg/metadata.json").exists(),
                      "main checkout only")
+class FixCheckRun(unittest.TestCase):
+    def test_run_reads_the_pinned_files_beside_the_accepted_pairs(self):
+        import closedloop_decode_fixcheck as FX
+        import stope_ckpt as CK
+        f = Folders()
+        d = Path(tempfile.mkdtemp())
+        pair = {"file": "conf", "key": "transforms.interiorgs.transforms.3.tokenizer_path",
+                "release": "./checkpoints/umt5-xxl", "trained": TOKENIZER}
+        cfg = put(d / "config.yaml", yaml.safe_dump({"server": {"trained_weights": dict(f.entries(), accepted_paths=[pair])}}))
+        tn = put(d / "trained_norm.json", json.dumps(dict(TRAINED, nav_action_scale=NAV_SCALE)))
+        rn = put(d / "release_norm.json", json.dumps(dict(RELEASE, nav_action_scale=NAV_SCALE)))
+        chunk = [[0.14, 0.0, 0.02 * (-1) ** i] for i in range(8)]
+        rows = [{"condition": "intact", "actions": chunk, "ref_actions": chunk},
+                {"condition": "off", "actions": chunk, "ref_actions": chunk}]
+        acts = put(d / "actions.jsonl", "".join(json.dumps(r) + "\n" for r in rows))
+        rep = FX.run(cfg, acts, tn, rn)
+        self.assertEqual(rep["trained_files_sha256"], {k: f.entries()[k]["sha256"] for k in CK.KINDS})
+        self.assertEqual(rep["rows"], {"all": 2, "intact": 1})
+        self.assertTrue(rep["verdict"]["passed"], rep["verdict"])
+        self.assertGreater(rep["release_decode"]["step_m_median"], rep["fixed_decode"]["step_m_median"])
+
+
 class TrainFs1Files(unittest.TestCase):
     def test_pinned_files_and_their_statistics(self):
         import stope_ckpt as CK

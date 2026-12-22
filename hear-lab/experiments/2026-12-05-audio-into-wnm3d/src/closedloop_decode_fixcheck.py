@@ -88,7 +88,7 @@ def run(cfg_path: Path, actions: Path, trained_norm: Path, release_norm: Path, f
     round_trip = float(np.abs(fixed - pred).max())
     teacher, fx = scale_summary(ref), scale_summary(fixed)
     return {"rows": {"all": len(rows), "intact": len(intact)}, "nav_action_scale": scale,
-            "trained_files_sha256": {k: v["sha256"] for k, v in files.items()},
+            "trained_files_sha256": {k: files[k]["sha256"] for k in CK.KINDS},
             "release_norm_sha256": CK.sha256_bytes(release_norm.read_bytes()),
             "served_action_stats": served, "release_action_stats": {k: rn[k] for k in ("q01", "q99")},
             "round_trip_max_abs": round_trip,

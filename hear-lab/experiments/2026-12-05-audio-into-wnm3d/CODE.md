@@ -591,14 +591,14 @@ builds differently, a second release folder, an asset path not accepted, a place
 server and the `compare` command give the same verdict and keys (also with omegaconf importable), that training-only
 fields do not refuse, pass-through of other json reads, the forward gate, the report and the `compare` command;
 `SheetPlumbing` runs section 5's plumbing lines with stubs (pass, comparison exit 9, 1 and 137, reader fail, crash or
-another line, a crashed plumbing pass) and checks they come before any T pass; `PlumbingReader` checks each rule; `TrainFs1Files` (main checkout only) checks the pinned files against train-fs1's
+another line, a crashed plumbing pass) and checks they come before any T pass; `PlumbingReader` checks each rule; `FixCheckRun` calls the Mac check's `run()` on made-up files with an accepted pair; `TrainFs1Files` (main checkout only) checks the pinned files against train-fs1's
 action_normalization.json.
 
 **Mac check of the decode** (`src/closedloop_decode_fixcheck.py`; output `results/decode-fix-check-v1/decode_fix_check.json`
 in the main checkout, counts only). It does not run WNM-3D (not on the Mac): it decodes train-fs1's saved open-loop
 predictions (`results/train-fs1/actions/actions.jsonl`, the 544 intact rows) with the statistics `MetadataSwap` serves
 from the files the config names, by SA's inverse and SRV 277, after encoding them back with the trainer's own formula;
-the pass rule is in its docstring, written before the first run. Run 2026-12-20:
+the pass rule is in its docstring, written before the first run. Run 2026-12-20, and again 2026-12-21 after `run()` was fixed to read only the three pinned files beside the accepted pairs (same output in every field but `command`):
 
     cd src && /opt/homebrew/bin/python3.11 closedloop_decode_fixcheck.py --config ../config-eval-fs1.yaml --files-base <REPO>/$E --actions <REPO>/$E/results/train-fs1/actions/actions.jsonl --trained-norm <REPO>/$E/results/train-fs1/runs/train/action_normalization.json --release-norm <REPO>/$E/results/wnm3d-release-5b8c08dd/action_normalization.json --out <REPO>/$E/results/decode-fix-check-v1/decode_fix_check.json
 
