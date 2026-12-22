@@ -1201,3 +1201,107 @@ audio off; "above 0" = the 95 % interval's lower bound above 0; "contains 0" = t
 no ids), its tests; the reading in the LOG. Its own PR with a fresh reviewer.
 
 Nothing else in the plan is changed by this amendment.
+
+### 2026-12-20: post hoc check, does the teacher turn toward the sound (the A* reference paths), and do pairs for a pairing loss exist (planning's direction on the owner's "sure go for it once we decide on the training change" and his yes to the training change, 2026-12-19 and 2026-12-20 PST, relayed by the planning lead, hear-planning; written before any teacher-turn share, agreement or pair count is computed; Mac only, nothing rented or rendered)
+
+Append only: no line above is edited. **State when written:** the model's side is known: eval-fs1-r2 is read (PR #226:
+the first block goes toward the source's side in 113, 106 and 107 of 208 eligible ids) and the per-query check is read
+(PR #227). **Computed so far for this check, and nothing else:** (i) WNM-3D's label code was read at the pinned commit
+and re-implemented; on the 544 distinct held-out samples of `results/train-fs1/actions/actions.jsonl` (the targeted
+test's decision and control samples, whose true training labels were saved as `ref_actions`), labels rebuilt from stop
+D's kept poses match the saved ones with a median absolute error per action of 0.005 (dx), 0.009 (dy) and 0.017 rad
+(dyaw), and the first block's net yaw has the saved label's sign in 522 of 544 (0.960), in 0.996 of the 458 where the
+saved net is at least 5 degrees and in all 426 where it is at least 10 degrees (`verified`, this session); (ii) the
+collector's frames are 0.05 m apart along the path (median 0.0498 m over 200 kept pose files). **No teacher turn has been
+compared with the sound's side, no model-teacher agreement and no pair has been counted.**
+
+**Question** (planning's): can imitating these A* paths teach "turn toward the sound" at all, and do pairs a pairing loss
+(ListenVLA, arXiv 2610.16313) could use already exist in the training data?
+
+**Status: post hoc and descriptive.** No bar; nothing here changes the reading of M1, M2, the 2026-12-08 grid or the
+2026-12-16 check, and nothing here is a pass or a fail of the step.
+
+**The teacher** (from code, ours only in the re-implementation). The label the model is trained on for a sample at
+converted frame t is WNM-3D's `action.nav_delta` (TeleHuman/WNM-3D at 7fe2d5f, the commit Step 1 ran):
+`scripts/data/convert_interiorgs_to_lerobot.py` `resample_path`, `path_headings`, `build_camera_extrinsics` (the
+annotation path resampled by arc length to one point per video frame, every third frame kept, heading = direction from
+the previous kept point, the start heading at frame 0), then `gammanav/vln/data/dataset/lerobot_sharded.py`
+`_compute_navigation_actions` (32 frame-to-frame deltas in the frame of the sample's camera, the points smoothed with
+the window-7 kernel twice, yaw = the direction of travel against the first delta). **The teacher's turn** at t is the
+sum of the first 8 dyaw (the block the model outputs first); positive is left. Rebuilt in `src/teacher_turns.py`
+(functions copied with their file and line), tested against the 544 saved labels (the check above becomes a test).
+- **Training ids:** the kept points are stop D's kept collector poses (`results/stopd-v1/export/poses/`, the poses the
+  training videos were rendered at), every third frame, start heading = frame 0's world yaw. Limit: the collector's
+  points are not the converter's arc-length points exactly (above: sign agreement 0.960 overall, 0.996 at 5 degrees).
+- **The 279 evaluation ids** (only if the owner allows the download of GN-Matrix's `InteriorGS_test_unseen.parquet` and
+  `InteriorGS_train_seen.parquet` at revision 50a68253, asked 2026-12-21 through the planning lead; otherwise this part
+  is reported as not answerable on the Mac): the kept points are the parquet's `path_raster_world` resampled by arc
+  length to n frames, n = round(path length / s) + 1 with s the median collector spacing fitted on the 686 stop D ids
+  from the train_seen parquet, start heading = `start_facing_heading_degrees`. **Validation, fixed now:** the same
+  rebuild from the train_seen parquet on the 544 saved labels must give the saved block's sign in at least 0.99 of those
+  with a saved net of at least 5 degrees; if not, the evaluation-id parts are reported as "teacher not validated" and not
+  read.
+- **Sign check, fixed now:** over the training ids' stop D steps (10 frames per second) at least 1 m from the source, the
+  per-frame change in `lateral_deg` regressed on the per-frame change in the collector's world yaw must have a negative
+  slope (a left turn brings a source on the left toward the front, so "toward" = the turn's sign equals the lateral
+  angle's sign); if positive, "toward" is the opposite sign, stated.
+
+**(a1) The evaluation ids, M1's form.** The 208 ids M1 found eligible (|`lateral_deg`| at least 20 at frame 0 of the
+intact run; frame 0 is the start pose in every condition). Toward: the teacher's turn at t = 0 has the lateral angle's
+sign; a turn of exactly 0 is not toward. Reported: the teacher's share toward, and per episode teacher toward minus model
+toward for each condition (the model's toward as `src/evalfs1_read.py`). Intervals: the scene bootstrap of 2026-12-07
+Part B (`default_rng(20261207)`, 10,000 multinomial resamples of the scenes of the ids used, linear quantiles at 0.025
+and 0.975), one draw for all quantities. Line of sight at frame 0 is reported (12 ids, too few to read).
+**Read as:** teacher minus intact above 0 (lower bound above 0): "the teacher's first turn goes toward the sound's side
+more often than the model's"; containing 0: "the teacher's first turn goes toward the sound's side about as often as the
+model's"; below 0: "less often than the model's". And the teacher's share: interval above 0.5: "the teacher turns toward
+the sound's side more often than not"; containing 0.5: "the teacher's first turn is not tied to the sound's side";
+below 0.5: "the teacher turns away more often than toward".
+
+**(a2) The training ids, M1's form.** `train-fs1`'s 377 training ids (`results/train-split-v2-h20/train_ids.txt`;
+`results/train-fs1/data-train/preflight.json` restricted_to 377): eligible when |`lateral_deg`| of stop D's step 0 is
+at least 20; the teacher's turn at t = 0; share toward, scene bootstrap over the training scenes; read with the share
+sentences of (a1).
+
+**(a3) Every training sample.** Every converted frame t of the 377 ids whose first block lies inside the episode
+(3(t + 8) at most the last source frame); lateral angle and acoustic line of sight from stop D's step 3t. Eligible:
+|lateral| at least 20. Primary: share toward per stratum (with line of sight, without). Secondary: the same on samples
+whose |teacher turn| is at least 15 degrees, and the share that turn that much. Too few to read: fewer than 100 eligible
+samples or 30 scenes in a stratum. Read with the share sentences of (a1), per stratum. Beside it, the model's per-query
+shares of 2026-12-16 (intact) are quoted for comparison only: different episodes, rooms and paths, so no difference or
+test is computed.
+
+**(a4) Every reference step of the evaluation ids** (only with the download and a validated teacher). The source is placed
+in the start pose's frame from the intact run's frame 0 (`azimuth_deg` and `distance_m`, distance taken as
+horizontal), and the lateral angle is recomputed at every converted frame of the rebuilt reference path. Check, fixed
+now: placing the source the same way from stop D's step 0 on the training ids, the recomputed lateral has stop D's sign
+at every step with |lateral| at least 20 in at least 0.99 of them; if not, (a4) is not read. Line of sight along these
+paths needs scene geometry the Mac does not hold, so (a4) has no line-of-sight split. Share toward over all eligible
+reference steps, read with the share sentences of (a1).
+
+**(b) Does the model's first turn follow the teacher's?** On the 279 ids and on the 208 eligible, per condition: the share
+whose model first-block net yaw has the teacher's turn's sign (0 counts as its own sign). Beside it, the agreement chance
+alone gives, p_m p_t + (1 - p_m)(1 - p_t), with p the share turning left over the same ids. Scene bootstrap as above.
+Secondary: only ids whose |teacher turn| is at least 5 degrees. **Read as:** interval above the chance agreement: "the
+model's first turn follows the teacher's more than chance"; otherwise "not shown to follow the teacher's beyond chance".
+
+**(c) Pairs for a pairing loss** (tolerances ours, fixed now). Samples as in (a3), training ids only. A sample's pose is
+the collector pose of its rendered frame 3t (world position and yaw). A **pair** is two samples from different episodes
+of the same scene whose positions are within **0.3 m** and whose yaws are within **15 degrees** (nearly the same pose
+and view). P1: the sources are on opposite sides (each |lateral| at least 20, opposite signs). P2: P1 and the teacher's
+turns differ: opposite signs, each at least 10 degrees. P3: P2 and each teacher turns toward its own source. Counted:
+pairs, distinct samples, episodes and scenes in each of P1, P2, P3; the same at a looser **0.5 m and 30 degrees**,
+reported only. **Read** (main tolerance, P3): no pair: "no usable pairs exist"; fewer than 100 distinct samples or fewer
+than 10 scenes: "few usable pairs exist"; otherwise: "usable pairs exist in number". Limit: "same view" is judged by pose
+only (no image comparison); the 33-frame history behind each sample differs between the two episodes.
+
+**Known limits** (stated with any report): the teacher is rebuilt, not read from the training data (validated above);
+the evaluation teacher depends on the frame-spacing rule; no line of sight along evaluation reference paths; the teacher's
+turn is the change in its direction of travel, and part of what the teacher does at the start is to move sideways with
+no turn (its first move's bearing from the facing direction, toward the source's side or not, is reported only); one
+model, one seed.
+
+**Files:** `src/teacher_turns.py` (reads the files named above, writes `results/teacher-turns-v1/teacher_turns.json`,
+no ids), `src/test_teacher_turns.py`; the reading in the LOG. Its own PR with a fresh reviewer.
+
+Nothing else in the plan is changed by this amendment.

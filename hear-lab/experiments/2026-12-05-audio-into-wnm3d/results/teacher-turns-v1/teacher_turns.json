@@ -1,0 +1,503 @@
+{
+ "a2_training_first_block": {
+  "by_visible_start_reported_only": {
+   "not_visible": {
+    "interval": {
+     "hi": 0.7547169811320755,
+     "lo": 0.5950359789113708
+    },
+    "n": 128,
+    "n_scenes": 41,
+    "share": 0.671875,
+    "toward": 86
+   },
+   "visible": {
+    "interval": {
+     "hi": 0.8484848484848485,
+     "lo": 0.6944444444444444
+    },
+    "n": 89,
+    "n_scenes": 40,
+    "share": 0.7752808988764045,
+    "toward": 69
+   }
+  },
+  "first_move_bearing_toward": {
+   "interval": {
+    "hi": 0.8595530258229844,
+    "lo": 0.7542338149485969
+   },
+   "n": 217,
+   "n_scenes": 55,
+   "share": 0.8064516129032258,
+   "toward": 175
+  },
+  "interval": {
+   "hi": 0.7772727272727272,
+   "lo": 0.6483994079405618
+  },
+  "n": 217,
+  "n_ids": 377,
+  "n_scenes": 55,
+  "sentence": "the teacher turns toward the sound's side more often than not",
+  "share": 0.7142857142857143,
+  "toward": 155
+ },
+ "a3_training_every_sample": {
+  "los": {
+   "primary": {
+    "interval": {
+     "hi": 0.9189518268008396,
+     "lo": 0.7879063053414068
+    },
+    "n": 938,
+    "n_scenes": 46,
+    "sentence": "the teacher turns toward the sound's side more often than not",
+    "share": 0.8582089552238806,
+    "too_few": false,
+    "toward": 805
+   },
+   "secondary": {
+    "interval": {
+     "hi": 0.996694214876033,
+     "lo": 0.9655172413793104
+    },
+    "n": 549,
+    "n_scenes": 44,
+    "sentence": "the teacher turns toward the sound's side more often than not",
+    "share": 0.9836065573770492,
+    "share_turning_15": 0.5852878464818764,
+    "too_few": false,
+    "toward": 540
+   }
+  },
+  "n_eligible": 5553,
+  "n_samples": 10152,
+  "no_los": {
+   "primary": {
+    "interval": {
+     "hi": 0.8505086590478971,
+     "lo": 0.7904238680099954
+    },
+    "n": 4615,
+    "n_scenes": 50,
+    "sentence": "the teacher turns toward the sound's side more often than not",
+    "share": 0.8184182015167931,
+    "too_few": false,
+    "toward": 3777
+   },
+   "secondary": {
+    "interval": {
+     "hi": 0.9859219002142801,
+     "lo": 0.9502068276122217
+    },
+    "n": 2237,
+    "n_scenes": 46,
+    "sentence": "the teacher turns toward the sound's side more often than not",
+    "share": 0.9691551184622262,
+    "share_turning_15": 0.4847237269772481,
+    "too_few": false,
+    "toward": 2168
+   }
+  }
+ },
+ "c_pairs": {
+  "loose": {
+   "P1": {
+    "episodes": 76,
+    "pairs": 1795,
+    "samples": 665,
+    "scenes": 22
+   },
+   "P2": {
+    "episodes": 40,
+    "pairs": 422,
+    "samples": 188,
+    "scenes": 14
+   },
+   "P3": {
+    "episodes": 40,
+    "pairs": 422,
+    "samples": 188,
+    "scenes": 14
+   },
+   "pose_matched": {
+    "episodes": 247,
+    "pairs": 28534,
+    "samples": 5715,
+    "scenes": 42
+   }
+  },
+  "main": {
+   "P1": {
+    "episodes": 63,
+    "pairs": 694,
+    "samples": 447,
+    "scenes": 19
+   },
+   "P2": {
+    "episodes": 19,
+    "pairs": 134,
+    "samples": 96,
+    "scenes": 7
+   },
+   "P3": {
+    "episodes": 19,
+    "pairs": 134,
+    "samples": 96,
+    "scenes": 7
+   },
+   "pose_matched": {
+    "episodes": 228,
+    "pairs": 13103,
+    "samples": 4775,
+    "scenes": 41
+   }
+  },
+  "sentence": "few usable pairs exist",
+  "tolerances": {
+   "loose": [
+    0.5,
+    30.0
+   ],
+   "main": [
+    0.3,
+    15.0
+   ],
+   "turn_deg": 10.0
+  }
+ },
+ "eval_ids": {
+  "a1_first_block": {
+   "los_at_start": {
+    "interval": {
+     "hi": 1.0,
+     "lo": 0.5
+    },
+    "n": 12,
+    "n_scenes": 12,
+    "share": 0.75,
+    "toward": 9
+   },
+   "teacher": {
+    "interval": {
+     "hi": 0.7799043062200957,
+     "lo": 0.6523757763975155
+    },
+    "n": 208,
+    "n_scenes": 174,
+    "sentence": "the teacher turns toward the sound's side more often than not",
+    "share": 0.7163461538461539,
+    "toward": 149
+   },
+   "teacher_first_move_bearing_toward": {
+    "interval": {
+     "hi": 0.8617549923195085,
+     "lo": 0.7523798397863819
+    },
+    "n": 208,
+    "n_scenes": 174,
+    "share": 0.8076923076923077,
+    "toward": 168
+   },
+   "teacher_minus_intact": {
+    "hi": 0.26066350710900477,
+    "lo": 0.08878216932922059,
+    "mean": 0.17307692307692307,
+    "n": 208,
+    "n_scenes": 174,
+    "sentence": "the teacher's first turn goes toward the sound's side more often than the model's"
+   },
+   "teacher_minus_off": {
+    "hi": 0.2912621359223301,
+    "lo": 0.11386138613861387,
+    "mean": 0.20192307692307693,
+    "n": 208,
+    "n_scenes": 174,
+    "sentence": "the teacher's first turn goes toward the sound's side more often than the model's"
+   },
+   "teacher_minus_swapped": {
+    "hi": 0.2968054366438356,
+    "lo": 0.11940298507462686,
+    "mean": 0.20673076923076922,
+    "n": 208,
+    "n_scenes": 174,
+    "sentence": "the teacher's first turn goes toward the sound's side more often than the model's"
+   }
+  },
+  "a4_every_reference_step": {
+   "interval": {
+    "hi": 0.8080182521648571,
+    "lo": 0.7773024044186795
+   },
+   "n": 10308,
+   "n_scenes": 222,
+   "read": true,
+   "sentence": "the teacher turns toward the sound's side more often than not",
+   "share": 0.7925882809468374,
+   "toward": 8170
+  },
+  "answered": true,
+  "b_agreement": {
+   "all_primary": {
+    "intact": {
+     "chance": 0.5038732801479939,
+     "interval": {
+      "hi": 0.6591760299625468,
+      "lo": 0.5434782608695652
+     },
+     "model_left": 0.8602150537634409,
+     "n": 279,
+     "n_scenes": 224,
+     "sentence": "the model's first turn follows the teacher's more than chance",
+     "share": 0.6021505376344086,
+     "teacher_left": 0.5053763440860215,
+     "toward": 168
+    },
+    "off": {
+     "chance": 0.5039889004509192,
+     "interval": {
+      "hi": 0.6404538272471909,
+      "lo": 0.5249911971830987
+     },
+     "model_left": 0.8709677419354839,
+     "n": 279,
+     "n_scenes": 224,
+     "sentence": "the model's first turn follows the teacher's more than chance",
+     "share": 0.5842293906810035,
+     "teacher_left": 0.5053763440860215,
+     "toward": 163
+    },
+    "swapped": {
+     "chance": 0.5039503603499441,
+     "interval": {
+      "hi": 0.6382270713818894,
+      "lo": 0.5222222222222223
+     },
+     "model_left": 0.8673835125448028,
+     "n": 279,
+     "n_scenes": 224,
+     "sentence": "the model's first turn follows the teacher's more than chance",
+     "share": 0.5806451612903226,
+     "teacher_left": 0.5053763440860215,
+     "toward": 162
+    }
+   },
+   "all_teacher_turn_at_least_5": {
+    "intact": {
+     "chance": 0.47353497164461245,
+     "interval": {
+      "hi": 0.6950354609929078,
+      "lo": 0.5362318840579711
+     },
+     "model_left": 0.7608695652173914,
+     "n": 138,
+     "n_scenes": 126,
+     "sentence": "the model's first turn follows the teacher's more than chance",
+     "share": 0.6159420289855072,
+     "teacher_left": 0.4492753623188406,
+     "toward": 85
+    },
+    "off": {
+     "chance": 0.4698592732619198,
+     "interval": {
+      "hi": 0.6617647058823529,
+      "lo": 0.49634901324682346
+     },
+     "model_left": 0.7971014492753623,
+     "n": 138,
+     "n_scenes": 126,
+     "sentence": "the model's first turn follows the teacher's more than chance",
+     "share": 0.5797101449275363,
+     "teacher_left": 0.4492753623188406,
+     "toward": 80
+    },
+    "swapped": {
+     "chance": 0.4705944129384583,
+     "interval": {
+      "hi": 0.6521739130434783,
+      "lo": 0.4892086330935252
+     },
+     "model_left": 0.7898550724637681,
+     "n": 138,
+     "n_scenes": 126,
+     "sentence": "the model's first turn follows the teacher's more than chance",
+     "share": 0.572463768115942,
+     "teacher_left": 0.4492753623188406,
+     "toward": 79
+    }
+   },
+   "eligible_primary": {
+    "intact": {
+     "chance": 0.5033284023668639,
+     "interval": {
+      "hi": 0.6778887195121951,
+      "lo": 0.5428571428571428
+     },
+     "model_left": 0.8461538461538461,
+     "n": 208,
+     "n_scenes": 174,
+     "sentence": "the model's first turn follows the teacher's more than chance",
+     "share": 0.6105769230769231,
+     "teacher_left": 0.5048076923076923,
+     "toward": 127
+    },
+    "off": {
+     "chance": 0.5034208579881657,
+     "interval": {
+      "hi": 0.6502463054187192,
+      "lo": 0.5121951219512195
+     },
+     "model_left": 0.8557692307692307,
+     "n": 208,
+     "n_scenes": 174,
+     "sentence": "the model's first turn follows the teacher's more than chance",
+     "share": 0.5817307692307693,
+     "teacher_left": 0.5048076923076923,
+     "toward": 121
+    },
+    "swapped": {
+     "chance": 0.5033746301775148,
+     "interval": {
+      "hi": 0.6446747948194885,
+      "lo": 0.5091701793536656
+     },
+     "model_left": 0.8509615384615384,
+     "n": 208,
+     "n_scenes": 174,
+     "sentence": "the model's first turn follows the teacher's more than chance",
+     "share": 0.5769230769230769,
+     "teacher_left": 0.5048076923076923,
+     "toward": 120
+    }
+   },
+   "eligible_teacher_turn_at_least_5": {
+    "intact": {
+     "chance": 0.4784514243973704,
+     "interval": {
+      "hi": 0.710286522380718,
+      "lo": 0.5315315315315315
+     },
+     "model_left": 0.7657657657657657,
+     "n": 111,
+     "n_scenes": 99,
+     "sentence": "the model's first turn follows the teacher's more than chance",
+     "share": 0.6216216216216216,
+     "teacher_left": 0.4594594594594595,
+     "toward": 69
+    },
+    "off": {
+     "chance": 0.47626004382761145,
+     "interval": {
+      "hi": 0.6696428571428571,
+      "lo": 0.48214285714285715
+     },
+     "model_left": 0.7927927927927928,
+     "n": 111,
+     "n_scenes": 99,
+     "sentence": "the model's first turn follows the teacher's more than chance",
+     "share": 0.5765765765765766,
+     "teacher_left": 0.4594594594594595,
+     "toward": 64
+    },
+    "swapped": {
+     "chance": 0.47699050401753107,
+     "interval": {
+      "hi": 0.6576576576576577,
+      "lo": 0.47616071428571455
+     },
+     "model_left": 0.7837837837837838,
+     "n": 111,
+     "n_scenes": 99,
+     "sentence": "not shown to follow the teacher's beyond chance",
+     "share": 0.5675675675675675,
+     "teacher_left": 0.4594594594594595,
+     "toward": 63
+    }
+   }
+  },
+  "ids_without_parquet_row": 0,
+  "n_spacing_ids": 686,
+  "read": true,
+  "source_placement_check": {
+   "agree": 7294,
+   "n": 7344,
+   "passes": true,
+   "share": 0.9931917211328976
+  },
+  "spacing_m": 0.05109134196593297,
+  "validation_saved_labels_parquet": {
+   "median_abs_err": {
+    "dx": 0.0018268228897087013,
+    "dy": 0.004112271615845486,
+    "dyaw_rad": 0.009384264143346144
+   },
+   "n": 544,
+   "n_at_least_5deg": 458,
+   "passes": true,
+   "share_at_least_5deg": 1.0,
+   "sign_agree": 532,
+   "sign_agree_at_least_5deg": 458,
+   "sign_agree_share": 0.9779411764705882
+  }
+ },
+ "model_first_block": {
+  "intact": {
+   "interval": {
+    "hi": 0.6142857142857143,
+    "lo": 0.4728996642403745
+   },
+   "n": 208,
+   "n_scenes": 174,
+   "share": 0.5432692307692307,
+   "toward": 113
+  },
+  "off": {
+   "interval": {
+    "hi": 0.5862151856763924,
+    "lo": 0.44285714285714284
+   },
+   "n": 208,
+   "n_scenes": 174,
+   "share": 0.5144230769230769,
+   "toward": 107
+  },
+  "swapped": {
+   "interval": {
+    "hi": 0.582089552238806,
+    "lo": 0.43902439024390244
+   },
+   "n": 208,
+   "n_scenes": 174,
+   "share": 0.5096153846153846,
+   "toward": 106
+  }
+ },
+ "settings": {
+  "block": 8,
+  "min_lateral_deg": 20.0,
+  "resamples": 10000,
+  "seed": 20261207,
+  "stride": 3,
+  "wnm3d_commit": "7fe2d5f93a8dc4e2a5a2ec6fe174746928ecdcbb"
+ },
+ "sign_check": {
+  "n_steps": 36693,
+  "slope": -0.6471321308574772,
+  "toward_is_same_sign": true
+ },
+ "validation_saved_labels_collector": {
+  "median_abs_err": {
+   "dx": 0.00513082247289276,
+   "dy": 0.008927606267323362,
+   "dyaw_rad": 0.017299059484552348
+  },
+  "n": 544,
+  "n_at_least_5deg": 458,
+  "passes": true,
+  "share_at_least_5deg": 0.9956331877729258,
+  "sign_agree": 522,
+  "sign_agree_at_least_5deg": 456,
+  "sign_agree_share": 0.9595588235294118
+ }
+}
