@@ -32,12 +32,12 @@ The driver writes the measured peak to `disk-peak.txt` and prints it in its exit
 
 ## Pinned inputs (both Jobs)
 
-- Source commit `$C`: a commit on main (or this branch) that holds this folder and the split code of PR #205 (merged as `bfef2da`). The renderer reads the 12 ConfigMap keys from `$C` (`render_split_check.py` `KEYS`: 10 src files, `pairs_rule.py` added 2026-12-15 for the re-check, plus `split_check.sh` and `split_check_tools.py`; Job 1 ran with the 11 keys before that); each pod checks every key's sha256 against its manifest (exit 19). One ConfigMap serves both Jobs if `$C` is the same.
+- Source commit `$C`: a commit on main (or this branch) that holds this folder and the split code of PR #205 (merged as `bfef2da`). Each Job's init container checks 12 files out of the public repository at `$C` (`render_split_check.py` `KEYS`: 10 src files, `pairs_rule.py` added 2026-12-15 for the re-check, plus `split_check.sh` and `split_check_tools.py`; Job 1 ran with the 11 files before that, from a ConfigMap); the main container compares one sha256 over the 12 with the `CODE_SHA256` rendered from `$C` (exit 19). Nothing is staged on the cluster and nothing is left there after the Job. Job files rendered before 2026-12-23 name a ConfigMap and must not be submitted (section 1.4's check refuses them).
 - Image `pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime` and `setup_env.sh` (pip pins, Fast-WAM `7faa711`).
 - Wan 2.2 TI2V-5B at `/mnt/proxy/models/Wan-AI/Wan2.2-TI2V-5B`: three shards, index and config, checked against the sha256 values in `split_check.sh` (from `../vast/stage_wan.py` lines 28 to 30 and `../../2026-11-30-action-first-frame-mask/jobs/job-train.template.yaml` lines 283 to 286, verified).
 - Slice `/mnt/runs/sizing/fd16-slice`, checked against its own `MANIFEST.sha256` (69 lines, `../LOG.md` line 84, verified).
 - Card types and the torch name each pod expects (`EXPECT_CARD`): l40 "NVIDIA L40", l40s "NVIDIA L40S", a6000 "NVIDIA RTX A6000", a40 "NVIDIA A40" (strings seen in `../../2026-10-16-fastwam-step-bench/results/job.log` for the A6000, torch's name; `../../2026-10-27-proxy-calibration/results/logs/train-wave1c-dinov3-s0-a40-bj6bf.log` for the A40, nvidia-smi's; the pairing logs for L40 and L40S; that torch names the A40 as nvidia-smi does is recalled).
-- Jobs `stacking-encoders-fd16-split-check-p1-<card>` and `stacking-encoders-fd16-split-check-p2-<card>`, label `experiment=stacking-fd16` and `part`. Results `/mnt/runs/sizing/fd16-split-check-p<part>-<card>-try<N>/`; the driver refuses a folder that exists (exit 11). ConfigMap `stacking-encoders-fd16-split-check-src`.
+- Jobs `stacking-encoders-fd16-split-check-p1-<card>` and `stacking-encoders-fd16-split-check-p2-<card>`, label `experiment=stacking-fd16` and `part`. Results `/mnt/runs/sizing/fd16-split-check-p<part>-<card>-try<N>/`; the driver refuses a folder that exists (exit 11).
 - Each Job: pod deadline 9,000 s (2.5 h) from the pod's start, Job deadline 172,800 s (48 h) from creation, backoffLimit 0, ttl 604,800 s (7 days; neither `_standards/08` nor the PLAN sets one, so the copy-off does not race it; the copy-off still happens the same day the pod ends).
 
 ## Job 1: part 1 (8-layer equality, harness item, trainer legs)
@@ -52,17 +52,12 @@ From this folder, one at a time:
 
 and from `world-model-stacking-encoders/src`, one at a time, `test_two_card_split.py` and `test_step_records.py` with the same python. The render test reads `HEAD`, so it runs after the commit. The Mac dry run covers both Jobs (one run each).
 
-### 1.2 ConfigMap from the commit, with read-back
+### 1.2 The commit is on GitHub
 
     C=<the 40-hex commit>
-    python3.11 render_split_check.py configmap --commit $C --dir <scratchpad>/cm-$C
+    git fetch origin && git merge-base --is-ancestor $C origin/main
 
-It writes the 12 files from `git show $C:<path>`, prints each sha256 and the kubectl commands. Create with `--dry-run=server -o yaml` first, then without. If a ConfigMap of that name exists from an earlier try made by this session, delete it first, but never while any Job that mounts it exists (Job 1, Job 2 or the re-check; `kubectl -n aria-world get jobs -l experiment=stacking-fd16` must be empty): with such a Job present, stop and tell the planning lead. Nothing else may be touched. Read back:
-
-    kubectl -n aria-world get configmap stacking-encoders-fd16-split-check-src -o json > <scratchpad>/cm.json
-    python3.11 render_split_check.py readback --commit $C --json <scratchpad>/cm.json
-
-It must print `READBACK OK: all 12 keys equal commit $C`.
+The pod fetches `$C` from the public repository by its id (no token). The driver's own clock (`POD_T0`) starts with the init container, so a slow checkout counts against the 2.5 h.
 
 ### 1.3 Render
 
@@ -72,6 +67,7 @@ It writes `rendered/job-fd16-split-check-p1-<card>-try<N>.yaml` and refuses an e
 
 ### 1.4 Server dry run
 
+    python3.11 ../../../compute/code_from_git.py check rendered/job-fd16-split-check-p1-<card>-try<N>.yaml
     kubectl apply --dry-run=server -f rendered/job-fd16-split-check-p1-<card>-try<N>.yaml
 
 No error and no admission warning. Limits against requests: memory 38/32, cpu 2.4/2, ephemeral 150/128, all within 1.2 times.
@@ -97,11 +93,12 @@ Write the time in `../LOG.md`. Look at the queue at most every 20 to 30 minutes,
 ### 1.7 First-minutes check
 
 As soon as the pod runs, read its log once (`kubectl -n aria-world logs job/stacking-encoders-fd16-split-check-p1-<card> | head -80`):
-- `=== FD16 SPLIT CHECK part 1`, then 12 `OK` lines for `/src`, and `PART=1` in the settings line;
+- the init container's log (`kubectl -n aria-world logs <pod> -c code`): `code: commit $C checked out`;
+- `=== FD16 SPLIT CHECK part 1 ... /src = commit $C`, `PART=1` in the settings line and the 12 `[src]` hash lines under it;
 - the line `index, name, memory.total, pci.bus_id` and two card lines of one name, the two `[cards]` lines with the torch totals and the 0.9 lines, `[check] pre-cards: pass two '<name>' cards`, all within the first minute (`first-minute card check done at t=...`);
 - a few minutes later: `[check] pre-disk`, `pre-wan` (5 files), `pre-slice` (69 lines), then `=== PHASE p1-dinov3-state`.
 
-Stops and what they mean: exit 19 the ConfigMap changed after the render (redo 1.2 to 1.4); 21 the cards differ or are not the type rendered; 22 nvidia-smi did not answer within 120 s, or torch did not read the cards within 300 s (a faulty GPU node; the pod stops instead of waiting out its 2.5 h); 11 the results folder exists (a new try number); 10 an environment fault in the manifest (PART included); 12 or 13 staging or a sha256 mismatch on the volumes; 14 the node's disk; 15 pip. Each is a stop and a report to the user, no rerun without the user's word.
+Stops and what they mean: the pod failed with no main-container log: the checkout from GitHub failed five times (the init container's log says so; the Job is over, backoffLimit 0); exit 19 `/src` is not the code of `$C`; 21 the cards differ or are not the type rendered; 22 nvidia-smi did not answer within 120 s, or torch did not read the cards within 300 s (a faulty GPU node; the pod stops instead of waiting out its 2.5 h); 11 the results folder exists (a new try number); 10 an environment fault in the manifest (PART included); 12 or 13 staging or a sha256 mismatch on the volumes; 14 the node's disk; 15 pip. Each is a stop and a report to the user, no rerun without the user's word.
 
 ### 1.8 What to read, in this order
 
@@ -132,7 +129,7 @@ Append to `../../../compute/nautilus-job-times.csv` (header, line 1: `pod,job,ex
 
     kubectl -n aria-world delete job stacking-encoders-fd16-split-check-p1-<card>
 
-Only after 1.9's checks pass. Keep the ConfigMap if Job 2 or the re-check will use the same commit or still exists; otherwise delete it. The results folder on the runs volume is small and stays. No GPU pod is left running.
+Only after 1.9's checks pass. The results folder on the runs volume is small and stays. No GPU pod is left running.
 
 ## Job 2: part 2 (16-layer measurement)
 
@@ -143,16 +140,16 @@ Changed by the PLAN amendment of 2026-12-19: Job 2 may be asked for and submitte
 - **Different paths on the runs volume, and neither Job deletes the other's files (by reading `split_check.sh` at commit 5b88496f).** Each Job has its own results folder, rendered into `RES`: `/mnt/runs/sizing/fd16-split-recheck-<card>-try<N>` and `/mnt/runs/sizing/fd16-split-check-p2-<card>-try<N>`. The driver makes it with `mkdir "$RES"` and stops with exit 11 if it exists (lines 122 and 123), so neither can enter the other's. Every write on the runs volume is under the Job's own `$RES` (the driver's log, checks, reports and per-step logs: for example lines 125 to 130, 162, 232 to 250, 267 and 268; part 2's report and checkpoint folder `$RES/p2/<cfg>`, lines 518 to 529; the re-check's reports under `$RES/rc/<cfg>`, line 972). Every delete is either under the pod's own local disk (`$WORK`: lines 221, 427, 455, 512, 544 and the re-check's 692 to 1075) or part 2's own checkpoint folder `$RES/p2/<cfg>/ckpt` (lines 223 to 226; the harness removes the two checkpoint files itself, `src/pretrained_sizing.py` lines 987 and 988). `SLICE_SRC` (`/mnt/runs/sizing/fd16-slice`) and `WAN_SRC` are only read and copied to local disk (the slice at lines 118 and 366, Wan at 119 and 349). The proxy volume is mounted read-only. A fresh read-only review of this section (2026-12-19) searched the driver, `split_check_tools.py` and the `src` modules they call and found no write or delete outside these. The two Jobs mount the same ConfigMap read-only.
 - **Free space on the runs volume for both at once.** What each needs there at its peak: the re-check writes reports only (JSON, text, CSV and logs; its record sets and checkpoints stay on the pod's local disk); Job 2 about 52.5 GB (48.9 GiB) while part 2's checkpoint and model.pt exist (the table above); each 16-layer training run up to 85.6 GiB with a 100 GiB guard in its own script (`../../2026-12-10-sixteen-layer-runs/RUN.md`, "Free-space guard"); the nine clean LIBERO Jobs of the diagnosis write their records to the proxy volume and only read the runs volume. So with two 16-layer runs: about 49 + 171 = 220 GiB; with four: about 391 GiB. What stays after each finished 16-layer run (52.55 GB, 48.9 GiB) is not added: it is less than that run's own peak, so the four-run figure also covers the two pairs run one after the other. Last reading of the volume: 1 TiB, 233.6 GiB used, 790.4 GiB free (Job 1's pod log, 2026-12-11, `df` line 43 of `results/split-check-p1-l40-try1/pod.log`; verified there). Nothing of this direction has written a checkpoint there since (speculative: read from the LOGs, not from the volume; no pod is running to read it now, and public Prometheus has no series for the claim). **Fresh reading:** the first pod of either Job prints `df -Pk "$WORK" "$RES"` (line 325) before staging; read it at the first-minutes check, and if the runs volume has less than 400 GiB free, tell the planning lead before any 16-layer run is submitted.
 - **Both Jobs ask for two L40 on one node,** so they compete for the same pairs of cards; the amendment accepts that.
-- **The ConfigMap** is shared with the re-check: it is read back before the submit and never replaced or deleted while either Job exists.
+- **The code** of each Job is its own checkout from GitHub: the two Jobs share no cluster object, and each may name its own commit.
 - **If Job 2 finishes before the re-check's verdict has been read:** do 2.9's copy-off and its completeness checks only (the exit line is present, every FILE and FILEGZ block checks against its sha256 and byte count, the file list is whole), write the ledger row and the LOG entry with the pod's times, its phase and that the files are saved and checked. The first-minutes check (2.7) and the pod's GPU use against NRP's 40% line are operating checks and are done as written; the DCGM series over the timed window is saved into the results folder and is under the same hold. A Job 2 that never ran, or whose pod was lost before the driver printed its exit line, has no measurement to hold: that is decision item 8 and is told to the planning lead at once (the pod's phase and times may always be recorded). Do not relay any measurement of Job 2 (the SUMMARY, `checks.txt`, `p2-report-<cfg>.json`, `measure-<cfg>.json`, the exit lines' memory and GPU figures, the DCGM figures of the timed window) to the planning lead or the owner, do not write one into a LOG, and name no class, route or run from them, until the planning lead has read the re-check and decision item 1 is settled. If the re-check fails, Job 2's measurement stays on record and is used for no run.
 
 ### 2.1 Mac checks
 
 As 1.1, on the commit Job 2 will use (if it is still `$C`, the earlier run stands).
 
-### 2.2 ConfigMap with read-back
+### 2.2 The commit is on GitHub
 
-If `$C` is unchanged and the ConfigMap still exists, read it back again (1.2's read-back) and go on. Otherwise as 1.2, except while the re-check Job exists: then the ConfigMap is neither replaced nor deleted, and a Job 2 on another commit, or a read-back that fails, is a stop to tell the planning lead (2.0).
+As 1.2, for the commit Job 2 will use.
 
 ### 2.3 Render
 
@@ -162,6 +159,7 @@ It writes `rendered/job-fd16-split-check-p2-<card>-try<N>.yaml`. Against the par
 
 ### 2.4 Server dry run
 
+    python3.11 ../../../compute/code_from_git.py check rendered/job-fd16-split-check-p2-<card>-try<N>.yaml
     kubectl apply --dry-run=server -f rendered/job-fd16-split-check-p2-<card>-try<N>.yaml
 
 Limits against requests: memory 38/32, cpu 2.4/2, ephemeral 86/72, all within 1.2 times.
@@ -203,9 +201,8 @@ As 1.10, note "part 2".
 ### 2.11 Delete
 
     kubectl -n aria-world delete job stacking-encoders-fd16-split-check-p2-<card>
-    kubectl -n aria-world delete configmap stacking-encoders-fd16-split-check-src
 
-Only after 2.9's checks pass. The ConfigMap is deleted only when neither the re-check Job nor Job 2 exists any more. No GPU pod is left running.
+Only after 2.9's checks pass. No GPU pod is left running.
 
 ## The re-check of part 1 (PART=recheck)
 
@@ -234,9 +231,9 @@ A remaining-time check that fails stops the driver at once: it saves what it has
 - Primary arm, in this driver's order (speculative arithmetic from section 2's per-item figures, mine): A1's checkpoint pair stays until the gate is decided, and A2 and A3 exist before S1, so the peak is during S1's harness resume runs: 22.2 + 19.1 + four record sets 50.8 + S1's checkpoint pair 25.4 + one resume record set 12.7 = 130.2 GiB, about 130 GiB. This differs from PLAN section 6's "about 105 GiB" (Job 1's order); the lead has accepted the difference. It is under the 192Gi request and under the repeats arm's 168.4 GiB.
 - Host memory: Job 1's `memory.peak` reached the 38Gi limit through page cache without a kill (PLAN section 6); `pairs_rule.py` reads one shard per run at a time. The exit lines and `cgroup.txt` give `memory.peak`.
 
-### Mac checks, ConfigMap, render, server dry run
+### Mac checks, render, server dry run
 
-As 1.1 to 1.4, with these differences. The Mac dry run (`test_split_check_mac.py`, cases 6 to 18) covers the re-check at 8 tiny layers. Its dry-run-only hooks are listed in reading 12 below. The ConfigMap now has 12 keys (`pairs_rule.py` added), so Job 1's ConfigMap does not serve this Job: it is made again from the new commit, and the read-back must print `READBACK OK: all 12 keys equal commit $C`. Render:
+As 1.1 to 1.4, with these differences. The Mac dry run (`test_split_check_mac.py`, cases 6 to 18) covers the re-check at 8 tiny layers. Its dry-run-only hooks are listed in reading 12 below. Render:
 
     python3.11 render_split_check.py job --part recheck --card <l40|l40s|a6000|a40> --commit $C --try <N>
 
@@ -254,7 +251,7 @@ One message, as 1.5, naming:
 
 ### First-minutes check
 
-As 1.7, with `PART=recheck` in the settings line, 12 `OK` lines for `/src`, then `=== PHASE rc-dinov3-state`, `[check] rc-dinov3-state: pass` and `[check] rc-dinov3-time-arm: pass`, then `=== PHASE rc-dinov3-W`.
+As 1.7, with `PART=recheck` in the settings line, the 12 `[src]` lines, then `=== PHASE rc-dinov3-state`, `[check] rc-dinov3-state: pass` and `[check] rc-dinov3-time-arm: pass`, then `=== PHASE rc-dinov3-W`.
 
 ### What to read, in this order
 
