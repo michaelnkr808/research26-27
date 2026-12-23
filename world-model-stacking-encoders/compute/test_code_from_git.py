@@ -58,8 +58,8 @@ def exercise(doc, script, expect):
         shim.mkdir()
         for k in commits:
             files = env[k.replace("_GIT_COMMIT", "_FILES")]
-            (shim / "git").write_text(f'#!/bin/sh\ncase "$*" in "checkout -q FETCH_HEAD -- {files}") : > {files.split()[0]}; exit 1;; esac\n'
-                                      'exec /usr/bin/git "$@"\n')
+            (shim / "git").write_text(f'#!/bin/sh\n/usr/bin/git "$@" || exit $?\ncase "$*" in "checkout -q FETCH_HEAD -- {files}") '
+                                      f': > {files.split()[0]}; exit 1;; esac\n')
             (shim / "git").chmod(0o755)
             bad = checkout(PATH=f"{shim}:{env['PATH']}")
             assert bad.returncode != 0 and bad.stdout.count("failed") == 5, (k, bad)

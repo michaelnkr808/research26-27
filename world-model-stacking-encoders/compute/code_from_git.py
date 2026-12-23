@@ -86,7 +86,8 @@ def init_container(sources, stamp=False):
               git fetch -q --depth 1 --filter=blob:none origin $1 && git checkout -q FETCH_HEAD -- $2 && got=yes && break
               echo "code checkout attempt $i failed"; sleep 20
             done
-            [ $got = yes ] && [ "$(git rev-parse FETCH_HEAD)" = "$1" ]
+            [ $got = yes ]
+            [ "$(git rev-parse FETCH_HEAD)" = "$1" ]
             cp $2 /code/src/
             echo "code: commit $1 checked out"
           }}

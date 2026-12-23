@@ -67,7 +67,7 @@ __INIT_CONTAINER__      containers:
         args:
         - |
           export POD_T0=$(( $(date +%s) - $(cat /src/.checkout_s) ))
-          echo "=== FD16 SPLIT CHECK part $PART try $TRY, cards $EXPECT_CARD, results $RES, /src = commit $SRC_GIT_COMMIT"; date -u
+          echo "=== FD16 SPLIT CHECK part $PART try $TRY, cards $EXPECT_CARD, results $RES, /src = commit $SRC_GIT_COMMIT, checkout $(cat /src/.checkout_s) s"; date -u
 __CODE_CALL__        env:
         - {name: SRC_GIT_COMMIT, value: __SRC_GIT_COMMIT__}
         - {name: CODE_SHA256, value: __CODE_SHA__}
