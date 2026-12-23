@@ -1,0 +1,317 @@
+"""Test of jobs/render_eval.py (RUN-eval.md): which Jobs it renders, what differs from the 8-layer evaluations' templates, the code
+checkout, NRP's preflight, and the three pod scripts run here with a stand-in simulator and policy: their logs go through
+analysis/depth_reading.py. No GPU, no cluster, no real checkpoint, no real outcome. The tests that read the pod scripts from a commit
+use the last commit that changed them, so run them after committing.
+Run (Mac): /opt/homebrew/bin/python3.11 jobs/test_render_eval.py   (from the experiment folder)
+"""
+import contextlib
+import hashlib
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import yaml
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "analysis")]
+import render_eval as E  # noqa: E402
+import test_code_from_git as TG  # noqa: E402
+import depth_reading as R  # noqa: E402
+
+SHA = {c: hashlib.sha256(c.encode()).hexdigest() for c in E.CELLS}
+JOBS = ([("bridge", c, "", ()) for c in E.CELLS]
+        + [("smoke", c, "", ("--model-sha", SHA[c])) for c in E.CELLS]
+        + [("clean", c, s, ("--model-sha", SHA[c], "--rate", "100")) for c in E.CELLS for s in ("41", "42", "43")]
+        + [("lp", c, "", ("--model-sha", SHA[c], "--rate", "80")) for c in E.CELLS])
+
+
+def run(args, out):
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            return E.render([str(a) for a in args] + ["--out-dir", str(out)])
+    except SystemExit as e:
+        return 1 if e.code not in (0, None) else 0
+
+
+def rendered(out, kind, cell, seed="", more=(), commit=None):
+    args = [kind, cell, *([seed] if seed else []), *more, *(["--script-commit", commit] if commit else [])]
+    assert run(args, out) == 0, args
+    seed = seed or ("41" if kind == "bridge" else "")
+    return Path(out) / f"job-{kind}-{cell}-s0{'-e' + seed if seed else ''}.yaml"
+
+
+def script_commit():
+    return subprocess.check_output(["git", "-C", str(E.REPO), "log", "-1", "--format=%H", "--",
+                                    *(f"{E.JOBS_REL}/{s}" for s in E.SCRIPTS.values())], text=True).strip()
+
+
+def env_of(doc):
+    return TG.env_of(doc["spec"]["template"]["spec"]["containers"][0])
+
+
+def test_what_it_renders():
+    with tempfile.TemporaryDirectory() as t:
+        names = set()
+        for kind, cell, seed, more in JOBS:
+            doc = yaml.safe_load(rendered(t, kind, cell, seed, more).read_text())
+            env, config, mask = env_of(doc), *E.CELLS[cell]
+            names.add(doc["metadata"]["name"])
+            layers = "8" if kind == "bridge" else "16"
+            assert (env["KIND"], env["CELL"], env["CONFIG"], env["ACTION_MASK"], env["LAYERS"]) == (kind, cell, config, mask, layers)
+            assert R.CELLS[cell] == (config, mask)
+            assert env["RUN_DIR"].split("/")[-1] == (R.RUN8 if kind == "bridge" else R.RUN16)[cell]
+            assert env["EXPECT_MODEL_SHA"] == (R.PINS8 if kind == "bridge" else SHA)[cell]
+            spec = doc["spec"]["template"]["spec"]
+            terms = spec["affinity"]["nodeAffinity"]["requiredDuringSchedulingIgnoredDuringExecution"]["nodeSelectorTerms"]
+            assert terms[0]["matchExpressions"][0]["values"] == ["NVIDIA-L40", "NVIDIA-L40S"] and len(terms) == 1
+            res = spec["containers"][0]["resources"]
+            assert res["requests"]["nvidia.com/gpu"] == res["limits"]["nvidia.com/gpu"] == "1"
+            assert res["requests"]["memory"] == ("28Gi" if kind == "bridge" else "36Gi")
+            assert "priorityClassName" not in spec and "tolerations" not in spec
+            assert doc["spec"]["ttlSecondsAfterFinished"] == 604800
+            has_token = any(e["name"] == "HF_TOKEN" for e in spec["containers"][0]["env"])
+            assert has_token == (config == "dinov3")
+            if kind != "smoke":
+                assert int(env["NSHARDS"]) == doc["spec"]["completions"] == doc["spec"]["maxFailedIndexes"]
+        assert len(names) == len(JOBS) == 24 and all(len(n) <= 57 for n in names)
+        for bad in (["bridge", "none"], ["bridge", "none-j", "42"], ["bridge", "none-j", "--model-sha", SHA["none-j"]],
+                    ["clean", "none-j", "41"], ["clean", "none-j", "44", "--model-sha", SHA["none-j"], "--rate", "100"],
+                    ["clean", "none-j", "41", "--model-sha", SHA["none-j"]], ["lp", "none-j", "--rate", "100"],
+                    ["lp", "none-j", "--model-sha", E.RUN8["none-j"][1], "--rate", "100"],
+                    ["smoke", "none-j"], ["smoke", "none-j", "--model-sha", SHA["none-j"], "--rate", "100"],
+                    ["bridge", "none-j", "--parallel", "5"], ["bridge", "none-j", "--script-commit", "0" * 40],
+                    ["bridge", "none-j", "--script-commit", E.EVAL_COMMIT]):
+            assert run(bad, t) != 0, bad
+    assert E.times(500, 215, 4, 2)[:2] == (16800, 19200) and E.times(1881, 140, 16, 4)[0] == 96800
+    print("1 ok: 24 Jobs (4 bridge, 4 smoke, 12 clean, 4 LIBERO-Plus): cell, checkpoint, pin, mask and depth as depth_reading.py "
+          "expects them, on L40 or L40S; anything else is refused")
+
+
+def test_protocol_unchanged():
+    flags = lambda text, kind: [l.strip() for l in text.splitlines() if l.strip().startswith(("COMMON=", "BASE="))][0]
+    for kind, path in E.TEMPLATES.items():
+        old, new = path.read_text(), (HERE / E.SCRIPTS[kind]).read_text()
+        assert new == E.derive(kind)[1], f"run render_eval.py script: {E.SCRIPTS[kind]} is not the derived one"
+        a = flags(old, kind).replace("/work/full-subset.json", "/src/full-subset.json")
+        assert flags(new, kind).replace(" --expect-layers $LAYERS", "") == a and "--expect-layers $LAYERS" in new
+        run_lines = lambda text: [l.strip() for l in text.splitlines() if "python /src/rollout.py run" in l]
+        assert run_lines(old) == run_lines(new)
+        want = {e["name"]: e.get("value") for e in yaml.safe_load(E.body(old))["spec"]["template"]["spec"]["containers"][0]["env"]}
+        have = {e["name"]: e.get("value") for e in yaml.safe_load(E.derive(kind)[0])["spec"]["template"]["spec"]["containers"][0]["env"]}
+        added = {"SCRIPT_GIT_COMMIT", "CODE_SHA256", "KIND", "CELL", "LAYERS", "ACTION_MASK"}
+        assert set(have) - set(want) == added and all(have[k] == v for k, v in want.items() if k != "SRC_GIT_COMMIT")
+    changed = subprocess.check_output(["git", "-C", str(E.REPO), "diff", "--name-only", "3d2a1cb", E.EVAL_COMMIT, "--",
+                                       *(f"{E.DIR}/src/{k}" for k in E.EVAL_KEYS)], text=True).split()
+    assert changed == [f"{E.DIR}/src/rollout.py"]
+    print("2 ok: the rollout command and the environment are the 8-layer templates' but for --expect-layers and the names; the code "
+          "differs from the finished 8-layer clean shards' (3d2a1cb) in rollout.py only")
+
+
+def test_checkout():
+    commit = script_commit()
+    found = sorted((Path.home() / ".claude/plugins/cache/sdsc-marketplace/nrp-nautilus").glob(
+        "*/skills/nrp/scripts/nrp_preflight.py"))
+    assert found, "NRP's preflight is not installed: claude plugin install nrp-nautilus@sdsc-marketplace"
+    with tempfile.TemporaryDirectory() as t:
+        for kind, cell, seed, more in JOBS:
+            p = rendered(t, kind, cell, seed, more, commit)
+            assert E.G.problems(p.read_text()) == [] and "FILL_" not in p.read_text(), p.name
+            r = subprocess.run([sys.executable, str(found[-1]), str(p)], capture_output=True, text=True)
+            assert r.returncode == 0 and r.stdout.splitlines()[-1] == "RESULT=ok", (r.stdout, r.stderr)
+        for kind, cell in (("bridge", "none-j"), ("lp", "dinov3-f"), ("smoke", "none-j")):
+            more = next(m for k, c, _, m in JOBS if (k, c) == (kind, cell))
+            template = "clean" if kind == "bridge" else kind
+            doc = yaml.safe_load(rendered(t, kind, cell, "", more, commit).read_text())
+            files = E.G.read_files(E.sources(template, commit))
+            assert ("full-subset.json" in files) == (kind == "lp") and len(files) == (13 if kind == "lp" else 12)
+            TG.exercise(doc, E.SCRIPTS[template], files)
+    print(f"3 ok: all 24 Jobs pass compute/code_from_git.py's check and NRP preflight {found[-1].parents[3].name} (RESULT=ok); the "
+          "init container brings exactly the pinned files, a changed one exits 19 before the pod script")
+
+
+STUBS = {
+    "nvidia-smi": '#!/bin/bash\ncase "$*" in *query-gpu=name*) echo "$FAKE_CARD";; *utilization*) while :; do echo '
+                  '"2026/12/23 00:00:00.000, 70 %, 30000 MiB"; sleep 0.2; done;; *) echo smi;; esac\n',
+    "timeout": '#!/bin/bash\nshift 2; exec "$@"\n',
+    "nproc": "#!/bin/bash\necho 4\n",
+    "df": "#!/bin/bash\necho df\n",
+    "stat": '#!/bin/bash\nwc -c < "$3"\n',
+    "sha256sum": '#!/bin/bash\ncase "$*" in\n*model.pt) echo "$FAKE_SHA  $1";;\n"-c -") read -r want path; case "$path" in '
+                 '*task_classification.json) echo ok;; *) [ "$(/sbin/sha256sum "$path" | cut -c1-64)" = "$want" ];; esac;;\n'
+                 '*) exec /sbin/sha256sum "$@";;\nesac\n',
+}
+FAKE_ROLLOUT = '''
+import argparse, json, os, sys
+sys.path.insert(0, os.environ["SRC"])
+p = argparse.ArgumentParser(allow_abbrev=False)
+for f in ("run-dir", "t5", "vae-path", "tasks", "clean-seed", "order-seed", "monitor-s", "shard", "envs", "out", "subset", "eval-seeds",
+          "clean", "expect-layers", "lp-timing-shard"):
+    p.add_argument("--" + f)
+p.add_argument("--timing-only", action="store_true")
+p.add_argument("--cuda-graph", action="store_true")
+a = p.parse_args(sys.argv[3:])
+assert sys.argv[1].endswith("/rollout.py") and sys.argv[2] == "run" and a.cuda_graph
+env = os.environ
+i, n = map(int, a.shard.split("/"))
+if a.subset:
+    keys = sorted((e["suite"], int(e["id"])) for e in json.load(open(a.subset))["episodes"])
+    jobs = [("libero_plus", s, e, k) for k in map(int, a.eval_seeds.split(",")) for s, e in keys]
+else:
+    jobs = [("libero", s, e, int(a.clean_seed or 41)) for s, e in sorted(map(tuple, json.load(open(env["CLEAN_KEYS"]))), key=lambda x: x[::-1])]
+if a.timing_only:
+    jobs = jobs[:40]
+wins = int(env["WINS"])
+done = {(r["benchmark"], r["suite"], r["episode_id"], r["eval_seed"]) for r in map(json.loads, open(a.out))} if os.path.exists(a.out) else set()
+bad = json.loads(env.get("RAISES", "[]"))
+rec = err = 0
+order = {j: x for x, j in enumerate(jobs)}
+with open(a.out, "a") as f:
+    for j in jobs[i::n]:
+        if j in done:
+            continue
+        if [j[1], j[2]] in bad:
+            open(a.out + ".errors.jsonl", "a").write(json.dumps({"job": dict(zip(("benchmark", "suite", "episode_id", "eval_seed"), j)),
+                                                               "traceback": "x"}) + "\\n")
+            err += 1
+            continue
+        r = dict(zip(("benchmark", "suite", "episode_id", "eval_seed"), j), config=env["CONFIG"], train_seed=0, checkpoint=a.run_dir.replace(env["ROOT"], ""),
+                 layers=int(a.expect_layers), action_mask=env["ACTION_MASK"])
+        r.update({"timing_only": True} if a.timing_only else {"success": int(order[j] % (len(jobs) // (3 if a.subset else 1)) < wins)})
+        f.write(json.dumps(r) + "\\n")
+        rec += 1
+print(f"[rollout 1s] finished: {rec} records, {err} errors in 1s", flush=True)
+sys.exit(1 if err else 0)
+'''
+
+
+class Pod:
+    """Runs the pod script of a rendered Job with /mnt, /src and /work in a temporary folder."""
+
+    def __init__(self, root):
+        self.root = Path(root)
+        self.bin = self.root / "bin"
+        self.bin.mkdir()
+        for name, text in STUBS.items():
+            (self.bin / name).write_text(text)
+        (self.bin / "python").write_text(f'#!/bin/bash\nexec {sys.executable} {self.root}/fake.py "$@"\n')
+        for f in self.bin.iterdir():
+            f.chmod(0o755)
+        (self.root / "fake.py").write_text(FAKE_ROLLOUT)
+        self.src = self.root / "src"
+        self.src.mkdir()
+        for n in ("setup_env.sh", "setup_sim.sh", "rollout.py"):
+            (self.src / n).write_text("")
+        (self.src / "env_bundle.sh").write_text("echo restored\n")
+        (self.src / "full-subset.json").write_bytes(R.SUBSET.read_bytes())
+        for c in E.CELLS:
+            for d in (E.RUN8[c][0], f"/mnt/runs/runs/l16-{c}-s0"):
+                p = self.root / d.strip("/")
+                p.mkdir(parents=True)
+                (p / "model.pt").write_text("x")
+                if c.endswith("-f"):
+                    (p / "config.json").write_text('{"action_mask": "first_frame"}')
+
+    def go(self, yaml_path, log, shard=0, **change):
+        doc = yaml.safe_load(yaml_path.read_text())
+        env = env_of(doc)
+        env |= {"SHARD": str(shard), "SRC_GIT_COMMIT": "a" * 40, "SCRIPT_GIT_COMMIT": "b" * 40, "FAKE_CARD": "NVIDIA L40S",
+                "FAKE_SHA": env["EXPECT_MODEL_SHA"], "SRC": str(self.src), "ROOT": str(self.root), "WINS": "1800", "CLEAN_KEYS": str(R.CLEAN_KEYS),
+                "PATH": f"{self.bin}:/usr/bin:/bin:/sbin"} | change
+        env = {k: v.replace("/mnt/", f"{self.root}/mnt/").replace("/work", f"{self.root}/work") if k in ("RUN_DIR", "SIM_DIR") else v
+               for k, v in env.items()}
+        kind = "clean" if env["KIND"] == "bridge" else env["KIND"]
+        text = (HERE / E.SCRIPTS[kind]).read_text()
+        for a in ("/mnt/proxy", "/mnt/runs", "/src", "/work"):
+            text = text.replace(a, f"{self.root}{a}")
+        text = text.replace("TEE=$!", "TEE=0")
+        r = subprocess.run(["/bin/bash", "-c", text], env=env, capture_output=True, text=True, timeout=120)
+        out = r.stdout.replace(str(self.root), "")
+        assert f"=== exit {r.returncode}" in out, (r.returncode, out[-3000:], r.stderr[-2000:])
+        if log:
+            Path(log).parent.mkdir(parents=True, exist_ok=True)
+            Path(log).write_text(out)
+        return r.returncode, out
+
+
+def test_pod_scripts():
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        pod = Pod(t)
+        args = []
+        for c in E.CELLS:
+            f = rendered(t / "y", "bridge", c)
+            for s in range(4):
+                rc, out = pod.go(f, t / "logs/bridge" / c / f"{s}.log", s, WINS=str(R.CLEAN8[c][0]))
+                assert rc == 0 and "CARD NVIDIA L40S" in out and "--expect-layers 8" in out, out[-2000:]
+            args += ["--bridge", f"{c}={t / 'logs/bridge' / c}"]
+        with contextlib.redirect_stdout(io.StringIO()):
+            data = R.main(["bridge", *args])
+        assert data["bridge"]["matches"] is True and all(v == 0 for v in data["bridge"]["difference"].values())
+
+        f = rendered(t / "y", "bridge", "none-j")
+        rc, out = pod.go(f, None, 0)
+        assert rc == 0 and "COMPLETE:" in out and "PHASE restore" not in out and "=== MODEL " in out and "=== FILE " in out
+        for change, code, words in (({"FAKE_CARD": "NVIDIA A40"}, 15, "not an L40"), ({"FAKE_SHA": "0" * 64}, 13, "differs from the pinned"),
+                                    ({"ACTION_MASK": "first_frame"}, 13, "carries action mask all"),
+                                    ({"LAYERS": "16"}, 10, "with LAYERS 16"), ({"RUN_DIR": "/mnt/runs/none"}, 15, "is missing")):
+            rc, out = pod.go(f, None, 1, **change)
+            assert rc == code and words in out and '"success"' not in out, (change, rc, out[-1500:])
+        print("4 ok: the four bridge Jobs' pod scripts, run here with a stand-in rollout, give logs that depth_reading.py reads as "
+              "the planted rates; a finished shard ends before the restore; a wrong card, checkpoint, mask or depth stops")
+
+        more = ("--model-sha", SHA["dinov3-f"], "--rate", "100")
+        f = rendered(t / "y", "clean", "dinov3-f", "42", more)
+        d = t / "logs/clean"
+        first = json.loads(R.CLEAN_KEYS.read_text())
+        bad = sorted(map(tuple, first), key=lambda x: x[::-1])[0]
+        for s in range(4):
+            raises = {"RAISES": json.dumps([bad])} if s == 0 else {}
+            rc, out = pod.go(f, d / f"{s}.log", s, **raises)
+            assert rc == (1 if s == 0 else 0)
+        pin = lambda **kw: R.tally("dinov3-f", d, "clean", 16, (42,), SHA["dinov3-f"], **kw)
+        for why in ("name it with --errors-read", "raised once"):
+            try:
+                pin(errors_read={(d / "0.log").resolve()} if why == "raised once" else ())
+                raise AssertionError("accepted")
+            except SystemExit as e:
+                rec = next((t / "mnt/proxy/rollouts/l16/clean/dinov3-f").glob("*shard0of4*try1.jsonl"))
+                (d / rec.name).write_bytes(rec.read_bytes())
+                assert why in str(e) or "is not there" in str(e), e
+        rc, out = pod.go(f, d / "0.log", 0, RAISES=json.dumps([bad]))
+        (d / rec.name).write_bytes(rec.read_bytes())
+        got = pin(errors_read={(d / "0.log").resolve()})
+        assert rc == 1 and got["passes"][42]["missing"] == 1 and got["raised_again"] == [(42, *bad)]
+        rc, out = pod.go(f, d / "0.log", 0)
+        assert rc == 0 and pin(errors_read={(d / "0.log").resolve()})["passes"][42]["missing"] == 0
+        print("5 ok: a rollout that raises fails its shard only, its log withholds the records and prints the errors file; read "
+              "when named after a second raise, and complete after a rerun that succeeds")
+
+        f = rendered(t / "y", "lp", "none-f", "", ("--model-sha", SHA["none-f"], "--rate", "80"))
+        d = t / "logs/lp"
+        for s in range(16):
+            rc, out = pod.go(f, d / f"{s}.log", s, WINS="5000")
+            assert rc == 0 and "--expect-layers 16" in out, out[-1500:]
+        got = R.tally("none-f", d, "lp", 16, R.SEEDS, SHA["none-f"])
+        assert [p["successes"] for p in got["passes"].values()] == [5000] * 3 and got["available"]
+        (pod.src / "full-subset.json").write_text("{}")
+        rc, out = pod.go(f, None, 1, EVAL_TRY="2")
+        assert rc == 21 and "differs from the committed episode list" in out
+        f = rendered(t / "y", "smoke", "none-j", "", ("--model-sha", SHA["none-j"]))
+        rc, out = pod.go(f, None)
+        assert rc == 0 and out.count("=== FILE ") == 2 and '"success"' not in out and '"timing_only": true' in out, out[-2000:]
+        assert "--lp-timing-shard" in out and "--expect-layers 16" in out
+        print("6 ok: the 16 LIBERO-Plus shards read back as the planted passes, another episode list stops (21); the smoke prints "
+              "timing records and no outcome")
+
+
+if __name__ == "__main__":
+    test_what_it_renders()
+    test_protocol_unchanged()
+    test_pod_scripts()
+    test_checkout()
+    print("all ok")
