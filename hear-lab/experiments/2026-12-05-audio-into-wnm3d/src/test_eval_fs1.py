@@ -653,6 +653,7 @@ STUB_RUN = "\n".join([
 
 STUBS = "\n".join([
     "set -eEuo pipefail",
+    "trap 'echo TRAPPED' ERR",
     "step() { echo \"STEP $*\"; }",
     "fail() { echo \"MARKER $1: $2\"; exit 1; }",
     "cact() { :; }; cdeact() { :; }",
@@ -702,6 +703,13 @@ class SheetCheckV(unittest.TestCase):
         out = self.run_loop(1, "pass")
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertIn("STEP pass T off ended with exit 1", out.stdout)
+        self.assertNotIn("TRAPPED", out.stdout)
+
+    def test_no_line_of_run_sh_turns_errexit_off(self):
+        text = (EXP / "RUN-eval-fs1.md").read_text(encoding="utf-8")
+        body = text.split("cat > /workspace/evalfs1/run.sh <<'EOF'\n", 1)[1].split("\n    EOF\n", 1)[0]
+        self.assertNotIn("set +e", body)
+        self.assertEqual(body.count("|| rc=$?"), 6)
 
 
 class NoComments(unittest.TestCase):

@@ -943,3 +943,23 @@ Earlier on 2026-12-20 this specialist told planning that the rule reads "the fin
 **Why no earlier check caught it** (our reading). Stop E's rule 2 (Z0 equals R) ran the release's own weights with the release's own statistics, so weights and statistics agreed and nothing could differ. No closed-loop check compared trained weights' decoded steps with the training labels' scale. The fix goes in its own PR (the server decodes with the trained run's statistics, plus a test and a plumbing check in the run sheet). Then a rerun needs its own amendment, quote and the owner's yes.
 
 **Next step:** the fix PR with an audit of everything else the server takes from the release folder; then the quote for a plumbing check of about 10 ids and the 279-id rerun, as two asks. The auxiliary-output retraining stays paused until the rerun reads.
+
+## 2026-12-22 [agent, hear-experiment] (the rerun of train-fs1's closed loop planned, not approved; nothing rented)
+
+PLAN amendment "2026-12-22" written on planning's direction, after the decode fix merged (PR #238, b86a5cc2). It says what
+the rerun replaces (eval-fs1-r2's M1, M2, grid cell and per-query check, by unchanged rules), the shape (one rental, the
+279-id passes behind the plumbing gate, against two rentals), what a plumbing fail costs, and the look if only rule 3
+fails, with who decides. RUN-eval-fs1.md: quote and time restated for the rerun, the rerun's folder names, the check-only
+cut. `config-eval-fs1.yaml`: `plan_confirmed` and `rental.*` are pending again. They still held the owner's 2026-12-15 yes, which
+covered eval-fs1-r2 only, so the machine commands would have accepted the rerun without a new yes.
+
+**A run-sheet bug found in review of PR #239 and fixed here** (`verified` with stubs on the Mac): `set +e` does not switch off
+`run.sh`'s `ERR` trap, so a T pass that crashed would have written `RUN_FAILED` and the timer would have stopped the machine
+20 minutes later, inside the next pass. It never happened: every pass of eval-fs1-r2 exited 0. The six lines now read
+`rc=0; <command> || rc=$?`, with tests.
+
+Numbers new here (`verified`, from eval-fs1-r2's `stope_client_frames.jsonl` and `rung1_episodes.jsonl` on the Mac; not
+readings): median path over the first 8 steps on the recheck's 10 ids, Z0 1.277 m and the mis-decoded T intact 2.624 m;
+those 10 T episodes took 1,883 s.
+
+**Next step:** a fresh review, planning's check, the owner's merge word; then the quote as two asks, from a new search.

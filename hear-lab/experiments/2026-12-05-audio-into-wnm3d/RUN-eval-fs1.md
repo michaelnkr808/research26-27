@@ -12,7 +12,7 @@ PLAN's rules are run; it changes none of them. M1 and M2 are read afterwards by 
 
 What runs, in order, on one machine: stop E's setup (`RUN-stope.md` section 3, unchanged but for names); the host check;
 the scene check of the 279 development ids; **R-E (a)** (amendment 2026-12-07, confirmed): R and Z0 on the first 10
-picked ids, read by stop E's rules 1 and 2, the run stopping unless both pass; then **T** (train-fs1) once per condition
+picked ids, read by stop E's rules 1 and 2, the run stopping unless both pass; then the plumbing check (section 11); then **T** (train-fs1) once per condition
 on the 279 ids, each pass one server load with **check (v)** (F1) before its first episode; then one resume per
 condition for ids without an outcome (rule (b), 2026-12-07); the reports.
 
@@ -66,7 +66,7 @@ Markers: `SETUP_FAILED`, `RUN_FAILED` (with `HOST_MISMATCH`, `RECHECK_FAILED`, `
 
 **The one commit (`<COMMIT>`) sets exactly these values in `config-eval-fs1.yaml`:** `plan_confirmed` (the date of the
 owner's yes) and `rental.machine`, `rental.disk_gb`, `rental.quote_usd`, `rental.stop_after_create_h` from the quote
-(section 9). Until then every machine command refuses the config (`stope_analyze.load_config`: "values still pending").
+(section 9). Until then the scene check, the pick and `check-config` refuse the config, so no episode can run (`stope_analyze.load_config`: "values still pending").
 `stope_instruction.py config-diff` allows exactly these on top of the build's own differences from `config-eval.yaml`.
 
     cd <REPO>
@@ -149,7 +149,7 @@ more, LOG 2026-12-07). The offer, price and hours are section 9 and section 10.
     vastai show user                                               # HEAR Lab; anything else or a 2FA prompt: stop
     vastai create instance <offer> --image nvidia/cuda:12.9.1-devel-ubuntu22.04 --disk 200 --ssh --direct
     CREATED=$(date +%s)
-    mkdir -p <REPO>/$E/results/eval-fs1 && vastai show instance <ID> --raw > <REPO>/$E/results/eval-fs1/instance.json   # never uploaded, never committed
+    mkdir -p <REPO>/$E/results/eval-fs1-r3 && vastai show instance <ID> --raw > <REPO>/$E/results/eval-fs1-r3/instance.json   # never uploaded, never committed
     vastai attach ssh <ID> "$(cat ~/.ssh/id_ed25519.pub)"
     vastai ssh-url <ID>
 
@@ -244,8 +244,8 @@ RUN-stope.md section 3.
     print(d)' $CFG "$@"; }
     cact step2audio
     step "H host check: Step 2 episode 0710_841546_440 with the run's settings (stop D's command)"
-    set +e; OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 python stopd_audio.py hostcheck --run $R --poses-dir $W/inputs/poses --scenes-root $W/scenes-hc \
-      --rlr-root $RLR --hrtf $HRTF --sound $SND --workers 1; rc=$?; set -e
+    rc=0; OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 python stopd_audio.py hostcheck --run $R --poses-dir $W/inputs/poses --scenes-root $W/scenes-hc \
+      --rlr-root $RLR --hrtf $HRTF --sound $SND --workers 1 || rc=$?
     [ $rc -eq 4 ] && fail HOST_MISMATCH "HOST MISMATCH: this host does not reproduce the reference render; not used (host_check.json)"
     [ $rc -eq 0 ]
     step "S the scene check of the 279 development ids; the run needs all 279 to build Step 2's mesh"
@@ -282,24 +282,24 @@ RUN-stope.md section 3.
     step "weights $WF sha256 $WS"
     step "PLUMBING (section 11): the release folder's conf.yaml and config.json against train-fs1's. RULE: exit 0 goes on; 9 (they differ) is CHECKPOINT_DIFFERS; any other exit is CHECKPOINT_COMPARE_FAILED; both stop the run before any T pass"
     cact bae
-    set +e; python stope_ckpt.py compare --config $CFG --model-path $WNM/checkpoints/wnm_3d_stage3_release --out $R/env/checkpoint_compare.json; rc=$?; set -e
+    rc=0; python stope_ckpt.py compare --config $CFG --model-path $WNM/checkpoints/wnm_3d_stage3_release --out $R/env/checkpoint_compare.json || rc=$?
     cdeact
     [ $rc -eq 9 ] && fail CHECKPOINT_DIFFERS "CHECKPOINT DIFFERS: the release folder builds differently from train-fs1's files ($R/env/checkpoint_compare.json)"
     [ $rc -eq 0 ] || fail CHECKPOINT_COMPARE_FAILED "the checkpoint comparison exited $rc"
     step "PLUMBING T intact on the recheck's $NR ids. RULE (section 11, written before any run): closedloop_plumbing.py prints PLUMBING PASS, else PLUMBING_FAILED and no 279-id pass"
     cact bae; python stope_analyze.py --config $CFG init-run $R/plumbing; cdeact
     cp $R/recheck/ids.txt $R/plumbing/ids.txt
-    set +e; bash stope_run.sh --variant T --condition intact --run-root $R/plumbing --ids $R/plumbing/ids.txt --repo-commit $COMMIT --config $CFG $AUD; rc=$?; set -e
+    rc=0; bash stope_run.sh --variant T --condition intact --run-root $R/plumbing --ids $R/plumbing/ids.txt --repo-commit $COMMIT --config $CFG $AUD || rc=$?
     step "plumbing pass ended with exit $rc"
     cact bae
-    set +e; python closedloop_plumbing.py --config $CFG --run $R/plumbing/runs/T --ids $R/plumbing/ids.txt --out $R/plumbing/plumbing.json > $R/plumbing/plumbing.log 2>&1; set -e
+    rc=0; python closedloop_plumbing.py --config $CFG --run $R/plumbing/runs/T --ids $R/plumbing/ids.txt --out $R/plumbing/plumbing.json > $R/plumbing/plumbing.log 2>&1 || rc=$?
     cdeact
     cat $R/plumbing/plumbing.log
     grep -qx "PLUMBING PASS" $R/plumbing/plumbing.log || fail PLUMBING_FAILED "PLUMBING FAILED: $(tail -n 1 $R/plumbing/plumbing.log)"
     step "PLUMBING PASSED"
     for C in intact swapped off; do
       step "P pass T $C (one server load). RULE (F1, check (v)): before its first episode the running server, sent a request whose instruction names an object, logs the text it passes on as the config's sentence; else CHECK_V_REFUSED, RUN_FAILED, no episode"
-      set +e; bash stope_run.sh --variant T --condition $C --run-root $R/$C --ids $R/$C/ids.txt --repo-commit $COMMIT --config $CFG $AUD; rc=$?; set -e
+      rc=0; bash stope_run.sh --variant T --condition $C --run-root $R/$C --ids $R/$C/ids.txt --repo-commit $COMMIT --config $CFG $AUD || rc=$?
       [ -f $R/$C/runs/T/instruction_probe.json ] || fail RUN_FAILED "pass T $C: stope_run.sh exited $rc before check (v) wrote instruction_probe.json; no episode was run"
       python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))["passed"] else 1)' $R/$C/runs/T/instruction_probe.json \
         || fail CHECK_V_REFUSED "CHECK (v) REFUSED in $C: no episode was run (instruction_probe.json)"
@@ -313,7 +313,7 @@ RUN-stope.md section 3.
         cact bae; python stope_analyze.py --config $CFG init-run $R/$C-resume1; cdeact
         cp $R/$C.missing.txt $R/$C-resume1/ids.txt
         step "RESUME (rule (b), amendment 2026-12-07): T $C once more on its $(cat $R/$C.missing.n) ids without an outcome; an id still without one is left out of all conditions at the reading, counted and listed"
-        set +e; bash stope_run.sh --variant T --condition $C --run-root $R/$C-resume1 --ids $R/$C-resume1/ids.txt --subset-of $R/ids.txt --repo-commit $COMMIT --config $CFG $AUD; rc=$?; set -e
+        rc=0; bash stope_run.sh --variant T --condition $C --run-root $R/$C-resume1 --ids $R/$C-resume1/ids.txt --subset-of $R/ids.txt --repo-commit $COMMIT --config $CFG $AUD || rc=$?
         step "resume T $C ended with exit $rc"
         cact bae; python stope_analyze.py --config $CFG report --run $R/$C-resume1 | tee $R/$C-resume1/report.log; cdeact
       fi
@@ -334,13 +334,15 @@ section 4 the first episode's client and server rows (same hashes, `consumed` tr
 `ssh ... 'pgrep -f timer.sh && tail -2 /workspace/evalfs1/out/eval-fs1/steps.log; uptime'`.
 
 A T pass whose client stops early (a crash) does not stop the run: the next condition starts, and the resume block
-reruns that condition's ids without an outcome once (rule (b)). A check (v) refusal, a host mismatch, a failed recheck
+reruns that condition's ids without an outcome once (rule (b)). The lines that may fail read `rc=0; <command> || rc=$?`:
+`set +e` does not switch off the `ERR` trap, which would have written `RUN_FAILED` and stopped the machine 20 min later
+(found in the review of PR #239; it never happened, because every pass of eval-fs1-r2 exited 0). A check (v) refusal, a host mismatch, a failed recheck
 or any other failing line stops the run with `RUN_FAILED`. The hard stop can cut the last pass; its finished episodes
 stay in its folder.
 
 ## 6. What a pass leaves
 
-Per run root (`recheck`, `intact`, `swapped`, `off`, and any `<condition>-resume1`): `ids.txt`, `summary.json` and the
+Per run root (`recheck`, `plumbing` with its `plumbing.json` and `plumbing.log`, `intact`, `swapped`, `off`, and any `<condition>-resume1`): `ids.txt`, `summary.json` and the
 report log, and per variant stop E's files (`gn0/`, `rung1_episodes.jsonl`, `run_meta.jsonl`, the `stope_*` jsonl
 files, `launch_*/`). For T also `instruction_probe.json`, `stope_server_instruction.json`,
 `stope_server_instructions.jsonl` (the incoming GN-Bench instructions: InteriorGS-derived, local only) and
@@ -351,19 +353,23 @@ files, `launch_*/`). For T also `instruction_probe.json`, `stope_server_instruct
 As RUN-stope.md section 5 with this run's names:
 
     ssh -p <port> root@<host> 'touch /workspace/evalfs1/out/COPYING'
-    rsync -av -e "ssh -p <port>" root@<host>:/workspace/evalfs1/out/eval-fs1/ <REPO>/$E/results/eval-fs1/        # never --delete
-    mkdir -p <REPO>/$E/results/eval-fs1-logs
-    rsync -av -e "ssh -p <port>" root@<host>:/workspace/evalfs1/setup.log root@<host>:/workspace/evalfs1/run.log root@<host>:/workspace/evalfs1/timer.log <REPO>/$E/results/eval-fs1-logs/ || true
-    cd <REPO>/$E && /opt/homebrew/bin/python3.11 ../2026-11-26-step2-audio-check/src/make_manifest.py results/eval-fs1 --check   # "manifest OK"
+    rsync -av -e "ssh -p <port>" root@<host>:/workspace/evalfs1/out/eval-fs1/ <REPO>/$E/results/eval-fs1-r3/        # never --delete
+    mkdir -p <REPO>/$E/results/eval-fs1-r3-logs
+    rsync -av -e "ssh -p <port>" root@<host>:/workspace/evalfs1/setup.log root@<host>:/workspace/evalfs1/run.log root@<host>:/workspace/evalfs1/timer.log <REPO>/$E/results/eval-fs1-r3-logs/ || true
+    cd <REPO>/$E && /opt/homebrew/bin/python3.11 ../2026-11-26-step2-audio-check/src/make_manifest.py results/eval-fs1-r3 --check   # "manifest OK"; "not listed instance.json" is expected
     ssh -p <port> root@<host> 'ls ~/.cache/huggingface/token /dev/shm/hft 2>&1'      # both absent
     ssh -p <port> root@<host> 'rm -f /workspace/evalfs1/out/COPYING'
 
 If the machine stopped itself, `vastai start instance <ID>` first. Then the lead: `vastai show user`,
 `echo y | vastai destroy instance <ID>`, `vastai show instances`, the ledger row and the LOG entry. The weights are not
-copied back (the Mac holds them). To commit after a scan for ids: `results/.gitignore` needs `eval-fs1` lines first (the
+copied back (the Mac holds them). To commit after a scan for ids: `results/.gitignore` needs `eval-fs1-r3` lines first (the
 run roots sit one folder deeper than its patterns): the manifest, each root's `summary.json` only after a scan (it holds
 episode ids, as stope-v1's does), `instruction_probe.json` and `stope_server_instruction.json` (the probe sentence and the
 two fields, no ids); never `stope_server_instructions.jsonl`, `ids.txt`, poses, windows or GN0's per-episode files.
+
+**The rerun's names** (PLAN amendment 2026-12-22): the folder on the machine and in the copy job's `BASE` stays `eval-fs1`
+(`rental.run_name`; `src/evalfs1_pull_install.sh` fixes it). In the main checkout the rerun goes to `results/eval-fs1-r3/` and
+`results/eval-fs1-r3-logs/`, so no earlier run's files are written over.
 
 ## 8. Copy-off without an agent awake (the owner chose (a), 2026-12-14; the stop design unchanged)
 
@@ -440,40 +446,40 @@ that can reach it (which removes it). The Mac must stay on power and online.
 
 **After `PULLED`:** the lead reads it (manifest check and token check as section 7 expects), copies
 `BASE/results/eval-fs1/` and the logs into the main checkout (`rsync -a`, never `--delete`, into
-`<REPO>/$E/results/eval-fs1/` and `<REPO>/$E/results/eval-fs1-logs/`), runs section 7's `--check` there, then destroys
+`<REPO>/$E/results/eval-fs1-r3/` and `<REPO>/$E/results/eval-fs1-r3-logs/`), runs section 7's `--check` there, then destroys
 the instance as section 7 says and removes the job with `bash <REPO-at-COMMIT>/$E/src/evalfs1_pull_uninstall.sh`.
 Without `PULLED` (Mac asleep, offline or the key gone), section 7 by hand stands, as before.
 
 ## 9. Quote (for the owner's yes in the experiment window; nothing rented)
 
-Restated 2026-12-14 for 279 episodes per condition (the quote of the first build, 300 episodes, is in git history; its
-rental, eval-fs1 on 65764286, stopped at the scene check, LOG 2026-12-14). Search 2026-12-14 21:18Z, account HEAR Lab,
-credit 145.50 USD, no instance exists; prices move. One A100 SXM4 80 GB, at least 32 cores, reliability at least 0.99,
-200 GB disk (price with the disk, `dph_total` at `--storage 200`):
+For the rerun eval-fs1-r3 (PLAN amendment 2026-12-22), restated from the 2026-12-23 00:08Z search; the quotes of eval-fs1 and
+eval-fs1-r2 are in git history. Account HEAR Lab, credit 98.21 USD, no instance exists. Prices move: search again when
+asking. One A100 SXM4 80 GB, at least 32 cores, reliability at least 0.99, 200 GB disk (price with the disk,
+`dph_total` at `--storage 200`):
 
 | Offer | Where | Machine | CPU | Reliability | USD/h with disk | Download USD/TB |
 |---|---|---|---|---|---|---|
-| 53645774 | Poland | 152337 | AMD EPYC 7532 | 0.998 | 1.3230 | 13.65 |
-| 65864709 | United Arab Emirates | 144450 | AMD EPYC 7742 | 0.9972 | 1.0422 | 2.67 |
+| 53645770 | Poland | 152249 | AMD EPYC 7532 | 0.9982 | 1.2696 | 13.33 |
+| 60992145 | California | 158066 | AMD EPYC 7V12 | 0.9926 | 1.3218 | 39.06 |
+| 59284724 | Texas | 146917 | AMD EPYC 7V12 | 0.9975 | 1.3351 | 39.06 |
 
-Hours (section 10, `speculative`): about 29.4 h from create if every condition runs as Z, about 33.2 to 35.0 h if
-audio off fails 9 times in 10, about 44.9 h if every episode fails. **Stop at 47 h** (`rental.stop_after_create_h: 47`),
-sized to the last case; `end_grace_min` stays 20. Downloads about 101 GB (eval-fs1's invoice, the same setup).
+Two asks, each its own yes. Hours are section 10's (`speculative`); downloads about 101 GB, about 1.35 USD in Poland:
 
-- **Poland 53645774:** **about 45 to 48 USD** in the middle case (33.2 to 35.0 h x 1.323 plus 1.35 USD of downloads, the
-  rate eval-fs1 was billed), about 40.2 USD as Z, about 60.8 USD if every episode fails; **at most 47 x 1.323 = 62.2 plus
-  1.35, about 63.5 USD**, by the on-machine stop.
-- **United Arab Emirates 65864709:** about 35 to 37 USD in the middle case (x 1.0422 plus about 0.27 USD); at most
-  47 x 1.0422 = 49.0 plus 0.27, about 49.3 USD.
+1. **The plumbing check** (10 ids, section 11): setup, the recheck and the check, **about 2.6 h, about 4.6 USD** with the
+   20 min grace. This is also what a `PLUMBING FAIL` costs. As a rental of its own, its stop is 4 h, at most about
+   6.4 USD.
+2. **The 279 ids in three conditions, behind the gate on the same machine:** **about 35.0 h and about 46 USD in all**, the
+   check included, if the episodes last as long as eval-fs1-r2's. **Stop at 47 h** (`rental.stop_after_create_h: 47`), **at most
+   about 61.0 USD** (47 x 1.2696 = 59.7 plus 1.35).
 
-**Recommendation: Poland 53645774**, about 11 USD more in the middle case: it is the machine eval-fs1 ran on, where
-setup passed and the host check reproduced the reference render (LOG 2026-12-14), so the host check's CPU risk
-(section 1) is settled for it and its setup time is measured. The United Arab Emirates machine is train-fs1's (it trained
-there, LOG 2026-12-14), but the audio render's host check has never run on an AMD EPYC 7742; a mismatch there stops the
-run after setup (about 1 h, about 1.2 USD). If the offer is gone at rental time, the owner's fallback rule applies (an
-A100 80 GB, at least 32 cores, reliability at least 0.99, at or under the quoted price). The `rental.*` values of
-`config-eval-fs1.yaml` are pending until the owner's yes; the commit then sets them (machine, `disk_gb` 200,
-`quote_usd`, `stop_after_create_h` 47) and `plan_confirmed`.
+As two rentals the same work is about 50 USD, because setup, the downloads and the recheck are paid twice (the second
+rental runs the gate again).
+
+**Recommendation: Poland 53645770, one rental with the gate.** Its CPU model is the one on which the host check reproduced the
+reference render (stope-v1, eval-fs1 and eval-fs1-r2), and stope-v1 passed it on this same offer (LOG 2026-12-06 stope-v1). If the offer is gone at rental time, the owner's fallback rule applies (an A100 80 GB, at least 32 cores, reliability
+at least 0.99, at or under the quoted price). The `rental.*` values and `plan_confirmed` of `config-eval-fs1.yaml` are pending
+again until the owner's yes; the run commit then sets them. Until then the scene check, the pick and `check-config` (which
+`stope_run.sh` calls) refuse the config, so no episode can run. The config does not stop a rental or the setup: the yes does.
 
 ## 10. Time (each figure names its measured run; every sum and scaling is `speculative`)
 
@@ -512,8 +518,19 @@ itself 20 min after `WORK_DONE`, so the hours above the run's own length are not
 (audio off) would leave ids without an outcome, which rule (b) drops from every condition, so M1 and M2 would be read on
 fewer than the 279, or a second rental would be needed.
 
+**The rerun eval-fs1-r3** (added 2026-12-22; eval-fs1-r2's `steps.log`, LOG 2026-12-16 eval-fs1-r2, and its per-episode `wall_s`; sums
+`speculative`):
+- create to the weights check after the recheck: 99.8 min (03:13:30Z to 04:53:20Z);
+- the plumbing check: about 35.3 min (the same 10 ids took 1,883 s in eval-fs1-r2's intact pass, plus 201 s server, 25 s
+  audio services and a probe request);
+- **so a plumbing result about 2.25 h from create, 2.6 h with the grace;**
+- the three 279-id passes: 11.35, 10.78 and 10.25 h; create to `WORK_DONE` 34.0 h. With the plumbing check and the grace
+  **about 35.0 h**. A right decode changes how long episodes last, in a direction not known: smaller steps, but
+  the policy can stop itself;
+- every episode fails at Z's 178.2 s: about 45.5 h with the check, inside the 47 h stop. The stop cuts the last pass
+  only if episodes average more than about 190 s; eval-fs1-r2's averaged 146, 138 and 131 s.
 
-## 11. Plumbing check for trained weights (PROPOSED for the lead, 2026-12-20; not run, not approved)
+## 11. Plumbing check for trained weights (PLAN amendment 2026-12-22; not run, not approved)
 
 Why: eval-fs1-r2's T passes decoded train-fs1's outputs with the release's action statistics (LOG 2026-12-20; CODE.md
 "Closed-loop decoding of trained weights (audit 2026-12-20)"). The fix makes the server read the training run's
@@ -561,9 +578,15 @@ reads):**
 
 Every id needs an outcome row and frames 0 and 1; a missing file, row or frame fails. Rules 2 and 3 test the plumbing,
 not the policy: a correctly decoded but weak policy could fail rule 3, which is then a stop for a look, not a reading.
+What the look is, what every other stop leads to, who decides, and that the machine is copied off and destroyed first: PLAN
+amendment 2026-12-22, item 4.
 On eval-fs1-r2's mis-decoded intact pass (main checkout, all 279 ids) the reader prints `PLUMBING FAIL` on all three
 rules (no checkpoint file; first step 0.352 m; left share 0.823; no self-stops). Time: one server load and
 10 episodes, about the recheck's Z0 leg (the `timing` block); the quote is the lead's.
+
+**If the owner says yes to the check only:** the `run.sh` written on the machine (section 5) leaves out everything between
+`step "PLUMBING PASSED"` and `step "M environment"` (the T loop and the resume loop), so a pass ends with `WORK_DONE`; this
+sheet is not edited, and the run commit sets `stop_after_create_h` to 4.
 
 **Why stop E's rule 2 could not catch this.** Rule 2 (Z0 equals R) compares the release's weights with the audio modules
 added at zero against the release's weights alone, and both start the server from the same release folder, so both
