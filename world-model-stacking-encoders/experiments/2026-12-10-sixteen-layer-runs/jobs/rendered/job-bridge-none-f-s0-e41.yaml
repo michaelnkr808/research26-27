@@ -1,0 +1,135 @@
+# RENDERED by jobs/render_eval.py: bridge none-f, 8 layers, try 1, envs 4, /mnt/runs/runs/afm-none-s0 (921a640297d3), evaluation seed 41, 4 shards, parallel 2, rate 215/h, cap 16800 s, pod 19200 s, Job 684000 s
+# Submitted only on the owner's go for this Job (RUN-eval.md).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: stacking-encoders-l16-bridge-none-f-s0-e41
+  namespace: aria-world
+  labels: {experiment: stacking-l16-eval, kind: bridge, config: none, cell: none-f, seed: "0", evalseed: "41"}
+spec:
+  completionMode: Indexed
+  completions: 4
+  parallelism: 2
+  backoffLimitPerIndex: 2
+  maxFailedIndexes: 4
+  activeDeadlineSeconds: 684000
+  ttlSecondsAfterFinished: 604800
+  podFailurePolicy:
+    rules:
+    - action: FailJob
+      onExitCodes:
+        containerName: main
+        operator: In
+        values: [2, 10, 13, 15, 19, 21]
+    - action: Ignore
+      onPodConditions:
+      - type: DisruptionTarget
+        status: "True"
+  template:
+    metadata:
+      labels: {experiment: stacking-l16-eval, kind: bridge, config: none, cell: none-f, seed: "0", evalseed: "41"}
+    spec:
+      restartPolicy: Never
+      activeDeadlineSeconds: 19200
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: nvidia.com/gpu.product
+                operator: In
+                values: [NVIDIA-L40, NVIDIA-L40S]
+              - {key: nvidia.com/cuda.driver.major, operator: Gt, values: ["569"]}
+              - {key: topology.kubernetes.io/region, operator: In, values: [us-west]}
+              - {key: kubernetes.io/hostname, operator: NotIn, values: [k8s-chase-ci-07.calit2.optiputer.net, ry-gpu-08.sdsc.optiputer.net]}  # GPU faults, 2026-11-03
+      initContainers:
+      - name: code
+        image: alpine/git:2.45.2
+        command: ["sh", "-ec"]
+        args:
+        - |
+          rm -rf /code/repo /code/src; mkdir /code/src; git init -q /code/repo; cd /code/repo
+          git remote add origin $CODE_REPO
+          take() {
+            got=no
+            for i in 1 2 3 4 5; do
+              git fetch -q --depth 1 --filter=blob:none origin $1 && git checkout -q FETCH_HEAD -- $2 && got=yes && break
+              echo "code checkout attempt $i failed"; sleep 20
+            done
+            [ $got = yes ]
+            [ "$(git rev-parse FETCH_HEAD)" = "$1" ]
+            cp $2 /code/src/
+            echo "code: commit $1 checked out"
+          }
+          take "$SRC_GIT_COMMIT" "$SRC_FILES"
+          take "$SCRIPT_GIT_COMMIT" "$SCRIPT_FILES"
+        env:
+        - {name: CODE_REPO, value: "https://github.com/michaelnkr808/research26-27.git"}
+        - {name: GIT_HTTP_LOW_SPEED_LIMIT, value: "1000"}
+        - {name: GIT_HTTP_LOW_SPEED_TIME, value: "60"}
+        - {name: SRC_GIT_COMMIT, value: "6cd1ad341621962cb086755d82dcd8321f19e4f8"}
+        - {name: SRC_FILES, value: "world-model-stacking-encoders/src/rollout.py world-model-stacking-encoders/src/lp_eval.py world-model-stacking-encoders/src/proxy_wam.py world-model-stacking-encoders/src/t5_cache.py world-model-stacking-encoders/src/diagnostics.py world-model-stacking-encoders/src/extract_fastwam.py world-model-stacking-encoders/src/extract_features.py world-model-stacking-encoders/src/fastwam_data.py world-model-stacking-encoders/src/setup_env.sh world-model-stacking-encoders/src/setup_sim.sh world-model-stacking-encoders/src/env_bundle.sh"}
+        - {name: SCRIPT_GIT_COMMIT, value: "d71a71ac3ee70036e6dfe27ff590dc2099af33db"}
+        - {name: SCRIPT_FILES, value: "world-model-stacking-encoders/experiments/2026-12-10-sixteen-layer-runs/jobs/eval_clean_pod.sh"}
+        resources:
+          requests: {cpu: 500m, memory: 512Mi, ephemeral-storage: 1Gi}
+          limits:   {cpu: 500m, memory: 512Mi, ephemeral-storage: 1Gi}
+        volumeMounts:
+        - {name: code, mountPath: /code}
+      containers:
+      - name: main
+        image: pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
+        command: ["bash", "-c"]
+        args:
+        - |
+          [ "$(export LC_ALL=C; cd /src && sha256sum * | sha256sum | cut -c1-64)" = "$CODE_SHA256" ] || { cd /src && sha256sum *; echo "ABORT: /src is not the code this Job was rendered from (CODE_SHA256 $CODE_SHA256)"; exit 19; }
+          exec bash /src/eval_clean_pod.sh
+        env:
+        - {name: SRC_GIT_COMMIT, value: "6cd1ad341621962cb086755d82dcd8321f19e4f8"}
+        - {name: SCRIPT_GIT_COMMIT, value: "d71a71ac3ee70036e6dfe27ff590dc2099af33db"}
+        - {name: CODE_SHA256, value: "c7a29ab158e8ecda74abb885f07f14ae2865ec6e80f5558e1a6eb7d1e2988063"}
+        - {name: KIND, value: "bridge"}
+        - {name: CELL, value: "none-f"}
+        - {name: LAYERS, value: "8"}
+        - {name: ACTION_MASK, value: "first_frame"}
+        - {name: EXPECT_MODEL_SHA, value: 921a640297d3661c5577492f91d7f4b0d7bcf9fd6e326819932a7686bcb3824a}   # the training pod's "=== MODEL" sha256 of model.pt, rendered
+        - {name: CONFIG, value: "none"}
+        - {name: CFGK, value: "none"}
+        - {name: SEED, value: "0"}
+        - {name: EVAL_SEED, value: "41"}   # 41, 42 or 43 (PLAN Evaluation)
+        - {name: RUN_DIR, value: "/mnt/runs/runs/afm-none-s0"}       # render_eval.py
+        - name: SHARD
+          valueFrom:
+            fieldRef: {fieldPath: "metadata.annotations['batch.kubernetes.io/job-completion-index']"}
+        - {name: NSHARDS, value: "4"}          # equals spec.completions
+        - {name: EVAL_TRY, value: "1"}   # names the records files; a new value starts over (render.sh --try)
+        - {name: ENVS, value: "4"}      # from this config's smoke (stage 1 rule: raise until GPU >= 40%); none: 4
+        - {name: CUDA_GRAPH, value: "1"}
+        - {name: ROLLOUT_CAP_S, value: "16800"}   # 2 x the timing-only upper bound per shard (header)
+        - {name: HF_HOME, value: /work/hf}
+        - {name: PYTHONUNBUFFERED, value: "1"}
+        - {name: PYTHONPATH, value: /src}
+        - {name: SIM_DIR, value: /work/sim}
+        - {name: MUJOCO_GL, value: egl}
+        - {name: PYOPENGL_PLATFORM, value: egl}
+        - {name: NVIDIA_DRIVER_CAPABILITIES, value: "compute,utility,graphics"}
+        resources:
+          requests: {cpu: "4", memory: 28Gi, nvidia.com/gpu: "1", ephemeral-storage: 50Gi}
+          limits:   {cpu: "4800m", memory: 33Gi, nvidia.com/gpu: "1", ephemeral-storage: 58Gi}
+        volumeMounts:
+        - {name: work, mountPath: /work}
+        - {name: code, mountPath: /src, subPath: src, readOnly: true}
+        - {name: proxy, mountPath: /mnt/proxy}
+        - {name: dshm, mountPath: /dev/shm}
+        - {name: runs, mountPath: /mnt/runs, readOnly: true}   # @RUNSVOL (kept only when a second volume is rendered)
+      volumes:
+      - name: code
+        emptyDir: {sizeLimit: 1Gi}
+      - name: work
+        emptyDir: {sizeLimit: 58Gi}   # pip, LIBERO-Plus + unzipped assets (the bundle)
+      - name: proxy
+        persistentVolumeClaim: {claimName: stacking-encoders-proxy}
+      - name: dshm
+        emptyDir: {medium: Memory, sizeLimit: 4Gi}
+      - name: runs                                              # @RUNSVOL
+        persistentVolumeClaim: {claimName: stacking-encoders-runs, readOnly: true}   # @RUNSVOL
