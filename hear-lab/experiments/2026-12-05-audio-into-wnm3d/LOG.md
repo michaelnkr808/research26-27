@@ -963,3 +963,60 @@ readings): median path over the first 8 steps on the recheck's 10 ids, Z0 1.277 
 those 10 T episodes took 1,883 s.
 
 **Next step:** a fresh review, planning's check, the owner's merge word; then the quote as two asks, from a new search.
+
+## 2026-12-23 [agent, hear-experiment] (eval-fs1-r3 stopped at its plumbing gate; the cause of rule 1 found and fixed; a second difference between our open-loop and closed-loop runs found)
+
+**Run.** Vast.ai instance 67430312 (Poland, machine 152249, A100 SXM4 80 GB), on the owner's "yes to both and the rental also"
+(experiment window), at commit 47d781395da03945126f2e5fc09b91c7a26cd742, created 2026-12-23T01:05:04Z, destroyed 03:02:26Z, invoice 3.909 USD (`compute/vastai-rentals.csv`). Setup done 02:11:42Z; recheck
+passed 02:46:31Z (Z0 equals R on all 10); gate failed 02:58:28Z; no 279-id pass ran. The Mac job copied off, manifest and token
+checks passed, then the instance was destroyed. Raw files: `results/eval-fs1-r3/` and `results/eval-fs1-r3-logs/` (main checkout, gitignored; the log copy ended with an rsync error because the machine had no `timer.log`, the other two logs arrived).
+
+**Departures.** (1) The rental started from the pushed run commit minutes before it was merged (#242, no change in between).
+(2) `run.sh` was started by a waiter when `SETUP_DONE` appeared. (3) The gate's verdict line was read before the instance was destroyed
+(the plan says after); nothing was changed or rerun on it.
+
+**The gate, as printed** (`verified`; PLAN amendment 2026-12-22 item 4): rule 1 failed (no reads recorded, comparison null); rule 2 failed on the
+left share, 0.683 of 290 frame steps against at most 0.65, while its first step passed (0.145 m; band 0.071 to 0.214 m); rule 3 passed (10 of
+10 self-stops: 8 `chunk_low_translation`, 2 `action_near_zero`). So: **"the decode is not shown to be right"**. No threshold is changed by
+what follows, and none of it is a reading of M1 or M2.
+
+**Rule 1: a fault in our recording.** The server hook runs in every Python process that inherits the server's environment, and arming it writes
+a fresh, empty `stope_server_checkpoint.json`. Any Python started by the server therefore wiped the server's own record.
+- From this run (`verified`): the file on disk is in its initial state and was written at 02:50:39Z, after the server was ready (02:50:35Z)
+  and during its first forward (the probe, answered 02:50:50Z). `Runtime.forward` refuses a forward until both readers have read and the first read refuses a failed comparison, and
+  46 forwards were served, so in the serving process both reads and the comparison had passed.
+- Independent of that record (`verified`): T's largest executed turns are 11.77 degrees left and 12.34 right and its largest step 0.148 m. The trained
+  statistics allow 11.75, 12.43 and 0.153 (the left turn is 0.02 degrees over); the release's allow 18.27, 15.82 and 0.374, and the mis-decoded pass reached 18.33 left on the same ids.
+- Reproduced on the Mac (`verified`, torch 2.7.1): starting torch's compile worker from a hooked process turns a complete report into exactly
+  this empty one; with the fix it stays. That the worker was the process on the machine is `inferred`: it starts at the first compile, inherits
+  the environment, and torch 2.8.0's source can silence its output, which fits the server log showing one "hook armed" line. Against it: the server ran with
+  `--disable-torch-compile`, though its log names only the text encoder, image encoder and VAE as skipped, and the first two forwards were slow (13 and 22 s, then 6 s). The fix does not depend on which child it was.
+- Fix: the hooked process names itself in `STOPE_HOOKED_PID` and Python processes it starts are not hooked (`src/stope_server_hook/sitecustomize.py`).
+  Two new tests in `test_closedloop_decode.py` fail on the old hook and pass on the new one.
+
+**Rule 2's left share: noisy at 10 episodes** (`verified` counts, post hoc, no bar; `src/closedloop_plumbing_look.py`, output `results/plumbing-look-v1/plumbing_look.json`).
+- The excess comes from tiny turns: the left share is 0.695 over all nonzero turns, 0.542 over turns above 0.5 degrees and 0.537 above 1 degree (mis-decoded, same ids: 0.927 and 0.931).
+- Resampling T's 10 episodes gives 0.553 to 0.821 (95 %). Random draws of 10 episodes go above 0.65 (fail the rule) in 4 % of draws from the teacher's own turns and 7 % from the right-decoded
+  open-loop predictions, and in every draw (all frames) from the mis-decoded pass. The first two come from decision steps, picked because the route turns there, so they are
+  not a like-for-like base for closed-loop driving.
+- So the rule catches the old fault reliably, but a right decode can fail it, and a fail this close to the limit does not say which. Replacing it needs
+  a dated amendment before the next run. Why the tiny turns lean left is not known.
+
+**The early stops: a difference we had not listed** (descriptive, 10 ids).
+- After the first query, T returned a chunk under 0.15 m in 8 of 35 queries, Z0 in 6 of 94 (`verified`). Open loop: 1 of 544.
+- **The open-loop test and the closed loop sample the model differently** (`verified`, from the logs' own lines). Closed loop, T and Z0: 16 steps with the cache (8 run),
+  text guidance on at scale 5. Our open-loop test of train-fs1, which gave the targeted gate's secondary and the decode check: 4 steps, no cache, guidance off.
+  The released model was made to run with the server's settings; train-fs1 has never been checked with them outside the closed loop.
+- Why guidance could matter (`speculative`): it pushes the output away from the one for another text, and train-fs1 only ever saw one sentence
+  (`language_dropout_prob` 0.0), so that contrast is untrained.
+- The open-loop figure is also not a fair base for stopping (`verified` from the set's definition): the decision set leaves out steps whose first block runs past the route's
+  end, and its smallest teacher chunk is 1.008 m, so it holds no "stop here" target. By count, 8 kept steps per episode, about 23 % of the 377 training episodes'
+  steps, have such a block (`inferred`; how often the trainer draws them was not checked).
+- What was compared and matches (CODE.md audit 2026-12-20): history sampling, state, instruction, image size, action scale. The client's and the server hook's frame counts matched in every query, and T sent
+  8 new frames in 34 of its 35 later queries and 10 in one (Z0: 8 in 87 of 94, 9 to 15 in the rest) (`verified`).
+- Not separated by these files: the sampler, distribution shift once the robot drives itself, or the policy itself.
+
+**Not known:** whether train-fs1 uses the sound in closed loop. eval-fs1-r2's closed-loop readings stay void.
+
+**Next step:** planning decides how to separate the sampler from the policy. Ours to propose: the 544 decision samples once with the server's sampler against the saved
+predictions, before the 279 ids; it needs a GPU, so a plan, a quote and the owner's yes. The gate's left-share rule needs its amendment before any rerun. No instance exists.

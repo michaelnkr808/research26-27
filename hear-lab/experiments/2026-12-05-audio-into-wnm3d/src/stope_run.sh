@@ -206,7 +206,7 @@ log "starting server: ${SERVER_CMD[*]} (hooks: $AUDIO)"
 (
     set +u; source "$CONDA_SH"; conda activate wnm_3d; set -u
     cd "$WNM3D_ROOT"
-    exec env "${SENV[@]}" "${SERVER_CMD[@]}"
+    exec env -u STOPE_HOOKED_PID "${SENV[@]}" "${SERVER_CMD[@]}"
 ) > "$LAUNCH_DIR/server.log" 2>&1 &
 SERVER_PID=$!
 t0=$(date +%s)

@@ -49,3 +49,6 @@
 # closed-loop decode check (LOG 2026-12-20): counts only, no ids
 !decode-check-v1/
 !decode-check-v1/decode_check.json
+# the look at eval-fs1-r3's failed plumbing gate (LOG 2026-12-23): counts and quantiles only, no ids
+!plumbing-look-v1/
+!plumbing-look-v1/plumbing_look.json
