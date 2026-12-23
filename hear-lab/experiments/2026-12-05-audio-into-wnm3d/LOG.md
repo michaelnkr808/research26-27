@@ -1055,3 +1055,16 @@ machine 144450, the machine train-fs1 ran on; 1.069 USD/h with the disk, downloa
 (experiment window, 2026-12-23). It covers this one rental. PR #245 merged as 4486cdc8 after a clean review and hear-planning's check.
 
 **Next step:** the run by RUN-sampler-diag.md; hear-planning recounts part A from the raw files before any sampler choice goes to the owner.
+
+## 2026-12-23 [agent, hear-experiment] (the sampler diagnostic's first machine was unusable; destroyed before setup; no result)
+
+**What happened** (`verified`). Instance 67472856 (offer 66465385, machine 144450) was created about 06:22:54Z and reached "running" only about 06:39Z. The stop timer was armed about 06:51Z (hard stop 19:22:54Z): installing the small `vastai` client alone took
+about 10 minutes. Measured on the machine: PyPI 0.03 MB/s at 06:46Z and 0.6 MB/s in total over 16 connections at 06:53Z; Hugging Face 1.7 MB/s on one connection, 24.5 MB/s over 48; the PyTorch index 0.9 to 3.4 MB/s on one. From the Mac, the first
+code archive had moved about 6 MB in 8 minutes, and a 20 MB test did not finish in 90 s, while the Mac itself downloaded at about 90 MB/s. The run needs about 2.4 GB uploaded from the Mac and about 128 GB downloaded, so it could not fit before the stop.
+On 2026-12-12 the same machine finished train-fs1's whole setup in under 50 minutes, so this is its network now, not its hardware (`speculative` as to why).
+
+**Destroyed** 07:02:57Z by hear-experiment; `vastai show instances` empty. Nothing was on it but part of the code: setup never started, the Hugging Face token was never copied there, no model ran. Cost about 0.46 USD by credit.
+
+**Not done:** no other machine was taken. The owner's yes covered that one rental, and the next offer costs more per hour.
+
+**Next step:** a new quote to the owner; after a yes, the rental values in `config-sampler-diag.yaml` change in a new run commit. On the next machine: measure the upload from the Mac and PyPI's speed right after the timer is armed, before setup.
