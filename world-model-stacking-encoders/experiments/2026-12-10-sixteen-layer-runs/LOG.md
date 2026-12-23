@@ -57,3 +57,17 @@
 - **State at 00:59:01Z:** the quota admitted all four (used 4 of 4); all four Pending, "4 Insufficient memory, 7 Insufficient nvidia.com/a100" among the nodes that match.
 - **Not exercised yet:** the `alpine/git:2.45.2` image and the subPath mount on a real pod; the first pod's init container is the first test. If it fails: tell the lead before resubmitting anything.
 - **Compute used:** none so far. **Next step:** the first-minutes read of each run (RUN.md step 7) to the lead; ledger rows once a pod starts.
+
+## 2026-12-23T03:32Z [agent] none J is training: the first 16-layer run on Nautilus; the other three wait
+- **Start (verified, kubectl):** pod `stacking-encoders-l16-train-none-j-s0-kmxq5` on node-1-4.sdsc.optiputer.net (A100-SXM4-80GB); created 00:58:14Z, scheduled 03:20:10Z, init container 03:20:24 to 03:20:29Z, main container started 03:20:32Z. Queue wait 2.37 h (created to container start).
+- **Init container, first time on a real pod:** exit 0, "code: commit 98ea709d659101b60be6125dd2d85ff1ab17a8b8 checked out"; the image was already on the node; the subPath mount and the hash check passed, 10 hashes printed. So the checkout from git works on the cluster.
+- **First minutes (verified, the pod log; RUN.md step 7):** `CARD NVIDIA A100-SXM4-80GB -> --ckpt-every 300`; `CLAIM: took`; `MODE: fresh`; 791 GiB free on the runs volume (need 100); 5 Wan files OK, staging and sha256 111 s; FLAGS with `--micro-batch 4 --first-batch-report --keep 0-15 --action-mask all`; "micro-batch 4 x 32".
+- **FIT: pass** at 70,250,397,696 B against the line 76,610,823,782 B (0.9 x 85,123,137,536 B): 0.825 of the card's torch total.
+- **Loss:** first batch 4.080 at start (predict-zero 2.898); step 0 4.080, step 25 2.085; gradient norm 26.3 to 4.8. Early warm-up steps, no reading.
+- **Time:** 8.495 s/step (steps 2 to 20), inside 7.71 to 10.8 s, so the interval 300 stands; 51.20 h for 21,696 steps without the checkpoint writes, against the cap of 101 h. Data wait 0.1 s in 20 steps.
+- **GPU use:** 93 to 98% in the pod's 30 s samples from 03:24:32Z to 03:31:32Z (NRP's line is 40%).
+- **Host (public Prometheus, about 03:32Z):** working set at most 20,193,783,808 B (18.8 GiB of the 40Gi request); CPU 1.02 cores of the request.
+- **Expected end (arithmetic, speculative):** 03:22:50Z + 51.2 h + 72 checkpoint writes at the 64 s measured in the sizing (1.3 h) = about 2026-12-25T08Z, if the pod is not interrupted. First checkpoint (step 300) about 04:07Z; its write time and the host memory around it are still to be read (RUN.md step 8).
+- **The other three** (dinov3 J, none F, dinov3 F): Pending at 03:31:44Z, 2.6 h in.
+- **Watching:** at the lead's request one read-only kubectl read of our four pods every 20 min, up to 12 h, ends on any change; no model turns while it waits.
+- **Compute used:** one A100 on Nautilus from 03:20Z (free). **Next step:** the first checkpoint's read; the first-minutes read of the next run that starts.

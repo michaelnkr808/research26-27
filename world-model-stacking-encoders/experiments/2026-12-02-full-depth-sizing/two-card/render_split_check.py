@@ -1,23 +1,22 @@
-"""Renders job-fd16-split-check.template.yaml for one card type and one try, and writes the ConfigMap's files from a
-commit. Never contacts the cluster: it prints the kubectl commands for RUN-two-card-check.md and runs none of them.
+"""Renders job-fd16-split-check.template.yaml for one card type and one try. Never contacts the cluster: it prints the
+kubectl command for RUN-two-card-check.md and runs none.
 
   python3.11 render_split_check.py job --part 1|2|recheck --card l40s --commit <40 hex> --try 1 [--out FILE]
-  python3.11 render_split_check.py configmap --commit <40 hex> --dir DIR
-  python3.11 render_split_check.py readback --commit <40 hex> --json cm.json
 
-Every /src key's sha256 is read from the commit (git show <commit>:<path>), so the pod's hash check (exit 19) compares
-the ConfigMap with the commit and not with the working tree."""
+The Job carries no code: its init container checks the files in KEYS out of the public repository at --commit
+(compute/code_from_git.py). CODE_SHA256 is computed here from the commit's files (git show <commit>:<path>), so the pod's
+hash check (exit 19) compares /src with the commit and not with the working tree. The commit must be on GitHub."""
 
 import argparse
-import hashlib
 import re
-import subprocess
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TEMPLATE = HERE / "job-fd16-split-check.template.yaml"
-CONFIGMAP = "stacking-encoders-fd16-split-check-src"
+sys.path.insert(0, str(HERE.parents[2] / "compute"))
+import code_from_git as G  # noqa: E402
+
 SRC = "world-model-stacking-encoders/src/"
 TWO = "world-model-stacking-encoders/experiments/2026-12-02-full-depth-sizing/two-card/"
 KEYS = {
@@ -53,24 +52,15 @@ def _part(s):
     return int(s) if s in ("1", "2") else s
 
 
-def repo_root():
-    return Path(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], cwd=HERE, text=True).strip())
+def sources(commit):
+    return [("SRC_GIT_COMMIT", commit, list(KEYS.values()))]
 
 
-def git_bytes(commit, path):
-    return subprocess.check_output(["git", "show", f"{commit}:{path}"], cwd=repo_root())
-
-
-def check_commit(commit):
-    if not re.fullmatch(r"[0-9a-f]{40}", commit or ""):
-        raise SystemExit(f"--commit must be 40 hex characters, got {commit!r}")
-    if subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=repo_root(),
-                      capture_output=True).returncode != 0:
-        raise SystemExit(f"{commit} is not a commit in this repository")
-    for key, path in KEYS.items():
-        if subprocess.run(["git", "cat-file", "-e", f"{commit}:{path}"], cwd=repo_root(),
-                          capture_output=True).returncode != 0:
-            raise SystemExit(f"{path} (key {key}) is not in commit {commit}")
+def code_files(commit):
+    try:
+        return G.read_files(sources(commit))
+    except G.CodeError as e:
+        raise SystemExit(f"--commit: {e}")
 
 
 def rep(text, old, new, count):
@@ -80,10 +70,6 @@ def rep(text, old, new, count):
     return text.replace(old, new)
 
 
-def key_hashes(commit):
-    return {k: hashlib.sha256(git_bytes(commit, p)).hexdigest() for k, p in KEYS.items()}
-
-
 def render(part, card, commit, try_n, template=None):
     if part not in PARTS:
         raise SystemExit(f"--part must be 1, 2 or recheck, got {part!r}")
@@ -91,7 +77,7 @@ def render(part, card, commit, try_n, template=None):
         raise SystemExit(f"--card must be one of {sorted(CARDS)}, got {card!r}")
     if try_n < 1:
         raise SystemExit("--try must be 1 or more")
-    check_commit(commit)
+    files = code_files(commit)
     c = CARDS[card]
     text = (template or TEMPLATE).read_text()
     if c["product"] is None:
@@ -106,9 +92,12 @@ def render(part, card, commit, try_n, template=None):
     text = rep(text, "__TRY__", str(try_n), 2)
     for k, v in PARTS[part].items():
         text = rep(text, f"__{k}__", v, 1)
-    text = rep(text, "value: FILL_AT_SUBMIT}", f"value: {commit}}}", 1)
-    for k, h in key_hashes(commit).items():
-        text = rep(text, f"FILL_SHA_{k}  {k}", f"{h}  {k}", 1)
+    text = rep(text, "__SRC_GIT_COMMIT__", f'"{commit}"', 1)
+    text = rep(text, "__CODE_SHA__", f'"{G.code_sha256(files)}"', 1)
+    text = rep(text, "__INIT_CONTAINER__", G.init_container(sources(commit), stamp=True), 1)
+    text = rep(text, "__CODE_CALL__", G.call("split_check.sh"), 1)
+    text = rep(text, "__CODE_MOUNT__", G.MOUNT, 1)
+    text = rep(text, "__CODE_VOLUME__", G.VOLUME, 1)
     left = sorted(set(re.findall(r"__[A-Z_]+__|FILL_[A-Za-z_.]+", text)))
     if left:
         raise SystemExit(f"placeholders left after the render: {left}")
@@ -129,45 +118,6 @@ def cmd_job(a):
     return 0
 
 
-def cmd_configmap(a):
-    check_commit(a.commit)
-    d = Path(a.dir)
-    if d.exists() and any(d.iterdir()):
-        raise SystemExit(f"{d} is not empty")
-    d.mkdir(parents=True, exist_ok=True)
-    for k, p in KEYS.items():
-        b = git_bytes(a.commit, p)
-        (d / k).write_bytes(b)
-        print(f"{hashlib.sha256(b).hexdigest()}  {k}")
-    files = " ".join(f"--from-file={k}={d / k}" for k in KEYS)
-    print(f"create:    kubectl -n aria-world create configmap {CONFIGMAP} {files} --dry-run=server -o yaml")
-    print(f"then:      the same without --dry-run=server -o yaml")
-    print(f"read back: kubectl -n aria-world get configmap {CONFIGMAP} -o json > cm.json && "
-          f"python3.11 render_split_check.py readback --commit {a.commit} --json cm.json")
-    return 0
-
-
-def cmd_readback(a):
-    import json
-    check_commit(a.commit)
-    data = json.loads(Path(a.json).read_text()).get("data") or {}
-    want = key_hashes(a.commit)
-    bad = []
-    for k, h in want.items():
-        got = hashlib.sha256(data[k].encode()).hexdigest() if k in data else None
-        print(f"{'OK ' if got == h else 'BAD'} {k} {got} (commit {h})")
-        if got != h:
-            bad.append(k)
-    extra = sorted(set(data) - set(want))
-    if extra:
-        print(f"BAD keys not in the list: {extra}")
-    if bad or extra:
-        print(f"READBACK FAILED: {len(bad)} key(s) differ or are missing, {len(extra)} extra")
-        return 1
-    print(f"READBACK OK: all {len(want)} keys equal commit {a.commit}")
-    return 0
-
-
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -177,14 +127,8 @@ def main(argv=None):
     s.add_argument("--commit", required=True)
     s.add_argument("--try", dest="try_n", type=int, required=True)
     s.add_argument("--out", default=None)
-    s = sub.add_parser("configmap")
-    s.add_argument("--commit", required=True)
-    s.add_argument("--dir", required=True)
-    s = sub.add_parser("readback")
-    s.add_argument("--commit", required=True)
-    s.add_argument("--json", required=True)
     a = p.parse_args(argv)
-    return {"job": cmd_job, "configmap": cmd_configmap, "readback": cmd_readback}[a.cmd](a)
+    return cmd_job(a)
 
 
 if __name__ == "__main__":

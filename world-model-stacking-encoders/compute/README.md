@@ -4,6 +4,7 @@ Started 2026-11-19 at the user's request (their words: "start noting like the ti
 
 ## Files
 
+- `code_from_git.py` (2026-12-23): how a Job gets its code. NRP's policy is that Kubernetes objects are not storage, so no code goes into a ConfigMap, a Secret or a Job's `args`; an init container checks named files out of the public repository at a pinned commit and the main container proves it by sha256. New renderers import it. **Before submitting any Job file run `python3.11 compute/code_from_git.py check <file>`:** the Job files of finished experiments still name ConfigMaps (they are history), and the check refuses them. Test: `test_code_from_git.py`.
 - `nautilus-job-times.csv`: every `stacking-encoders*` pod in namespace `aria-world` that NRP's public Prometheus still had on 2026-11-19 08:33 UTC (14-day window; the oldest row is from 2026-11-11), and every Job since.
 - `nautilus-job-times-before-2026-11-15.csv`: Jobs before 2026-11-15, collected from the experiment LOGs, same columns plus `source`; times there are only as good as what the LOG recorded (section at the end).
 
