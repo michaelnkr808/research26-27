@@ -130,11 +130,17 @@ def test_outcomes(d):
     assert all("16" not in g["none-f"] for by in data["lp"].values() for g in by.values())
     assert "LIBERO-Plus, 16 layers, first-frame mask" not in out and "LIBERO-Plus, 16 layers, joint mask" in out
     refused("--lp needs each of", "outcomes", "--report", d / "short.json", *old, *new, *swap(lp, "lp", short))
-    few = T.write_logs(d / "few", "none-f", "lp", 16, LP16["none-f"], drop=3)
+
+    def lose(rows, field, name, n):
+        for r in [r for r in rows if r["eval_seed"] == 41 and r["success"] and field((r["suite"], r["episode_id"])) == name][:n]:
+            rows.remove(r)
+    few = T.write_logs(d / "few", "none-f", "lp", 16, LP16["none-f"],
+                       edit=lambda rows: lose(rows, CATEGORY.get, "Camera Viewpoints", 3))
     call(R.main, "full", *reading, *swap(lp, "lp", few), "--json-out", d / "few.json")
     data, out = call(A.main, "outcomes", "--report", d / "few.json", *old, *new, *swap(lp, "lp", few))
     lost = [(name, g["none-f"]["16"][41]) for name, g in data["lp"]["category"].items() if g["none-f"]["16"][41]["missing"]]
     assert sum(p["missing"] for _, p in lost) == 3 and "missing pass 41 " in out
+    assert [name for name, _ in lost] == ["Camera Viewpoints"] and lost[0][1]["successes"] > 0
     for name, p in lost:
         assert p["rate"] == by_hand(few, 41, lambda key: CATEGORY[key] == name) == Fr(100 * p["successes"], p["evaluated"])
     kept = {}
@@ -166,6 +172,15 @@ def test_outcomes(d):
     call(A.main, *clean_only, *pair(rerun), "--errors-read", d / "rerun/shard0.log")
     call(R.main, "clean", *reading, "--after-outcome", "--json-out", d / "later.json")
     refused("description-only", "outcomes", "--report", d / "later.json", *flags("clean8", c8.values()), *new)
+    lop = T.write_logs(d / "lop", "none-j", "clean", 16, CLEAN16["none-j"],
+                       edit=lambda rows: lose(rows, lambda key: key[0], "libero_10", 20))
+    R.CLEAN_REPORT.unlink()
+    bridge = flags("bridge", br.values())
+    call(R.main, "clean", *bridge, "--pins16", d / "pins.json", *swap(cl, "clean", lop), "--no-clean8")
+    data, _ = call(A.main, "outcomes", "--report", d / "clean-report.json", *flags("clean8", c8.values()), *swap(cl, "clean", lop))
+    p = data["clean"]["all"]["episodes"]["none-j"]["16"][41]
+    suites = [g["none-j"]["16"][41]["rate"] for g in data["clean"]["suite"].values()]
+    assert p["missing"] == 20 and p["rate"] == sum(suites) / 4 != Fr(100 * p["successes"], p["evaluated"])
     print("3 ok: the 8-layer joint-mask passes 42 and 43 go with a clean reading that used them, and only then")
 
 
@@ -198,7 +213,7 @@ def test_training(d):
     assert "2 x NVIDIA A100-SXM4-80GB; micro-batch 4; 36.00 h wall time" in out and "16 layers, dinov3-f: not given" in out
     assert data["training"][8]["none-f"]["wall_h"] == 30.0 and data["training"][8]["none-f"]["cards"] == ["NVIDIA L40"]
     whole = (pod / "b.log").read_text()
-    (pod / "b-early.log").write_text(whole[:whole.index("=== MODEL")])
+    (pod / "b-early.log").write_text(whole[:whole.index("=== MODEL")] + "[gpu] x\n" * 40)
     (pod / "code.log").write_text("code: commit x checked out\n")
     data, out = call(A.main, *args)
     assert data["training"][16]["none-j"] == {**new, "skipped": ["code.log"]} and "skipped: code.log" in out

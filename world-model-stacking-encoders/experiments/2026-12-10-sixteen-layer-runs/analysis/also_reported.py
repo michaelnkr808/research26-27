@@ -14,7 +14,8 @@ Both outcome stages take --json-out FILE.
 
 Readings the PLAN does not spell out, pinned here:
  D1  Nothing is opened that depth_reading.py has not read: a cell the report calls not available stays closed, LIBERO-Plus
-     needs a report of the full stage, and every pass must have the successes and rollouts the report has.
+     needs a report of the full stage, and every pass must have the successes and rollouts the report has (totals only: the report holds
+     no hash of the records).
  D2  The 8-layer passes must have the successes written in depth_reading.py; the joint-mask passes 42 and 43, which are not
      written there, must give the report's own 8-layer G and U in every pass. Categories are the committed episode list's.
  D3  A group's rate is successes / evaluated of that group in one pass; missing rollouts are printed. The mean is over the
@@ -26,9 +27,10 @@ Readings the PLAN does not spell out, pinned here:
      is one batch. For one configuration both depths see the same clips, noise and noise levels at a step: the plan of
      clips and a generator seeded by (seed, step) give them for the whole batch of 128 before it is split into
      micro-batches of 8 or 4 (draw_step in src/pretrained_train.py and make_plan in src/proxy_wam.py, compared and the same
-     in the commits of all eight runs). In the logs the DINOv3 loss of steps 0 to 2, where that output is still zero, is equal at both depths.
+     in the commits of all eight runs). In the logs the DINOv3 loss of step 0, where that output is still zero and only clips and noise
+     matter, is equal at both depths; steps 1 and 2 are equal to the five printed decimals.
  D6  Wall time runs from the first date line of a run's first pod log to the last date line of its last one, waits between pods
-     included. Two logs in DIR that start at the same time are snapshots of one pod, and the longer one is read; a file
+     included. Two logs in DIR that start at the same time are snapshots of one pod: the finished one is read, else the longest; a file
      without a date line (the init container's) is skipped and named.
 """
 import argparse
@@ -202,8 +204,10 @@ def read_training(paths, pin, what):
         dates = [datetime.strptime(x, "%a %b %d %H:%M:%S UTC %Y") for x in text if DATE.match(x)]
         if not dates:
             skipped.append(p.name)
-        elif dates[0] not in pods or len(text) > len(pods[dates[0]][2]):
-            pods[dates[0]] = (dates[0], dates[-1], text, p)
+        else:
+            size = (any(x.startswith("=== exit ") for x in text), len(text))
+            if dates[0] not in pods or size > pods[dates[0]][4]:
+                pods[dates[0]] = (dates[0], dates[-1], text, p, size)
     if not pods:
         R.stop(f"{what}: no pod log among {skipped}")
     pods = [pods[k] for k in sorted(pods)]
@@ -211,7 +215,7 @@ def read_training(paths, pin, what):
     if {x.split()[2] for x in text if x.startswith("=== MODEL ")} != {pin} or "=== exit 0" not in text:
         R.stop(f"{pods[-1][3]}: not the log of the finished {what} run (model {pin})")
     steps, cards = {}, []
-    for *_, text, _ in pods:
+    for _, _, text, *_ in pods:
         cards += [x[5:].split(" -> ")[0] for x in text if x.startswith("CARD ")]
         for x in text:
             m = re.match(r'(?:\[train +\d+s\] )?(\{"step": .*\})\s*$', x)
