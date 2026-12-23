@@ -89,7 +89,8 @@ else
   for f in $PA/S0_DONE $R/B1/plumbing.json $R/B2/plumbing.json; do [ -f $f ]; done
   F=$PA/failed-$(date -u +%H%M%S); mkdir $F
   for f in $PA/actions/S[12] $PA/actions/S[12].log $PA/S[12].nvidia-smi.csv $PA/guard_S[12].txt $PA/S[12]_* $PA/RUN_FAILED $PA/parta.json $PA/parta.log $R/partb.json $R/partb.log; do [ ! -e $f ] || mv $f $F/; done
-  rm -f $W/out/WORK_DONE
+  for n in S1 S2; do [ ! -e $PA/blocks/$n.log ] || mv $PA/blocks/$n.log $F/block-$n.log; done
+  rm -f $W/out/WORK_DONE $W/out/RUN_FAILED
   step "PART A AGAIN from S1 at $COMMIT, on the kept S0; the stopped arms are in $F"
 fi
 REF=$E/results/train-fs1/actions/actions.jsonl; STEPS=$E/results/targeted-sets-v1/steps.jsonl

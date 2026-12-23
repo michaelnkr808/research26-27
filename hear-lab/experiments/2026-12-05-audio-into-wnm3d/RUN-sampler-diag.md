@@ -1,6 +1,6 @@
 # sampler-diag: which sampler, or the policy, stops train-fs1 early (PLAN amendments 2026-12-23)
 
-Built, dry-run on the Mac, **not rented and not approved**. One rental: two or three closed-loop passes on the gate's 10 ids (part B) and train-fs1's open-loop blocks under three samplers (part A). The rules are in the PLAN;
+Built, dry-run on the Mac, rented on the owner's yes on 2026-12-23 (LOG). One rental: two or three closed-loop passes on the gate's 10 ids (part B) and train-fs1's open-loop blocks under three samplers (part A). The rules are in the PLAN;
 their bars are in `config-sampler-diag.yaml`. Everything runs from committed scripts: `src/diag_blocks/machine_setup.sh` and `machine_run.sh`.
 
 | Sampler | Steps | Cache | Text guidance |
@@ -90,6 +90,9 @@ A second failure: `touch out/SETUP_FAILED`, remove `COPYING`, copy off and destr
 
 **A few minutes into S0 and S1:** `nvidia-smi` busy, and `parta/actions/S0.log` and `S1.log` show the right "full inference" line. An S1 or S2 whose first inputs are not S0's stops within its first samples.
 
+**An S1 or S2 that stopped on a fault of ours** (not on a rule) can run again on the kept S0, on the owner's rental, after the fix is committed and copied onto the machine: hold `out/COPYING`, wait for `machine_run.sh` to end, then
+`machine_run.sh <COMMIT> arms`; it moves the stopped arms to `parta/failed-<time>/`, clears the end markers and goes on from S1. Remove `COPYING` once it runs.
+
 **`SAMPLER S2` is not the end of the reading.** If S2 does not break but B1 and B2 look different (`partb.json`), that is an open question for the owner with the counts, and no quote for the 279 ids is made before the answer (PLAN, item 4). The
 sampler named last also needs its own part B pass to have passed the gate.
 
@@ -98,7 +101,7 @@ sampler named last also needs its own part B pass to have passed the gate.
 Everything is under `/workspace/evalfs1/out/eval-fs1` (`recheck`, `B1`, `B2`, `B3`, `parta`, `partb.json`), copied to `<REPO>/$E/results/sampler-diag-v1` with RUN-eval-fs1.md section 7's commands (manifest and token check), and by its section 8's
 Mac job when no agent is awake. The one who launched it checks the copy, then destroys the instance. Committed afterwards, by name: `parta/parta.json`, `parta/a0.json`, `partb.json`, each pass's `plumbing.json` (no ids); rows with ids stay local.
 
-## 7. Time (`speculative` sums; the quote is made later)
+## 7. Time (`speculative` sums, made before the quote)
 
 | Part | Hours | From |
 |---|---|---|
@@ -111,4 +114,4 @@ Mac job when no agent is awake. The one who launched it checks the copy, then de
 | S1, S2 | 1.8, 2.5 | S0 plus the server's time per model pass |
 | Copy-off | 0.3 | |
 
-About 9 h in all; a stop near 11 h after creation. Downloads: the evaluation's about 101 GB plus about 27 GB.
+About 9 h in all; the budgets with the reserve add up to about 10.8 h, so the stop is 13 h after creation (`rental.stop_after_create_h`). Downloads: the evaluation's about 101 GB plus about 27 GB.

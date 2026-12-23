@@ -329,6 +329,13 @@ def main_run(a) -> int:
             lines.extend("  | " + x for x in (r.stdout + r.stderr).splitlines()[-25:])
         elif want == "SAMPLER S2":
             done = (res / "parta/S0_DONE").stat().st_mtime_ns
+            (res / "parta/S0_DONE").rename(base / "S0_DONE")
+            r = start(script, [head, "arms"], base, main, broken)
+            refused = r.returncode != 0 and not list((res / "parta").glob("failed-*")) and (out / "RUN_FAILED").exists()
+            say(f"  machine_run.sh <COMMIT> arms without a finished S0: {'refused, nothing moved' if refused else 'NOT REFUSED'}")
+            if not refused:
+                fail(f"{label}: arms without S0")
+            (base / "S0_DONE").rename(res / "parta/S0_DONE")
             r = start(script, [head, "arms"], base, main, broken)
             kept = sorted(p.name for d in (res / "parta").glob("failed-*") for p in d.iterdir())
             again = (res / "parta/parta.log").read_text(encoding="utf-8").splitlines()[-1]

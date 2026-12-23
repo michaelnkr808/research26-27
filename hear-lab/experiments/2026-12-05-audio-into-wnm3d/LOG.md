@@ -1077,3 +1077,21 @@ standing rule for a vanished offer (2026-12-04: the next A100 80 GB with at leas
 (eval-fs1-r3's), instance 67572194. Part A now runs on another host than train-fs1's; its bars stand as written.
 
 **Next step:** the network check, then the run by RUN-sampler-diag.md; hear-planning recounts part A from the raw files before any sampler choice goes to the owner.
+
+## 2026-12-23 [agent, hear-experiment] (the sampler diagnostic on the second machine: S0 reproduced; S1 and S2 stopped on a fault of ours, fixed and started again; no reading yet)
+
+**So far** (`verified`, instance 67572194, created 17:36:50Z, stop timer armed for 2026-12-24T06:36:50Z; the network was tested first and was fine). Setup done 18:45:24Z; host check passed; recheck passed 19:20:57Z; B1 (S2) and B2 (S1) each
+`PLUMBING PASS` with their sampler on every forward (46 and 43), 19:32:45Z and 19:42:13Z. S0 ended 21:12:37Z and **reproduced** train-fs1's saved blocks: mean difference 0.00006 over both conditions (bar 0.014), intact error 0.12326 against 0.12324.
+
+**The fault** (`verified` in S1's log and the source). S1 (21:16Z) and S2 (21:19Z) stopped on their first sample, before any prediction, with `FailOnRecompileLimitHit`: WNM-3D compiles its scheduler's step with `fullgraph`, 16 steps need more compiled versions than
+torch's default of 8, and the server raises the limit (`configure_torch_dynamo`, wnm_3d_server.py 749) while `stopa_measure.py actions` did not. The Mac dry run cannot run the model, so it could not show this. The fix calls that same function when a sampler is named.
+It sets two values and nothing else: `recompile_limit` and `cache_size_limit`, 8 before and 800 after on the machine.
+
+**Differences between S0 and the other arms besides the sampler:** S0 ran at commit 58ed0140 with torch's default limits of 8; S1 and S2 run at 806176ef with 800 (in their `actions_summary.json`; S0's file was written before that field existed). The limits decide only
+whether a compiled step stops with an error, not what it computes, and S0's 4 steps never went past 8; it reproduced.
+
+**Departure from the usual order:** the code changed during the rental, and S1 and S2 were started again at 21:23:07Z (`machine_run.sh 806176ef arms`) after the tests and the dry run passed but before the review of 806176ef was in. Agreed with hear-planning: a must-fix
+touching what S1 or S2 compute or how they are read would have meant that arm is not read from this run. The review (PR #246) came back with no must-fix and five nits; they are fixed in the commit of this entry, which the machine does not run. The first automatic line,
+"SAMPLER none: S2 was not read" (21:19:49Z), is the crash and not a reading; it and the stopped arms are kept in `parta/failed-212307/`.
+
+**Next step:** S1, S2, B3 if part A says S0; copy off, check, destroy; hear-planning recounts part A from the raw files before any sampler choice goes to the owner.

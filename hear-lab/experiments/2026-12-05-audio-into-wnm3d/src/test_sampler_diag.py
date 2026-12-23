@@ -200,6 +200,17 @@ class Reader(unittest.TestCase):
 
 
 class Measure(unittest.TestCase):
+    def test_a_named_sampler_sets_the_limits_before_anything_is_computed(self):
+        from unittest import mock
+        import stopa_measure as M
+        a = SimpleNamespace(data_root=None, sampler="S1", sampler_config="c", index_mode="listed")
+        with mock.patch.object(M, "Harness", return_value=SimpleNamespace(torch="torch")), mock.patch.object(SA, "load"), \
+                mock.patch.object(SA, "arm"), mock.patch.object(SA, "env", return_value={}), \
+                mock.patch.object(M, "server_compile_limits", side_effect=KeyError("called")) as f:
+            with self.assertRaisesRegex(KeyError, "called"):
+                M.cmd_actions(a)
+        f.assert_called_once_with("torch")
+
     def test_the_servers_compile_limits(self):
         import types
         from unittest import mock
