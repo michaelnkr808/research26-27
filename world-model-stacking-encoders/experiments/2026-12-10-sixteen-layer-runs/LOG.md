@@ -42,3 +42,18 @@
 
 ## 2026-12-22T00:05Z [agent] Both J Jobs deleted in the ConfigMap cleanup; neither ever trained
 - The namespace restriction and the cleanup are in the diagnosis LOG entry of the same time. `stacking-encoders-l16-train-none-j-s0` and `-dinov3-j-s0` were deleted about 2026-12-21T19:03Z with ConfigMap `stacking-encoders-l16-train-src` (not by this session). Neither had a pod start a container; nothing was written to `/mnt/runs/runs/l16-*` except possibly the claim directory (not read). At 18:56Z the dinov3 Job was on its sixth pod (`-zrztb`, Pending). No resubmit until the code comes from the volume or the image.
+
+## 2026-12-23T00:59Z [agent] PR #240 merged; the four 16-layer Jobs submitted at normal priority
+- **Go:** the owner in the planning window, passed on by the lead (message of 2026-12-23T00:57Z, quoting "can you tell it to merge and start on the four 16 layer runs"): merge of PR #240 and one Job each for none J, dinov3 J, none F, dinov3 F. Nothing else is covered.
+- **Code from git (PR #240, merge commit 6ba670fc9848aaf0cf7453c6c383a93ea8294fba, 2026-12-23T00:57:32Z):** no ConfigMap and no script in the manifest; an init container checks 10 files out of the public repository into /src, one sha256 over them is compared with the render (exit 19). Reviewed: no must-fix, three should-fix, all fixed, "clean" at d64c57c02908bd8d571f83f80833813eddaa1337.
+- **`$C` for the four runs: 98ea709d659101b60be6125dd2d85ff1ab17a8b8** (CODE_SHA256 4be60040db327faaf1469105361da01d1fc4072040d30bc4fc5b9e9e86486f61); `src/` identical to 1245bc2b.
+- **A100 quota (verified, kubectl):** `a100-limit` hard 4, used 0 at 2026-12-23T00:10Z (0 at 2026-12-22T01:13Z), so the quota route is used and not the opportunistic one.
+- **Before the submit (verified, this session, main at 6ba670fc):** `jobs/test_render.py` "all ok"; NRP preflight 0.3.0 RESULT=ok on the four files; server dry run created all four, no warning; no Job or pod of ours in the namespace; eight nodes without a blocking taint in us-west with an 80 GB A100 and driver 620. Free space on the runs volume: 790 GiB, the last Prometheus sample within 10 days, not a fresh read (the pod's own guard reads it).
+- **Submitted (kubectl create, normal priority, one A100 each):**
+  - `stacking-encoders-l16-train-none-j-s0`, uid f10b4125-9ded-4f9e-af1f-34446351da43, 00:58:14Z, file sha256 9494667949a5dd822693453d13bf8a17c114ed4c9b6b804820bc59d5a701431b, pod `-kmxq5`
+  - `stacking-encoders-l16-train-dinov3-j-s0`, uid 61de1704-7d25-44f8-a75b-e357af0e7c3b, 00:58:15Z, aa8eb5bee16ae361009d6f069eca474db5269b0e6a93c1a9ec58487a6a0e0412, pod `-l9l7t`
+  - `stacking-encoders-l16-train-none-f-s0`, uid 4149433b-86ba-4d56-bae7-9d859ff7ba4e, 00:58:15Z, b9cf91003adef5c384b28d917633f2fae3de8fed5600022d0275c8da2998e410, pod `-vklm7`
+  - `stacking-encoders-l16-train-dinov3-f-s0`, uid 4bd2b037-4e07-4aa3-9615-510cbd5a11e3, 00:58:16Z, d4fe2ee1f32bd736d501014638eea1e7d7756b7a064abb8d6cc3907c5b45f2bb, pod `-mrtw9`
+- **State at 00:59:01Z:** the quota admitted all four (used 4 of 4); all four Pending, "4 Insufficient memory, 7 Insufficient nvidia.com/a100" among the nodes that match.
+- **Not exercised yet:** the `alpine/git:2.45.2` image and the subPath mount on a real pod; the first pod's init container is the first test. If it fails: tell the lead before resubmitting anything.
+- **Compute used:** none so far. **Next step:** the first-minutes read of each run (RUN.md step 7) to the lead; ledger rows once a pod starts.
