@@ -2,12 +2,14 @@
 folder. Ours. Prints PLUMBING PASS or PLUMBING FAIL with the reasons, writes the reading as json, exits 0 or 5; the run
 sheet starts the 279-id passes only after the line PLUMBING PASS.
 
-Rule (section 11, written before any run):
+Rule (section 11; part 2 is PLAN amendment 2026-12-23's, which replaced the left-share limit; the owner's yes 2026-12-23):
 1. stope_server_checkpoint.json: complete, one read from each of stope_ckpt.READERS, each serving the metadata.json
    sha256 the config names, and the comparison passed.
 2. Over the episodes of the ids file, the median first step (horizontal eye movement, frame 0 to frame 1, in
-   stope_client_frames.jsonl) lies within FIRST_STEP_RANGE times TEACHER_STEP_M, and at most LEFT_SHARE_MAX of the frame
-   steps turn left (the yaw of the forward vector grows).
+   stope_client_frames.jsonl) lies within FIRST_STEP_RANGE times TEACHER_STEP_M, no step between two consecutive frames is
+   above STEP_MAX_M, and no turn between them is more than TURN_OVER_DEG beyond the trained limits (the training run's
+   action q99 and q01 divided by nav_action_scale). The share of left turns (the yaw of the forward vector grows) is
+   reported, over all turns and over those above BIG_TURN_DEG, and fails nothing; LEFT_SHARE_MAX is its old limit.
 3. At least MIN_SELF_STOPS episodes end by one of SELF_STOPS (rung1_episodes.jsonl, field stop).
 Every id of the ids file needs a row in rung1_episodes.jsonl and frames 0 and 1; a missing file, row or frame fails.
 """
@@ -25,6 +27,11 @@ import stope_ckpt as CK
 TEACHER_STEP_M = 0.14283093191172402
 FIRST_STEP_RANGE = (0.5, 1.5)
 LEFT_SHARE_MAX = 0.65
+STEP_MAX_M = 0.25
+TURN_OVER_DEG = 1.5
+TRAINED_LEFT_DEG = 11.751428405692502
+TRAINED_RIGHT_DEG = 12.434553190625913
+BIG_TURN_DEG = 1.0
 SELF_STOPS = ("chunk_low_translation", "action_near_zero")
 MIN_SELF_STOPS = 1
 EXIT_FAIL = 5
@@ -60,7 +67,7 @@ def frames_check(frames: list, ids: list) -> tuple:
     by = {}
     for r in frames:
         by.setdefault(r["episode_id"], {})[r["frame"]] = r
-    bad, first, turns = [], [], []
+    bad, first, turns, steps = [], [], [], []
     for e in ids:
         f = by.get(e, {})
         if 0 not in f or 1 not in f:
@@ -69,7 +76,8 @@ def frames_check(frames: list, ids: list) -> tuple:
         first.append(math.hypot(f[1]["eye"][0] - f[0]["eye"][0], f[1]["eye"][1] - f[0]["eye"][1]))
         for k in range(1, max(f) + 1):
             if k - 1 in f and k in f:
-                turns.append(turn(f[k - 1]["forward"], f[k]["forward"]))
+                turns.append(math.degrees(turn(f[k - 1]["forward"], f[k]["forward"])))
+                steps.append(math.dist(f[k]["eye"][:2], f[k - 1]["eye"][:2]))
     out = {"episodes_with_first_step": len(first), "frame_steps": len(turns)}
     if first:
         lo, hi = (FIRST_STEP_RANGE[0] * TEACHER_STEP_M, FIRST_STEP_RANGE[1] * TEACHER_STEP_M)
@@ -79,9 +87,15 @@ def frames_check(frames: list, ids: list) -> tuple:
     else:
         bad.append("no first step")
     if turns:
-        out["left_share"] = sum(t > 0 for t in turns) / len(turns)
-        if out["left_share"] > LEFT_SHARE_MAX:
-            bad.append(f"left share {out['left_share']:.3f} above {LEFT_SHARE_MAX}")
+        big = [t for t in turns if abs(t) > BIG_TURN_DEG]
+        out.update(largest_step_m=max(steps), largest_left_deg=max(turns), largest_right_deg=-min(turns),
+                   left_share=sum(t > 0 for t in turns) / len(turns),
+                   left_share_of_turns_above_1_deg=sum(t > 0 for t in big) / len(big) if big else None)
+        if out["largest_step_m"] > STEP_MAX_M:
+            bad.append(f"largest step {out['largest_step_m']:.3f} m above {STEP_MAX_M} m")
+        for side, limit in (("left", TRAINED_LEFT_DEG), ("right", TRAINED_RIGHT_DEG)):
+            if out[f"largest_{side}_deg"] > limit + TURN_OVER_DEG:
+                bad.append(f"largest {side} turn {out[f'largest_{side}_deg']:.2f} deg above {limit + TURN_OVER_DEG:.2f} deg")
     else:
         bad.append("no frame steps")
     return sorted(set(bad), key=bad.index), out
@@ -122,7 +136,9 @@ def read(cfg: dict, run: Path, ids: list) -> dict:
         reasons.append(f"rung1_episodes.jsonl: {exc.__class__.__name__}")
     out.update(passed=not reasons, reasons=reasons,
                rule={"teacher_step_m": TEACHER_STEP_M, "first_step_range": list(FIRST_STEP_RANGE),
-                     "left_share_max": LEFT_SHARE_MAX, "self_stops": list(SELF_STOPS), "min_self_stops": MIN_SELF_STOPS})
+                     "step_max_m": STEP_MAX_M, "turn_max_deg": {"left": TRAINED_LEFT_DEG + TURN_OVER_DEG,
+                                                                "right": TRAINED_RIGHT_DEG + TURN_OVER_DEG},
+                     "self_stops": list(SELF_STOPS), "min_self_stops": MIN_SELF_STOPS})
     return out
 
 

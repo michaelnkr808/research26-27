@@ -1020,3 +1020,30 @@ a fresh, empty `stope_server_checkpoint.json`. Any Python started by the server 
 
 **Next step:** planning decides how to separate the sampler from the policy. Ours to propose: the 544 decision samples once with the server's sampler against the saved
 predictions, before the 279 ids; it needs a GPU, so a plan, a quote and the owner's yes. The gate's left-share rule needs its amendment before any rerun. No instance exists.
+
+## 2026-12-23 [agent, hear-experiment] (a diagnostic for the early stops and a new gate rule 2 proposed; not approved, nothing rented)
+
+PLAN amendment "2026-12-23: PROPOSED ... a small diagnostic rental" on planning's direction: train-fs1's open-loop blocks under three samplers with bars written first, two or three 10-episode closed-loop passes, what each outcome leads to, and
+a replacement for the gate's rule 2. Its numbers come from `src/closedloop_gate_rules.py` (`results/gate-rules-v1/gate_rules.json`, `verified`).
+
+**Next step:** planning checks it, then the owner decides. Only then the build PR and a quote.
+
+## 2026-12-23 [agent, hear-experiment] (the sampler diagnostic and the gate's new rule 2 built after the owner's yes; nothing rented)
+
+**The owner's yes** ("yeah sure go for it", planning window, relayed by hear-planning at 04:58Z) covers preparing the diagnostic and the new rule 2, not a rental. Recorded as a PLAN amendment, with one correction to the first one's
+description: WNM-3D applies text guidance to the video prediction only, so it reaches the actions through the denoised video (`verified`, read in the pinned source).
+
+**Built** (CODE.md "The sampler diagnostic"): the sampler switch for the open-loop measure and the server, the reader with the bars in a config, rule 2 in `closedloop_plumbing.py`, the machine's setup and run scripts, RUN-sampler-diag.md.
+No bar, sample or outcome was changed. On saved data (`verified`): the sampler check passes on train-fs1's open-loop log for S0 (1,088 forwards) and on eval-fs1-r3's server log for S2 (46); the new rule 2 passes eval-fs1-r3's 10
+episodes and fails eval-fs1-r2's mis-decoded intact pass on the first step, the largest step and both turn limits; `closedloop_gate_rules.py` still writes the same file, byte for byte.
+
+**Two facts for whoever reads the gate.** The released model's own Z0 pass on the same 10 ids turns up to 14.5 degrees left and 14.9 right, beyond the new limits: they are train-fs1's trained limits and fit only weights trained on its
+statistics. And the training transforms crop and recolour frames at random, so the three arms would only have had equal inputs by luck of the random state; S1 and S2 now start every sample from S0's saved state and the inputs' hashes are compared.
+
+**The dry run found a fault in our own scripts:** the "no token left" check `ls A B` only fired when every listed file existed, so one leftover token file would have passed. No past run is known to have left one (each deleted its token file
+by name before the check). Fixed in the new scripts and in the training blocks' three (`train_blocks/setup.sh`, `train_blocks/setup_check.sh`, `targeted_blocks/setup_check.sh`); the old run sheets keep the old line.
+
+**Review** (PR #245 at e1719e61): one must-fix, six nits, all fixed. The must-fix: one prediction that is not a number passed S0's reproduction check and later crashed the reader; such an arm is now a miss (S0) or not read (S1, S2). S0's 0.014 bar
+is now read over all saved predictions, as the first amendment words it; the build had narrowed it to the intact samples.
+
+**Next step:** a recheck of the fixes, then hear-planning's check, then a quote for the owner in the experiment window.

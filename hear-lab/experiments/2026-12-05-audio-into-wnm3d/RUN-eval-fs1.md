@@ -569,8 +569,11 @@ reads):**
 2. Decoded step scale against the training labels: over the 10 episodes' `stope_client_frames.jsonl`, the median
    first step (the horizontal eye movement from frame 0 to frame 1) lies between 0.5 and 1.5 times the training labels'
    median step, 0.143 m (the teacher's median step over train-fs1's 544 held-out intact samples,
-   `results/decode-fix-check-v1/decode_fix_check.json`), so between 0.071 m and 0.214 m; and at most 0.65 of the frames
-   turn left. For scale (LOG 2026-12-20, descriptive): the mis-decoded pass gave a median first step of 0.352 m and 0.823
+   `results/decode-fix-check-v1/decode_fix_check.json`), so between 0.071 m and 0.214 m; no step between two consecutive
+   frames is above 0.25 m; and no turn between them is more than 1.5 degrees beyond the trained limits (11.75 degrees left,
+   12.43 right). The share of frames turning left is reported and stops nothing. The step and turn limits replaced "at most
+   0.65 of the frames turn left" on 2026-12-23 (PLAN amendment 2026-12-23, item 5, the owner's yes the same day), after
+   eval-fs1-r3's gate had failed on that share; eval-fs1-r3 was read with the old part. For scale (LOG 2026-12-20, descriptive): the mis-decoded pass gave a median first step of 0.352 m and 0.823
    of frames turning left; the released model on stop E's 10 ids (Z0) gave 0.156 m and 0.553.
 3. Self-stops return: at least 1 of the 10 episodes ends by `chunk_low_translation` or `action_near_zero` (field
    `stop` of `rung1_episodes.jsonl`). The mis-decoded pass ended none of its 279 that way (all by
@@ -581,7 +584,7 @@ not the policy: a correctly decoded but weak policy could fail rule 3, which is 
 What the look is, what every other stop leads to, who decides, and that the machine is copied off and destroyed first: PLAN
 amendment 2026-12-22, item 4.
 On eval-fs1-r2's mis-decoded intact pass (main checkout, all 279 ids) the reader prints `PLUMBING FAIL` on all three
-rules (no checkpoint file; first step 0.352 m; left share 0.823; no self-stops). Time: one server load and
+rules (no checkpoint file; first step 0.352 m, largest step 0.974 m and turns up to 19.3 degrees left and 17.2 right; no self-stops). Time: one server load and
 10 episodes, about the recheck's Z0 leg (the `timing` block); the quote is the lead's.
 
 **If the owner says yes to the check only:** the `run.sh` written on the machine (section 5) leaves out everything between

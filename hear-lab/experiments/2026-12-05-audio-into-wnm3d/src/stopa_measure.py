@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime
+import hashlib
 import json
 import os
 import statistics
@@ -44,6 +45,7 @@ import numpy as np
 import stopa_common as C
 
 LOSS_KEYS = ("loss", "action_loss", "dynamics_loss")
+RNG_FILE = "cpu_rng_states.npy"
 
 
 # ============================================================================================ pure helpers (tested)
@@ -852,8 +854,63 @@ def cmd_losses(a) -> int:
     return 0
 
 
+def batch_digest(batch) -> str:
+    """sha256 of the collated model input: every key, array and plain value; another kind of value by its type only."""
+    h = hashlib.sha256()
+    for k in sorted(batch.keys()):
+        v = batch[k]
+        h.update(k.encode())
+        if hasattr(v, "shape"):
+            v = np.ascontiguousarray(_np(v))
+            h.update(f"{v.dtype}{v.shape}".encode())
+            h.update(v.tobytes())
+        else:
+            flat = v if isinstance(v, (list, tuple)) else [v]
+            plain = all(x is None or isinstance(x, (str, int, float, bool)) for x in flat)
+            h.update((repr(v) if plain else type(v).__name__).encode())
+    return h.hexdigest()
+
+
+def read_reference(path, set_name: str, wanted: list, idx: dict, conds: list) -> dict:
+    """The rows of an earlier actions.jsonl, refused unless it holds every wanted sample and condition at the same dataset
+    index (the inference seed is measure.seed + index)."""
+    ref = {(r["episode"], r["step"], r["condition"]): r for r in C.read_jsonl(path) if r["set"] == set_name}
+    want = [(e, s, c) for e, s in wanted for c in conds]
+    missing = sum(k not in ref for k in want)
+    if missing:
+        raise SystemExit(f"{path}: {missing} of {len(want)} samples x conditions are not in the reference")
+    moved = sum(ref[k]["index"] != idx[k[:2]] for k in want)
+    if moved:
+        raise SystemExit(f"{path}: {moved} of {len(want)} rows have another dataset index, so another inference seed")
+    return ref
+
+
+def reference_rng_states(reference, n: int):
+    """torch's CPU random state before each sample of an earlier --sampler run (the crops and colour changes of the listed
+    transforms draw from it), or None when the reference has none (a run without --sampler)."""
+    f = Path(reference).parent / RNG_FILE
+    if not f.exists():
+        return None
+    states = np.load(f)
+    if len(states) != n:
+        raise SystemExit(f"{f}: {len(states)} states, {n} samples")
+    return states
+
+
+def check_against_reference(ref_row: dict, ref_actions, digest: str) -> None:
+    if np.abs(np.asarray(ref_row["ref_actions"]) - ref_actions).max() > 1e-6:
+        raise SystemExit("the teacher's block differs from the reference's for the same sample")
+    if ref_row.get("input_sha256") not in (None, digest):
+        raise SystemExit("the model's input differs from the reference's for the same sample")
+
+
 def cmd_actions(a) -> int:
     extra = [f"interiorgs_data_root={a.data_root}"] if a.data_root else []
+    arm = None
+    if a.sampler:
+        import sampler_arms as SA
+        arm = SA.arm(SA.load(a.sampler_config), a.sampler)
+        os.environ.update(SA.env(arm))
     H = Harness(a, extra, eval_dataset=(a.index_mode == "eval"))
     seed = int(H.scfg["measure"]["seed"])
     norm = json.loads(Path(a.action_normalization).read_text(encoding="utf-8"))
@@ -865,16 +922,28 @@ def cmd_actions(a) -> int:
     rep = {"overrides": H.overrides, "listed": lrep, "set": a.set, "n": len(chosen), "conditions": conds,
            "action_normalization": {"file": str(a.action_normalization), "sha256": C.sha256_file(a.action_normalization)},
            "inference_seed": "measure.seed + index, set as the action head's seed for each call"}
+    ref_rows, states, seen = None, None, []
+    if a.reference:
+        ref_rows = read_reference(a.reference, a.set, [(r["episode"], r["step"]) for r in chosen], idx, conds)
+        states = reference_rng_states(a.reference, len(chosen))
+        rep["reference"] = {"file": str(a.reference), "sha256": C.sha256_file(a.reference),
+                            "cpu_random_states_reused": states is not None}
     rep["trainable"] = H.install()
     rep["weights"] = H.load_weights(a.weights)
     head = H.model.action_head
+    if arm is not None:
+        rep["sampler"] = SA.check_head(head, arm)
     seed0 = getattr(head, "seed", None)
     rep["release_head_seed"] = seed0
     t0 = time.time()
     n_calls = 0
     with open(Path(a.out) / "actions.jsonl", "w", encoding="utf-8") as fh:
-        for lr in chosen:
+        for n, lr in enumerate(chosen):
             i = idx[(lr["episode"], lr["step"])]
+            if states is not None:
+                H.torch.set_rng_state(H.torch.from_numpy(states[n].copy()))
+            if arm is not None:
+                seen.append(H.torch.get_rng_state().numpy().copy())
             item = H.dataset[i]
             key, step = H.key_of(i)
             if (key, step) != (lr["episode"], lr["step"]):
@@ -883,6 +952,9 @@ def cmd_actions(a) -> int:
             if "action" not in batch:
                 raise RuntimeError(f"the collated batch has no 'action' key: {sorted(batch.keys())}")
             ref = decode_nav_delta(_np(batch["action"])[0][:8], norm)
+            digest = batch_digest(batch)
+            if ref_rows is not None:
+                check_against_reference(ref_rows[(lr["episode"], lr["step"], conds[0])], ref, digest)
             for c in conds:
                 try:
                     head.seed = seed + i
@@ -893,10 +965,13 @@ def cmd_actions(a) -> int:
                 pred = decode_nav_delta(_np(out["action_pred"])[0][:8], norm)
                 r = {"episode": lr["episode"], "index": i, "step": step, "set": lr["set"], "condition": c,
                      "inference_seed": seed + i, "actions": pred.tolist(), "net_dyaw_rad": float(pred[:, 2].sum()),
-                     "ref_actions": ref.tolist(), "ref_net_dyaw_rad": float(ref[:, 2].sum())}
+                     "ref_actions": ref.tolist(), "ref_net_dyaw_rad": float(ref[:, 2].sum()),
+                     "input_sha256": digest}
                 fh.write(json.dumps(r) + "\n")
     rep["seconds"] = time.time() - t0
     rep["calls"] = n_calls
+    if seen:
+        np.save(Path(a.out) / RNG_FILE, np.stack(seen))
     C.write_json(Path(a.out) / "actions_summary.json", rep)
     print(f"[actions] {len(chosen)} samples x {len(conds)} conditions, {n_calls} calls, {rep['seconds']:.1f} s")
     return 0
@@ -1164,6 +1239,10 @@ def build_parser() -> argparse.ArgumentParser:
     ac.add_argument("--conditions", default="intact,swapped")
     ac.add_argument("--action-normalization", required=True, help="the training run's action_normalization.json")
     ac.add_argument("--max-scan", type=int, default=200000)
+    ac.add_argument("--sampler-config", default=None, help="config-sampler-diag.yaml, with --sampler")
+    ac.add_argument("--sampler", default=None, help="a sampler of --sampler-config (default: the head's own)")
+    ac.add_argument("--reference", default=None, help="an earlier actions.jsonl of the same samples: same dataset index, "
+                                                      "same teacher block and, where it was written, same model input")
     listed_args(ac)
     f = sub.add_parser("fits")
     f.add_argument("--config", default=None)

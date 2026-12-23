@@ -7,10 +7,13 @@
 #   bash stope_run.sh --variant R|Z0|Z|T|R2 --run-root DIR --ids FILE --repo-commit SHA [--config FILE]
 #                     [--scenes-root S --rlr-root R --hrtf H --sound W --e1-model-dir M --gain-file G]   (Z0, Z, T)
 #                     [--condition intact|swapped|off|one_channel] [--subset-of FILE]
+#                     [--sampler-config FILE --sampler S0|S1|S2]                                      (T)
 #
 # --config: default config-stope.yaml (stop E, unchanged); config-eval.yaml for the training build's closed loop
 # (the second audio stream; T = the trained model, CODE.md "Training build: closed loop with the second stream").
 # The same file goes to the check, both audio services, the server hook and the client hook.
+# --sampler (PLAN amendment 2026-12-23): the server runs with that sampler of --sampler-config instead of Step 1's; only
+# the four sampler values of Step 1's server settings change (sampler_arms.py), kept as launch_*/step1-config.yaml.
 #
 # Writes DIR/runs/<variant>/ (gn0/, rung1_episodes.jsonl, launch_*/{server,client,render,encoder}.log, run_meta.jsonl,
 # and for Z0 and Z the stope_* jsonl files). Refuses a variant folder that already exists (no resume: a stopped pass
@@ -33,7 +36,7 @@ PY="$(dirname "$CONDA_SH")/../../envs/bae/bin/python"
 die() { echo "ERROR: $*" >&2; exit 1; }
 
 VARIANT=""; RUN_ROOT=""; IDS=""; REPO_COMMIT=""
-SCENES=""; RLR=""; HRTF=""; SOUND=""; E1DIR=""; GAIN=""; CONDITION_ARG=""; SUBSET=""
+SCENES=""; RLR=""; HRTF=""; SOUND=""; E1DIR=""; GAIN=""; CONDITION_ARG=""; SUBSET=""; ARM=""; ARM_CONFIG=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --variant) VARIANT="$2"; shift 2 ;;
@@ -49,6 +52,8 @@ while [[ $# -gt 0 ]]; do
         --config) CONFIG="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
         --condition) CONDITION_ARG="$2"; shift 2 ;;
         --subset-of) SUBSET="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
+        --sampler) ARM="$2"; shift 2 ;;
+        --sampler-config) ARM_CONFIG="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
         *) die "unknown argument: $1" ;;
     esac
 done
@@ -63,6 +68,11 @@ if [[ -n "$CONDITION_ARG" ]]; then
     case "$CONDITION_ARG" in intact|swapped|off|one_channel) ;; *) die "--condition must be intact, swapped, off or one_channel" ;; esac
 fi
 [[ -z "$SUBSET" || -f "$SUBSET" ]] || die "--subset-of $SUBSET is not a file"
+if [[ -n "$ARM$ARM_CONFIG" ]]; then
+    [[ -n "$ARM" && -f "$ARM_CONFIG" ]] || die "--sampler and --sampler-config (a file) go together"
+    [[ "$VARIANT" == T ]] || die "--sampler is for T"
+    case "$ARM" in S0|S1|S2) ;; *) die "--sampler must be S0, S1 or S2" ;; esac
+fi
 [[ "$(uname -s)" == "Linux" ]] || die "run mode needs the rented Linux machine"
 
 # The stop E config: confirmed, nothing pending, Step 1's config at its committed sha256, the ids file as picked.
@@ -86,7 +96,13 @@ read_nul_array() {   # as Step 1's run_eval.sh (bash 3.2 compatible)
 VDIR="$RUN_ROOT/runs/$VARIANT"
 [[ -e "$VDIR" ]] && die "$VDIR exists; each pass is one server load, run under a new --run-root instead"
 RESULT_DIR="$VDIR/gn0"
-BUILD=("$PY" "$S1_DIR/src/build_commands.py" --config "$S1_CONFIG")
+BUILD_CONFIG="$S1_CONFIG"
+if [[ -n "$ARM" ]]; then
+    BUILD_CONFIG="$(mktemp)"
+    "$PY" "$SRC_DIR/sampler_arms.py" step1-config --config "$ARM_CONFIG" --arm "$ARM" --base "$S1_CONFIG" --out "$BUILD_CONFIG" \
+        || die "sampler $ARM could not be put into Step 1's settings"
+fi
+BUILD=("$PY" "$S1_DIR/src/build_commands.py" --config "$BUILD_CONFIG")
 read_nul_array SERVER_CMD "${BUILD[@]}" --emit server
 read_nul_array SERVER_ENV "${BUILD[@]}" --emit server-env
 read_nul_array SERVER_BANNER "${BUILD[@]}" --emit server-banner
@@ -117,6 +133,11 @@ printf '{"kind": "launch", "variant": "%s", "launch_id": "%s", "repo_commit": "%
 printf '%s\n' "${SERVER_CMD[@]}" > "$LAUNCH_DIR/server_argv.txt"
 printf '%s\n' "${CLIENT_CMD[@]}" > "$LAUNCH_DIR/client_argv.txt"
 sha256sum "$S1_CONFIG" "$CONFIG" "$IDS" > "$LAUNCH_DIR/configs.sha256"
+if [[ -n "$ARM" ]]; then
+    mv "$BUILD_CONFIG" "$LAUNCH_DIR/step1-config.yaml"
+    sha256sum "$ARM_CONFIG" "$LAUNCH_DIR/step1-config.yaml" >> "$LAUNCH_DIR/configs.sha256"
+    log "sampler $ARM of $ARM_CONFIG"
+fi
 (cd "$EXP_DIR" && find src -type f \( -name '*.py' -o -name '*.sh' \) ! -path '*/__pycache__/*' | sort | xargs sha256sum) > "$LAUNCH_DIR/src.sha256"
 nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv > "$LAUNCH_DIR/gpu.csv"
 nvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used,memory.total,power.draw --format=csv -l 5 \
