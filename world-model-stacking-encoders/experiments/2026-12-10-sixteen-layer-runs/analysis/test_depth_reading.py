@@ -86,6 +86,7 @@ def test_labels():
     assert read(1, (lo - EPS,) * 3)["against_8_layer_passes"] == "all three below the smallest"
     assert read(1, (lo,) * 3)["against_8_layer_passes"] == "neither"
     assert read(1, (hi + EPS,) * 3)["against_8_layer_passes"] == "all three above the largest"
+    assert read(1, (hi,) * 3)["against_8_layer_passes"] == "neither"
     assert [R.u_label(Fr(v)) for v in (-2, -2 + EPS, 2 - EPS, 2)] == ["costs none", "about the same", "about the same",
                                                                      "helps none"]
     quiet = R.read_benchmark(stat(1, 1, 0), stat(3, 9, 0), True)
@@ -112,7 +113,8 @@ def test_cases():
     print(f"4 ok: exactly one case for each of {n} combinations of zones, label, clean zone, gate, bridge and coverage")
 
 
-def write_logs(folder, cell, bench, depth, wins, seeds=R.SEEDS, drop=0, shards=2, edit=None, pin=None, plain=False):
+def write_logs(folder, cell, bench, depth, wins, seeds=R.SEEDS, drop=0, shards=2, edit=None, pin=None, plain=False,
+               raised=None):
     folder.mkdir(parents=True)
     config, mask = R.CELLS[cell]
     run = (R.RUN16 if depth == 16 else R.RUN8)[cell]
@@ -129,10 +131,18 @@ def write_logs(folder, cell, bench, depth, wins, seeds=R.SEEDS, drop=0, shards=2
     for s in range(shards):
         body = [json.dumps(r) for r in rows[s::shards]]
         sha = hashlib.sha256(("\n".join(body) + "\n").encode()).hexdigest()
+        shown, tail = body, ["[errors] no .errors.jsonl for this shard", "=== exit 0", ""]
+        if raised and s == 0:
+            tail = [f"=== FILE r{s}.jsonl.errors.jsonl sha256 0 bytes 0 lines 1", '{"job": {}, "traceback": "x"}',
+                    f"=== END r{s}.jsonl.errors.jsonl", f"[errors] r{s}.jsonl.errors.jsonl EXISTS: read it before any outcome",
+                    f"=== exit {raised - 1}", ""]
+            if raised == 2:
+                shown = [f"(records body not printed: pod exit 1; the file is on the PVC at /mnt/r{s}.jsonl)"]
         (folder / f"shard{s}.log").write_text("\n".join(
             [f"=== MODEL {pin}  /mnt/runs/runs/{run}/model.pt", "[rollout] progress", f"=== FILE r{s}.jsonl sha256 {sha} "
-             f"bytes 0 lines {len(body)}", *body, f"=== END r{s}.jsonl", "[errors] no .errors.jsonl for this shard",
-             "=== exit 0", ""]))
+             f"bytes 0 lines {len(body)}", *shown, f"=== END r{s}.jsonl", *tail]))
+        if shown is not body:
+            (folder / f"r{s}.jsonl").write_text("\n".join(body) + "\n")
     return f"{cell}={folder}"
 
 
@@ -173,40 +183,65 @@ def test_files():
         assert data["bridge"]["matches"] is True and "BRIDGE: matches" in out and "CASE" not in out
         edge = write_logs(d / "edge/none-j", "none-j", "clean", 8, (1851 - 40,), seeds=(41,))
         over = write_logs(d / "over/none-j", "none-j", "clean", 8, (1851 - 41,), seeds=(41,))
+        above = write_logs(d / "above/none-j", "none-j", "clean", 8, (1851 + 41,), seeds=(41,))
         swap = lambda new: flags("bridge", [new] + [v for c, v in br.items() if c != "none-j"])
         assert call("bridge", *swap(edge))[0]["bridge"]["matches"] is True
         assert "BRIDGE: bridge fails" in call("bridge", *swap(over))[1]
+        assert "BRIDGE: bridge fails" in call("bridge", *swap(above))[1]
 
         good = {"none-j": (1850, 1840, 1830), "dinov3-j": (1840, 1830, 1820), "none-f": (1830, 1820, 1810),
                 "dinov3-f": (1820, 1810, 1800)}
         cl = make("clean", "clean", 16, good)
         clean = flags("clean", cl.values())
-        data, out = call("clean", *bridge, *pins, *clean)
+        new, rep1, rep2 = ["--no-clean8"], d / "clean.json", d / "again.json"
+        stage = lambda b, c, report=rep1, choice=new: call("clean", *b, *pins, *c, *choice, "--json-out", report)
+        data, out = stage(bridge, clean)
         assert data["clean"]["gate"] is True and "NO CASE YET" in out and "CASE " not in out.replace("NO CASE YET", "")
         assert data["clean"]["reading"]["zone"] == "gone" and len(data["clean"]["s16"]["H"]["per_pass"]) == 1
         assert "read on pass 41 at both depths" in out and data["clean"]["reading"]["passes_disagree"] is None
+        assert list(data["clean"]["s16"]["H"]["per_pass"]) == [41]
+        uneven = write_logs(d / "uneven", "none-j", "clean", 16, (1950, 1800, 1700))
+        others = [v for c, v in cl.items() if c != "none-j"]
+        data, _ = stage(bridge, flags("clean", [uneven, *others]), rep2)
+        assert data["clean"]["s16"]["G"]["mean"] == Fr(1950 - 1840, 20)
         j8 = {c: write_logs(d / "clean8" / c, c, "clean", 8, w, seeds=(42, 43), plain=True)
               for c, w in (("none-j", (1840, 1830)), ("dinov3-j", (1700, 1690)))}
-        data, out = call("clean", *bridge, *pins, *clean, *flags("clean8", j8.values()))
+        with8 = flags("clean8", j8.values())
+        data, out = stage(bridge, clean, rep2, with8)
         assert data["clean"]["fallback"] is None and len(data["clean"]["s16"]["H"]["per_pass"]) == 3
         assert data["clean"]["s8"]["G"]["mean"] == Fr(1851 + 1840 + 1830 - 1714 - 1700 - 1690, 60)
         assert data["clean"]["reading"]["passes_disagree"] is False
         short8 = write_logs(d / "clean8s", "none-j", "clean", 8, (1840, 1830), seeds=(42, 43), plain=True, drop=21)
-        data, _ = call("clean", *bridge, *pins, *clean, *flags("clean8", [short8, j8["dinov3-j"]]))
+        data, _ = stage(bridge, clean, d / "short.json", flags("clean8", [short8, j8["dinov3-j"]]))
         assert data["clean"]["fallback"] == "an 8-layer J pass is not available"
-        print("5 ok: bridge at exactly 2.0 points and one rollout over; clean stage with the pass-41 fallback and with the "
-              "8-layer passes 42 and 43")
+
+        def lopsided(rows):
+            gone = [r for r in rows if r["suite"] == "libero_10" and r["eval_seed"] == 41][:20]
+            for r in gone:
+                rows.remove(r)
+        lop = write_logs(d / "lop", "none-j", "clean", 16, (1850, 1840, 1830), edit=lopsided)
+        rows = [json.loads(x) for f in sorted((d / "lop").glob("*.log")) for x in f.read_text().split("\n")
+                if x.startswith("{") and '"eval_seed": 41' in x]
+        per = [[r["success"] for r in rows if r["suite"] == s] for s in sorted({r["suite"] for r in rows})]
+        want = sum(Fr(100 * sum(v), len(v)) for v in per) / 4
+        got = stage(bridge, flags("clean", [lop, *others]), d / "lop.json")[0]["clean"]["cells"]["none-j"]["passes"][41]
+        assert got["missing"] == 20 and got["rate"] == want != Fr(100 * got["successes"], got["evaluated"])
+        print("5 ok: bridge at exactly 2.0 points and one rollout over, both signs; clean stage with the pass-41 fallback and "
+              "with the 8-layer passes 42 and 43; the four-suite average with uneven missing rollouts")
 
         gone = {"none-j": (6000, 6010, 6020), "dinov3-j": (5990, 6000, 6010), "none-f": (6100, 6100, 6100),
                 "dinov3-f": (6100, 6100, 6100)}
         l = make("lp", "lp", 16, gone)
         lp = flags("lp", l.values())
-        run = lambda b=bridge, c=clean, p=lp: call("full", *b, *pins, *c, *p)
+
+        def run(b=bridge, c=clean, p=lp, choice=new, extra=()):
+            call("clean", *b, *pins, *c, *choice, *extra, "--json-out", rep2)
+            return call("full", *b, *pins, *c, *p, *choice, *extra, "--clean-report", rep2)
         data, out = run()
         assert data["case"]["case"] == "1" and "CASE 1: depth removes the extra harm" in out, out
         assert data["lp"]["s16"]["H"]["mean"] == Fr(1000, 10030)
         assert all(R.TAG in x for x in out.splitlines() if "mean" in x or " H: " in x)
-        call("full", *bridge, *pins, *clean, *lp, "--json-out", d / "out.json")
+        call("full", *bridge, *pins, *clean, *lp, *new, "--clean-report", rep1, "--json-out", d / "out.json")
         saved = json.loads((d / "out.json").read_text())
         assert saved["case"]["case"] == "1" and saved["lp"]["s16"]["H"]["mean"]["exact"] == "100/1003"
         other = lambda items, name, new: flags(name, [new] + [v for c, v in items.items() if c != new.split("=")[0]])
@@ -224,7 +259,10 @@ def test_files():
         assert run(c=other(cl, "clean", bar))[0]["clean"]["gate"] is True
         data, out = run(c=other(cl, "clean", under))
         assert data["case"]["case"] == "V" and "GATE" in out and "LIBERO-Plus zone:" in out
-        print("6 ok: full stage, cases 1, 3, 4 (zone, passes disagree) and V (bridge, gate at 90.0 and one rollout under)")
+        under_j = write_logs(d / "under-j", "none-j", "clean", 16, (1800, 1800, 1799))
+        assert run(c=other(cl, "clean", under_j))[0]["case"]["why"] == "baseline below the bar at 16 layers"
+        print("6 ok: full stage, cases 1, 3, 4 (zone, passes disagree) and V (bridge, gate at 90.0 and one rollout under "
+              "in either none run)")
 
         c20 = write_logs(d / "c20", "none-j", "clean", 16, good["none-j"], drop=20)
         c21 = write_logs(d / "c21", "none-j", "clean", 16, good["none-j"], drop=21)
@@ -237,22 +275,60 @@ def test_files():
         p100 = write_logs(d / "p100", "none-f", "lp", 16, gone["none-f"], drop=100)
         p101 = write_logs(d / "p101", "none-f", "lp", 16, gone["none-f"], drop=101)
         assert run(p=other(l, "lp", p100))[0]["case"]["case"] == "1"
-        assert run(p=other(l, "lp", p101))[0]["case"]["case"] == "M"
+        call("clean", *bridge, *pins, *clean, *new, "--json-out", rep2)
+        data, out = call("full", *bridge, *pins, *other(l, "lp", p101), *clean, *new, "--clean-report", rep2, "--json-out",
+                         d / "m.json")
+        assert data["case"]["case"] == "M"
+        cells = json.loads((d / "m.json").read_text())["lp"]["cells"]
+        assert all(set(p) == {"evaluated", "missing"} for p in cells["none-f"]["passes"].values())
+        assert "rate" in cells["none-j"]["passes"]["41"]
+        data, _ = stage(bridge, other(cl, "clean", c21), d / "m2.json")
+        assert all(set(p) == {"evaluated", "missing"} for p in data["clean"]["cells"]["none-j"]["passes"].values())
         assert run(p=other(l, "lp", "none-f=MISSING"))[0]["case"]["case"] == "M"
         b21 = write_logs(d / "b21", "none-j", "clean", 8, same["none-j"], seeds=(41,), drop=21)
-        assert run(b=swap(b21))[0]["case"]["case"] == "M"
+        unread = flags("clean", [f"{c}={d / 'does-not-exist'}" for c in R.CELLS])
+        data, out = run(b=swap(b21), c=unread, p=nowhere)
+        assert data["case"]["case"] == "M" and set(data) == {"tag", "bridge", "case"} and "16-layer records not opened" in out
         three = {c: v for c, v in PINS.items() if c != "none-f"}
         (d / "three.json").write_text(json.dumps(three))
         no_f = [other(cl, "clean", "none-f=MISSING"), other(l, "lp", "none-f=MISSING")]
-        assert call("full", *bridge, "--pins16", d / "three.json", *no_f[0], *no_f[1])[0]["case"]["case"] == "M"
-        print("7 ok: coverage at 20 and 21, 100 and 101 missing; LIBERO-Plus is not opened before the clean passes are all "
-              "there; a run that does not exist; case M")
+        three = ["--pins16", d / "three.json", *new]
+        call("clean", *bridge, *three, *no_f[0], "--json-out", rep2)
+        assert call("full", *bridge, *three, *no_f[0], *no_f[1], "--clean-report", rep2)[0]["case"]["case"] == "M"
+        print("7 ok: coverage at 20 and 21, 100 and 101 missing, no count of an incomplete cell in the JSON; no 16-layer record "
+              "opened before the bridge, no LIBERO-Plus record before the clean passes; a run that does not exist; case M")
+
+        for how in (1, 2):
+            it = write_logs(d / f"raised{how}", "none-j", "clean", 16, good["none-j"], drop=how - 1, raised=how)
+            log = Path(it.split("=", 1)[1]) / "shard0.log"
+            c = other(cl, "clean", it)
+            refused("name it with --errors-read", "clean", *bridge, *pins, *c, *new, "--json-out", rep2)
+            data, _ = run(c=c, extra=("--errors-read", log))
+            assert data["case"]["case"] == "1"
+            assert data["clean"]["cells"]["none-j"]["passes"][41]["missing"] == how - 1
+        copy = d / "raised2/r0.jsonl"
+        copy.write_text(copy.read_text().replace('"success": 1', '"success": 0', 1))
+        refused("differs from its printed sha256", "clean", *bridge, *pins, *c, *new, "--json-out", rep2, "--errors-read", log)
+        copy.unlink()
+        refused("is not there", "clean", *bridge, *pins, *c, *new, "--json-out", rep2, "--errors-read", log)
+        print("8 ok: a shard with raised rollouts is read only when named, resumed to the end or with its records withheld")
 
         refused("--clean is not read in stage bridge", "bridge", *bridge, *clean)
         refused("--lp is not read in stage clean", "clean", *bridge, *pins, *clean, *lp)
         refused("--bridge needs each of", "bridge", *bridge[:6])
-        refused("--pins16 needs a sha256", "clean", *bridge, *clean)
-        bad = lambda name, words, cell="none-j", **kw: refused(words, "clean", *bridge, *pins, *other(
+        new = [*new, "--json-out", rep2]
+        refused("--pins16 needs a sha256", "clean", *bridge, *clean, *new)
+        refused("or --no-clean8", "clean", *bridge, *pins, *clean, "--json-out", rep2)
+        refused("or --no-clean8", "clean", *bridge, *pins, *clean, *with8, *new)
+        refused("needs --json-out", "clean", *bridge, *pins, *clean, "--no-clean8")
+        refused("needs --clean-report", "full", *bridge, *pins, *clean, *lp, "--no-clean8")
+        refused("differs from the clean stage's report", "full", *bridge, *pins, *clean, *lp, *with8, "--clean-report", rep1)
+        bare = d / "bare"
+        bare.mkdir()
+        (bare / "r.jsonl").write_text("{}\n")
+        refused("no records in", "clean", *bridge, *pins, *clean, *flags("clean8", [f"none-j={bare}", j8["dinov3-j"]]),
+                "--json-out", rep2)
+        bad = lambda name, words, cell="none-j", **kw: refused(words, "clean", *bridge, *pins, *new, *other(
             cl, "clean", write_logs(d / "bad" / name, cell, "clean", 16, good[cell], **kw)))
         bad("pin", "pinned", pin="0" * 64)
         bad("depth", "layers 8", edit=lambda rows: rows[5].update(layers=8))
@@ -264,15 +340,16 @@ def test_files():
         bad("td", "t_d 1", edit=lambda rows: rows[5].update(t_d=1))
         bad("seed", "evaluation seed 44", edit=lambda rows: rows[5].update(eval_seed=44))
         bad("timing", "timing-only", edit=lambda rows: rows[5].update(timing_only=True))
-        for old, new, words in (("=== exit 0", "=== exit 1", "not a finished pod log"),
+        for old, put, words in (("=== exit 0", "=== exit 1", "exit code not 0 or an errors file"),
+                                ("=== exit 0", "killed", "not a finished pod log"),
                                 ('"success": 1', '"success": 0', "differs from its printed sha256"),
-                                ("[errors] no .errors.jsonl", "[errors] x EXISTS", "not a finished pod log")):
-            it = write_logs(d / "bad" / words[:12] / new[:10].strip("=[ "), "none-j", "clean", 16, good["none-j"])
+                                ("[errors] no .errors.jsonl", "[errors] x EXISTS", "exit code not 0 or an errors file")):
+            it = write_logs(d / "bad" / words[:12] / put[:10].strip("=[ "), "none-j", "clean", 16, good["none-j"])
             f = Path(it.split("=", 1)[1]) / "shard0.log"
-            f.write_text(f.read_text().replace(old, new, 1))
-            refused(words, "clean", *bridge, *pins, *other(cl, "clean", it))
-        print("8 ok: refused with nothing printed: a later stage's records, another model, depth, mask, run, config, t_d or "
-              "seed, a key twice, timing rows, an unfinished or altered log")
+            f.write_text(f.read_text().replace(old, put, 1))
+            refused(words, "clean", *bridge, *pins, *new, *other(cl, "clean", it))
+        print("9 ok: refused with nothing printed: a later stage's records, another model, depth, mask, run, config, t_d or "
+              "seed, a key twice, timing rows, an unfinished or altered log, a full stage that differs from the clean report")
 
 
 if __name__ == "__main__":

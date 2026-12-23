@@ -5,11 +5,12 @@ Written and tested on synthetic numbers before any 16-layer outcome was read.
 Usage (Mac: /opt/homebrew/bin/python3.11 -I analysis/depth_reading.py STAGE ...), CELL in none-j, dinov3-j, none-f,
 dinov3-f (j the joint mask, f the first-frame mask), DIR a folder with that cell's finished pod logs (*.log):
   bridge     --bridge CELL=DIR (four)
-  clean      the above, --pins16 PINS.json, --clean CELL=DIR (four), and --clean8 none-j=DIR --clean8 dinov3-j=DIR when
-             the diagnosis's clean passes 42 and 43 at t_d = 10 exist
-  full       the above and --lp CELL=DIR (four)
+  clean      the above, --pins16 PINS.json, --clean CELL=DIR (four), --json-out FILE, and either --clean8 none-j=DIR
+             --clean8 dinov3-j=DIR (the diagnosis's clean passes 42 and 43 at t_d = 10) or --no-clean8 (they do not exist)
+  full       the above, --lp CELL=DIR (four) and --clean-report FILE, the clean stage's --json-out
   reference  --ref-clean CELL=DIR, --ref-lp CELL=DIR: recounts the 8-layer records (*.log or *.jsonl) against the
              successes written in this file; no 16-layer record is accepted
+DIR holds one log per shard, that of its last attempt; a log of a killed or failed earlier attempt does not belong there.
 A cell that will never exist (a run that failed its one rerun) is given as CELL=MISSING. PINS.json: {CELL: sha256 of
 model.pt}, from the "=== MODEL" line of each training log. --json-out FILE writes the whole report.
 
@@ -18,24 +19,33 @@ Readings the PLAN does not spell out, pinned here:
      three-decimal prints. Printed values are rounded, compared values are not.
  R2  A LIBERO-Plus pass is successes / evaluated. A clean pass is the mean of the four suites' rates (the mask PLAN line
      59); with no missing rollout that equals successes / 2,000.
- R3  Stages keep the order of reading. Records given for a later stage are refused in an earlier one. The LIBERO-Plus
-     records are not opened unless all four 16-layer checkpoints are available on clean LIBERO. A cell that is not
-     available gets its coverage printed and no rate.
+ R3  Stages keep the order of reading. Records given for a later stage are refused in an earlier one. No 16-layer record
+     is opened unless all four bridge passes are available, and no LIBERO-Plus record unless all four 16-layer
+     checkpoints are available on clean LIBERO. A cell that is not available gets its coverage and no rate or success
+     count, on the screen and in the JSON. Opening LIBERO-Plus with a run missing for good is the owner's choice and a
+     change to this script by its own pull request.
  R4  A cell's coverage is short when any pass misses 21 or more of 2,000 (clean, bridge) or 101 or more of 10,030. The
      script cannot tell "not rerun yet" from "still missing after the rerun": it prints case M with the coverage, and the
      missing rollouts are rerun first.
  R5  Case M is checked before case V, so a missing LIBERO-Plus pass gives M also when the gate failed; the gate's and the
      bridge's results are printed in every stage that has them.
  R6  The bridge compares the clean pass 41 of each 8-layer checkpoint with 92.55, 85.70, 91.70 and 92.80; a difference of
-     exactly 2.0 points matches. "bridge fails" does not stop the later stages here; it gives case V.
+     exactly 2.0 points matches. "bridge fails" gives case V here; in practice it also stops every 16-layer evaluation
+     Job until the owner has chosen among the PLAN's options.
  R7  The clean check uses the 8-layer J passes 42 and 43 only when both checkpoints have both passes available. Otherwise
      Hc, Gc and Uc are read on pass 41 at both depths, the three-pass 16-layer values are printed beside, and the clean
-     "passes disagree" label is not computed. The gate always uses the three-pass mean.
+     "passes disagree" label is not computed. The gate always uses the three-pass mean. The choice is stated in the clean
+     stage, and the full stage stops when its clean part differs in anything from the clean stage's report.
  R8  Bands of a per-pass h: "high" is checked before "low". The labels "grows" and "reverses" are for LIBERO-Plus only.
  R9  Zones and labels are printed also under case V, with the marks of the PLAN.
  R10 Every 16-layer and bridge record must carry the depth and the action mask that rollout.py --expect-layers writes, and
      every such log must show exit 0, no errors file and the pinned model. A rollout key recorded twice in a cell stops
-     the reading. A t_d in a record must be 10 (the unchanged inference) or absent.
+     the reading, also when a pass was finished by two Jobs. A t_d in a record must be 10 (the unchanged inference) or
+     absent.
+ R11 A rollout that raises again on its rerun leaves an errors file and a failed pod, whose log withholds the records. Such
+     a log is read only when it is named with --errors-read LOG, after the lead has read its errors; the records then come
+     from the log or, when it withheld them, from the records file copied from the volume next to the log, whose sha256
+     must be the one the log printed. The rollouts without a record count as missing.
 Not in this script: the PLAN's "Also reported" (per suite, per category, training losses).
 """
 import argparse
@@ -180,40 +190,50 @@ def expected_keys(bench):
     return keys
 
 
-def log_rows(path, pin):
+def log_rows(path, pin, errors_read=()):
     text = path.read_text(encoding="utf-8").split("\n")
     models = {x.split()[2] for x in text if x.startswith("=== MODEL ")}
     if models != {pin}:
         stop(f"{path}: model {sorted(models)}, pinned {pin}")
-    if "=== exit 0" not in text or not any(x.startswith("[errors] no .errors.jsonl") for x in text):
-        stop(f"{path}: not a finished pod log (needs exit 0 and no errors file)")
-    heads = [i for i, x in enumerate(text) if x.startswith("=== FILE ")]
+    if not any(x.startswith("=== exit ") for x in text):
+        stop(f"{path}: not a finished pod log (no exit line)")
+    named = path.resolve() in errors_read
+    if not named and ("=== exit 0" not in text or not any(x.startswith("[errors] no .errors.jsonl") for x in text)):
+        stop(f"{path}: exit code not 0 or an errors file; read its errors, then name it with --errors-read (R11)")
+    heads = [i for i, x in enumerate(text) if x.startswith("=== FILE ") and not x.split()[2].endswith(".errors.jsonl")]
     if len(heads) != 1:
         stop(f"{path}: {len(heads)} records blocks, expected 1")
     head = text[heads[0]].split()
     end = f"=== END {head[2]}"
     if end not in text:
         stop(f"{path}: no '{end}'")
-    body = [x for x in text[heads[0] + 1:text.index(end)] if x.startswith("{")]
+    block = text[heads[0] + 1:text.index(end)]
+    body = [x for x in block if x.startswith("{")]
+    if named and not body and any(x.startswith("(records body not printed") for x in block):
+        copy = path.parent / head[2]
+        if not copy.is_file():
+            stop(f"{path}: the log withheld its records and {copy} is not there")
+        body = copy.read_text(encoding="utf-8").splitlines()
     if hashlib.sha256(("\n".join(body) + "\n").encode()).hexdigest() != head[4]:
         stop(f"{path}: the records body differs from its printed sha256")
     return body
 
 
-def tally(cell, folder, bench, depth, seeds, pin, strict=True):
-    """One cell's passes. strict: pod logs with the pinned model whose records carry layers and action_mask."""
+def tally(cell, folder, bench, depth, seeds, pin, errors_read=(), fields=True, logs=True):
+    """One cell's passes. fields: every record must carry layers and action_mask. logs: pod logs only, no bare records
+    files."""
     if folder == "MISSING":
         return {"available": False, "passes": None, "why": "declared MISSING"}
     config, mask = CELLS[cell]
     run = (RUN16 if depth == 16 else RUN8)[cell]
     keys = expected_keys(bench)
-    files = sorted(Path(folder).glob("*.log")) or ([] if strict else sorted(
+    files = sorted(Path(folder).glob("*.log")) or ([] if logs else sorted(
         f for f in Path(folder).glob("*.jsonl") if not f.name.endswith(".errors.jsonl")))
     if not files:
         stop(f"{bench} {depth} layers {cell}: no records in {folder}")
     got = {k: {} for k in seeds}
     for f in files:
-        rows = log_rows(f, pin) if f.suffix == ".log" else f.read_text(encoding="utf-8").splitlines()
+        rows = log_rows(f, pin, errors_read) if f.suffix == ".log" else f.read_text(encoding="utf-8").splitlines()
         for n, line in enumerate((x for x in rows if x.strip()), 1):
             r = json.loads(line)
             at = f"{f} record {n}"
@@ -223,7 +243,7 @@ def tally(cell, folder, bench, depth, seeds, pin, strict=True):
                 stop(f"{at}: {bad or 'timing-only'} in the {bench} folder of {cell}")
             if r["checkpoint"].rstrip("/").split("/")[-1] != run:
                 stop(f"{at}: checkpoint {r['checkpoint']}, expected {run}")
-            if (strict or "layers" in r) and (r.get("layers"), r.get("action_mask")) != (depth, mask):
+            if (fields or "layers" in r) and (r.get("layers"), r.get("action_mask")) != (depth, mask):
                 stop(f"{at}: layers {r.get('layers')} mask {r.get('action_mask')}, expected {depth} {mask}")
             if r.get("t_d") not in (None, 10):
                 stop(f"{at}: t_d {r['t_d']}, expected 10 or none")
@@ -245,6 +265,8 @@ def tally(cell, folder, bench, depth, seeds, pin, strict=True):
             p["rate"] = (Fr(100 * sum(res.values()), len(res)) if bench == "lp" else
                          sum(Fr(100 * sum(v), len(v)) for v in by) / len(by))
     ok = all("rate" in p for p in passes.values())
+    if not ok:
+        passes = {k: {"evaluated": p["evaluated"], "missing": p["missing"]} for k, p in passes.items()}
     return {"available": ok, "passes": passes, "why": None if ok else "coverage"}
 
 
@@ -310,10 +332,10 @@ def read_pins(path, cells):
     return pins
 
 
-def read_bridge(rep, items):
+def read_bridge(rep, items, errors_read):
     ts, diffs = {}, {}
     for c, folder in folders(items, "bridge").items():
-        t = ts[c] = tally(c, folder, "clean", 8, (41,), PINS8[c])
+        t = ts[c] = tally(c, folder, "clean", 8, (41,), PINS8[c], errors_read)
         rep.cell(f"bridge, 8 layers on the 48 GB card, {c}", t)
         if t["available"]:
             old = rates(CLEAN8[c], 2000)[41]
@@ -326,14 +348,14 @@ def read_bridge(rep, items):
     return ok, missing
 
 
-def read_clean(rep, items, items8, pins):
-    ts = {c: tally(c, f, "clean", 16, SEEDS, pins.get(c)) for c, f in items.items()}
+def read_clean(rep, items, items8, pins, errors_read):
+    ts = {c: tally(c, f, "clean", 16, SEEDS, pins.get(c), errors_read) for c, f in items.items()}
     for c, t in ts.items():
         rep.cell(f"clean, 16 layers, {c}", t)
     j8 = {c: rates(CLEAN8[c], 2000) for c in CLEAN8}
-    note = "the 8-layer J passes 42 and 43 were not given"
+    note = "the 8-layer J passes 42 and 43 do not exist"
     if items8:
-        extra = {c: tally(c, f, "clean", 8, (42, 43), PINS8[c], strict=False)
+        extra = {c: tally(c, f, "clean", 8, (42, 43), PINS8[c], errors_read, fields=False)
                  for c, f in folders(items8, "clean8", ("none-j", "dinov3-j")).items()}
         for c, t in extra.items():
             rep.cell(f"clean, 8 layers, {c}", t)
@@ -370,8 +392,8 @@ def read_clean(rep, items, items8, pins):
     return gate, [], z
 
 
-def read_lp(rep, items, pins):
-    ts = {c: tally(c, f, "lp", 16, SEEDS, pins.get(c)) for c, f in items.items()}
+def read_lp(rep, items, pins, errors_read):
+    ts = {c: tally(c, f, "lp", 16, SEEDS, pins.get(c), errors_read) for c, f in items.items()}
     for c, t in ts.items():
         rep.cell(f"LIBERO-Plus, 16 layers, {c}", t)
     rep.data["lp"] = {"cells": ts}
@@ -397,7 +419,7 @@ def reference(rep, ref_clean, ref_lp):
         stop("reference needs --ref-clean or --ref-lp")
     for bench, items, table in (("clean", ref_clean, CLEAN8), ("lp", ref_lp, LP8)):
         for c, folder in (x.split("=", 1) for x in items):
-            t = tally(c, folder, bench, 8, SEEDS[:len(table[c])], PINS8[c], strict=False)
+            t = tally(c, folder, bench, 8, SEEDS[:len(table[c])], PINS8[c], fields=False, logs=False)
             got = tuple(p.get("successes") for p in t["passes"].values())
             same = got == table[c] and all(p["missing"] == 0 for p in t["passes"].values())
             rep.say(f"reference {bench} {c}: successes {got}, written here {table[c]}: {'equal' if same else 'DIFFERENT'}")
@@ -407,11 +429,15 @@ def reference(rep, ref_clean, ref_lp):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(allow_abbrev=False)
     ap.add_argument("stage", choices=("bridge", "clean", "full", "reference"))
     for name in ("bridge", "clean", "clean8", "lp", "ref-clean", "ref-lp"):
         ap.add_argument(f"--{name}", action="append", default=[], metavar="CELL=DIR")
     ap.add_argument("--pins16", help="JSON {CELL: sha256 of model.pt} of the four 16-layer runs")
+    ap.add_argument("--no-clean8", action="store_true", help="the 8-layer J passes 42 and 43 do not exist")
+    ap.add_argument("--clean-report", help="stage full: the --json-out file of the clean stage")
+    ap.add_argument("--errors-read", action="append", default=[], metavar="LOG", help="a pod log with raised rollouts whose "
+                    "errors the lead has read (R11)")
     ap.add_argument("--json-out")
     a = ap.parse_args(argv)
     allowed = {"bridge": {"bridge"}, "clean": {"bridge", "clean", "clean8"}, "full": {"bridge", "clean", "clean8", "lp"},
@@ -424,24 +450,38 @@ def main(argv=None):
         reference(rep, a.ref_clean, a.ref_lp)
         rep.out(a.json_out)
         return rep.data
+    errors_read = {Path(x).resolve() for x in a.errors_read}
+    if not all(x.is_file() for x in errors_read):
+        stop("--errors-read names a log that does not exist")
     if a.stage != "bridge":
+        if bool(a.clean8) == a.no_clean8:
+            stop("give the 8-layer J passes 42 and 43 with --clean8, or --no-clean8 when they do not exist")
+        if a.stage == "clean" and not a.json_out:
+            stop("stage clean needs --json-out: the full stage compares itself with that report")
+        if a.stage == "full" and not a.clean_report:
+            stop("stage full needs --clean-report, the --json-out file of the clean stage")
         clean_items = folders(a.clean, "clean")
         lp_items = folders(a.lp, "lp") if a.stage == "full" else {}
         pins = read_pins(a.pins16, [c for c in CELLS if {clean_items[c], lp_items.get(c, "MISSING")} != {"MISSING"}])
-    bridge, missing = read_bridge(rep, a.bridge)
+    bridge, missing = read_bridge(rep, a.bridge, errors_read)
     if a.stage != "bridge":
-        gate, gone, clean = read_clean(rep, clean_items, a.clean8, pins)
-        missing += gone
+        gate = clean = lp = None
+        if missing:
+            rep.say("16-layer records not opened: the four bridge passes are not all available")
+            missing.append("the 16-layer readings (not opened)")
+        else:
+            gate, missing, clean = read_clean(rep, clean_items, a.clean8, pins, errors_read)
         if a.stage == "clean":
             rep.say("NO CASE YET: LIBERO-Plus is not read in this stage")
         else:
-            lp = None
-            if gone:
+            before = json.loads(Path(a.clean_report).read_text())
+            if before.get("clean") != plain(rep.data).get("clean"):
+                stop("the clean part differs from the clean stage's report; run the clean stage again and look at why")
+            if bridge is not None and missing:
                 rep.say("LIBERO-Plus records not opened: the 12 clean passes are not all available")
                 missing.append("LIBERO-Plus reading (not opened)")
-            else:
-                more, lp = read_lp(rep, lp_items, pins)
-                missing += more
+            elif bridge is not None:
+                missing, lp = read_lp(rep, lp_items, pins, errors_read)
             case, why = decide(missing, gate, bridge, lp, clean)
             rep.data["case"] = {"case": case, "headline": HEADLINE[case], "why": why}
             rep.say(f"CASE {case}: {HEADLINE[case]} ({why}) {TAG}")
