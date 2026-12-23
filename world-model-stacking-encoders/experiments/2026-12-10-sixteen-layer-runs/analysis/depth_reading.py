@@ -5,9 +5,10 @@ Written and tested on synthetic numbers before any 16-layer outcome was read.
 Usage (Mac: /opt/homebrew/bin/python3.11 -I analysis/depth_reading.py STAGE ...), CELL in none-j, dinov3-j, none-f,
 dinov3-f (j the joint mask, f the first-frame mask), DIR a folder with that cell's finished pod logs (*.log):
   bridge     --bridge CELL=DIR (four)
-  clean      the above, --pins16 PINS.json, --clean CELL=DIR (four), --json-out FILE, and either --clean8 none-j=DIR
-             --clean8 dinov3-j=DIR (the diagnosis's clean passes 42 and 43 at t_d = 10) or --no-clean8 (they do not exist)
-  full       the above, --lp CELL=DIR (four) and --clean-report FILE, the clean stage's --json-out
+  clean      the above, --pins16 PINS.json, --clean CELL=DIR (four), and either --clean8 none-j=DIR --clean8 dinov3-j=DIR
+             (the diagnosis's clean passes 42 and 43 at t_d = 10) or --no-clean8 (they do not exist). The first complete
+             clean reading writes analysis/clean-report.json, which is committed at once.
+  full       the same arguments as that clean reading, and --lp CELL=DIR (four)
   reference  --ref-clean CELL=DIR, --ref-lp CELL=DIR: recounts the 8-layer records (*.log or *.jsonl) against the
              successes written in this file; no 16-layer record is accepted
 DIR holds one log per shard, that of its last attempt; a log of a killed or failed earlier attempt does not belong there.
@@ -34,8 +35,11 @@ Readings the PLAN does not spell out, pinned here:
      Job until the owner has chosen among the PLAN's options.
  R7  The clean check uses the 8-layer J passes 42 and 43 only when both checkpoints have both passes available. Otherwise
      Hc, Gc and Uc are read on pass 41 at both depths, the three-pass 16-layer values are printed beside, and the clean
-     "passes disagree" label is not computed. The gate always uses the three-pass mean. The choice is stated in the clean
-     stage, and the full stage stops when its clean part differs in anything from the clean stage's report.
+     "passes disagree" label is not computed. The gate always uses the three-pass mean. The choice is fixed by what exists
+     when the clean reading is made, that is at the first clean stage with all bridge and 16-layer clean passes available:
+     its report, clean-report.json, is never overwritten, and it is the one the clean screen and the case use. The full
+     stage stops without it or when its own bridge or clean part differs from it. If the J passes 42 and 43 arrive later, a
+     clean stage with them runs only with --after-outcome; it is description only and says so.
  R8  Bands of a per-pass h: "high" is checked before "low". The labels "grows" and "reverses" are for LIBERO-Plus only.
  R9  Zones and labels are printed also under case V, with the marks of the PLAN.
  R10 Every 16-layer and bridge record must carry the depth and the action mask that rollout.py --expect-layers writes, and
@@ -43,16 +47,18 @@ Readings the PLAN does not spell out, pinned here:
      the reading, also when a pass was finished by two Jobs. A t_d in a record must be 10 (the unchanged inference) or
      absent.
  R11 A rollout that raises again on its rerun leaves an errors file and a failed pod, whose log withholds the records. Such
-     a log is read only when it is named with --errors-read LOG, after the lead has read its errors; the records then come
-     from the log or, when it withheld them, from the records file copied from the volume next to the log, whose sha256
-     must be the one the log printed. The rollouts without a record count as missing.
+     a log is read only when it is named with --errors-read LOG, after the lead has read its error text and keys (no
+     success count); the records then come from the log or, when it withheld them, from the records file copied from the
+     volume next to the log, whose sha256 must be the one the log printed. The log must show that the shard ran to its end,
+     and every raised rollout without a record must stand in the errors file at least twice (the coverage rule's rerun
+     raised again). Such rollouts count as missing under the limits of R4, and their number and keys are printed.
 Not in this script: the PLAN's "Also reported" (per suite, per category, training losses).
 """
 import argparse
 import hashlib
 import json
 import re
-import sys
+from collections import Counter
 from fractions import Fraction as Fr
 from pathlib import Path
 
@@ -63,6 +69,7 @@ SUBSET_SHA = "9f4baa42a971bdfad148e19629c08ce74443aa4f2fe0b1512b512ec4649177b2"
 CLEAN_KEYS = EXP / "2026-12-04-first-frame-mask-pair/analysis/clean-keys.json"
 CLEAN_KEYS_SHA = "897f2430fac82041410f7ec600efac5b8e0ea1d7a785032699c66947dda200b4"
 SEEDS = (41, 42, 43)
+CLEAN_REPORT = HERE / "clean-report.json"
 CELLS = {"none-j": ("none", "all"), "dinov3-j": ("dinov3", "all"),
          "none-f": ("none", "first_frame"), "dinov3-f": ("dinov3", "first_frame")}
 RUN8 = {"none-j": "baseline-none-s0", "dinov3-j": "pairings-dinov3-s0", "none-f": "afm-none-s0",
@@ -191,6 +198,7 @@ def expected_keys(bench):
 
 
 def log_rows(path, pin, errors_read=()):
+    """The records lines of one finished pod log, and how often each rollout key raised in its errors file."""
     text = path.read_text(encoding="utf-8").split("\n")
     models = {x.split()[2] for x in text if x.startswith("=== MODEL ")}
     if models != {pin}:
@@ -200,7 +208,17 @@ def log_rows(path, pin, errors_read=()):
     named = path.resolve() in errors_read
     if not named and ("=== exit 0" not in text or not any(x.startswith("[errors] no .errors.jsonl") for x in text)):
         stop(f"{path}: exit code not 0 or an errors file; read its errors, then name it with --errors-read (R11)")
-    heads = [i for i, x in enumerate(text) if x.startswith("=== FILE ") and not x.split()[2].endswith(".errors.jsonl")]
+    if "=== exit 0" not in text and not any(re.search(r"finished: \d+ records, \d+ errors", x) for x in text):
+        stop(f"{path}: the shard did not run to its end; resume it first")
+    files = [i for i, x in enumerate(text) if x.startswith("=== FILE ")]
+    heads = [i for i in files if not text[i].split()[2].endswith(".errors.jsonl")]
+    raised = Counter()
+    for i in set(files) - set(heads):
+        for x in text[i + 1:text.index(f"=== END {text[i].split()[2]}")]:
+            job = json.loads(x)["job"]
+            raised[job["eval_seed"], job["suite"], int(job["episode_id"])] += 1
+    if named and not raised:
+        stop(f"{path}: named with --errors-read, but it prints no errors file")
     if len(heads) != 1:
         stop(f"{path}: {len(heads)} records blocks, expected 1")
     head = text[heads[0]].split()
@@ -216,7 +234,7 @@ def log_rows(path, pin, errors_read=()):
         body = copy.read_text(encoding="utf-8").splitlines()
     if hashlib.sha256(("\n".join(body) + "\n").encode()).hexdigest() != head[4]:
         stop(f"{path}: the records body differs from its printed sha256")
-    return body
+    return body, raised
 
 
 def tally(cell, folder, bench, depth, seeds, pin, errors_read=(), fields=True, logs=True):
@@ -231,9 +249,10 @@ def tally(cell, folder, bench, depth, seeds, pin, errors_read=(), fields=True, l
         f for f in Path(folder).glob("*.jsonl") if not f.name.endswith(".errors.jsonl")))
     if not files:
         stop(f"{bench} {depth} layers {cell}: no records in {folder}")
-    got = {k: {} for k in seeds}
+    got, raised = {k: {} for k in seeds}, []
     for f in files:
-        rows = log_rows(f, pin, errors_read) if f.suffix == ".log" else f.read_text(encoding="utf-8").splitlines()
+        rows, errors = (log_rows(f, pin, errors_read) if f.suffix == ".log" else
+                        (f.read_text(encoding="utf-8").splitlines(), {}))
         for n, line in enumerate((x for x in rows if x.strip()), 1):
             r = json.loads(line)
             at = f"{f} record {n}"
@@ -255,6 +274,13 @@ def tally(cell, folder, bench, depth, seeds, pin, errors_read=(), fields=True, l
             if key in got[k]:
                 stop(f"{at}: key {key} of pass {k} is recorded twice")
             got[k][key] = r["success"]
+        for (k, *key), times in errors.items():
+            if k not in got or tuple(key) not in keys:
+                stop(f"{f}: a raised rollout {k, *key} is not expected in this cell")
+            if tuple(key) not in got[k]:
+                if times < 2:
+                    stop(f"{f}: rollout {k, *key} raised once and has no record; rerun it first")
+                raised.append((k, *key))
     suites = sorted({s for s, _ in keys})
     passes = {}
     for k, res in got.items():
@@ -267,7 +293,7 @@ def tally(cell, folder, bench, depth, seeds, pin, errors_read=(), fields=True, l
     ok = all("rate" in p for p in passes.values())
     if not ok:
         passes = {k: {"evaluated": p["evaluated"], "missing": p["missing"]} for k, p in passes.items()}
-    return {"available": ok, "passes": passes, "why": None if ok else "coverage"}
+    return {"available": ok, "passes": passes, "why": None if ok else "coverage", "raised_again": sorted(raised)}
 
 
 def pass_rates(t):
@@ -296,6 +322,10 @@ class Report:
             self.say(f"{title}: " + ", ".join(f"pass {k} {f3(r[k])} ({p['successes']}/{p['evaluated']}, missing "
                                               f"{p['missing']})" for k, p in t["passes"].items())
                      + (f"; mean {f3(mean(r))}" if len(r) > 1 else "") + f" {TAG}")
+
+        if t.get("raised_again"):
+            self.say(f"{title}: {len(t['raised_again'])} rollouts raised again and count as missing: "
+                     + ", ".join(f"pass {k} {suite} {i}" for k, suite, i in t["raised_again"]))
 
     def stat(self, title, s16, s8):
         for n in "HGFU":
@@ -414,6 +444,31 @@ def read_lp(rep, items, pins, errors_read):
     return [], z
 
 
+def first_clean_report(rep, stage, complete, after_outcome):
+    """The clean reading is made once (R7): write it, or hold this run's bridge and clean parts against it."""
+    part = plain({k: rep.data.get(k) for k in ("pins16", "bridge", "clean")})
+    if not CLEAN_REPORT.exists():
+        if after_outcome:
+            stop(f"--after-outcome, but there is no first clean report {CLEAN_REPORT}")
+        if complete and stage == "full":
+            stop(f"no {CLEAN_REPORT}: run the clean stage and commit its report first")
+        if complete:
+            with open(CLEAN_REPORT, "x") as f:
+                f.write(json.dumps(part, indent=1) + "\n")
+            rep.say(f"first clean report written: {CLEAN_REPORT.name}; commit it now")
+        else:
+            rep.say("no clean report written: the clean reading is made when all its passes are available")
+        return
+    if json.loads(CLEAN_REPORT.read_text()) == part:
+        rep.say(f"bridge and clean parts equal the first clean report, {CLEAN_REPORT.name}")
+    elif not after_outcome:
+        stop(f"the bridge or clean part differs from the first clean report {CLEAN_REPORT}, which stays the one used (R7)")
+    if after_outcome:
+        rep.data["description_only"] = True
+        note = "DESCRIPTION ONLY, made after the clean outcome was seen: the clean screen and the case use the first report"
+        rep.lines = [note, *rep.lines, note]
+
+
 def reference(rep, ref_clean, ref_lp):
     if not (ref_clean or ref_lp):
         stop("reference needs --ref-clean or --ref-lp")
@@ -435,7 +490,8 @@ def main(argv=None):
         ap.add_argument(f"--{name}", action="append", default=[], metavar="CELL=DIR")
     ap.add_argument("--pins16", help="JSON {CELL: sha256 of model.pt} of the four 16-layer runs")
     ap.add_argument("--no-clean8", action="store_true", help="the 8-layer J passes 42 and 43 do not exist")
-    ap.add_argument("--clean-report", help="stage full: the --json-out file of the clean stage")
+    ap.add_argument("--after-outcome", action="store_true", help="stage clean: a second clean reading, description only "
+                    "(R7)")
     ap.add_argument("--errors-read", action="append", default=[], metavar="LOG", help="a pod log with raised rollouts whose "
                     "errors the lead has read (R11)")
     ap.add_argument("--json-out")
@@ -450,19 +506,20 @@ def main(argv=None):
         reference(rep, a.ref_clean, a.ref_lp)
         rep.out(a.json_out)
         return rep.data
+    if a.after_outcome and a.stage != "clean":
+        stop("--after-outcome is for stage clean only")
+    if a.json_out and Path(a.json_out).resolve() == CLEAN_REPORT.resolve():
+        stop("--json-out must not name the first clean report")
     errors_read = {Path(x).resolve() for x in a.errors_read}
     if not all(x.is_file() for x in errors_read):
         stop("--errors-read names a log that does not exist")
     if a.stage != "bridge":
         if bool(a.clean8) == a.no_clean8:
             stop("give the 8-layer J passes 42 and 43 with --clean8, or --no-clean8 when they do not exist")
-        if a.stage == "clean" and not a.json_out:
-            stop("stage clean needs --json-out: the full stage compares itself with that report")
-        if a.stage == "full" and not a.clean_report:
-            stop("stage full needs --clean-report, the --json-out file of the clean stage")
         clean_items = folders(a.clean, "clean")
         lp_items = folders(a.lp, "lp") if a.stage == "full" else {}
         pins = read_pins(a.pins16, [c for c in CELLS if {clean_items[c], lp_items.get(c, "MISSING")} != {"MISSING"}])
+        rep.data["pins16"] = {c: pins.get(c) for c in CELLS if clean_items[c] != "MISSING"}
     bridge, missing = read_bridge(rep, a.bridge, errors_read)
     if a.stage != "bridge":
         gate = clean = lp = None
@@ -471,12 +528,10 @@ def main(argv=None):
             missing.append("the 16-layer readings (not opened)")
         else:
             gate, missing, clean = read_clean(rep, clean_items, a.clean8, pins, errors_read)
+        first_clean_report(rep, a.stage, clean is not None, a.after_outcome)
         if a.stage == "clean":
             rep.say("NO CASE YET: LIBERO-Plus is not read in this stage")
         else:
-            before = json.loads(Path(a.clean_report).read_text())
-            if before.get("clean") != plain(rep.data).get("clean"):
-                stop("the clean part differs from the clean stage's report; run the clean stage again and look at why")
             if bridge is not None and missing:
                 rep.say("LIBERO-Plus records not opened: the 12 clean passes are not all available")
                 missing.append("LIBERO-Plus reading (not opened)")
