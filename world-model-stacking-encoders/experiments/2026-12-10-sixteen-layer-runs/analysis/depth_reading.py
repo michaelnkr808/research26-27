@@ -6,7 +6,7 @@ Usage (Mac: /opt/homebrew/bin/python3.11 -I analysis/depth_reading.py STAGE ...)
 dinov3-f (j the joint mask, f the first-frame mask), DIR a folder with that cell's finished pod logs (*.log):
   bridge     --bridge CELL=DIR (four)
   clean      the above, --pins16 PINS.json, --clean CELL=DIR (four), and either --clean8 none-j=DIR --clean8 dinov3-j=DIR
-             (the diagnosis's clean passes 42 and 43 at t_d = 10) or --no-clean8 (they do not exist). The first complete
+             (the diagnosis's clean passes 42 and 43 at t_d = 10) or --no-clean8 (they did not exist at the clean reading). The first complete
              clean reading writes analysis/clean-report.json, which is committed at once.
   full       the same arguments as that clean reading, and --lp CELL=DIR (four)
   reference  --ref-clean CELL=DIR, --ref-lp CELL=DIR: recounts the 8-layer records (*.log or *.jsonl) against the
@@ -52,7 +52,7 @@ Readings the PLAN does not spell out, pinned here:
      volume next to the log, whose sha256 must be the one the log printed. The log must show that the shard ran to its end,
      and every raised rollout without a record must stand in the errors file at least twice (the coverage rule's rerun
      raised again). Such rollouts count as missing under the limits of R4, and their number and keys are printed.
-Not in this script: the PLAN's "Also reported" (per suite, per category, training losses).
+The PLAN's "Also reported" (per suite, per category, training losses) is also_reported.py.
 """
 import argparse
 import hashlib
@@ -237,9 +237,9 @@ def log_rows(path, pin, errors_read=()):
     return body, raised
 
 
-def tally(cell, folder, bench, depth, seeds, pin, errors_read=(), fields=True, logs=True):
+def tally(cell, folder, bench, depth, seeds, pin, errors_read=(), fields=True, logs=True, keep=None):
     """One cell's passes. fields: every record must carry layers and action_mask. logs: pod logs only, no bare records
-    files."""
+    files. keep: a dict that receives {pass: {(suite, id): success}} of an available cell (also_reported.py)."""
     if folder == "MISSING":
         return {"available": False, "passes": None, "why": "declared MISSING"}
     config, mask = CELLS[cell]
@@ -291,6 +291,8 @@ def tally(cell, folder, bench, depth, seeds, pin, errors_read=(), fields=True, l
             p["rate"] = (Fr(100 * sum(res.values()), len(res)) if bench == "lp" else
                          sum(Fr(100 * sum(v), len(v)) for v in by) / len(by))
     ok = all("rate" in p for p in passes.values())
+    if ok and keep is not None:
+        keep.update(got)
     if not ok:
         passes = {k: {"evaluated": p["evaluated"], "missing": p["missing"]} for k, p in passes.items()}
     return {"available": ok, "passes": passes, "why": None if ok else "coverage", "raised_again": sorted(raised),
@@ -386,7 +388,7 @@ def read_clean(rep, items, items8, pins, errors_read):
     for c, t in ts.items():
         rep.cell(f"clean, 16 layers, {c}", t)
     j8 = {c: rates(CLEAN8[c], 2000) for c in CLEAN8}
-    note = "the 8-layer J passes 42 and 43 do not exist"
+    note = "the 8-layer J passes 42 and 43 did not exist at the clean reading"
     if items8:
         extra = {c: tally(c, f, "clean", 8, (42, 43), PINS8[c], errors_read, fields=False)
                  for c, f in folders(items8, "clean8", ("none-j", "dinov3-j")).items()}
@@ -492,7 +494,8 @@ def main(argv=None):
     for name in ("bridge", "clean", "clean8", "lp", "ref-clean", "ref-lp"):
         ap.add_argument(f"--{name}", action="append", default=[], metavar="CELL=DIR")
     ap.add_argument("--pins16", help="JSON {CELL: sha256 of model.pt} of the four 16-layer runs")
-    ap.add_argument("--no-clean8", action="store_true", help="the 8-layer J passes 42 and 43 do not exist")
+    ap.add_argument("--no-clean8", action="store_true", help="the 8-layer J passes 42 and 43 did not exist at "
+                    "the clean reading")
     ap.add_argument("--after-outcome", action="store_true", help="stage clean: a second clean reading, description only "
                     "(R7)")
     ap.add_argument("--errors-read", action="append", default=[], metavar="LOG", help="a pod log with raised rollouts whose "
@@ -518,7 +521,8 @@ def main(argv=None):
         stop("--errors-read names a log that does not exist")
     if a.stage != "bridge":
         if bool(a.clean8) == a.no_clean8:
-            stop("give the 8-layer J passes 42 and 43 with --clean8, or --no-clean8 when they do not exist")
+            stop("give the 8-layer J passes 42 and 43 with --clean8, or --no-clean8 when they did not "
+                 "exist at the clean reading")
         clean_items = folders(a.clean, "clean")
         lp_items = folders(a.lp, "lp") if a.stage == "full" else {}
         pins = read_pins(a.pins16, [c for c in CELLS if {clean_items[c], lp_items.get(c, "MISSING")} != {"MISSING"}])

@@ -364,6 +364,15 @@ def test_files():
         refused("differs from the first clean report", *full(new, c=other(cl, "clean", c20)))
         refused("differs from the first clean report", *full(new, c=other(cl, "clean", c21)))
         refused("differs from the first clean report", *full(new, b=swap(edge)))
+        moved = {c: Path(it.split("=", 1)[1]) for c, it in cl.items()}
+        logs = {f: f.read_text() for f in moved["none-f"].glob("*.log")}
+        (d / "pins2.json").write_text(json.dumps({**PINS, "none-f": "1" * 64}))
+        for f, text in logs.items():
+            f.write_text(text.replace(PINS["none-f"], "1" * 64))
+        other_pin = ["--pins16" if x == "--pins16" else d / "pins2.json" if x == pins[1] else x for x in full(new)]
+        refused("differs from the first clean report", *other_pin)
+        for f, text in logs.items():
+            f.write_text(text)
         refused("is for stage clean only", *full(new), "--after-outcome")
         assert call(*full(new))[0]["case"]["case"] == "1" and R.CLEAN_REPORT.read_bytes() == kept
         print("9 ok: the first complete clean report is kept and is the only one the full stage takes; J passes that arrive "
