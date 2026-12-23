@@ -1,0 +1,252 @@
+RUN-sampler-diag.md section 0, Mac dry run (sampler_dryrun.py)
+time 2026-12-23T05:36:52Z; python 3.11.14
+code: a1a1fe9640d1c5e2af8e87c3fd429712950a4830 (clean)
+saved episodes and blocks stand in for every model output: no number below is a result
+
+$ machine_setup.sh against RUN-stope.md's setup.sh: the changed lines
+  -W=/workspace/stope; R=$W/out/stope-v1; RE=$W/repo/hear-lab/experiments
+  +STOP_AT=$1
+  +W=/workspace/evalfs1; R=$W/out/eval-fs1; RE=$W/repo/hear-lab/experiments
+  -trap 'echo "SETUP FAILED at line $LINENO"; rm -f /dev/shm/hft; python3 $S2/src/make_manifest.py $R || true; touch $W/out/SETUP_FAILED' ERR
+  -# --- Step 1's machine record, apt, Miniforge, wnm_3d, bae (unchanged)
+  +trap 'echo "SETUP FAILED at line $LINENO"; rm -f /dev/shm/hft /dev/shm/hft2; python3 $S2/src/make_manifest.py $R || true; touch $W/out/SETUP_FAILED' ERR
+  +if grep -n 'pending' $E/config-sampler-diag.yaml; then echo "REFUSED: values still pending (the owner's yes to the quote)"; false; fi
+  +[ -s /dev/shm/hft2 ]
+  -cact() { set +u; conda activate "$1"; set -u; }; cdeact() { set +u; conda deactivate; set -u; }   # set -u breaks wnm_3d's activate.d (stope-v1)
+  -cact bae && python $E/src/stope_analyze.py init-run $R && cdeact
+  -# --- the host-check scene's small files (Step 2's train_seen scene), while the token is there
+  +cact() { set +u; conda activate "$1"; set -u; }; cdeact() { set +u; conda deactivate; set -u; }
+  +cact bae && python $E/src/stope_analyze.py --config $E/config-eval-fs1.yaml init-run $R && cdeact
+  -# --- Step 1's downloads (checkpoint, tokenizer, parquet, the 839 scene folders; it deletes /dev/shm/hft), verify, token check
+  -# --- the audio environment, RLR, HRTF (RUN-stopd.md 3, unchanged)
+  -# --- the encoder environment and the E1 snapshot (RUN-stopd.md 3, unchanged)
+  -# --- stop E's Mac tests once more, in GN0's bae environment (msgpack, torch, scipy, PyYAML are there)
+  +( cd $E/src && python stope_instruction.py config-diff --config $E/config-eval-fs1.yaml --base $E/config-eval.yaml ) > $R/env/config-diff.txt 2>&1
+  +( cd $E/src && python stope_instruction.py training-instruction --config $E/config-eval-fs1.yaml --train-config $E/config-train-fs1.yaml ) > $R/env/training-instruction.txt 2>&1
+  +grep -q PASSED $R/env/config-diff.txt && grep -q PASSED $R/env/training-instruction.txt
+  -# --- the upstream files the hooks wrap, at the pins (config-stope.yaml upstream.files_sha256)
+  -    WNM-3D/gammanav/vln/model/wnm_3d/inference_policy.py WNM-3D/gammanav/vln/model/wnm_3d/model.py \
+  -    WNM-3D/gammanav/vln/model/wnm_3d/action_head/wan_flow_matching_action_tf.py GN0/gn0/agents/remote.py \
+  -    GN0/gn0/evaluation/remote.py GN0/gn0/remote/client.py GN0/scripts/evaluation/eval_remote.sh ) > $R/env/upstream.sha256
+  -python3 - $E/config-stope.yaml $R/env/upstream.sha256 <<'PY'
+  +    WNM-3D/scripts/inference/wnm_3d_common.py WNM-3D/gammanav/vln/model/wnm_3d/inference_policy.py \
+  +    WNM-3D/gammanav/vln/model/wnm_3d/model.py WNM-3D/gammanav/vln/model/wnm_3d/action_head/wan_flow_matching_action_tf.py \
+  +    GN0/gn0/agents/remote.py GN0/gn0/evaluation/remote.py GN0/gn0/remote/client.py \
+  +    GN0/scripts/evaluation/eval_remote.sh ) > $R/env/upstream.sha256
+  +python3 - $E/config-eval-fs1.yaml $R/env/upstream.sha256 <<'PY'
+  -assert len(want) == 9 and not bad, bad
+  +assert len(want) == 10 and not bad, bad
+  -ls ~/.cache/huggingface/token /dev/shm/hft 2>/dev/null && { echo "TOKEN FILE PRESENT"; exit 1; } || true
+  +TR=/workspace/tr; mkdir -p $TR/out $R/parta/blocks
+  +ln -sfn $W/repo $TR/repo; ln -sfn $R/parta $TR/out/sampler-diag
+  +echo sampler-diag > $TR/run_name; echo $STOP_AT > $TR/stop_at
+  +until [ -f $W/inputs/UPLOAD_DONE ]; do sleep 30; done
+  +mv /dev/shm/hft2 /dev/shm/hft
+  +TRAIN_CFG_NAME=config-train-fs1.yaml bash $E/src/diag_blocks/psetup.sh > $R/parta/blocks/psetup.log 2>&1
+  +[ -f $R/parta/PSETUP_DONE ]
+  +for f in ~/.cache/huggingface/token ~/.cache/huggingface/stored_tokens /dev/shm/hft /dev/shm/hft2; do [ ! -e $f ] || { echo "TOKEN FILE PRESENT: $f"; false; }; done
+
+$ machine_run.sh against RUN-eval-fs1.md's run.sh: the changed lines
+  -CFG=$E/config-eval-fs1.yaml
+  +CFG=$E/config-eval-fs1.yaml; D=$E/config-sampler-diag.yaml; PA=$R/parta; STOP_AT=$(cat /workspace/tr/stop_at)
+  -for D in recheck intact swapped off; do python stope_analyze.py --config $CFG init-run $R/$D; done
+  +python stope_analyze.py --config $CFG init-run $R/recheck
+  -for D in intact swapped off; do cp $R/ids.txt $R/$D/ids.txt; done
+  -step "RECHECK. RULE (R-E (a), amendment 2026-12-07; stop E's rules 1 and 2, amendment 2026-12-06): R and Z0 on the first $NR picked ids, Z0 with both audio streams; the run goes on only if Z0 finishe
+  +step "RECHECK. RULE (R-E (a), amendment 2026-12-07; stop E's rules 1 and 2, amendment 2026-12-06): R and Z0 on the first $NR picked ids, Z0 with both audio streams; the run goes on only if Z0 finishe
+  -step "PLUMBING (section 11): the release folder's conf.yaml and config.json against train-fs1's. RULE: exit 0 goes on; 9 (they differ) is CHECKPOINT_DIFFERS; any other exit is CHECKPOINT_COMPARE_FAIL
+  +step "PLUMBING (section 11): the release folder's conf.yaml and config.json against train-fs1's. RULE: exit 0 goes on; 9 (they differ) is CHECKPOINT_DIFFERS; any other exit is CHECKPOINT_COMPARE_FAIL
+  -step "PLUMBING T intact on the recheck's $NR ids. RULE (section 11, written before any run): closedloop_plumbing.py prints PLUMBING PASS, else PLUMBING_FAILED and no 279-id pass"
+  -cact bae; python stope_analyze.py --config $CFG init-run $R/plumbing; cdeact
+  -cp $R/recheck/ids.txt $R/plumbing/ids.txt
+  -rc=0; bash stope_run.sh --variant T --condition intact --run-root $R/plumbing --ids $R/plumbing/ids.txt --repo-commit $COMMIT --config $CFG $AUD || rc=$?
+  -step "plumbing pass ended with exit $rc"
+  -cact bae
+  -rc=0; python closedloop_plumbing.py --config $CFG --run $R/plumbing/runs/T --ids $R/plumbing/ids.txt --out $R/plumbing/plumbing.json > $R/plumbing/plumbing.log 2>&1 || rc=$?
+  -cdeact
+  -cat $R/plumbing/plumbing.log
+  -grep -qx "PLUMBING PASS" $R/plumbing/plumbing.log || fail PLUMBING_FAILED "PLUMBING FAILED: $(tail -n 1 $R/plumbing/plumbing.log)"
+  -step "PLUMBING PASSED"
+  -for C in intact swapped off; do
+  -  step "P pass T $C (one server load). RULE (F1, check (v)): before its first episode the running server, sent a request whose instruction names an object, logs the text it passes on as the config's 
+  -  rc=0; bash stope_run.sh --variant T --condition $C --run-root $R/$C --ids $R/$C/ids.txt --repo-commit $COMMIT --config $CFG $AUD || rc=$?
+  -  [ -f $R/$C/runs/T/instruction_probe.json ] || fail RUN_FAILED "pass T $C: stope_run.sh exited $rc before check (v) wrote instruction_probe.json; no episode was run"
+  -  python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))["passed"] else 1)' $R/$C/runs/T/instruction_probe.json \
+  -    || fail CHECK_V_REFUSED "CHECK (v) REFUSED in $C: no episode was run (instruction_probe.json)"
+  -  step "pass T $C ended with exit $rc"
+  -  cact bae; python stope_analyze.py --config $CFG report --run $R/$C | tee $R/$C/report.log; cdeact
+  -done
+  -for C in intact swapped off; do
+  -  python3 -c 'import json,sys; m=json.load(open(sys.argv[1]))["variants"]["T"]["finished"]["missing"]; open(sys.argv[2],"w").write("".join(i+"\n" for i in m)); print(len(m))' \
+  -    $R/$C/summary.json $R/$C.missing.txt > $R/$C.missing.n
+  -  if [ "$(cat $R/$C.missing.n)" -gt 0 ]; then
+  -    cact bae; python stope_analyze.py --config $CFG init-run $R/$C-resume1; cdeact
+  -    cp $R/$C.missing.txt $R/$C-resume1/ids.txt
+  -    step "RESUME (rule (b), amendment 2026-12-07): T $C once more on its $(cat $R/$C.missing.n) ids without an outcome; an id still without one is left out of all conditions at the reading, counted a
+  -    rc=0; bash stope_run.sh --variant T --condition $C --run-root $R/$C-resume1 --ids $R/$C-resume1/ids.txt --subset-of $R/ids.txt --repo-commit $COMMIT --config $CFG $AUD || rc=$?
+  -    step "resume T $C ended with exit $rc"
+  -    cact bae; python stope_analyze.py --config $CFG report --run $R/$C-resume1 | tee $R/$C-resume1/report.log; cdeact
+  -  fi
+  -done
+  -step "M environment"
+  -cp $CFG $R/env/config-eval-fs1.yaml.txt
+  +bpass() {
+  +  local N=$1 S=$2 rc=0
+  +  step "$N: T intact on the recheck's $NR ids, sampler $S. RULE (PLAN amendment 2026-12-23, items 3 and 5): closedloop_plumbing.py's line is this pass's gate; no reading of M1 or M2; a fail does not 
+  +  cact bae; python stope_analyze.py --config $CFG init-run $R/$N; cdeact
+  +  cp $R/recheck/ids.txt $R/$N/ids.txt
+  +  bash stope_run.sh --variant T --condition intact --sampler-config $D --sampler $S --run-root $R/$N --ids $R/$N/ids.txt --repo-commit $COMMIT --config $CFG $AUD || rc=$?
+  +  step "$N ended with exit $rc"
+  +  cact bae
+  +  python closedloop_plumbing.py --config $CFG --run $R/$N/runs/T --ids $R/$N/ids.txt --out $R/$N/plumbing.json > $R/$N/plumbing.log 2>&1 || true
+  +  cat $R/$N/runs/T/launch_*/server.log > $W/server-$N.log 2>/dev/null || true
+  +  python sampler_arms.py check-log --config $D --arm $S --log $W/server-$N.log > $R/$N/sampler.log 2>&1 || true
+  +  cdeact
+  +  step "$N GATE: $(tail -n 1 $R/$N/plumbing.log); $(tail -n 1 $R/$N/sampler.log)"
+  +}
+  +ablock() {
+  +  local n=$1 rc=0; shift
+  +  TRAIN_CFG_NAME=config-train-fs1.yaml bash "$@" > $PA/blocks/$n.log 2>&1 || rc=$?
+  +  step "part A $n ended with exit $rc"
+  +  return $rc
+  +}
+  +bpass B1 S2
+  +bpass B2 S1
+  +step "PART A. RULE (PLAN amendment 2026-12-23, items 2 and 4): S0 must reproduce train-fs1's saved blocks, else no other sampler is run or read; then S1 and S2 against S0; sampler_read.py's last line
+  +A=ok
+  +ablock data $E/src/targeted_blocks/data.sh || A=stopped
+  +if [ $A = ok ]; then ablock pconf $E/src/diag_blocks/pconf.sh || A=stopped; fi
+  +if [ $A = ok ]; then ablock S0 $E/src/diag_blocks/pactions.sh S0 || A=stopped; fi
+  +REF=$E/results/train-fs1/actions/actions.jsonl; STEPS=$E/results/targeted-sets-v1/steps.jsonl
+  +rc=0; cact bae; python sampler_read.py a0 --config $D --runs $PA/actions --reference $REF --out $PA/a0.json > $PA/a0.log 2>&1 || rc=$?; cdeact
+  +step "part A: $(tail -n 1 $PA/a0.log)"
+  +if [ $rc -eq 0 ]; then
+  +  ablock S1 $E/src/diag_blocks/pactions.sh S1 || true
+  +  ablock S2 $E/src/diag_blocks/pactions.sh S2 || true
+  +fi
+  +cact bae; python sampler_read.py parta --config $D --runs $PA/actions --reference $REF --steps $STEPS --out $PA/parta.json > $PA/parta.log 2>&1 || true; cdeact
+  +step "part A: $(tail -n 1 $PA/parta.log)"
+  +PASSES="--run B1=$R/B1/runs/T --run B2=$R/B2/runs/T"
+  +if [ "$(tail -n 1 $PA/parta.log)" = "SAMPLER S0" ]; then
+  +  rc=0; cact bae; python stopa_measure.py budget --config $D --step closed_loop_pass --stop-at $STOP_AT > $PA/guard_B3.txt 2>&1 || rc=$?; cdeact
+  +  step "B3 guard: $(tail -n 1 $PA/guard_B3.txt)"
+  +  if [ $rc -eq 0 ]; then bpass B3 S0; PASSES="$PASSES --run B3=$R/B3/runs/T"; fi
+  +fi
+  +cact bae; python sampler_read.py partb $PASSES --out $R/partb.json | tee $R/partb.log; cdeact
+  +cp $CFG $R/env/config-eval-fs1.yaml.txt; cp $D $R/env/config-sampler-diag.yaml.txt
+
+$ machine_setup.sh with the committed config's pending values: refused before any install
+$ machine_setup.sh with a token file left on the disk: refused, no SETUP_DONE
+
+$ scenario: no arm breaks
+  machine_setup.sh from 'TR=' on: exit 0; SETUP_DONE, no token left
+  machine_run.sh: exit 0; last line 'SAMPLER S2'; arms run ['S0', 'S1', 'S2']; B3 not run; as expected
+  | H host check: Step 2 episode 0710_841546_440 with the run's settings (stop D's command)
+  | S the scene check of the 279 development ids; the run needs all 279 to build Step 2's mesh
+  | RECHECK. RULE (R-E (a), amendment 2026-12-07; stop E's rules 1 and 2, amendment 2026-12-06): R and Z0 on the first 10 picked ids, Z0 with both audio streams; the run goes on only if Z0 finished all with 0 audio problems and Z0 equ
+  | RECHECK PASSED
+  | weights <scratch>/no-arm-breaks/workspace/evalfs1/repo/hear-lab/experiments/2026-12-05-audio-into-wnm3d/results/train-fs1/runs/train/model.safetensors sha256 61378d677
+  | PLUMBING (section 11): the release folder's conf.yaml and config.json against train-fs1's. RULE: exit 0 goes on; 9 (they differ) is CHECKPOINT_DIFFERS; any other exit is CHECKPOINT_COMPARE_FAILED; both stop the run before part B a
+  | B1: T intact on the recheck's 10 ids, sampler S2. RULE (PLAN amendment 2026-12-23, items 3 and 5): closedloop_plumbing.py's line is this pass's gate; no reading of M1 or M2; a fail does not stop part A
+  | B1 ended with exit 0
+  | B1 GATE: PLUMBING PASS; [sampler S2] 46 forwards: PASSED
+  | B2: T intact on the recheck's 10 ids, sampler S1. RULE (PLAN amendment 2026-12-23, items 3 and 5): closedloop_plumbing.py's line is this pass's gate; no reading of M1 or M2; a fail does not stop part A
+  | B2 ended with exit 0
+  | B2 GATE: PLUMBING PASS; [sampler S1] 46 forwards: PASSED
+  | PART A. RULE (PLAN amendment 2026-12-23, items 2 and 4): S0 must reproduce train-fs1's saved blocks, else no other sampler is run or read; then S1 and S2 against S0; sampler_read.py's last line names the sampler or none
+  | part A data ended with exit 0
+  | part A pconf ended with exit 0
+  | part A S0 ended with exit 0
+  | part A: A0 REPRODUCED
+  | part A S1 ended with exit 0
+  | part A S2 ended with exit 0
+  | part A: SAMPLER S2
+  | done (the manifest is written next, after this last steps.log line)
+  scripts run for real or parsed: 20; failed: 0
+  the blocks' python lines parsed by the called script's own argparse: {"psetup": 3, "data": 7, "pconf": 10, "pactions_S0": 11, "pactions_S1": 11, "pactions_S2": 11}; 0 refused
+
+$ scenario: only S2 breaks
+  machine_setup.sh from 'TR=' on: exit 0; SETUP_DONE, no token left
+  machine_run.sh: exit 0; last line 'SAMPLER S1'; arms run ['S0', 'S1', 'S2']; B3 not run; as expected
+  | H host check: Step 2 episode 0710_841546_440 with the run's settings (stop D's command)
+  | S the scene check of the 279 development ids; the run needs all 279 to build Step 2's mesh
+  | RECHECK. RULE (R-E (a), amendment 2026-12-07; stop E's rules 1 and 2, amendment 2026-12-06): R and Z0 on the first 10 picked ids, Z0 with both audio streams; the run goes on only if Z0 finished all with 0 audio problems and Z0 equ
+  | RECHECK PASSED
+  | weights <scratch>/only-S2-breaks/workspace/evalfs1/repo/hear-lab/experiments/2026-12-05-audio-into-wnm3d/results/train-fs1/runs/train/model.safetensors sha256 61378d67
+  | PLUMBING (section 11): the release folder's conf.yaml and config.json against train-fs1's. RULE: exit 0 goes on; 9 (they differ) is CHECKPOINT_DIFFERS; any other exit is CHECKPOINT_COMPARE_FAILED; both stop the run before part B a
+  | B1: T intact on the recheck's 10 ids, sampler S2. RULE (PLAN amendment 2026-12-23, items 3 and 5): closedloop_plumbing.py's line is this pass's gate; no reading of M1 or M2; a fail does not stop part A
+  | B1 ended with exit 0
+  | B1 GATE: PLUMBING PASS; [sampler S2] 46 forwards: PASSED
+  | B2: T intact on the recheck's 10 ids, sampler S1. RULE (PLAN amendment 2026-12-23, items 3 and 5): closedloop_plumbing.py's line is this pass's gate; no reading of M1 or M2; a fail does not stop part A
+  | B2 ended with exit 0
+  | B2 GATE: PLUMBING PASS; [sampler S1] 46 forwards: PASSED
+  | PART A. RULE (PLAN amendment 2026-12-23, items 2 and 4): S0 must reproduce train-fs1's saved blocks, else no other sampler is run or read; then S1 and S2 against S0; sampler_read.py's last line names the sampler or none
+  | part A data ended with exit 0
+  | part A pconf ended with exit 0
+  | part A S0 ended with exit 0
+  | part A: A0 REPRODUCED
+  | part A S1 ended with exit 0
+  | part A S2 ended with exit 0
+  | part A: SAMPLER S1
+  | done (the manifest is written next, after this last steps.log line)
+  scripts run for real or parsed: 20; failed: 0
+  the blocks' python lines parsed by the called script's own argparse: {"psetup": 3, "data": 7, "pconf": 10, "pactions_S0": 11, "pactions_S1": 11, "pactions_S2": 11}; 0 refused
+
+$ scenario: S1 and S2 break
+  machine_setup.sh from 'TR=' on: exit 0; SETUP_DONE, no token left
+  machine_run.sh: exit 0; last line 'SAMPLER S0'; arms run ['S0', 'S1', 'S2']; B3 run; as expected
+  | H host check: Step 2 episode 0710_841546_440 with the run's settings (stop D's command)
+  | S the scene check of the 279 development ids; the run needs all 279 to build Step 2's mesh
+  | RECHECK. RULE (R-E (a), amendment 2026-12-07; stop E's rules 1 and 2, amendment 2026-12-06): R and Z0 on the first 10 picked ids, Z0 with both audio streams; the run goes on only if Z0 finished all with 0 audio problems and Z0 equ
+  | RECHECK PASSED
+  | weights <scratch>/S1-and-S2-break/workspace/evalfs1/repo/hear-lab/experiments/2026-12-05-audio-into-wnm3d/results/train-fs1/runs/train/model.safetensors sha256 61378d6
+  | PLUMBING (section 11): the release folder's conf.yaml and config.json against train-fs1's. RULE: exit 0 goes on; 9 (they differ) is CHECKPOINT_DIFFERS; any other exit is CHECKPOINT_COMPARE_FAILED; both stop the run before part B a
+  | B1: T intact on the recheck's 10 ids, sampler S2. RULE (PLAN amendment 2026-12-23, items 3 and 5): closedloop_plumbing.py's line is this pass's gate; no reading of M1 or M2; a fail does not stop part A
+  | B1 ended with exit 0
+  | B1 GATE: PLUMBING PASS; [sampler S2] 46 forwards: PASSED
+  | B2: T intact on the recheck's 10 ids, sampler S1. RULE (PLAN amendment 2026-12-23, items 3 and 5): closedloop_plumbing.py's line is this pass's gate; no reading of M1 or M2; a fail does not stop part A
+  | B2 ended with exit 0
+  | B2 GATE: PLUMBING PASS; [sampler S1] 46 forwards: PASSED
+  | PART A. RULE (PLAN amendment 2026-12-23, items 2 and 4): S0 must reproduce train-fs1's saved blocks, else no other sampler is run or read; then S1 and S2 against S0; sampler_read.py's last line names the sampler or none
+  | part A data ended with exit 0
+  | part A pconf ended with exit 0
+  | part A S0 ended with exit 0
+  | part A: A0 REPRODUCED
+  | part A S1 ended with exit 0
+  | part A S2 ended with exit 0
+  | part A: SAMPLER S0
+  | B3 guard: RUN closed_loop_pass: 659 min to the stop, needs 25 + reserve 45
+  | B3: T intact on the recheck's 10 ids, sampler S0. RULE (PLAN amendment 2026-12-23, items 3 and 5): closedloop_plumbing.py's line is this pass's gate; no reading of M1 or M2; a fail does not stop part A
+  | B3 ended with exit 0
+  | B3 GATE: PLUMBING PASS; [sampler S0] 46 forwards: PASSED
+  | done (the manifest is written next, after this last steps.log line)
+  scripts run for real or parsed: 25; failed: 0
+  the blocks' python lines parsed by the called script's own argparse: {"psetup": 3, "data": 7, "pconf": 10, "pactions_S0": 11, "pactions_S1": 11, "pactions_S2": 11}; 0 refused
+
+$ scenario: S0 does not reproduce the saved run
+  machine_setup.sh from 'TR=' on: exit 0; SETUP_DONE, no token left
+  machine_run.sh: exit 0; last line 'SAMPLER none: part A is not readable'; arms run ['S0']; B3 not run; as expected
+  | H host check: Step 2 episode 0710_841546_440 with the run's settings (stop D's command)
+  | S the scene check of the 279 development ids; the run needs all 279 to build Step 2's mesh
+  | RECHECK. RULE (R-E (a), amendment 2026-12-07; stop E's rules 1 and 2, amendment 2026-12-06): R and Z0 on the first 10 picked ids, Z0 with both audio streams; the run goes on only if Z0 finished all with 0 audio problems and Z0 equ
+  | RECHECK PASSED
+  | weights <scratch>/S0-does-not-reproduce-the-saved-run/workspace/evalfs1/repo/hear-lab/experiments/2026-12-05-audio-into-wnm3d/results/train-fs1/runs/train/model.safete
+  | PLUMBING (section 11): the release folder's conf.yaml and config.json against train-fs1's. RULE: exit 0 goes on; 9 (they differ) is CHECKPOINT_DIFFERS; any other exit is CHECKPOINT_COMPARE_FAILED; both stop the run before part B a
+  | B1: T intact on the recheck's 10 ids, sampler S2. RULE (PLAN amendment 2026-12-23, items 3 and 5): closedloop_plumbing.py's line is this pass's gate; no reading of M1 or M2; a fail does not stop part A
+  | B1 ended with exit 0
+  | B1 GATE: PLUMBING PASS; [sampler S2] 46 forwards: PASSED
+  | B2: T intact on the recheck's 10 ids, sampler S1. RULE (PLAN amendment 2026-12-23, items 3 and 5): closedloop_plumbing.py's line is this pass's gate; no reading of M1 or M2; a fail does not stop part A
+  | B2 ended with exit 0
+  | B2 GATE: PLUMBING PASS; [sampler S1] 46 forwards: PASSED
+  | PART A. RULE (PLAN amendment 2026-12-23, items 2 and 4): S0 must reproduce train-fs1's saved blocks, else no other sampler is run or read; then S1 and S2 against S0; sampler_read.py's last line names the sampler or none
+  | part A data ended with exit 0
+  | part A pconf ended with exit 0
+  | part A S0 ended with exit 0
+  | part A: A0 NOT REPRODUCED: mean difference from the saved predictions 0.3050 above 0.014; mean intact error 0.3974 against the saved 0.1232, more than 0.012 apart
+  | part A: SAMPLER none: part A is not readable
+  | done (the manifest is written next, after this last steps.log line)
+  scripts run for real or parsed: 20; failed: 0
+  the blocks' python lines parsed by the called script's own argparse: {"psetup": 3, "data": 7, "pconf": 10, "pactions_S0": 11}; 0 refused
+
+not reachable on the Mac: the installs and downloads, the server, GN0, RLR, E1, the GPU, the model's predictions, the pose export and converter
+DRY RUN PASSED
