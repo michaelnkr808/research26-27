@@ -1482,3 +1482,25 @@ the same as in the server; the recheck 0.55 h and each closed-loop pass about 0.
 **For the owner:** (1) yes or no to preparing this diagnostic (free; the rental is asked again with a price); (2) yes or no to the new rule 2. Recommended: yes to both.
 
 Nothing else in the plan is changed by this amendment, and it approves no rental.
+
+### 2026-12-23: the diagnostic and the new gate rule 2 are ACCEPTED (the owner's "yeah sure go for it", planning window, relayed by the planning lead, hear-planning, 2026-12-23 04:58Z; written before any part A or part B output exists; no rental approved)
+
+Append only: no line above is edited. The question the owner answered: "Do you want hear-experiment to prepare the diagnostic (free to prepare; the rental, roughly 12 to 15 dollars, gets its own yes on a real price),
+with the hard-limit check replacing the left-turn check?" So amendment "2026-12-23: PROPOSED ..." above holds as written: parts A and B, what each outcome leads to, and the gate's new rule 2, which is now the rule in
+`closedloop_plumbing.py` and RUN-eval-fs1.md section 11. **The rental is not approved:** it needs the owner's own yes in the experiment window on a real quote.
+
+**A correction to item 1's description, no rule changed** (`verified` in WNM-3D's action head at 7fe2d5f, `wan_flow_matching_action_tf.py` 1939 to 1949, read on GitHub, sha256 equal to the config's pin): text guidance is applied to the
+**video** prediction only. The action's own prediction is taken from the branch with the real sentence, without guidance. So guidance reaches the actions only through the future video that is denoised together with them,
+not by pushing the actions away from the negative text directly. The outcome sentence "guidance damages train-fs1's actions, open loop" stays; it does not say by which path.
+
+**How the build carries out the rules** (RUN-sampler-diag.md; none of these changes a bar, a sample or an outcome):
+1. **Same inputs in the three arms.** The listed samples go through the training transforms (random crop and colour change), which draw from torch's CPU random state. S0 runs exactly as train-fs1's run did and saves that state before
+   each sample; S1 and S2 start each sample from S0's saved state. Every row carries a sha256 of the model's input, and an arm whose inputs are not S0's stops and is not read.
+2. **A0 is checked as soon as it ends.** After a miss A1 and A2 are not run, which is "no other arm is read" without paying for them. The two reproduction bars are read on the intact samples, as the arms are; the exchanged samples'
+   difference from the saved run is reported beside them.
+3. **Order on the machine:** host check, scene check, recheck (R, Z0), checkpoint comparison, B1, B2, then part A, then B3 if part A's result is S0. A gate fail in B1 or B2 is recorded and does not stop part A, which does not use the closed loop.
+4. **One set of environments.** Part A runs in the evaluation machine's `wnm_3d` and `bae` environments. Their freezes differ from train-fs1's machine only in minor packages (deepspeed 0.20.4 against 0.20.0 the largest); the pins of
+   torch, flash_attn, transformers, peft, numpy and gsplat are checked at setup. A0's reproduction check covers what is left.
+5. **An arm that is not read chooses nothing:** S2 not read, or S2 broken with S1 not read, prints "SAMPLER none" with the reason and goes to the owner.
+
+Nothing else in the plan is changed by this amendment, and it approves no rental.

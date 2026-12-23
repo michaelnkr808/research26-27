@@ -570,7 +570,7 @@ class PlumbingReader(unittest.TestCase):
     SHA = "a" * 64
 
     def run_folder(self, step=0.14, left=(True, False), stops=("chunk_low_translation",), reads=None, passed=True,
-                   n=4, drop=None):
+                   n=4, drop=None, turn=0.1, jump=None):
         import closedloop_plumbing as P
         import stope_ckpt as CK
         import math
@@ -583,8 +583,10 @@ class PlumbingReader(unittest.TestCase):
                 turn_left = left[(i + k) % len(left)]
                 frames.append({"episode_id": e, "frame": k, "step_idx": k, "eye": [step * k, 0.0, 1.5],
                                "forward": [math.cos(ang), math.sin(ang), 0.0]})
-                ang += 0.1 if turn_left else -0.1
+                ang += turn if turn_left else -turn
             ends.append({"id": e, "stop": stops[i % len(stops)]})
+        if jump is not None:
+            frames[-1]["eye"][0] += jump
         if drop == "frames":
             frames = [r for r in frames if r["episode_id"] != ids[0]]
         if drop == "end":
@@ -603,10 +605,27 @@ class PlumbingReader(unittest.TestCase):
         self.assertTrue(rep["passed"], rep["reasons"])
         self.assertAlmostEqual(rep["first_step_m_median"], 0.14)
         self.assertEqual(rep["left_share"], 0.5)
+        self.assertEqual(rep["left_share_of_turns_above_1_deg"], 0.5)
+
+    def test_the_left_share_is_reported_and_stops_nothing(self):
+        rep = self.run_folder(left=(True,))
+        self.assertTrue(rep["passed"], rep["reasons"])
+        self.assertEqual(rep["left_share"], 1.0)
+
+    def test_the_turn_limits_are_the_trained_ones_plus_the_margin(self):
+        import closedloop_plumbing as P
+        import math
+        lim = {"left": math.degrees(TRAINED["q99"][2] / NAV_SCALE), "right": -math.degrees(TRAINED["q01"][2] / NAV_SCALE)}
+        self.assertAlmostEqual(P.TRAINED_LEFT_DEG, lim["left"], places=6)
+        self.assertAlmostEqual(P.TRAINED_RIGHT_DEG, lim["right"], places=6)
+        for side, only in (("left", (True,)), ("right", (False,))):
+            for over, ok in ((P.TURN_OVER_DEG - 0.05, True), (P.TURN_OVER_DEG + 0.05, False)):
+                rep = self.run_folder(left=only, turn=math.radians(lim[side] + over))
+                self.assertEqual(rep["passed"], ok, (side, over, rep["reasons"]))
 
     def test_each_rule_fails_alone(self):
         import stope_ckpt as CK
-        cases = {"step": dict(step=0.352), "small step": dict(step=0.05), "left": dict(left=(True, True, True, False)),
+        cases = {"step": dict(step=0.352), "small step": dict(step=0.05), "one long step": dict(jump=0.12), "large turns": dict(turn=0.25),
                  "no self-stop": dict(stops=("distance_to_goal_unchanged",)),
                  "one reader": dict(reads=[{"reader": CK.READERS[0], "served_sha256": self.SHA}]),
                  "other metadata": dict(reads=[{"reader": r, "served_sha256": "b" * 64} for r in CK.READERS]),

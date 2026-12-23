@@ -606,3 +606,20 @@ Passed: the fixed decode returns the saved predictions exactly (largest differen
 teacher's (median step 0.142 m against 0.143 m; near-zero steps, shorter than 0.15 m / 8, 1.5 % against 0 %; left share
 0.503 against 0.471), where the release's statistics give a median step of 0.345 m and a left share of 0.690. A "no move"
 output decodes to zero with the fix and to 0.052 m forward with the release's statistics.
+
+## The sampler diagnostic (PLAN amendments 2026-12-23; RUN-sampler-diag.md; built, not run)
+
+| File | What it does |
+|---|---|
+| `config-sampler-diag.yaml` | the three samplers, part A's inputs with their sha256, its bars, time budgets, the rental's pending values |
+| `src/sampler_arms.py` | one sampler's settings for the action head (environment variables, read when the head is built) and for Step 1's server config; checks the built head and every logged "full inference" line |
+| `src/stopa_measure.py actions` | new options `--sampler-config`, `--sampler`, `--reference`: refuses a sample whose dataset index, teacher block or model input differs from the reference's; an arm starts each sample from the reference's saved CPU random state. Without them the predictions are made as before; every row now also carries `input_sha256` |
+| `src/stope_run.sh` | new options `--sampler-config`, `--sampler` (T only): Step 1's server config with only the sampler's values changed, kept in the launch folder. Without them nothing changes |
+| `src/closedloop_plumbing.py` | the gate's new rule 2 (step and turn limits; the left share is reported only) |
+| `src/sampler_read.py` | parts A and B read by the amendment's rules; no ids in its output |
+| `src/diag_blocks/` | the machine's setup and run, and part A's three blocks on top of the training blocks |
+| `src/sampler_dryrun.py` | the Mac dry run: setup's end and the whole run on a scratch machine, once per outcome |
+| `src/test_sampler_diag.py` | the tests |
+
+**Where the head uses the sampler** (WNM-3D 7fe2d5f, `wan_flow_matching_action_tf.py`, read on GitHub, sha256 equal to the config's pin): settings at 64 to 76 and 288 to 330, the log line at 1983 to 1996. Guidance is applied to the video
+prediction only (1939 to 1949); the action's prediction is the conditional branch's.

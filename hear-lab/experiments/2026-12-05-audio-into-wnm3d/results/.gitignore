@@ -55,3 +55,6 @@
 # failure rates of the candidates for the gate's rule 2 (PLAN amendment 2026-12-23, proposed): shares only, no ids
 !gate-rules-v1/
 !gate-rules-v1/gate_rules.json
+# the sampler diagnostic's Mac dry run (RUN-sampler-diag.md section 0): ids masked
+!sampler-diag-dryrun/
+!sampler-diag-dryrun/dryrun-mac.txt

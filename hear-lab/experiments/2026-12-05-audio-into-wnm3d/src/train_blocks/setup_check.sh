@@ -3,7 +3,7 @@
 # uploaded inputs against the committed manifests, the tests. Re-runnable.
 BLOCK=setup_check KIND=SETUP; source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 rm -f $HFT
-if ls $HF_TOKEN_FILES $HFT 2>/dev/null; then echo "TOKEN FILE PRESENT"; false; fi
+for f in $HF_TOKEN_FILES $HFT; do [ ! -e $f ] || { echo "TOKEN FILE PRESENT: $f"; false; }; done
 SPL=$(val train.split); SHARE=$(val train.heldout_share); H_TR=$(val train.train_ids_sha256); H_HO=$(val train.heldout_ids_sha256)
 H_OF=$(val overfit.episodes_sha256); H_ST=$(val audio.features.standardize.stats_sha256); FPE=$(val m0.frames_per_episode)
 step "4b the resolved split: train.split $SPL, held-out share $SHARE; train ids $H_TR; held-out ids $H_HO; overfit ids $H_OF; S2 stats $H_ST; M0 frames per id $FPE"

@@ -1,5 +1,5 @@
-"""How often each candidate for the plumbing gate's rule 2 fails in draws of 10 episodes (PLAN amendment 2026-12-23,
-proposed). Ours, post hoc: written after eval-fs1-r2 and the 10 gate episodes of eval-fs1-r3 were seen. Mac only, saved files
+"""How often each candidate for the plumbing gate's rule 2 fails in draws of 10 episodes (PLAN amendment
+2026-12-23). Ours, post hoc: written after eval-fs1-r2 and the 10 gate episodes of eval-fs1-r3 were seen. Mac only, saved files
 only; counts and shares only in the output (no ids).
 
     /opt/homebrew/bin/python3.11 closedloop_gate_rules.py --results <main checkout>/.../results --out gate_rules.json
@@ -19,11 +19,9 @@ import numpy as np
 
 import closedloop_plumbing as P
 import closedloop_plumbing_look as L
+from closedloop_plumbing import BIG_TURN_DEG, STEP_MAX_M, TURN_OVER_DEG
 
 SEED, N, K = 0, 10000, 10
-STEP_MAX_M = 0.25
-TURN_OVER_DEG = 1.5
-BIG_TURN_DEG = 1.0
 BIG_SHARE = 0.75
 Q01, Q99 = (np.array(L.TRAINED[k]) / L.NAV_SCALE for k in ("q01", "q99"))
 LEFT_MAX, RIGHT_MAX = math.degrees(Q99[2]), -math.degrees(Q01[2])
