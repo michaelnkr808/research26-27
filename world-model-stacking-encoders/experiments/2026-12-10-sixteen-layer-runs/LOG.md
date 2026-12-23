@@ -112,3 +112,14 @@
 - **Expected ends (arithmetic from the wall time of the last 300 steps, speculative, no interruption):** none J about 2026-12-25T07:55Z, none F 10:05Z, dinov3 J 17:35Z, dinov3 F 2026-12-26T03:00Z.
 - **Watching:** one quiet wait since 08:22Z (a kubectl read every 20 min, up to 12 h; ends when one of the four stops Running).
 - **Compute used:** the four A100s on Nautilus (free). No Job file made, nothing submitted. **Next step:** the owner's word on the evaluation Jobs (bridge check, timing smoke, clean, LIBERO-Plus) and on the clean t_d = 1 resubmits; the follow-up PR.
+
+## 2026-12-23T18:00Z [agent] PR #249 merged: the evaluation Job files, bridge check first; nothing submitted
+- **Asked by:** the lead, 2026-12-23 about 17:35Z, on the owner's OK to prepare them. Each Job still needs the owner's own yes.
+- **What:** merge commit 8c60ca35a326a80362c0290944ab23af0599c195. `jobs/render_eval.py` renders bridge, smoke, clean and LIBERO-Plus Jobs from the 8-layer evaluations' own templates; pod scripts `jobs/eval_{clean,lp,smoke}_pod.sh` and the evaluation code come from GitHub (script commit 60b9d4d50f7c6f119b496fccb948e54f127c9a8b, code commit 6cd1ad341621962cb086755d82dcd8321f19e4f8), no ConfigMap. Steps, order and all nine differences from the 8-layer Jobs: `RUN-eval.md`.
+- **Ready:** the four bridge files in `jobs/rendered/job-bridge-<cell>-s0-e41.yaml` (8-layer checkpoints, one clean pass at evaluation seed 41, 4 shards, L40 or L40S). The 16-layer files need the `=== MODEL` sha256 of a finished training run, and clean and LIBERO-Plus also the smoke's rate.
+- **Order:** first bridge Job `none-j` alone, its GPU use read after about an hour; then the other three; no 16-layer evaluation Job, smoke included, before the bridge is read as "matches".
+- **Checks (verified, Mac):** `jobs/test_render_eval.py` all ok (24 Jobs; the pod scripts run with a stand-in simulator and read back by `analysis/depth_reading.py`); NRP preflight RESULT=ok. Fresh read-only reviewer: five should-fix, fixed; clean at 4e6823a9; one RUN-eval.md line changed after it.
+- **Not tested:** a real card (memory, speed, GPU use of either depth on an L40), the server dry run, bash 5 with the GNU tools.
+- **Waits on:** room under the 16-GPU gate (four training runs plus six clean diagnosis Jobs count 16 now), the lead's word on readings E-a to E-d in `RUN-eval.md`, and the owner's yes per Job.
+- **State at 18:00Z (verified, kubectl):** the four training pods Running, 0 restarts; the 12 clean diagnosis pods Pending.
+- **Compute used:** none for this work. **Next step:** the first bridge Job on the owner's yes; the "Also reported" PR, due before the LIBERO-Plus stage.
