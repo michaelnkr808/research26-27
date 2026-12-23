@@ -731,3 +731,11 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 - **Clean pass state (shards finished with saved, checked logs):** none e41 3 of 4 (expired), e42 4, e43 4; dinov3 e41 3, e42 2, e43 3; c-radiov4 e41 4, e42 1, e43 3. Configuration `none`: e42 and e43 complete, e41 needs shard 3.
 - **Ledger:** ten rows (finished pods) and four rows (killed pods, end from Prometheus at 1-minute steps).
 - **Not done, on purpose:** no count, no outcome read. Nothing resubmitted: the namespace is restricted, and per the lead no vis-lab Job runs again until its code comes from the volume or the image (to be planned by PR).
+
+## 2026-12-23T03:50Z [agent] PR #243 merged: the clean Jobs take their code from GitHub; nothing submitted
+- **What:** merge commit 11ca644503d5db10c4ae4a7f17199063d9f1a659 (2026-12-23T03:47:55Z). No ConfigMap and no script in the clean Job: the 11 evaluation files come from 3d2a1cb5ba7b7c33ea3a84526ba980be4d37d178 (pinned in `render.py`), the pod script `jobs/clean_pod.sh` from the script commit `$S` = 8198afd9643226b0643916b19245bfad3e01b633; one sha256 over the 12 files is checked in the pod (exit 19). TTL 7 days instead of 24 h.
+- **Same code as the finished shards (verified):** all 27 saved shard logs name 3d2a1cb; the nine submitted Job files list the 11 hashes of that commit; rendered again, they differ from the new render only in the way the code arrives, three env values and the TTL. So a cut pass can go on under the same Job name with `--try 1`.
+- **Review:** three passes by a fresh read-only reviewer; no must-fix; two should-fix (the two-card clock; a success flag that did nothing), fixed; clean at 8f593f19736fe8a642a3f861f985c1ee8fe30a2d. On main after the merge: the four test scripts pass, NRP preflight 0.3.0 RESULT=ok on all 38 clean cells, no warning.
+- **Not tested:** a clean Job on a real pod, a server dry run. The same image and mount ran for the first 16-layer pod on 2026-12-23T03:20Z (that LOG).
+- **`lp`, `smoke`, `partb`** renders refuse `--commit` until their code comes from git too.
+- **Next step:** the nine missing shards (none e41 1; dinov3 e41 1, e42 2, e43 1; c-radiov4 e42 3, e43 1; six Jobs) on the owner's go per Job.

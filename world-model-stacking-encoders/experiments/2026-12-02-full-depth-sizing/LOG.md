@@ -344,3 +344,8 @@
 
 ## 2026-12-22T00:05Z [agent] Re-check expired unrun; Job 2 deleted in the ConfigMap cleanup
 - `stacking-encoders-fd16-split-recheck-l40`: Failed DeadlineExceeded 2026-12-21T07:26:12Z, never scheduled (decision item 8); status saved in `results/split-check-recheck-l40-try1/job-status-expired-2026-12-21.yaml`. Job 2 `stacking-encoders-fd16-split-check-p2-l40`: never scheduled; deleted about 2026-12-21T19:03Z with ConfigMap `stacking-encoders-fd16-split-check-src` (not by this session). Details in the diagnosis LOG entry of the same time.
+
+## 2026-12-23T03:50Z [agent] PR #243 merged: the two-card check's Jobs take their code from GitHub; nothing submitted
+- Merge commit 11ca644503d5db10c4ae4a7f17199063d9f1a659. The 12 files of `render_split_check.py` `KEYS` are checked out at `--commit` by an init container; the ConfigMap steps are gone from the run sheet. The driver is unchanged. Its clock (`POD_T0`) is the main container's start less the checkout's seconds (6 to 11 s from the Mac), so the re-check's thinnest margin, about 34 s, shrinks by those seconds.
+- Checks: `test_render_split_check.py` ALL RENDER CHECKS PASSED on main; NRP preflight RESULT=ok on all 12 renders. Not tested on a real pod. The two-card route stays a fallback: the first 16-layer run trains on one A100 since 03:20Z.
+- **Next step:** none unless the lead asks for the fallback; each Job needs the owner's go.
