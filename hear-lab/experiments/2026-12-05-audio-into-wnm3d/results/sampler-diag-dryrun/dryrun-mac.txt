@@ -1,6 +1,6 @@
 RUN-sampler-diag.md section 0, Mac dry run (sampler_dryrun.py)
-time 2026-12-23T05:36:52Z; python 3.11.14
-code: a1a1fe9640d1c5e2af8e87c3fd429712950a4830 (clean)
+time 2026-12-23T06:02:13Z; python 3.11.14
+code: 68260a3666980acf401127fb8be75433970d2173 (clean)
 saved episodes and blocks stand in for every model output: no number below is a result
 
 $ machine_setup.sh against RUN-stope.md's setup.sh: the changed lines
@@ -242,7 +242,7 @@ $ scenario: S0 does not reproduce the saved run
   | part A data ended with exit 0
   | part A pconf ended with exit 0
   | part A S0 ended with exit 0
-  | part A: A0 NOT REPRODUCED: mean difference from the saved predictions 0.3050 above 0.014; mean intact error 0.3974 against the saved 0.1232, more than 0.012 apart
+  | part A: A0 NOT REPRODUCED: mean difference from the saved predictions 0.3077 above 0.014; mean intact error 0.3974 against the saved 0.1232, more than 0.012 apart
   | part A: SAMPLER none: part A is not readable
   | done (the manifest is written next, after this last steps.log line)
   scripts run for real or parsed: 20; failed: 0
