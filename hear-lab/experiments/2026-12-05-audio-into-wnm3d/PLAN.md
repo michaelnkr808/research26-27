@@ -1472,7 +1472,7 @@ The left share is still reported, over all turns and over turns above 1 degree, 
 | **proposed rule 2** | **0** | **0** | **0** | **100 %** |
 
 **Its limit:** it catches statistics wider than the trained ones, which is the fault we had, and a badly wrong scale. A decode that is only shifted, inside the limits, can pass it. Rule 1, which checks the file that was served, is what covers that,
-and its recording is fixed in PR #244. The right-decode columns are open loop or the 10 episodes that suggested the rule, so 0 means "not seen", not "cannot happen".
+and its recording is fixed in PR #244. The right-decode columns are open loop on decision steps (picked because the route turns there) or the 10 episodes that suggested the rule, so 0 means "not seen", not "cannot happen".
 
 **6. Time and cost, a rough size only** (`speculative`; not a quote). Setup with both environments, the 85 held-out episodes' data and the uploads about 1.5 to 2 h; A0 1.5 h (measured on train-fs1's run: 1,088 blocks in 87 min); A1 and A2 about 2 and 2.5 h if a model pass costs
 the same as in the server; the recheck 0.55 h and each closed-loop pass about 0.2 h. Together about 8 to 10 h, about 12 to 15 USD at the last machine's price.
