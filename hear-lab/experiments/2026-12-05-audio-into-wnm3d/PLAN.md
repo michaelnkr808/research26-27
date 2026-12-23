@@ -1432,6 +1432,7 @@ named, because the training loss does not run the sampler and would be the same 
   1. its mean error is above A0's by at least 0.025 (about 20 %; exchanging the ears costs 0.033), and the 95 % scene-bootstrap interval of the paired difference (as in 2026-12-10 item 3) lies above 0;
   2. at least 28 of 544 chunks (5 %) are under 0.15 m. The smallest teacher chunk in this set is 1.008 m, so each one is wrong; A0 had 1, and the closed loop had 8 of 35.
 - Reported, no bar: median step, left share, and the same for the ears-exchanged samples.
+- All three arms run with both conditions, whatever A2 shows. The closed-loop result will be read beside the open-loop contrast under the same sampler, which today exists for S0 only. Running A1 only when A2 breaks would save about 2 h but adds a branch to the run sheet, and B2 uses S1 in any case.
 - **The intact-against-exchanged contrast per sampler is reported and is not used to choose a sampler.** Choosing the sampler by where the audio shows would be a forking path.
 
 **3. Part B, closed loop on the gate's 10 ids, T intact.** B1: S2 with the fixed hook; this is the plumbing gate, under the rule in item 5. B2: the same with S1. B3, only if A1 also breaks: S0. Per pass, reported with
@@ -1446,7 +1447,8 @@ no bar: end reasons, successes, path length, chunk size by query. Ten episodes c
 | A2 breaks, A1 does not | "guidance damages train-fs1's actions, open loop" | S1 |
 | A2 and A1 both break | "the server's sampler damages train-fs1's actions, open loop, also without guidance" | S0 |
 
-- A1 breaking alone changes nothing and is reported. If A2 does not break but B1 and B2 look different, that is reported to the owner and does not change the sampler.
+- A1 breaking alone changes nothing and is reported.
+- **If A2 does not break but B1 and B2 look different,** the sampler is not changed by it. It goes to the owner as an open question with the counts, and no quote for the 279 ids is made until the owner has answered.
 - **If the sampler stays S2,** the 279 ids would run as planned. M2 is then expected near the floor in all three conditions and M1 carries the reading. The owner hears this before any quote.
 - **If the sampler changes,** the closed-loop result describes train-fs1 without the release's guidance or steps. That needs a dated amendment, and the owner is told in plain words. All three conditions share the one sampler,
   so M1 and M2 keep their contrasts and rules; any line beside the released model stays descriptive.
@@ -1473,9 +1475,7 @@ The left share is still reported, over all turns and over turns above 1 degree, 
 and its recording is fixed in PR #244. The right-decode columns are open loop or the 10 episodes that suggested the rule, so 0 means "not seen", not "cannot happen".
 
 **6. Time and cost, a rough size only** (`speculative`; not a quote). Setup with both environments, the 85 held-out episodes' data and the uploads about 1.5 to 2 h; A0 1.5 h (measured on train-fs1's run: 1,088 blocks in 87 min); A1 and A2 about 2 and 2.5 h if a model pass costs
-the same as in the server; the recheck 0.55 h and each closed-loop pass about 0.2 h. Together about 8 to 10 h, about 12 to 15 USD at the last machine's price. Leaving out the ears-exchanged samples in A1 and A2 would save about 2 h
-and lose only the descriptive contrast.
-
+the same as in the server; the recheck 0.55 h and each closed-loop pass about 0.2 h. Together about 8 to 10 h, about 12 to 15 USD at the last machine's price.
 **7. Before a rental:** the sampler switch for `stopa_measure.py` and `stope_run.sh`, the new rule 2 in `closedloop_plumbing.py`, a reader for part A and a run sheet with a stop, by a reviewed PR with a Mac dry run; then a quote; then the owner's own yes in the experiment window.
 
 **For the owner:** (1) yes or no to preparing this diagnostic (free; the rental is asked again with a price); (2) yes or no to the new rule 2. Recommended: yes to both.
