@@ -145,6 +145,37 @@ class Reader(unittest.TestCase):
             self.assertNotIn("S2", rep)
             self.assertEqual((rep["sampler"], rep["reads"]), (None, "part A is not readable"))
 
+    def test_the_exchanged_samples_count_in_the_reproduction(self):
+        zero = [dict(r, actions=np.zeros((8, 3)).tolist()) if r["condition"] == "swapped" else r for r in rows(seed=1)]
+        rep = self.read(s0=zero)["S0"]
+        self.assertFalse(rep["reproduced"])
+        self.assertLess(rep["difference_from_saved_mean_by_condition"]["intact"], 0.014)
+
+    def test_a_prediction_that_is_not_a_number_is_never_read(self):
+        for value in (float("nan"), float("inf")):
+            for cond in ("intact", "swapped"):
+                bad = rows(seed=1)
+                r = next(r for r in bad if r["condition"] == cond)
+                r["actions"][3][1] = value
+                rep = self.read(s0=bad)
+                self.assertFalse(rep["S0"]["reproduced"])
+                self.assertIn("1 of S0's 80 predictions are not finite", rep["S0"]["reasons"][0])
+                self.assertEqual((rep["sampler"], rep["reads"]), (None, "part A is not readable"))
+                rep = self.read(s2=bad)
+                self.assertFalse(rep["S2"]["read"])
+                self.assertIsNone(rep["sampler"])
+                rep = self.read(s1=bad)
+                self.assertFalse(rep["S1"]["read"])
+                self.assertEqual(rep["sampler"], "S2")
+
+    def test_a_cut_short_or_skipped_s0_is_not_readable(self):
+        self.assertIn("missing or incomplete", self.read(s0=rows(seed=1)[:-3])["S0"]["reasons"][0])
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "S0_SKIPPED").touch()
+            rep = R.part_a(small(), Path(d) / "actions", {}, [])
+            self.assertIn("skipped", rep["S0"]["reasons"][0])
+            self.assertEqual(rep["reads"], "part A is not readable")
+
     def test_an_arm_with_another_sampler_or_input_is_not_read(self):
         for kw in (dict(S2=dict(line_of="S1")), dict(s2=rows(seed=1, digest="other")), dict(skip=("S2",)),
                    dict(s2=rows(seed=1)[:-1])):

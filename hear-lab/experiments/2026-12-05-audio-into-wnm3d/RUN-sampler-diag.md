@@ -66,7 +66,19 @@ RUN-eval-fs1.md section 2, unchanged (`/workspace/evalfs1/timer.sh <STOP_AT> 120
 ## 4. Setup (`machine_setup.sh <STOP_AT>`)
 
 RUN-eval-fs1.md section 4's setup, then part A's (`diag_blocks/psetup.sh`): links that give the training blocks their paths (`/workspace/tr`, `/workspace/gn0`), the commits and pins of both environments, `train_blocks/dl_wnm.sh` and
-`dl_gn0.sh` unchanged, the config hashes and the two instruction overrides, the reader's tests in the `wnm_3d` environment. No token may be left; then `SETUP_DONE`. A failure writes `SETUP_FAILED`. A Hugging Face 429 is cleared and rerun as there.
+`dl_gn0.sh` unchanged, the config hashes and the two instruction overrides, the reader's tests in the `wnm_3d` environment. No token may be left; then `SETUP_DONE`. A failure writes `SETUP_FAILED`. A Hugging Face 429
+before the line `TR=/workspace/tr` is handled as RUN-eval-fs1.md section 4 says.
+
+**A 429 (or another download failure) in part A's setup** shows in `out/eval-fs1/parta/blocks/psetup.log`. The whole setup must not be rerun; within the 20 minutes of grace, one command at a time:
+
+    ssh -p <port> root@<host> touch /workspace/evalfs1/out/COPYING                    # holds the timer, never past the hard stop
+    ssh -p <port> root@<host> 'umask 077 && cat > /dev/shm/hft' < ~/.cache/huggingface/token
+    ssh -p <port> root@<host> 'cd /workspace/evalfs1 && rm -f out/SETUP_FAILED out/eval-fs1/parta/SETUP_FAILED && \
+      TRAIN_CFG_NAME=config-train-fs1.yaml bash repo/'$E'/src/diag_blocks/psetup.sh > out/eval-fs1/parta/blocks/psetup-2.log 2>&1; rm -f /dev/shm/hft /dev/shm/hft2; ls out/eval-fs1/parta/PSETUP_DONE'
+    ssh -p <port> root@<host> 'ls /dev/shm/hft /dev/shm/hft2 ~/.cache/huggingface/token'   # all absent
+    ssh -p <port> root@<host> 'rm -f /workspace/evalfs1/out/COPYING; touch /workspace/evalfs1/out/SETUP_DONE'   # only after PSETUP_DONE; machine_run.sh is waiting for it
+
+A second failure: `touch out/SETUP_FAILED`, remove `COPYING`, copy off and destroy.
 
 ## 5. The run (`machine_run.sh <COMMIT>`)
 
@@ -77,6 +89,9 @@ RUN-eval-fs1.md section 4's setup, then part A's (`diag_blocks/psetup.sh`): link
 4. **B3** (S0), only after `SAMPLER S0` and if it still fits. Then `sampler_read.py partb` (counts, no bar), the manifest, `WORK_DONE`.
 
 **A few minutes into S0 and S1:** `nvidia-smi` busy, and `parta/actions/S0.log` and `S1.log` show the right "full inference" line. An S1 or S2 whose first inputs are not S0's stops within its first samples.
+
+**`SAMPLER S2` is not the end of the reading.** If S2 does not break but B1 and B2 look different (`partb.json`), that is an open question for the owner with the counts, and no quote for the 279 ids is made before the answer (PLAN, item 4). The
+sampler named last also needs its own part B pass to have passed the gate.
 
 ## 6. Results, copy-off, destroy
 

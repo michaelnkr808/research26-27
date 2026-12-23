@@ -584,7 +584,7 @@ not the policy: a correctly decoded but weak policy could fail rule 3, which is 
 What the look is, what every other stop leads to, who decides, and that the machine is copied off and destroyed first: PLAN
 amendment 2026-12-22, item 4.
 On eval-fs1-r2's mis-decoded intact pass (main checkout, all 279 ids) the reader prints `PLUMBING FAIL` on all three
-rules (no checkpoint file; first step 0.352 m; left share 0.823; no self-stops). Time: one server load and
+rules (no checkpoint file; first step 0.352 m, largest step 0.974 m and turns up to 19.3 degrees left and 17.2 right; no self-stops). Time: one server load and
 10 episodes, about the recheck's Z0 leg (the `timing` block); the quote is the lead's.
 
 **If the owner says yes to the check only:** the `run.sh` written on the machine (section 5) leaves out everything between

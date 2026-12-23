@@ -60,6 +60,22 @@ def chunk_m(rs: list) -> np.ndarray:
     return np.array([sum(np.hypot(x[0], x[1]) for x in r["actions"]) for r in rs])
 
 
+def not_finite(rs: dict) -> int:
+    return sum(not np.isfinite(np.array(r["actions"], dtype=float)).all() for r in rs.values())
+
+
+def load_arm(runs: Path, name: str, cfg: dict) -> tuple:
+    """(rows, None), or (None, why there are none to read)."""
+    if (runs.parent / f"{name}_SKIPPED").exists():
+        return None, f"{name} was skipped: too little time before the stop"
+    try:
+        rs = rows(runs / name / "actions.jsonl", cfg)
+    except (OSError, ValueError, KeyError, SystemExit) as exc:
+        return None, f"{name}'s rows are missing or incomplete ({exc.__class__.__name__})"
+    n = not_finite(rs)
+    return (None, f"{n} of {name}'s {len(rs)} predictions are not finite numbers") if n else (rs, None)
+
+
 def arm_problems(runs: Path, name: str, cfg: dict, rs: dict, base: dict = None) -> list:
     a = SA.arm(cfg, name)
     bad = []
@@ -77,10 +93,9 @@ def arm_problems(runs: Path, name: str, cfg: dict, rs: dict, base: dict = None) 
 
 def read_a0(cfg: dict, runs: Path, saved: dict) -> tuple:
     bars = cfg["part_a"]["bars"]
-    try:
-        a0 = rows(runs / "S0/actions.jsonl", cfg)
-    except OSError as exc:
-        return {"reproduced": False, "reasons": [f"{exc.__class__.__name__}: S0"]}, None
+    a0, why = load_arm(runs, "S0", cfg)
+    if a0 is None:
+        return {"reproduced": False, "reasons": [why]}, None
     if set(a0) != set(saved):
         return {"reproduced": False, "reasons": ["S0's samples are not the saved ones"]}, None
     bad = arm_problems(runs, "S0", cfg, a0)
@@ -89,10 +104,11 @@ def read_a0(cfg: dict, runs: Path, saved: dict) -> tuple:
     if max(np.abs(np.array(a0[k]["ref_actions"]) - np.array(saved[k]["ref_actions"])).max() for k in a0) > 1e-6:
         bad.append("a teacher block differs from the saved run's")
     new, old = of(a0, "intact"), of(saved, "intact")
-    diff, e, e0 = moved(new, old), G.error(new), G.error(old)
+    by = {c: moved(of(a0, c), of(saved, c)) for c in cfg["part_a"]["conditions"]}
+    diff, e, e0 = np.concatenate(list(by.values())), G.error(new), G.error(old)
     out = {"difference_from_saved_mean": float(diff.mean()), "difference_from_saved_median": float(np.median(diff)),
            "difference_from_saved_max": float(diff.max()),
-           "swapped_difference_from_saved_mean": float(moved(of(a0, "swapped"), of(saved, "swapped")).mean()),
+           "difference_from_saved_mean_by_condition": {c: float(v.mean()) for c, v in by.items()},
            "intact_error_mean": float(e.mean()), "saved_intact_error_mean": float(e0.mean())}
     if out["difference_from_saved_mean"] > bars["reproduce_prediction_max"]:
         bad.append(f"mean difference from the saved predictions {diff.mean():.4f} above {bars['reproduce_prediction_max']}")
@@ -150,10 +166,9 @@ def part_a(cfg: dict, runs: Path, saved: dict, steps_rows: list) -> dict:
     if out["S0"]["reproduced"]:
         out["S0"].update(describe(a0, cfg, steps_rows))
         for name in ("S1", "S2"):
-            try:
-                rs = rows(runs / name / "actions.jsonl", cfg)
-            except (OSError, ValueError, SystemExit) as exc:
-                out[name] = {"read": False, "reasons": [exc.__class__.__name__ + ": its rows are missing or incomplete"]}
+            rs, why = load_arm(runs, name, cfg)
+            if rs is None:
+                out[name] = {"read": False, "reasons": [why]}
                 continue
             if set(rs) != set(a0):
                 out[name] = {"read": False, "reasons": ["its samples are not S0's"]}

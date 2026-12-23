@@ -1043,4 +1043,7 @@ statistics. And the training transforms crop and recolour frames at random, so t
 **The dry run found a fault in our own scripts:** the "no token left" check `ls A B` only fired when every listed file existed, so one leftover token file would have passed. No past run is known to have left one (each deleted its token file
 by name before the check). Fixed in the new scripts and in the training blocks' three (`train_blocks/setup.sh`, `train_blocks/setup_check.sh`, `targeted_blocks/setup_check.sh`); the old run sheets keep the old line.
 
-**Next step:** a fresh read-only review, then hear-planning's check, then a quote for the owner in the experiment window.
+**Review** (PR #245 at e1719e61): one must-fix, six nits, all fixed. The must-fix: one prediction that is not a number passed S0's reproduction check and later crashed the reader; such an arm is now a miss (S0) or not read (S1, S2). S0's 0.014 bar
+is now read over all saved predictions, as the first amendment words it; the build had narrowed it to the intact samples.
+
+**Next step:** a recheck of the fixes, then hear-planning's check, then a quote for the owner in the experiment window.
