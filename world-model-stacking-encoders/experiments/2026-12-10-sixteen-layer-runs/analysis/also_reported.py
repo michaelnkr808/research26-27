@@ -15,26 +15,32 @@ Both outcome stages take --json-out FILE.
 Readings the PLAN does not spell out, pinned here:
  D1  Nothing is opened that depth_reading.py has not read: a cell the report calls not available stays closed, LIBERO-Plus
      needs a report of the full stage, and every pass must have the successes and rollouts the report has.
- D2  The 8-layer passes must have the successes written in depth_reading.py. Their category is the committed episode list's.
+ D2  The 8-layer passes must have the successes written in depth_reading.py; the joint-mask passes 42 and 43, which are not
+     written there, must give the report's own 8-layer G and U in every pass. Categories are the committed episode list's.
  D3  A group's rate is successes / evaluated of that group in one pass; missing rollouts are printed. The mean is over the
-     passes that both depths have, so clean LIBERO under the joint mask compares pass 41 alone unless --clean8-j is given.
+     passes that both depths have, so clean LIBERO under the joint mask compares pass 41 alone unless --clean8-j is given; the
+     three-pass 16-layer mean is then printed beside it.
  D4  No H, G, F or U per suite or category: the PLAN does not ask for them and eleven more differences would invite a pick.
- D5  "Final training loss" is printed twice: the last step, 21,695 (one batch), and the mean over the ten steps 20,700,
-     20,800, ... 21,600, the last ones that every 8-layer log holds (they print every hundredth step). The order of the
-     training clips and the noise depend on the seed and the step only, so both depths are read on the same batches.
- D6  Wall time runs from the first date line of a run's first pod log to the last date line of its last one, waits between
-     pods included.
+ D5  "Final training loss" is printed twice. The one to quote is the mean over the ten steps 20,700, 20,800, ... 21,600, the
+     last ones that every 8-layer log holds (they print every hundredth step); the other is the last step, 21,695, which
+     is one batch. For one configuration both depths see the same clips, noise and noise levels at a step: the plan of
+     clips and a generator seeded by (seed, step) give them for the whole batch of 128 before it is split into
+     micro-batches of 8 or 4 (draw_step in src/pretrained_train.py and make_plan in src/proxy_wam.py, compared and the same
+     in the commits of all eight runs). In the logs the DINOv3 loss of steps 0 to 2, where that output is still zero, is equal at both depths.
+ D6  Wall time runs from the first date line of a run's first pod log to the last date line of its last one, waits between pods
+     included. Two logs in DIR that start at the same time are snapshots of one pod, and the longer one is read; a file
+     without a date line (the init container's) is skipped and named.
 """
 import argparse
 import json
 import re
+import sys
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import depth_reading as R  # noqa: E402
+import depth_reading as R
 
 STEPS = tuple(range(20700, 21601, 100))
 LAST = 21695
@@ -54,8 +60,9 @@ def groups(bench):
     return dict(sorted(out.items(), key=lambda x: (x[0][0] != "suite", x[0][1])))
 
 
-def eight(bench, items, extra=()):
-    """{cell: {pass: {key: success}}} of the 8-layer checkpoints."""
+def eight(bench, items, extra=(), errors_read=(), read=None):
+    """{cell: {pass: {key: success}}} of the 8-layer checkpoints. extra: the joint-mask clean passes 42 and 43, held against
+    read, the report's 8-layer statistic."""
     table = R.CLEAN8 if bench == "clean" else R.LP8
     out = {}
     for c, folder in R.folders(items, "clean8" if bench == "clean" else "lp8").items():
@@ -66,8 +73,12 @@ def eight(bench, items, extra=()):
             R.stop(f"the 8-layer {bench} records of {c} differ from the successes in depth_reading.py")
     for c, folder in extra:
         got = {}
-        R.tally(c, folder, bench, 8, (42, 43), R.PINS8[c], fields=False, logs=False, keep=got)
+        t = R.tally(c, folder, bench, 8, (42, 43), R.PINS8[c], errors_read, fields=False, keep=got)
+        if not t["available"]:
+            R.stop(f"--clean8-j {c}: passes 42 and 43 are not complete, but the clean reading used them")
         out[c].update(got)
+    if extra and R.plain(R.statistic({c: {k: pass_rate(v, bench) for k, v in p.items()} for c, p in out.items()})) != read:
+        R.stop("--clean8-j: the records are not the ones the clean reading was made from")
     return out
 
 
@@ -101,6 +112,11 @@ def show(passes):
     return f"{text} (pass{'es' if len(passes) > 1 else ''} {', '.join(map(str, passes))}{'; missing ' + miss if miss else ''})"
 
 
+def whole(cell, bench):
+    keys = R.expected_keys(bench)
+    return {k: {**rate(res, keys), "rate": pass_rate(res, bench)} for k, res in sorted(cell.items())}
+
+
 def mean_over(passes, seeds):
     vals = [passes[k]["rate"] for k in seeds]
     return None if None in vals else sum(vals) / len(vals)
@@ -108,20 +124,24 @@ def mean_over(passes, seeds):
 
 def table(rep, bench, s16, s8):
     data = rep.data.setdefault(bench, {})
-    for (kind, name), keys in groups(bench).items():
+    for (kind, name), keys in {("all", "episodes"): R.expected_keys(bench), **groups(bench)}.items():
+        split = lambda cell: whole(cell, bench) if kind == "all" else by_pass(cell, keys)
         rep.say(f"{NAME[bench]}, {kind} {name}, {len(keys)} episodes per pass {R.TAG}")
         for c in R.CELLS:
             row = data.setdefault(kind, {}).setdefault(name, {}).setdefault(c, {})
-            old = row["8"] = by_pass(s8[c], keys)
+            old = row["8"] = split(s8[c])
             line = f"  {c}: 8 layers {show(old)}"
             if c in s16:
-                new = row["16"] = by_pass(s16[c], keys)
+                new = row["16"] = split(s16[c])
                 both = [k for k in new if k in old]
                 a, b = mean_over(new, both), mean_over(old, both)
                 row.update(passes_in_mean=both, mean_16=a, mean_8=b)
                 line += f"; 16 layers {show(new)}"
                 if None not in (a, b):
                     line += f"; mean over passes {', '.join(map(str, both))}: {R.f3(b)} at 8, {R.f3(a)} at 16"
+                every = row["mean_16_all_passes"] = mean_over(new, list(new))
+                if len(both) < len(new) and every is not None:
+                    line += f"; 16 layers over its {len(new)} passes {R.f3(every)}"
             rep.say(line)
 
 
@@ -165,7 +185,8 @@ def outcomes(rep, a):
             rep.say("LIBERO-Plus: not in the report, not opened")
             continue
         s16, closed = sixteen(bench, items, report, errors_read) if a.stage == "outcomes" else ({}, [])
-        s8 = eight(bench, items8, extra if bench == "clean" else ())
+        s8 = (eight(bench, items8, extra, errors_read, report["clean"]["s8"]) if bench == "clean" and extra else
+              eight(bench, items8))
         for c in closed:
             rep.say(f"{NAME[bench]}, 16 layers, {c}: not available, not opened")
         table(rep, bench, s16, s8)
@@ -175,14 +196,17 @@ def outcomes(rep, a):
 
 def read_training(paths, pin, what):
     """One run's pod logs in the order they started: losses by step, cards, micro-batches, wall time."""
-    pods = []
+    pods, skipped = {}, []
     for p in paths:
         text = p.read_text(encoding="utf-8", errors="replace").split("\n")
         dates = [datetime.strptime(x, "%a %b %d %H:%M:%S UTC %Y") for x in text if DATE.match(x)]
         if not dates:
-            R.stop(f"{p}: no date line")
-        pods.append((dates[0], dates[-1], text, p))
-    pods.sort(key=lambda x: x[:2])
+            skipped.append(p.name)
+        elif dates[0] not in pods or len(text) > len(pods[dates[0]][2]):
+            pods[dates[0]] = (dates[0], dates[-1], text, p)
+    if not pods:
+        R.stop(f"{what}: no pod log among {skipped}")
+    pods = [pods[k] for k in sorted(pods)]
     text = pods[-1][2]
     if {x.split()[2] for x in text if x.startswith("=== MODEL ")} != {pin} or "=== exit 0" not in text:
         R.stop(f"{pods[-1][3]}: not the log of the finished {what} run (model {pin})")
@@ -200,7 +224,7 @@ def read_training(paths, pin, what):
     parts = [k for k in PARTS if k in steps[LAST]]
     return {"last_step": {k: steps[LAST][k] for k in parts},
             "mean_of_ten": {k: sum(steps[s][k] for s in STEPS) / len(STEPS) for k in parts},
-            "cards": cards, "pods": len(pods), "micro_batch": sorted({r["micro_batch"] for r in steps.values()}),
+            "cards": cards, "pods": len(pods), "skipped": skipped, "micro_batch": sorted({r["micro_batch"] for r in steps.values()}),
             "wall_h": (pods[-1][1] - pods[0][0]).total_seconds() / 3600}
 
 
@@ -226,7 +250,8 @@ def training(rep, a):
             rep.say(f"training, {depth} layers, {c}: mean over steps {STEPS[0]} to {STEPS[-1]} (every hundredth) "
                     f"{f(t['mean_of_ten'])}; last step {LAST} {f(t['last_step'])}; {t['pods']} pod(s) on "
                     f"{', '.join(f'{n} x {k}' for k, n in Counter(t['cards']).items())}; micro-batch "
-                    f"{', '.join(map(str, t['micro_batch']))}; {t['wall_h']:.2f} h wall time {R.TAG}")
+                    f"{', '.join(map(str, t['micro_batch']))}; {t['wall_h']:.2f} h wall time"
+                    + (f"; not a pod log, skipped: {', '.join(t['skipped'])}" if t["skipped"] else "") + f" {R.TAG}")
     rep.say("Training clips only, no test outcome. Vae is the loss on the VAE channels, dinov3 on the DINOv3 channels.")
 
 
