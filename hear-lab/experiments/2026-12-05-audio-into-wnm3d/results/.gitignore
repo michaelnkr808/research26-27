@@ -52,3 +52,6 @@
 # the look at eval-fs1-r3's failed plumbing gate (LOG 2026-12-23): counts and quantiles only, no ids
 !plumbing-look-v1/
 !plumbing-look-v1/plumbing_look.json
+# failure rates of the candidates for the gate's rule 2 (PLAN amendment 2026-12-23, proposed): shares only, no ids
+!gate-rules-v1/
+!gate-rules-v1/gate_rules.json

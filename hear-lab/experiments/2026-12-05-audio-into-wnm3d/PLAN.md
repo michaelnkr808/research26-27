@@ -1399,3 +1399,85 @@ bound is at or above 5 points, the report says "a significant gain, observed bel
 eval-fs1-r3; in eval-fs1-r2 (void) it did not arise.
 
 Nothing else in the plan is changed by this amendment, and it approves no rental.
+
+### 2026-12-23: PROPOSED, not approved: a small diagnostic rental for train-fs1's early stops (which sampler, or the policy), and a new rule 2 for the plumbing gate (hear-planning's direction; the owner decides; no quote searched, nothing prepared, nothing rented)
+
+Append only: no line above is edited. If the owner says no, this amendment changes nothing but rule 2, which is asked separately at the end.
+
+**0. What was seen before these rules were written.** All of eval-fs1-r2 (279 ids, three conditions, mis-decoded) and the 10 gate
+episodes of eval-fs1-r3 with Z0 on the same ids (LOG 2026-12-23), train-fs1's saved open-loop blocks on the 544 decision samples, and the look at them
+(`results/plumbing-look-v1/`, `results/gate-rules-v1/`). So every bar below is chosen by someone who knows the gate failed on the left share and that T
+stopped early; on those same 10 episodes the new rule 2 passes. No output of train-fs1 under the server's sampler exists outside the closed loop, so
+part A's result is unknown to everyone.
+
+**1. The question.** In the gate T stopped itself in all 10 episodes, and 8 of its 35 chunks after the first query were under 0.15 m. Open loop it did so in 1 of 544. Two things
+differ between those runs: the sampler, and that the robot drives itself.
+
+| Sampler | Steps | Cache | Text guidance | Used in |
+|---|---|---|---|---|
+| S0 | 4 | off | off | our open-loop test of train-fs1 |
+| S1 | 16 (8 run) | on | off | nowhere yet |
+| S2 | 16 (8 run) | on | on, scale 5 | the closed-loop server (Step 1's settings) |
+
+Guidance pushes the output away from the one for a fixed negative text (`wnm_3d_cotrain.py` 320 to 328: picture-quality words, also "static" and "walking backwards"). The audio is the same in both branches
+(`stopa_patch.py`, `inferred`: the action head's file is not on the Mac). train-fs1 only ever saw the sentence "Go to the sound.", so what this push does to it is not known.
+
+**2. Part A, open loop, the same inputs under three samplers.** The 544 decision samples, intact and ears exchanged, with `stopa_measure.py actions` exactly as in train-fs1's run (weights, metadata, seed
+`measure.seed` + index), changing only the sampler. Each logged "full inference" line must show the arm's settings, else the arm is not read.
+Error = mean absolute difference between the predicted and the teacher's first block in the trainer's normalised units (8 steps, 3 channels). It replaces the "action loss" planning
+named, because the training loss does not run the sampler and would be the same in all three arms.
+- **A0 (S0) must reproduce the saved predictions:** mean absolute difference from them at most 0.014 (a fifth of what exchanging the ears does to the prediction, 0.069), and mean intact error within 0.012 of the
+  saved 0.123. How far another host moves these numbers has not been measured, so a miss may be the host. A miss reads **"part A is not readable"**: no other arm is read and no sampler is chosen.
+- **A1 (S1) and A2 (S2)** are each read against A0 on the intact samples. An arm **breaks** if either holds:
+  1. its mean error is above A0's by at least 0.025 (about 20 %; exchanging the ears costs 0.033), and the 95 % scene-bootstrap interval of the paired difference (as in 2026-12-10 item 3) lies above 0;
+  2. at least 28 of 544 chunks (5 %) are under 0.15 m. The smallest teacher chunk in this set is 1.008 m, so each one is wrong; A0 had 1, and the closed loop had 8 of 35.
+- Reported, no bar: median step, left share, and the same for the ears-exchanged samples.
+- **The intact-against-exchanged contrast per sampler is reported and is not used to choose a sampler.** Choosing the sampler by where the audio shows would be a forking path.
+
+**3. Part B, closed loop on the gate's 10 ids, T intact.** B1: S2 with the fixed hook; this is the plumbing gate, under the rule in item 5. B2: the same with S1. B3, only if A1 also breaks: S0. Per pass, reported with
+no bar: end reasons, successes, path length, chunk size by query. Ten episodes cannot settle a difference between passes, and none is a reading of M1 or M2.
+
+**4. What each outcome leads to (fixed now).** The default for the 279 ids is S2, as planned.
+
+| Part A | Reads | Sampler for the 279 ids |
+|---|---|---|
+| A0 not reproduced | "part A is not readable" | none chosen; back to the Mac, the owner is told |
+| A2 does not break | "the sampler is not shown to be the cause": the early stops are the policy or the shift of driving itself (not separated) | S2 |
+| A2 breaks, A1 does not | "guidance damages train-fs1's actions, open loop" | S1 |
+| A2 and A1 both break | "the server's sampler damages train-fs1's actions, open loop, also without guidance" | S0 |
+
+- A1 breaking alone changes nothing and is reported. If A2 does not break but B1 and B2 look different, that is reported to the owner and does not change the sampler.
+- **If the sampler stays S2,** the 279 ids would run as planned. M2 is then expected near the floor in all three conditions and M1 carries the reading. The owner hears this before any quote.
+- **If the sampler changes,** the closed-loop result describes train-fs1 without the release's guidance or steps. That needs a dated amendment, and the owner is told in plain words. All three conditions share the one sampler,
+  so M1 and M2 keep their contrasts and rules; any line beside the released model stays descriptive.
+- The chosen sampler's pass in part B must pass the gate before the 279 are asked for.
+- Whatever comes out, the 279 ids need their own quote and the owner's own yes. This rental does not start them.
+
+**5. The gate's new rule 2.** It replaces rule 2 of RUN-eval-fs1.md section 11 for every later pass; rules 1 and 3 stay. All three must hold over the 10 episodes:
+1. the median first step is between 0.071 and 0.214 m (unchanged);
+2. no executed step is above 0.25 m (the trained limits allow 0.214 m forward and sideways together);
+3. no executed turn is more than 1.5 degrees beyond the trained limits (11.75 degrees left, 12.43 right).
+
+The left share is still reported, over all turns and over turns above 1 degree, and no longer stops the run. How often each candidate fails in 10,000 random draws of 10 episodes (`verified`, `src/closedloop_gate_rules.py`):
+
+| Candidate | Teacher, open loop | train-fs1, right decode, open loop | eval-fs1-r3's 10, resampled | Mis-decoded eval-fs1-r2 (three conditions) |
+|---|---|---|---|---|
+| left share above 0.65 (the old part) | 4 % | 7 % | 68 % | 100 % |
+| left share above 0.75, turns above 1 degree | 1 % | 2 % | 6 % | 100 % |
+| a step above 0.25 m | 0 | 0 | 0 | 100 % |
+| a turn 1.5 degrees beyond the limits | 0 | 0 | 0 | 99.4 to 99.9 % |
+| first step outside its band | 0 | 0 | 0 | 100 % |
+| **proposed rule 2** | **0** | **0** | **0** | **100 %** |
+
+**Its limit:** it catches statistics wider than the trained ones, which is the fault we had, and a badly wrong scale. A decode that is only shifted, inside the limits, can pass it. Rule 1, which checks the file that was served, is what covers that,
+and its recording is fixed in PR #244. The right-decode columns are open loop or the 10 episodes that suggested the rule, so 0 means "not seen", not "cannot happen".
+
+**6. Time and cost, a rough size only** (`speculative`; not a quote). Setup with both environments, the 85 held-out episodes' data and the uploads about 1.5 to 2 h; A0 1.5 h (measured on train-fs1's run: 1,088 blocks in 87 min); A1 and A2 about 2 and 2.5 h if a model pass costs
+the same as in the server; the recheck 0.55 h and each closed-loop pass about 0.2 h. Together about 8 to 10 h, about 12 to 15 USD at the last machine's price. Leaving out the ears-exchanged samples in A1 and A2 would save about 2 h
+and lose only the descriptive contrast.
+
+**7. Before a rental:** the sampler switch for `stopa_measure.py` and `stope_run.sh`, the new rule 2 in `closedloop_plumbing.py`, a reader for part A and a run sheet with a stop, by a reviewed PR with a Mac dry run; then a quote; then the owner's own yes in the experiment window.
+
+**For the owner:** (1) yes or no to preparing this diagnostic (free; the rental is asked again with a price); (2) yes or no to the new rule 2. Recommended: yes to both.
+
+Nothing else in the plan is changed by this amendment, and it approves no rental.

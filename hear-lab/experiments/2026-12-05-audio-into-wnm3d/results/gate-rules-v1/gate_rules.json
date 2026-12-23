@@ -1,0 +1,94 @@
+{
+ "limits": {
+  "trained_left_deg": 11.751428405692502,
+  "trained_right_deg": 12.434553190625913,
+  "trained_step_m": 0.21431988392841783
+ },
+ "rules": {
+  "teacher_open_loop": {
+   "episodes": 34,
+   "drawn": 10,
+   "with_replacement": false,
+   "share_of_draws_failing": {
+    "a_step_above_0.25_m": 0.0,
+    "a_turn_1.5_deg_beyond_the_trained_limits": 0.0,
+    "left_share_all_above_0.65": 0.0407,
+    "left_share_big_turns_above_0.75": 0.0091,
+    "median_first_step_outside_the_band": 0.0,
+    "proposed_rule_2": 0.0
+   }
+  },
+  "train_fs1_open_loop_right_decode": {
+   "episodes": 34,
+   "drawn": 10,
+   "with_replacement": false,
+   "share_of_draws_failing": {
+    "a_step_above_0.25_m": 0.0,
+    "a_turn_1.5_deg_beyond_the_trained_limits": 0.0,
+    "left_share_all_above_0.65": 0.0713,
+    "left_share_big_turns_above_0.75": 0.0153,
+    "median_first_step_outside_the_band": 0.0,
+    "proposed_rule_2": 0.0
+   }
+  },
+  "eval_fs1_r3_gate_T": {
+   "episodes": 10,
+   "drawn": 10,
+   "with_replacement": true,
+   "share_of_draws_failing": {
+    "a_step_above_0.25_m": 0.0,
+    "a_turn_1.5_deg_beyond_the_trained_limits": 0.0,
+    "left_share_all_above_0.65": 0.6773,
+    "left_share_big_turns_above_0.75": 0.0631,
+    "median_first_step_outside_the_band": 0.0,
+    "proposed_rule_2": 0.0
+   }
+  },
+  "mis_decoded_eval_fs1_r2_intact": {
+   "episodes": 279,
+   "drawn": 10,
+   "with_replacement": false,
+   "share_of_draws_failing": {
+    "a_step_above_0.25_m": 1.0,
+    "a_turn_1.5_deg_beyond_the_trained_limits": 0.999,
+    "left_share_all_above_0.65": 1.0,
+    "left_share_big_turns_above_0.75": 1.0,
+    "median_first_step_outside_the_band": 1.0,
+    "proposed_rule_2": 1.0
+   }
+  },
+  "mis_decoded_eval_fs1_r2_swapped": {
+   "episodes": 279,
+   "drawn": 10,
+   "with_replacement": false,
+   "share_of_draws_failing": {
+    "a_step_above_0.25_m": 1.0,
+    "a_turn_1.5_deg_beyond_the_trained_limits": 0.9976,
+    "left_share_all_above_0.65": 1.0,
+    "left_share_big_turns_above_0.75": 1.0,
+    "median_first_step_outside_the_band": 1.0,
+    "proposed_rule_2": 1.0
+   }
+  },
+  "mis_decoded_eval_fs1_r2_off": {
+   "episodes": 279,
+   "drawn": 10,
+   "with_replacement": false,
+   "share_of_draws_failing": {
+    "a_step_above_0.25_m": 1.0,
+    "a_turn_1.5_deg_beyond_the_trained_limits": 0.9937,
+    "left_share_all_above_0.65": 1.0,
+    "left_share_big_turns_above_0.75": 1.0,
+    "median_first_step_outside_the_band": 1.0,
+    "proposed_rule_2": 1.0
+   }
+  }
+ },
+ "open_loop_error": {
+  "samples": 544,
+  "intact_mean": 0.12323929470342897,
+  "intact_median": 0.0875177395840486,
+  "swapped_mean": 0.1566619077542176,
+  "intact_prediction_against_swapped_prediction_mean": 0.06914504266837064
+ }
+}

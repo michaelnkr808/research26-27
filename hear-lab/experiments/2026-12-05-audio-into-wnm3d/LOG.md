@@ -1018,3 +1018,10 @@ a fresh, empty `stope_server_checkpoint.json`. Any Python started by the server 
 
 **Next step:** planning decides how to separate the sampler from the policy. Ours to propose: the 544 decision samples once with the server's sampler against the saved
 predictions, before the 279 ids; it needs a GPU, so a plan, a quote and the owner's yes. The gate's left-share rule needs its amendment before any rerun. No instance exists.
+
+## 2026-12-23 [agent, hear-experiment] (a diagnostic for the early stops and a new gate rule 2 proposed; not approved, nothing rented)
+
+PLAN amendment "2026-12-23: PROPOSED ... a small diagnostic rental" on planning's direction: train-fs1's open-loop blocks under three samplers with bars written first, two or three 10-episode closed-loop passes, what each outcome leads to, and
+a replacement for the gate's rule 2. Its numbers come from `src/closedloop_gate_rules.py` (`results/gate-rules-v1/gate_rules.json`, `verified`).
+
+**Next step:** planning checks it, then the owner decides. Only then the build PR and a quote.
