@@ -1,10 +1,11 @@
-"""Optional check: the rendered Job script as PID 1 of a Linux container (bash 5.1, image ubuntu:22.04), stopped with
+"""Optional check: the Job's script as PID 1 of a Linux container (bash 5.1, image ubuntu:22.04), stopped with
 docker stop. Runs only if `docker image inspect ubuntu:22.04` succeeds (nothing is ever pulled); otherwise it prints
 SKIPPED and passes. The container has no network.
 Stubbed: nvidia-smi (a name, a sampler that sleeps), python (the torch total-memory read, a trainer that prints and sleeps
 or creates ckpt.pt.tmp and sleeps, a FIT watcher that waits for the trainer pid), /src/setup_env.sh (a sleep), the Wan
-files (five tiny files whose sha256 are written into the script), the /src files (stubs whose sha256 are written into
-the script), the free-space guard (NEED set to 0). The rest of the rendered script is run as rendered, with the Job's env.
+files (five tiny files whose sha256 are written into the script), the /src files (stubs, with their CODE_SHA256 in the
+env), the free-space guard (NEED set to 0). The rest of jobs/train_pod.sh is run as it is, started by the rendered args with
+the Job's env.
 The pod log read is the per-pod log file on the proxy volume, not docker logs (after a SIGKILL docker logs can lack the
 last lines).
 Moments: (1) during wait on the trainer: exit 143 well before the grace period; (2) mid checkpoint write (ckpt.pt.tmp
@@ -84,20 +85,20 @@ def prepare(base):
     text = R.render_text("dinov3", "J")
     doc = yaml.safe_load(text)
     c = doc["spec"]["template"]["spec"]["containers"][0]
-    script = c["args"][0]
+    script = R.script_text()
     env = {e["name"]: e.get("value", "") for e in c["env"]}
     env["JOB_NAME"] = doc["metadata"]["name"]
     env["SRC_GIT_COMMIT"] = "a" * 40
     for k in R.KEYS:
         (base / "src" / k).write_text("sleep 0\n" if k == "setup_env.sh" else f"# stub {k}\n")
-        script = script.replace(f"FILL_SHA_{k} ", sha(base / "src" / k) + " ")
     wan = base / "proxy/models/Wan-AI/Wan2.2-TI2V-5B"
     for f in WAN_FILES:
         (wan / f).write_text(f"stub {f}\n")
         script = re.sub(rf"(?m)^( *)[0-9a-f]{{64}}  {re.escape(f)}$", lambda m, f=f: f"{m.group(1)}{sha(wan / f)}  {f}", script)
     script = re.sub(r"NEED=\d+", "NEED=0", script)
-    assert "FILL_" not in script
-    return script, env
+    (base / "src" / R.POD_SCRIPT).write_text(script)
+    env["CODE_SHA256"] = R.code_sha256({p.name: p.read_bytes() for p in (base / "src").iterdir()})
+    return c["args"][0], env
 
 
 def pod_log(base):

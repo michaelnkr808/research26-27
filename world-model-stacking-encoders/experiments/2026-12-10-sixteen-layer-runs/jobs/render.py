@@ -1,6 +1,6 @@
 """Render the four training Jobs of experiments/2026-12-10-sixteen-layer-runs (PLAN.md "Runs"; RUN.md). Runs on the
 Mac; reads only the action first-frame mask experiment's training template and, with --commit, git objects; writes one
-file into jobs/rendered/. Never contacts the cluster and submits nothing (every Job needs the user's go in the experiment
+file into jobs/rendered/ (or, with "script", jobs/train_pod.sh). Never contacts the cluster and submits nothing (every Job needs the user's go in the experiment
 window, PLAN "Order and stop points" step 6).
 
 The manifest is DERIVED from ../../2026-11-30-action-first-frame-mask/jobs/job-train.template.yaml (the 8-layer training
@@ -9,6 +9,11 @@ template's comment header, so a template that changed underneath fails the rende
 
   render.py train <config> <mask> [--commit C] [--out-dir DIR] [--priority quota|opportunistic]
   render.py derive          derive the manifest and report (no file)
+  render.py script          write jobs/train_pod.sh, the pod's script, derived from the same template
+The rendered Job carries no code (NRP policy: Kubernetes objects are not storage): its init container checks the files in
+CODE_FILES out of the public repository at --commit into /src, and the main container compares one sha256 over all of
+them with CODE_SHA256 (exit 19, FailJob) before it runs /src/train_pod.sh. --commit is refused unless that commit's
+train_pod.sh is the script derived here.
 runs: (none, J), (dinov3, J), (none, F), (dinov3, F), training seed 0; anything else is refused. Every value and its
 source: RUN.md "Values and where they come from".
 """
@@ -48,9 +53,13 @@ RESUMES_S = 14 * 3600
 NEED_GIB = {"fresh": 100, "resume": 60}
 RUN_ROOT = "/mnt/runs/runs"
 RUNS_PVC = "stacking-encoders-runs"
-CONFIGMAP = "stacking-encoders-l16-train-src"
+CODE_REPO = "https://github.com/michaelnkr808/research26-27.git"
+CODE_IMAGE = "alpine/git:2.45.2"
+POD_SCRIPT = "train_pod.sh"
+POD_SCRIPT_PATH = f"{DIR}/experiments/2026-12-10-sixteen-layer-runs/jobs/{POD_SCRIPT}"
 KEYS = ["pretrained_train.py", "pretrained_sizing.py", "two_card_split.py", "action_expert_init.py", "proxy_wam.py",
         "diagnostics.py", "t5_cache.py", "setup_env.sh", "fit_watch.py"]
+CODE_FILES = [f"{SRC}/{k}" for k in KEYS] + [POD_SCRIPT_PATH]
 WAN_SHARD2 = ("diffusion_pytorch_model-00002-of-00003.safetensors",
               "09ec5ef720d8396f6cfa51fbdcbdb2327e37722afd6e89fd38f1e7e5e782c283")
 
@@ -186,6 +195,50 @@ TERM_TRAP = "          trap 'echo \"[signal] SIGTERM: the pod is being deleted o
 
 WAN1 = "          720b06c4ade5e87c1246bba8ac95b664c638749cd9b102cf84d823bb44c026a1  diffusion_pytorch_model-00001-of-00003.safetensors\n"
 
+HASH_OLD = (I10 + 'echo "/src = ConfigMap stacking-encoders-afm-train-src; checking its 7 keys against the hashes rendered into '
+                  'this manifest (RUN-stage2-train.md step 4):"\n'
+            + I10 + "( cd /src && sha256sum -c - <<'EOF'\n"
+            + "".join(f"{I10}FILL_SHA_{k}  {k}\n" for k in KEYS if k not in ("two_card_split.py", "fit_watch.py"))
+            + I10 + "EOF\n"
+            + I10 + ') || { echo "ABORT: a /src key differs from the hash rendered at submit (the ConfigMap changed after the '
+                    'render, or the render did not run)"; fail 19; }\n')
+HASH_NEW = (I10 + 'echo "/src = commit $SRC_GIT_COMMIT of the public repository, checked against CODE_SHA256 $CODE_SHA256 before '
+                  'this script started (RUN.md); its files:"\n'
+            + I10 + "( export LC_ALL=C; cd /src && sha256sum * )\n")
+
+INIT = f"""      initContainers:
+      - name: code
+        image: {CODE_IMAGE}
+        command: ["sh", "-ec"]
+        args:
+        - |
+          rm -rf /code/repo /code/src; mkdir /code/src; git init -q /code/repo; cd /code/repo
+          git remote add origin $CODE_REPO
+          for i in 1 2 3 4 5; do
+            git fetch -q --depth 1 --filter=blob:none origin $SRC_GIT_COMMIT && git checkout -q FETCH_HEAD -- $CODE_FILES && break
+            echo "code checkout attempt $i failed"; sleep 20
+          done
+          [ "$(git rev-parse FETCH_HEAD)" = "$SRC_GIT_COMMIT" ]
+          cp $CODE_FILES /code/src/
+          echo "code: commit $SRC_GIT_COMMIT checked out"
+        env:
+        - {{name: SRC_GIT_COMMIT, value: FILL_AT_SUBMIT}}
+        - {{name: CODE_REPO, value: "{CODE_REPO}"}}
+        - {{name: GIT_HTTP_LOW_SPEED_LIMIT, value: "1000"}}
+        - {{name: GIT_HTTP_LOW_SPEED_TIME, value: "60"}}
+        - {{name: CODE_FILES, value: "{' '.join(CODE_FILES)}"}}
+        resources:
+          requests: {{cpu: 500m, memory: 512Mi, ephemeral-storage: 1Gi}}
+          limits:   {{cpu: 500m, memory: 512Mi, ephemeral-storage: 1Gi}}
+        volumeMounts:
+        - {{name: code, mountPath: /code}}
+"""
+
+ARGS_HEAD = "        args:\n        - |\n"
+CALL = """          [ "$(export LC_ALL=C; cd /src && sha256sum * | sha256sum | cut -c1-64)" = "$CODE_SHA256" ] || { cd /src && sha256sum *; echo "ABORT: /src is not the code this Job was rendered from (CODE_SHA256 $CODE_SHA256)"; exit 19; }
+          exec bash /src/train_pod.sh
+"""
+
 REPLACEMENTS = [
     ("  name: stacking-encoders-afm-train-__CFGK__-s__SEED__\n",
      "  name: stacking-encoders-l16-train-__CFGK__-__MK__-s__SEED__\n", 1),
@@ -206,15 +259,15 @@ REPLACEMENTS = [
      "TRAIN_TIMEOUT_S=$TRAIN_TIMEOUT_S CKPT_A100=$CKPT_A100 RUN_ROOT=$RUN_ROOT\"", 1),
     ("not a 40-hex commit (not filled at submit?)\"; fail 10; }\n",
      "not a 40-hex commit (not filled at submit?)\"; fail 10; }\n" + CONSISTENT, 1),
-    ("stacking-encoders-afm-train-src", CONFIGMAP, 2),
-    ("checking its 7 keys against the hashes rendered into this manifest (RUN-stage2-train.md step 4)",
-     f"checking its {len(KEYS)} keys against the hashes rendered into this manifest (RUN.md)", 1),
-    ("          FILL_SHA_pretrained_sizing.py  pretrained_sizing.py\n",
-     "          FILL_SHA_pretrained_sizing.py  pretrained_sizing.py\n"
-     "          FILL_SHA_two_card_split.py  two_card_split.py\n", 1),
-    ("          FILL_SHA_setup_env.sh  setup_env.sh\n",
-     "          FILL_SHA_setup_env.sh  setup_env.sh\n"
-     "          FILL_SHA_fit_watch.py  fit_watch.py\n", 1),
+    (HASH_OLD, HASH_NEW, 1),
+    ("        env:\n        - {name: SRC_GIT_COMMIT, value: FILL_AT_SUBMIT}\n",
+     "        env:\n        - {name: SRC_GIT_COMMIT, value: FILL_AT_SUBMIT}\n"
+     "        - {name: CODE_SHA256, value: FILL_CODE_SHA256}\n", 1),
+    ("      containers:\n      - name: main\n", INIT + "      containers:\n      - name: main\n", 1),
+    ("        - {name: src, mountPath: /src, readOnly: true}\n",
+     "        - {name: code, mountPath: /src, subPath: src, readOnly: true}\n", 1),
+    ("      - name: src\n        configMap: {name: stacking-encoders-afm-train-src}\n",
+     "      - name: code\n        emptyDir: {sizeLimit: 1Gi}\n", 1),
     (CARD_OLD, CARD_NEW, 1),
     ("case $MODE in fresh) NEED=70;; resume) NEED=40;; *) NEED=5;; esac",
      f"case $MODE in fresh) NEED={NEED_GIB['fresh']};; resume) NEED={NEED_GIB['resume']};; *) NEED=5;; esac", 1),
@@ -257,8 +310,11 @@ HDR = """# SIXTEEN-LAYER TRAINING (experiments/2026-12-10-sixteen-layer-runs/PLA
 #       exit 22 (FailJob), a stop for the user. No verdict prints "FIT: NO VERDICT" at the end (the run is not failed).
 #       CUDA out of memory (exit 20) is the same stop; there is no micro-batch fallback.
 #   L5. Wan shard 00002 staged and sha256 checked as well (blocks 8 to 15 are read from it).
-#   L6. ConfigMap stacking-encoders-l16-train-src with 9 keys (two_card_split.py: pretrained_train.py imports it;
-#       fit_watch.py: the FIT watcher).
+#   L6. No ConfigMap and no script in this manifest (NRP policy: Kubernetes objects are not storage). The init container
+#       "code" checks 10 files out of the public repository at SRC_GIT_COMMIT into /src: the 9 the trainer needs
+#       (two_card_split.py: pretrained_train.py imports it; fit_watch.py: the FIT watcher) and train_pod.sh, the script
+#       the template carried in its args. The main container's args compare one sha256 over the ten with CODE_SHA256
+#       (exit 19, FailJob) and then run /src/train_pod.sh. What the inherited header says of a ConfigMap does not hold.
 #   L7. Names: Job stacking-encoders-l16-train-<cfgk>-<j|f>-s0, label experiment=stacking-l16 and mask, out folder
 #       /mnt/runs/runs/l16-<cfgk>-<j|f>-s0 (TAG l16-...), its claim l16-...-s0.claim (the template's claim guard).
 #   L8. Free-space guard 100 GiB fresh / 60 GiB resume; /work 28Gi, ephemeral 42Gi / 50Gi; host memory per config;
@@ -270,7 +326,21 @@ HDR = """# SIXTEEN-LAYER TRAINING (experiments/2026-12-10-sixteen-layer-runs/PLA
 """
 
 
-def derive(template_text):
+def split_script(t):
+    """(manifest with the short call in place of the main container's script, the script)."""
+    at = t.index("      - name: main\n")
+    start = t.index(ARGS_HEAD, at) + len(ARGS_HEAD)
+    end = t.index("        env:\n", start)
+    block = t[start:end].splitlines(keepends=True)
+    if not all(l.startswith(I10) or not l.strip() for l in block):
+        die("the main container's args are not one indented script")
+    script = "".join(l[len(I10):] if l.strip() else "\n" for l in block)
+    if re.search(r"__[A-Z0-9_]+__|FILL_", script):
+        die("a placeholder is inside the pod script")
+    return t[:start] + CALL + t[end:], script
+
+
+def derive_all(template_text):
     t = template_text
     for old, new, count in REPLACEMENTS:
         t = rep(t, old, new, count)
@@ -278,21 +348,40 @@ def derive(template_text):
     for bad in ("afm", "L40", "nvidia.com/gpu:", "__MICRO_BATCH__", "CKPT_L40"):
         if bad in body:
             die(f"{bad!r} is left outside comments")
-    return HDR + t
+    manifest, script = split_script(t)
+    return HDR + manifest, script
+
+
+def derive(template_text):
+    return derive_all(template_text)[0]
+
+
+def script_text(template_text=None):
+    return derive_all(template_text if template_text is not None else TEMPLATE.read_text())[1]
 
 
 def git_show(commit, path):
-    return subprocess.check_output(["git", "-C", str(REPO), "show", f"{commit}:{path}"])
+    r = subprocess.run(["git", "-C", str(REPO), "show", f"{commit}:{path}"], capture_output=True)
+    if r.returncode:
+        die(f"{path} is not in commit {commit}")
+    return r.stdout
+
+
+def code_sha256(files):
+    """What `LC_ALL=C; cd /src && sha256sum * | sha256sum` prints for files = {name: bytes}."""
+    listing = "".join(f"{hashlib.sha256(files[n]).hexdigest()}  {n}\n" for n in sorted(files))
+    return hashlib.sha256(listing.encode()).hexdigest()
 
 
 def fill_commit(t, commit):
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         die("--commit must be a 40-hex commit")
     subprocess.check_call(["git", "-C", str(REPO), "cat-file", "-e", f"{commit}^{{commit}}"])
-    t = rep(t, "{name: SRC_GIT_COMMIT, value: FILL_AT_SUBMIT}", f"{{name: SRC_GIT_COMMIT, value: {commit}}}")
-    for k in KEYS:
-        t = rep(t, f"FILL_SHA_{k} ", hashlib.sha256(git_show(commit, f"{SRC}/{k}")).hexdigest() + " ")
-    return t
+    files = {p.rsplit("/", 1)[1]: git_show(commit, p) for p in CODE_FILES}
+    if files[POD_SCRIPT] != script_text().encode():
+        die(f"{POD_SCRIPT} at {commit} is not the script derived from the template: run render.py script and commit it")
+    t = rep(t, "{name: SRC_GIT_COMMIT, value: FILL_AT_SUBMIT}", f"{{name: SRC_GIT_COMMIT, value: {commit}}}", 2)
+    return rep(t, "FILL_CODE_SHA256", code_sha256(files))
 
 
 def subs_of(config, mask):
@@ -335,7 +424,7 @@ def render_text(config, mask, commit=None, template_text=None, priority="quota")
 
 def render(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("kind", choices=("train", "derive"))
+    ap.add_argument("kind", choices=("train", "derive", "script"))
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--commit")
     ap.add_argument("--priority", choices=PRIORITIES, default="quota")
@@ -345,6 +434,12 @@ def render(argv=None):
         if a.rest:
             die("derive takes no arguments")
         print(f"derived, {len(derive(TEMPLATE.read_text()).splitlines())} lines, {len(REPLACEMENTS)} replacements")
+        return 0
+    if a.kind == "script":
+        if a.rest:
+            die("script takes no arguments")
+        (HERE / POD_SCRIPT).write_text(script_text())
+        print(f"wrote {HERE / POD_SCRIPT}")
         return 0
     if len(a.rest) != 2:
         die("train needs <config> <mask>")

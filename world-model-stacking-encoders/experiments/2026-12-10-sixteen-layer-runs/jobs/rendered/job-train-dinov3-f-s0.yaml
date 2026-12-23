@@ -1,4 +1,4 @@
-# RENDERED by jobs/render.py: train none mask J (all) seed 0: keep 0-15, micro-batch 4, 21696 steps, ckpt-every 300 (72 writes), projection 50.35 h, cap 101 h, pod 370800 s, Job 1018800 s, memory 40Gi / 48Gi, nvidia.com/a100 1, out /mnt/runs/runs/l16-none-j-s0, priority opportunistic
+# RENDERED by jobs/render.py: train dinov3 mask F (first_frame) seed 0: keep 0-15, micro-batch 4, 21696 steps, ckpt-every 300 (72 writes), projection 50.82 h, cap 102 h, pod 374400 s, Job 1022400 s, memory 48Gi / 56Gi, nvidia.com/a100 1, out /mnt/runs/runs/l16-dinov3-f-s0
 # SIXTEEN-LAYER TRAINING (experiments/2026-12-10-sixteen-layer-runs/PLAN.md "Runs"; RUN.md). Rendered by jobs/render.py;
 # one Job per run (config none or dinov3, mask J or F, training seed 0), each on the user's go in the experiment window.
 # DERIVED from ../../2026-11-30-action-first-frame-mask/jobs/job-train.template.yaml (its header follows, unchanged, and
@@ -15,8 +15,11 @@
 #       exit 22 (FailJob), a stop for the user. No verdict prints "FIT: NO VERDICT" at the end (the run is not failed).
 #       CUDA out of memory (exit 20) is the same stop; there is no micro-batch fallback.
 #   L5. Wan shard 00002 staged and sha256 checked as well (blocks 8 to 15 are read from it).
-#   L6. ConfigMap stacking-encoders-l16-train-src with 9 keys (two_card_split.py: pretrained_train.py imports it;
-#       fit_watch.py: the FIT watcher).
+#   L6. No ConfigMap and no script in this manifest (NRP policy: Kubernetes objects are not storage). The init container
+#       "code" checks 10 files out of the public repository at SRC_GIT_COMMIT into /src: the 9 the trainer needs
+#       (two_card_split.py: pretrained_train.py imports it; fit_watch.py: the FIT watcher) and train_pod.sh, the script
+#       the template carried in its args. The main container's args compare one sha256 over the ten with CODE_SHA256
+#       (exit 19, FailJob) and then run /src/train_pod.sh. What the inherited header says of a ConfigMap does not hold.
 #   L7. Names: Job stacking-encoders-l16-train-<cfgk>-<j|f>-s0, label experiment=stacking-l16 and mask, out folder
 #       /mnt/runs/runs/l16-<cfgk>-<j|f>-s0 (TAG l16-...), its claim l16-...-s0.claim (the template's claim guard).
 #   L8. Free-space guard 100 GiB fresh / 60 GiB resume; /work 28Gi, ephemeral 42Gi / 50Gi; host memory per config;
@@ -25,7 +28,6 @@
 #       a wait on the trainer or the FIT watcher sends TERM to both (timeout forwards it to the trainer) and ends the script
 #       with exit 143 through finish, which passes 143 on unchanged (not in the FailJob list). Before the trap is installed,
 #       or during a foreground command, the signal is not acted on in time: the kubelet's SIGKILL gives 137.
-#   L10. PRIORITY (only in a render made with --priority opportunistic): the pod spec carries priorityClassName: opportunistic (_standards/08 line 80: bypasses the GPU quota, preemptable at any time); the inherited header text "no priority class" does not hold for this render.
 # ACTION FIRST-FRAME MASK TRAINING TEMPLATE (experiments/2026-11-30-action-first-frame-mask/PLAN.md). Render with
 # jobs/render.sh train <config> (RUN.md); never submit this file.
 # DERIVED from ../../2026-11-15-pretrained-start-pairings/jobs/job-train.template.yaml (stage 2 training; its header follows
@@ -127,12 +129,12 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: stacking-encoders-l16-train-none-j-s0
+  name: stacking-encoders-l16-train-dinov3-f-s0
   namespace: aria-world
-  labels: {experiment: stacking-l16, kind: train, config: none, mask: j, seed: "0"}
+  labels: {experiment: stacking-l16, kind: train, config: dinov3, mask: f, seed: "0"}
 spec:
   backoffLimit: 3
-  activeDeadlineSeconds: 1018800
+  activeDeadlineSeconds: 1022400
   ttlSecondsAfterFinished: 604800
   podFailurePolicy:
     rules:
@@ -147,11 +149,10 @@ spec:
         status: "True"
   template:
     metadata:
-      labels: {experiment: stacking-l16, kind: train, config: none, mask: j, seed: "0"}
+      labels: {experiment: stacking-l16, kind: train, config: dinov3, mask: f, seed: "0"}
     spec:
       restartPolicy: Never
-      priorityClassName: opportunistic
-      activeDeadlineSeconds: 370800
+      activeDeadlineSeconds: 374400
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -163,204 +164,53 @@ spec:
               - {key: nvidia.com/cuda.driver.major, operator: Gt, values: ["569"]}
               - {key: topology.kubernetes.io/region, operator: In, values: [us-west]}
               - {key: kubernetes.io/hostname, operator: NotIn, values: [k8s-chase-ci-07.calit2.optiputer.net, ry-gpu-08.sdsc.optiputer.net]}  # GPU faults, 2026-11-03
+      initContainers:
+      - name: code
+        image: alpine/git:2.45.2
+        command: ["sh", "-ec"]
+        args:
+        - |
+          rm -rf /code/repo /code/src; mkdir /code/src; git init -q /code/repo; cd /code/repo
+          git remote add origin $CODE_REPO
+          for i in 1 2 3 4 5; do
+            git fetch -q --depth 1 --filter=blob:none origin $SRC_GIT_COMMIT && git checkout -q FETCH_HEAD -- $CODE_FILES && break
+            echo "code checkout attempt $i failed"; sleep 20
+          done
+          [ "$(git rev-parse FETCH_HEAD)" = "$SRC_GIT_COMMIT" ]
+          cp $CODE_FILES /code/src/
+          echo "code: commit $SRC_GIT_COMMIT checked out"
+        env:
+        - {name: SRC_GIT_COMMIT, value: 98ea709d659101b60be6125dd2d85ff1ab17a8b8}
+        - {name: CODE_REPO, value: "https://github.com/michaelnkr808/research26-27.git"}
+        - {name: GIT_HTTP_LOW_SPEED_LIMIT, value: "1000"}
+        - {name: GIT_HTTP_LOW_SPEED_TIME, value: "60"}
+        - {name: CODE_FILES, value: "world-model-stacking-encoders/src/pretrained_train.py world-model-stacking-encoders/src/pretrained_sizing.py world-model-stacking-encoders/src/two_card_split.py world-model-stacking-encoders/src/action_expert_init.py world-model-stacking-encoders/src/proxy_wam.py world-model-stacking-encoders/src/diagnostics.py world-model-stacking-encoders/src/t5_cache.py world-model-stacking-encoders/src/setup_env.sh world-model-stacking-encoders/src/fit_watch.py world-model-stacking-encoders/experiments/2026-12-10-sixteen-layer-runs/jobs/train_pod.sh"}
+        resources:
+          requests: {cpu: 500m, memory: 512Mi, ephemeral-storage: 1Gi}
+          limits:   {cpu: 500m, memory: 512Mi, ephemeral-storage: 1Gi}
+        volumeMounts:
+        - {name: code, mountPath: /code}
       containers:
       - name: main
         image: pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
         command: ["bash", "-c"]
         args:
         - |
-          set -euo pipefail
-          SMI=""; OWN=0; DECLARED=0
-          fail() { DECLARED=1; exit $1; }
-          R=/mnt/proxy; TAG=l16-$CFGK-$MK-s$SEED; D=$(date +%Y%m%d-%H%M%S)
-          OUT=$RUN_ROOT/$TAG
-          WSRC=$R/models/Wan-AI/Wan2.2-TI2V-5B; WAN=/work/wan/Wan2.2-TI2V-5B
-          LOG=$R/logs/$TAG-$D.log; GPUCSV=$R/logs/$TAG-gpu-$D.csv
-          SMALL="config.json load.json"
-          BIG="train.json history.jsonl"
-          mkdir -p $R/logs $RUN_ROOT
-          # pod stdout keeps steps 1-25 (first-minutes check) and every 100th step; the PVC log keeps every step
-          exec > >(tee -a $LOG | awk '{ if (match($0, /^\[train +[0-9]+s\] \{"step": [0-9]+,/)) { s = substr($0, RSTART, RLENGTH); sub(/^.*"step": /, "", s); n = s + 0; if (n > 25 && n % 100 != 0) next } print; fflush() }') 2>&1
-          TEE=$!
-          echo "=== SIXTEEN-LAYER TRAINING (Wan blocks $KEEP, --action-mask $ACTION_MASK): config $CONFIG seed $SEED, 21,696 steps, micro-batch $MICRO_BATCH, out $OUT; full log on the PVC: $LOG"; date -u
-          echo "SRC_GIT_COMMIT=$SRC_GIT_COMMIT CONFIG=$CONFIG CFGK=$CFGK SEED=$SEED MICRO_BATCH=$MICRO_BATCH KEEP=$KEEP ACTION_MASK=$ACTION_MASK MK=$MK FIT_STEPS=$FIT_STEPS TRAIN_TIMEOUT_S=$TRAIN_TIMEOUT_S CKPT_A100=$CKPT_A100 RUN_ROOT=$RUN_ROOT"
-          [[ "$SEED" =~ ^[0-9]+$ && -n "$CONFIG" && "$CFGK" = "$(echo "$CONFIG" | tr '+' '-')" ]] || { echo "ABORT: CONFIG '$CONFIG' / CFGK '$CFGK' / SEED '$SEED' not rendered consistently"; fail 10; }
-          [[ "$SRC_GIT_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "ABORT: SRC_GIT_COMMIT is not a 40-hex commit (not filled at submit?)"; fail 10; }
-          [[ "$KEEP" = 0-15 && "$MICRO_BATCH" = 4 && ( "$ACTION_MASK $MK" = "all j" || "$ACTION_MASK $MK" = "first_frame f" ) ]] || { echo "ABORT: KEEP '$KEEP' / MICRO_BATCH '$MICRO_BATCH' / ACTION_MASK '$ACTION_MASK' / MK '$MK' not rendered consistently (16 layers, micro-batch 4, mask all/j or first_frame/f)"; fail 10; }
-          echo "/src = ConfigMap stacking-encoders-l16-train-src; checking its 9 keys against the hashes rendered into this manifest (RUN.md):"
-          ( cd /src && sha256sum -c - <<'EOF'
-          1babd02b6c0d30d4ce579591d734c6e6cc482a9e9681d3996a94125dcfc492cc  pretrained_train.py
-          f1ea79b1cd5ec291fcfef6b803b82d5643d7942b61dd49aa86343a60a6ee91dc  pretrained_sizing.py
-          01282796e053aef66fee59f46928539efb4c508dd4a9d3c203604ceffb18c9fa  two_card_split.py
-          32e325315b766d601ac0fe60cb79e1c3cbf60caee96cd460682bf63c2431c3cf  action_expert_init.py
-          94052be0ea15a70f7fa67f88f350f6df4f9c67809be7ef3b73a5dbaddd6b7263  proxy_wam.py
-          7af1f7aa2d595d9e0b7f1fb462f7901c6fa9594d2da7895b0168f0ef3ea2d70d  diagnostics.py
-          61181a74af8825eff0e0b8cb3a220f8483d9f1982642cd90b753cb9e5a87d708  t5_cache.py
-          880c47cbe741b7fbcd98f44f85e7a1d14747d6c837e0493f4642e5ebbc18ace8  setup_env.sh
-          06beee6e1827424032f56b08314966c7188f745f5ae3c6d1c38c98700499fa6f  fit_watch.py
-          EOF
-          ) || { echo "ABORT: a /src key differs from the hash rendered at submit (the ConfigMap changed after the render, or the render did not run)"; fail 19; }
-          CARD=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1) || { echo "ABORT: nvidia-smi failed (a faulty GPU node; retryable)"; exit 1; }
-          case "$CARD" in
-            *A100*80GB*) CKPT_EVERY=$CKPT_A100 ;;
-            *) echo "ABORT: card '$CARD' is not an A100 80GB: no checkpoint interval is set for it and micro-batch 4 was measured on an 80 GB A100 only"; fail 15 ;;
-          esac
-          echo "CARD $CARD -> --ckpt-every $CKPT_EVERY (baseline rule: the multiple of 100 steps closest to 45 min at the measured A100 step time; RUN.md)"
-          # CLAIM (pair PLAN amendment 2026-12-05): one Job per OUT folder. Taken before MODE and before OUT is touched; no Job removes it.
-          CLAIM=$OUT.claim
-          claim_stop() { echo "$2"; echo "$(date -u +%FT%TZ) $2" >> $LOG || true; echo "$2" 2>/dev/null > /dev/termination-log || true; sleep 2; [ $1 = 21 ] && fail 21; exit $1; }
-          [ -n "${JOB_NAME:-}" ] || claim_stop 21 "ABORT: CLAIM: JOB_NAME is empty (downward API); failing closed, nothing written"
-          if mkdir $CLAIM 2>/dev/null; then
-            { echo "$JOB_NAME" > $CLAIM/job.tmp && mv $CLAIM/job.tmp $CLAIM/job; } || { rm -f $CLAIM/job.tmp; rmdir $CLAIM 2>/dev/null || true; claim_stop 1 "ABORT: CLAIM: storage error writing $CLAIM/job; removed the nameless claim this pod had just made; retryable"; }
-            echo "CLAIM: took $CLAIM for Job $JOB_NAME"
-          elif [ ! -d $CLAIM ]; then
-            claim_stop 1 "ABORT: CLAIM: storage error: mkdir $CLAIM failed and it does not exist (parent missing, volume full, I/O or permission error); retryable, nothing written"
-          else
-            HOLDER=$(cat $CLAIM/job 2>/dev/null || true)
-            if [ -z "$HOLDER" ]; then claim_stop 21 "ABORT: CLAIM: $CLAIM exists but names no Job ($CLAIM/job missing or empty); failing closed, nothing written"
-            elif [ "$HOLDER" = "$JOB_NAME" ]; then echo "CLAIM: $CLAIM is held by this Job ($JOB_NAME): a retry or a recreate under the same name; going on"
-            else claim_stop 21 "ABORT: CLAIM: $CLAIM is held by Job $HOLDER, not this Job ($JOB_NAME); nothing written"; fi
-          fi
-          MODE=fresh
-          if [ -f $OUT/model.pt ] && [ -f $OUT/train.json ]; then
-            MODE=complete
-          elif [ -f $OUT/ckpt.pt ]; then
-            MODE=resume
-          elif [ -d $OUT ] && [ -n "$(ls -A $OUT)" ]; then
-            STALE=$OUT.stale-$D
-            echo "STALE: $OUT exists with files but no ckpt.pt (a pod lost before its first checkpoint); moving it to $STALE (nothing deleted):"
-            ls -la $OUT || true
-            mv $OUT $STALE
-          fi
-          echo "MODE: $MODE"
-          if [ $MODE = resume ] || [ $MODE = complete ]; then ls -la --time-style=full-iso $OUT || true; fi
-          AV=$(df -BG --output=avail $RUN_ROOT | tail -1 | tr -dc 0-9)
-          case $MODE in fresh) NEED=100;; resume) NEED=60;; *) NEED=5;; esac
-          echo "PVC free: ${AV} GiB on the volume of $RUN_ROOT (need $NEED for mode $MODE; RUN.md also needs 100 GB per running Job before submit)"
-          [ "$AV" -ge "$NEED" ] || { echo "ABORT: PVC has ${AV} GiB free, under the $NEED GiB this mode needs"; fail 14; }
-          mkdir -p $OUT /work/wan $WAN
-          OWN=1
-          : > $GPUCSV
-          phase() { echo "=== PHASE $1 $(date -u +%H:%M:%S)"; echo "#phase $1" >> $GPUCSV; }
-          finish() {
-            rc=$?; set +e
-            case $rc in 2|10|13|14|15|18|19|20|21|22) [ "$DECLARED" = 1 ] || { echo "[exit] code $rc came from a tool, not a decision of this script; reporting 1"; rc=1; } ;; esac
-            [ -n "$SMI" ] && { kill $SMI 2>/dev/null; wait $SMI 2>/dev/null; }
-            echo "#phase end" >> $GPUCSV
-            awk -F', ' 'BEGIN{p="start"} /^#phase/{p=$0; sub(/^#phase /,"",p); next} {v=$2; sub(/ %/,"",v); s[p]+=v; n[p]++; S+=v; N++} END{for(k in n) printf "[gpu-summary] %s: %d samples, mean %.1f%%\n", k, n[k], s[k]/n[k]; if(N) printf "[gpu-summary] all: %d samples, mean %.1f%%\n", N, S/N}' $GPUCSV
-            echo "[cgroup] memory.peak $(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo n/a) bytes, memory.current $(cat /sys/fs/cgroup/memory.current 2>/dev/null || echo n/a) bytes"
-            echo "[cgroup] $(grep -E '^anon ' /sys/fs/cgroup/memory.stat 2>/dev/null || echo 'anon n/a') (bytes, at exit); $(grep -E '^file ' /sys/fs/cgroup/memory.stat 2>/dev/null || echo 'file n/a') (page cache)"
-            if [ "$OWN" = 1 ]; then
-              for f in $SMALL $(cd $OUT && ls config-resume-step*.json 2>/dev/null); do
-                if [ -f $OUT/$f ]; then
-                  echo "=== FILE $f sha256 $(sha256sum < $OUT/$f | cut -d' ' -f1) bytes $(stat -c %s $OUT/$f)"
-                  cat $OUT/$f; echo
-                  echo "=== END $f"
-                fi
-              done
-              for f in $BIG; do
-                if [ -f $OUT/$f ]; then
-                  echo "=== BIGFILE $f sha256 $(sha256sum < $OUT/$f | cut -d' ' -f1) bytes $(stat -c %s $OUT/$f) (full file on the PVC: $OUT/$f; last 3 lines follow)"
-                  tail -n 3 $OUT/$f | cut -c1-400
-                  echo "=== END $f"
-                fi
-              done
-              ls -la $OUT
-              df -h $R $RUN_ROOT
-            fi
-            date -u; echo "=== exit $rc"
-            exec 1>&- 2>&-; wait $TEE 2>/dev/null
-            exit $rc
-          }
-          trap finish EXIT
-          trap 'echo "[signal] SIGTERM: the pod is being deleted or preempted; stopping the trainer; exit 143"; kill -TERM ${TP:-} ${FW:-} 2>/dev/null || true; exit 143' TERM
-          nvidia-smi || { echo "ABORT: nvidia-smi failed (a faulty GPU node; retryable)"; exit 1; }
-          nproc; df -h $R /work
-          if [ $MODE = complete ]; then
-            echo "COMPLETE: model.pt and train.json already exist in $OUT; no training, only the model.pt sha256"
-            phase model-sha
-            ls -la $OUT/model.pt
-            MSHA=$(timeout --kill-after=60 900 sha256sum $OUT/model.pt) || { echo "ABORT: model.pt sha256 failed or timed out (900 s)"; exit 16; }
-            echo "=== MODEL $MSHA"
-            echo "=== done"
-            exit 0
-          fi
-          phase setup
-          nvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used --format=csv,noheader -l 30 > >(tee -a $GPUCSV | sed -u 's/^/[gpu] /') &
-          SMI=$!
-          rc=0; timeout --kill-after=60 1800 bash /src/setup_env.sh > /work/pip-env.log 2>&1 || rc=$?
-          [ $rc = 0 ] || { tail -50 /work/pip-env.log; [ $rc = 124 ] && echo "ABORT: pip setup timed out (1800 s)"; [ $rc = 124 ] && exit 16; exit 1; }
-          cp /work/pip-env.log $R/logs/pip-env-$TAG-$D.log
-          phase stage-wan
-          stage() {
-            local f=$1 n mib per i pids=""
-            n=$(stat -c %s "$WSRC/$f"); mib=$(( (n + 1048575) / 1048576 )); per=$(( (mib + 15) / 16 ))
-            : > "$WAN/$f"
-            for i in $(seq 0 15); do
-              timeout --kill-after=30 900 dd if="$WSRC/$f" of="$WAN/$f" bs=1M skip=$((i * per)) seek=$((i * per)) count=$per conv=notrunc status=none &
-              pids="$pids $!"
-            done
-            for i in $pids; do
-              wait $i || { rc=$?; echo "ABORT: a dd of $f failed (rc $rc; 124 = timed out after 900 s)"; [ $rc = 124 ] && exit 16; exit 12; }
-            done
-            [ "$(stat -c %s "$WAN/$f")" = "$n" ] || { echo "ABORT: staged $f is $(stat -c %s "$WAN/$f") bytes, source $n"; exit 12; }
-            echo "staged $f $n bytes"
-          }
-          T0=$(date +%s)
-          stage diffusion_pytorch_model-00001-of-00003.safetensors
-          stage diffusion_pytorch_model-00002-of-00003.safetensors
-          stage diffusion_pytorch_model-00003-of-00003.safetensors
-          cp $WSRC/diffusion_pytorch_model.safetensors.index.json $WSRC/config.json $WAN/ || { echo "ABORT: copy of the Wan index/config failed"; exit 12; }
-          echo "staging took $(( $(date +%s) - T0 )) s"
-          ( cd $WAN && timeout 600 sha256sum -c - <<'EOF'
-          720b06c4ade5e87c1246bba8ac95b664c638749cd9b102cf84d823bb44c026a1  diffusion_pytorch_model-00001-of-00003.safetensors
-          09ec5ef720d8396f6cfa51fbdcbdb2327e37722afd6e89fd38f1e7e5e782c283  diffusion_pytorch_model-00002-of-00003.safetensors
-          6306f7894c345de9093ad588771c2abfaeb668a81f7a6d9a918bd26ba3568e49  diffusion_pytorch_model-00003-of-00003.safetensors
-          bfa2337f1163e195d24151a72298daf34a620543898109be47e414c8daa5b3fe  diffusion_pytorch_model.safetensors.index.json
-          d1fea36899d00c2501b836c13ad65af56e2f9529ba622e50886d3f5c3e6c02bc  config.json
-          EOF
-          ) || { rc=$?; [ $rc = 124 ] && { echo "ABORT: the Wan sha256 check timed out (600 s)"; exit 16; }; echo "ABORT: staged Wan files do not match the sha256 in the download log"; fail 13; }
-          echo "staging + sha256 took $(( $(date +%s) - T0 )) s"
-          COMMON="--feats $R/feats --suites libero_spatial,libero_object,libero_goal,libero_10 --t5 $R/feats/t5 --config $CONFIG --seed $SEED --wan-dir $WAN --micro-batch $MICRO_BATCH --first-batch-report --keep $KEEP --action-mask $ACTION_MASK"
-          phase train
-          echo "FLAGS: python /src/pretrained_train.py $COMMON --ckpt-every $CKPT_EVERY --out $OUT   (mode $MODE; look for 'resuming from' in the log)"
-          FIT_TOTAL=$(python -c 'import torch; print(torch.cuda.get_device_properties(0).total_memory)') || { echo "ABORT: torch could not read the card's total memory (a faulty GPU node; retryable)"; exit 1; }
-          echo "FIT: $CARD torch total $FIT_TOTAL B; the first $FIT_STEPS optimizer steps of this pod must peak at or under 0.9 x it at micro-batch $MICRO_BATCH (PLAN difference 2 and step 6; /src/fit_watch.py), else exit 22"
-          rm -f /work/fit-stop /work/fit-verdict
-          T1=$SECONDS; rc=0
-          timeout --kill-after=60 $TRAIN_TIMEOUT_S python /src/pretrained_train.py $COMMON --ckpt-every $CKPT_EVERY --out $OUT &
-          TP=$!
-          python /src/fit_watch.py --pid $TP --log $LOG --total $FIT_TOTAL --fraction 0.9 --count $FIT_STEPS --stop-file /work/fit-stop --verdict-file /work/fit-verdict 2>&1 &
-          FW=$!
-          wait $TP || rc=$?
-          wait $FW || true
-          if [ -f /work/fit-stop ]; then echo "ABORT: FIT: peak reserved over 0.9 x the card's torch total at micro-batch $MICRO_BATCH ($(cat /work/fit-stop)); micro-batch 4 is common to the four runs (PLAN difference 2): a stop for the user, not a change"; fail 22; fi
-          grep -q -E '^FIT: (pass|STOP):' /work/fit-verdict 2>/dev/null || echo "FIT: NO VERDICT, tell the planning lead before reading anything from this run"
-          case $rc in
-            0) ;;
-            2) fail 2 ;;
-            124) echo "ABORT: the training step hit its $TRAIN_TIMEOUT_S s timeout"; fail 18 ;;
-            137) if [ $(( SECONDS - T1 )) -ge $TRAIN_TIMEOUT_S ]; then echo "ABORT: the training step hit its $TRAIN_TIMEOUT_S s timeout (killed after the grace)"; fail 18; fi; exit 137 ;;
-            1) if tail -n 300 $LOG | grep -q -E 'CUDA out of memory|OutOfMemoryError'; then echo "ABORT: CUDA out of memory at micro-batch $MICRO_BATCH on $CARD (PLAN difference 2: micro-batch 4 for all four runs; not fitting is a stop for the user, not a change; a retry would repeat it)"; fail 20; fi; exit 1 ;;
-            *) exit $rc ;;
-          esac
-          phase model-sha
-          ls -la $OUT/model.pt
-          MSHA=$(timeout --kill-after=60 900 sha256sum $OUT/model.pt) || { echo "ABORT: model.pt sha256 failed or timed out (900 s)"; exit 16; }
-          echo "=== MODEL $MSHA"
-          echo "=== done"
+          [ "$(export LC_ALL=C; cd /src && sha256sum * | sha256sum | cut -c1-64)" = "$CODE_SHA256" ] || { cd /src && sha256sum *; echo "ABORT: /src is not the code this Job was rendered from (CODE_SHA256 $CODE_SHA256)"; exit 19; }
+          exec bash /src/train_pod.sh
         env:
-        - {name: SRC_GIT_COMMIT, value: 1245bc2be13683fc5d21aebf22ecd546631eaf56}
-        - {name: CONFIG, value: "none"}            # pretrained_train.py --config (sources joined by +)
-        - {name: CFGK, value: "none"}             # the same with + as -, for names
+        - {name: SRC_GIT_COMMIT, value: 98ea709d659101b60be6125dd2d85ff1ab17a8b8}
+        - {name: CODE_SHA256, value: 4be60040db327faaf1469105361da01d1fc4072040d30bc4fc5b9e9e86486f61}
+        - {name: CONFIG, value: "dinov3"}            # pretrained_train.py --config (sources joined by +)
+        - {name: CFGK, value: "dinov3"}             # the same with + as -, for names
         - {name: SEED, value: "0"}
         - {name: MICRO_BATCH, value: "4"}
         - {name: KEEP, value: "0-15"}
-        - {name: ACTION_MASK, value: "all"}
-        - {name: MK, value: "j"}
+        - {name: ACTION_MASK, value: "first_frame"}
+        - {name: MK, value: "f"}
         - {name: CKPT_A100, value: "300"}
         - {name: FIT_STEPS, value: "5"}
-        - {name: TRAIN_TIMEOUT_S, value: "363600"}   # header, TIME ARITHMETIC
+        - {name: TRAIN_TIMEOUT_S, value: "367200"}   # header, TIME ARITHMETIC
         - {name: RUN_ROOT, value: "/mnt/runs/runs"}             # /mnt/proxy/runs, or /mnt/runs/runs on the second volume
         - name: JOB_NAME                      # CLAIM: this pod's Job (downward API)
           valueFrom: {fieldRef: {fieldPath: "metadata.labels['batch.kubernetes.io/job-name']"}}
@@ -370,19 +220,19 @@ spec:
         - {name: OMP_NUM_THREADS, value: "3"}
         - {name: MALLOC_ARENA_MAX, value: "2"}
         resources:                    # limits <= 1.2x requests; sources in the header
-          requests: {cpu: "2", memory: 40Gi, nvidia.com/a100: "1", ephemeral-storage: 42Gi}
-          limits:   {cpu: "2400m", memory: 48Gi, nvidia.com/a100: "1", ephemeral-storage: 50Gi}
+          requests: {cpu: "2", memory: 48Gi, nvidia.com/a100: "1", ephemeral-storage: 42Gi}
+          limits:   {cpu: "2400m", memory: 56Gi, nvidia.com/a100: "1", ephemeral-storage: 50Gi}
         volumeMounts:
         - {name: work, mountPath: /work}
-        - {name: src, mountPath: /src, readOnly: true}
+        - {name: code, mountPath: /src, subPath: src, readOnly: true}
         - {name: proxy, mountPath: /mnt/proxy}
         - {name: dshm, mountPath: /dev/shm}
         - {name: runs, mountPath: /mnt/runs}   # @RUNSVOL (kept only when a second volume is rendered)
       volumes:
       - name: work
         emptyDir: {sizeLimit: 28Gi}
-      - name: src
-        configMap: {name: stacking-encoders-l16-train-src}
+      - name: code
+        emptyDir: {sizeLimit: 1Gi}
       - name: proxy
         persistentVolumeClaim: {claimName: stacking-encoders-proxy}
       - name: dshm
