@@ -36,8 +36,8 @@ schedule:
     closed_loop_pass: 25
 
 rental:
-  machine: pending
+  machine: "Vast offer 66465385, machine 144450 (train-fs1's), A100 SXM4 80 GB, 32 cores, 126 GB RAM, United Arab Emirates"
   disk_gb: 250
-  quote_usd: pending
-  stop_after_create_h: pending
+  quote_usd: 10.0
+  stop_after_create_h: 13
   end_grace_min: 20

@@ -67,7 +67,7 @@ RUN-eval-fs1.md section 2, unchanged (`/workspace/evalfs1/timer.sh <STOP_AT> 120
 
 RUN-eval-fs1.md section 4's setup, then part A's (`diag_blocks/psetup.sh`): links that give the training blocks their paths (`/workspace/tr`, `/workspace/gn0`), the commits and pins of both environments, `train_blocks/dl_wnm.sh` and
 `dl_gn0.sh` unchanged, the config hashes and the two instruction overrides, the reader's tests in the `wnm_3d` environment. No token may be left; then `SETUP_DONE`. A failure writes `SETUP_FAILED`. A Hugging Face 429
-before the line `TR=/workspace/tr` is handled as RUN-eval-fs1.md section 4 says.
+before the line `TR=/workspace/tr` is handled as RUN-eval-fs1.md section 4 says, but with both token files put back (section 3a's token line): the failure deletes both.
 
 **A 429 (or another download failure) in part A's setup** shows in `out/eval-fs1/parta/blocks/psetup.log`. The whole setup must not be rerun; within the 20 minutes of grace, one command at a time:
 

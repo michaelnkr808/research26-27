@@ -1047,3 +1047,11 @@ by name before the check). Fixed in the new scripts and in the training blocks' 
 is now read over all saved predictions, as the first amendment words it; the build had narrowed it to the intact samples.
 
 **Next step:** a recheck of the fixes, then hear-planning's check, then a quote for the owner in the experiment window.
+
+## 2026-12-23 [agent, hear-experiment] (the owner's yes to renting for the sampler diagnostic)
+
+**Quote** given in the experiment window (search 2026-12-23 06:21Z, account HEAR Lab, credit 94.30 USD): Vast offer 66465385, A100 SXM4 80 GB, 32 cores (EPYC 7742), 126 GB RAM, 250 GB disk, reliability 0.996, United Arab Emirates,
+machine 144450, the machine train-fs1 ran on; 1.069 USD/h with the disk, downloads 2.67 USD/TB (about 128 GB). About 9 h and about 10 USD expected, a stop 13 h after creation, about 14 USD at most. **The owner:** "yeah go for it"
+(experiment window, 2026-12-23). It covers this one rental. PR #245 merged as 4486cdc8 after a clean review and hear-planning's check.
+
+**Next step:** the run by RUN-sampler-diag.md; hear-planning recounts part A from the raw files before any sampler choice goes to the owner.
