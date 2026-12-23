@@ -12,7 +12,7 @@ PLAN's rules are run; it changes none of them. M1 and M2 are read afterwards by 
 
 What runs, in order, on one machine: stop E's setup (`RUN-stope.md` section 3, unchanged but for names); the host check;
 the scene check of the 279 development ids; **R-E (a)** (amendment 2026-12-07, confirmed): R and Z0 on the first 10
-picked ids, read by stop E's rules 1 and 2, the run stopping unless both pass; then **T** (train-fs1) once per condition
+picked ids, read by stop E's rules 1 and 2, the run stopping unless both pass; then the plumbing check (section 11); then **T** (train-fs1) once per condition
 on the 279 ids, each pass one server load with **check (v)** (F1) before its first episode; then one resume per
 condition for ids without an outcome (rule (b), 2026-12-07); the reports.
 
@@ -365,6 +365,10 @@ run roots sit one folder deeper than its patterns): the manifest, each root's `s
 episode ids, as stope-v1's does), `instruction_probe.json` and `stope_server_instruction.json` (the probe sentence and the
 two fields, no ids); never `stope_server_instructions.jsonl`, `ids.txt`, poses, windows or GN0's per-episode files.
 
+**The rerun's names on the Mac** (PLAN amendment 2026-12-22): the machine's folder stays `eval-fs1` (`rental.run_name`), and on the
+Mac every `results/eval-fs1/` and `results/eval-fs1-logs/` above and in section 8 becomes `results/eval-fs1-r3/` and
+`results/eval-fs1-r3-logs/` (section 1's `instance.json` too), so no earlier run's files are written over.
+
 ## 8. Copy-off without an agent awake (the owner chose (a), 2026-12-14; the stop design unchanged)
 
 Why: the run takes more than a day (section 10), so it will end while nobody is awake. Twice the copy-off waited for a
@@ -446,34 +450,34 @@ Without `PULLED` (Mac asleep, offline or the key gone), section 7 by hand stands
 
 ## 9. Quote (for the owner's yes in the experiment window; nothing rented)
 
-Restated 2026-12-14 for 279 episodes per condition (the quote of the first build, 300 episodes, is in git history; its
-rental, eval-fs1 on 65764286, stopped at the scene check, LOG 2026-12-14). Search 2026-12-14 21:18Z, account HEAR Lab,
-credit 145.50 USD, no instance exists; prices move. One A100 SXM4 80 GB, at least 32 cores, reliability at least 0.99,
-200 GB disk (price with the disk, `dph_total` at `--storage 200`):
+For the rerun eval-fs1-r3 (PLAN amendment 2026-12-22), restated from the 2026-12-23 00:08Z search; the quotes of eval-fs1 and
+eval-fs1-r2 are in git history. Account HEAR Lab, credit 98.21 USD, no instance exists. Prices move: search again when
+asking. One A100 SXM4 80 GB, at least 32 cores, reliability at least 0.99, 200 GB disk (price with the disk,
+`dph_total` at `--storage 200`):
 
 | Offer | Where | Machine | CPU | Reliability | USD/h with disk | Download USD/TB |
 |---|---|---|---|---|---|---|
-| 53645774 | Poland | 152337 | AMD EPYC 7532 | 0.998 | 1.3230 | 13.65 |
-| 65864709 | United Arab Emirates | 144450 | AMD EPYC 7742 | 0.9972 | 1.0422 | 2.67 |
+| 53645770 | Poland | 152249 | AMD EPYC 7532 | 0.9982 | 1.2696 | 13.33 |
+| 60992145 | California | 158066 | AMD EPYC 7V12 | 0.9926 | 1.3218 | 39.06 |
+| 59284724 | Texas | 146917 | AMD EPYC 7V12 | 0.9975 | 1.3351 | 39.06 |
 
-Hours (section 10, `speculative`): about 29.4 h from create if every condition runs as Z, about 33.2 to 35.0 h if
-audio off fails 9 times in 10, about 44.9 h if every episode fails. **Stop at 47 h** (`rental.stop_after_create_h: 47`),
-sized to the last case; `end_grace_min` stays 20. Downloads about 101 GB (eval-fs1's invoice, the same setup).
+Two asks, each its own yes. Hours are section 10's (`speculative`); downloads about 101 GB, about 1.35 USD in Poland:
 
-- **Poland 53645774:** **about 45 to 48 USD** in the middle case (33.2 to 35.0 h x 1.323 plus 1.35 USD of downloads, the
-  rate eval-fs1 was billed), about 40.2 USD as Z, about 60.8 USD if every episode fails; **at most 47 x 1.323 = 62.2 plus
-  1.35, about 63.5 USD**, by the on-machine stop.
-- **United Arab Emirates 65864709:** about 35 to 37 USD in the middle case (x 1.0422 plus about 0.27 USD); at most
-  47 x 1.0422 = 49.0 plus 0.27, about 49.3 USD.
+1. **The plumbing check** (10 ids, section 11): setup, the recheck and the check, **about 2.6 h, about 4.6 USD** with the
+   20 min grace. This is also what a `PLUMBING FAIL` costs. As a rental of its own, its stop is 4 h, at most about
+   6.4 USD.
+2. **The 279 ids in three conditions, behind the gate on the same machine:** **about 35.0 h and about 46 USD in all**, the
+   check included, if the episodes last as long as eval-fs1-r2's. **Stop at 47 h** (`rental.stop_after_create_h: 47`), **at most
+   about 61.0 USD** (47 x 1.2696 = 59.7 plus 1.35).
 
-**Recommendation: Poland 53645774**, about 11 USD more in the middle case: it is the machine eval-fs1 ran on, where
-setup passed and the host check reproduced the reference render (LOG 2026-12-14), so the host check's CPU risk
-(section 1) is settled for it and its setup time is measured. The United Arab Emirates machine is train-fs1's (it trained
-there, LOG 2026-12-14), but the audio render's host check has never run on an AMD EPYC 7742; a mismatch there stops the
-run after setup (about 1 h, about 1.2 USD). If the offer is gone at rental time, the owner's fallback rule applies (an
-A100 80 GB, at least 32 cores, reliability at least 0.99, at or under the quoted price). The `rental.*` values of
-`config-eval-fs1.yaml` are pending until the owner's yes; the commit then sets them (machine, `disk_gb` 200,
-`quote_usd`, `stop_after_create_h` 47) and `plan_confirmed`.
+As two rentals the same work is about 50 USD, because setup, the downloads and the recheck are paid twice (the second
+rental runs the gate again).
+
+**Recommendation: Poland 53645770, one rental with the gate.** Its CPU model is the one on which the host check reproduced the
+reference render (stope-v1, eval-fs1 and eval-fs1-r2), and train-v1 ran on this machine; the host check itself has not run
+on it. If the offer is gone at rental time, the owner's fallback rule applies (an A100 80 GB, at least 32 cores, reliability
+at least 0.99, at or under the quoted price). The `rental.*` values and `plan_confirmed` of `config-eval-fs1.yaml` are pending
+again until the owner's yes, so every machine command refuses; the run commit then sets them.
 
 ## 10. Time (each figure names its measured run; every sum and scaling is `speculative`)
 
@@ -512,8 +516,19 @@ itself 20 min after `WORK_DONE`, so the hours above the run's own length are not
 (audio off) would leave ids without an outcome, which rule (b) drops from every condition, so M1 and M2 would be read on
 fewer than the 279, or a second rental would be needed.
 
+**The rerun eval-fs1-r3** (added 2026-12-22; eval-fs1-r2's `steps.log`, LOG 2026-12-16 eval-fs1-r2, and its per-episode `wall_s`; sums
+`speculative`):
+- create to the weights check after the recheck: 99.8 min (03:13:30Z to 04:53:20Z);
+- the plumbing check: about 35.3 min (the same 10 ids took 1,883 s in eval-fs1-r2's intact pass, plus 201 s server, 25 s
+  audio services and a probe request);
+- **so a plumbing result about 2.25 h from create, 2.6 h with the grace;**
+- the three 279-id passes: 11.35, 10.78 and 10.25 h; create to `WORK_DONE` 34.0 h. With the plumbing check and the grace
+  **about 35.0 h**. A right decode changes how long episodes last, in a direction not known: smaller steps, but
+  the policy can stop itself;
+- every episode fails at Z's 178.2 s: about 45.5 h with the check, inside the 47 h stop. The stop cuts the last pass
+  only if episodes average more than about 190 s; eval-fs1-r2's averaged 146, 138 and 131 s.
 
-## 11. Plumbing check for trained weights (PROPOSED for the lead, 2026-12-20; not run, not approved)
+## 11. Plumbing check for trained weights (PLAN amendment 2026-12-22; not run, not approved)
 
 Why: eval-fs1-r2's T passes decoded train-fs1's outputs with the release's action statistics (LOG 2026-12-20; CODE.md
 "Closed-loop decoding of trained weights (audit 2026-12-20)"). The fix makes the server read the training run's
@@ -561,9 +576,14 @@ reads):**
 
 Every id needs an outcome row and frames 0 and 1; a missing file, row or frame fails. Rules 2 and 3 test the plumbing,
 not the policy: a correctly decoded but weak policy could fail rule 3, which is then a stop for a look, not a reading.
+What the look is, who decides, and that the machine is copied off and destroyed first: PLAN amendment 2026-12-22, item 4.
 On eval-fs1-r2's mis-decoded intact pass (main checkout, all 279 ids) the reader prints `PLUMBING FAIL` on all three
 rules (no checkpoint file; first step 0.352 m; left share 0.823; no self-stops). Time: one server load and
 10 episodes, about the recheck's Z0 leg (the `timing` block); the quote is the lead's.
+
+**If the owner says yes to the check only:** the `run.sh` written on the machine (section 5) leaves out everything between
+`step "PLUMBING PASSED"` and `step "M environment"` (the T loop and the resume loop), so a pass ends with `WORK_DONE`; this
+sheet is not edited, and the run commit sets `stop_after_create_h` to 4.
 
 **Why stop E's rule 2 could not catch this.** Rule 2 (Z0 equals R) compares the release's weights with the audio modules
 added at zero against the release's weights alone, and both start the server from the same release folder, so both

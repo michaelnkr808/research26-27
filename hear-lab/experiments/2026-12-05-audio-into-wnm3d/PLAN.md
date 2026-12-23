@@ -1305,3 +1305,75 @@ model, one seed.
 no ids), `src/test_teacher_turns.py`; the reading in the LOG. Its own PR with a fresh reviewer.
 
 Nothing else in the plan is changed by this amendment.
+
+### 2026-12-22: the rerun of train-fs1's closed loop with the trained action statistics, behind a plumbing gate (planning's direction of 2026-12-20 and 2026-12-22, relayed by the planning lead, hear-planning; written before any correctly decoded closed-loop number exists; nothing rented)
+
+Append only: no line above is edited. **State when written:** eval-fs1-r2's server decoded train-fs1's outputs with the
+released model's action statistics, so its closed-loop readings are void (LOG 2026-12-20). The fix is on main (PR #238).
+**What has been seen:** every void number of eval-fs1-r2 (M1, M2, the grid cell, the per-query check). No rule below is
+changed because of them. **Not approved:** the rental needs the owner's own words in the experiment window on the quote
+(RUN-eval-fs1.md section 9).
+
+**1. What the rerun is, and what it replaces.** Run name `eval-fs1-r3` on the Mac. The same weights (sha256
+61378d67...19da), the same 279 ids in the same order (sha256 96d18eec...c3c1), the same three conditions (intact, ears
+exchanged, audio off), the same sentence and the same inference seed 1140. The one change is that variant T decodes with
+train-fs1's own `metadata.json` (RUN-eval-fs1.md section 11). Its readings replace eval-fs1-r2's for:
+- **M1**, **M2** and the M1 by M2 grid cell;
+- the **per-query check** of amendment 2026-12-16, run again by the same script on the new run.
+
+eval-fs1-r2's numbers stay in the LOG marked void and are not averaged or compared with the rerun as evidence about
+train-fs1.
+
+**2. The reading rules are unchanged:** S3-14; 2026-12-07 Part B (exact two-sided McNemar, the paired scene bootstrap with
+its fixed seed) and rule (b); the 2026-12-08 grid; 2026-12-12 F4, so **S3-1's degradation check stays dropped for
+train-fs1**; 2026-12-14 (the 279); 2026-12-16 for the per-query check, still post hoc and descriptive. A comparison with
+the released model, if reported, is descriptive only.
+
+**3. The shape: one rental with a gate** (our recommendation; the owner chooses). On one machine: setup, host check,
+scene check, the recheck (R and Z0 on the first 10 ids), then the plumbing check (T, intact, the same 10 ids), then the
+three 279-id passes only if the log's line is exactly `PLUMBING PASS`. The 10 plumbing episodes are never read as M1 or
+M2; those ids run again inside the 279.
+
+| | One rental with a gate | Two rentals |
+|---|---|---|
+| What the owner's two yeses cover | yes to both: one machine, which goes on by itself after a pass | yes to the check: one machine that ends after it; yes to the 279 later: a second machine |
+| Plumbing fails | about 2.6 h billed, about 4.6 USD | the same |
+| Plumbing passes | about 35.0 h in all, about 46 USD | about 2.6 h, then about 35.0 h: about 50 USD |
+
+A fail costs the same in both shapes, because setup and about 101 GB of downloads are paid before the check either way.
+Two rentals cost about 4.6 USD more on a pass and buy a pause between the check and the large part. Hours are
+`speculative` sums of measured blocks, prices are the 2026-12-23 00:08Z search (RUN-eval-fs1.md sections 9 and 10).
+**A yes to the check only** means a rental that ends after the check; it does not allow the 279. **A yes to the 279**
+holds only behind a `PLUMBING PASS`; after any other line the 279 need a new quote and a new yes.
+
+**4. If the gate does not pass, no machine waits for a decision.** `run.sh` writes `PLUMBING_FAILED` and `RUN_FAILED`,
+the Mac job copies the files off, and the machine stops itself 20 minutes later. hear-experiment checks the copy
+(manifest and token check), then destroys the instance, before anyone reads the result. The look is on the Mac and free.
+
+**Rule 1 or rule 2 of section 11 fails** (which statistics were served; the first step's size and the left share): read as
+"the decode is not shown to be right". The cause is looked for on the Mac. No rental is asked for until it is found and
+fixed by its own reviewed PR.
+
+**Only rule 3 fails** (none of the 10 episodes ends by the policy's own stop). This can happen with a right decode: if the
+true share of such endings were 1 in 4, 10 episodes would show none with a chance of 0.056 (0.75^10); at Step 1's share for
+the released model (641 of 1,000 by `chunk_low_translation`) the chance is below 0.0001. **The look, fixed now:** the
+median over the 10 episodes of the horizontal path walked in the first 8 steps (frames 0 to 8,
+`stope_client_frames.jsonl`), against 0.5 to 1.5 times the teacher's median 8-step path, 1.141 m
+(`results/decode-fix-check-v1/decode_fix_check.json`), so 0.570 to 1.711 m. For scale, on these same 10 ids in
+eval-fs1-r2 (`verified`): the released model with the right statistics (Z0) 1.277 m, inside; the mis-decoded T 2.624 m,
+outside. Reported beside it, with no bar: each episode's end reason, and Z0's on the same ids from the same rental.
+- **Inside the band:** "the decode is right; the policy did not stop itself in 10 episodes". The 279 may be asked for
+  without rule 3 as a gate.
+- **Outside, or an episode without frame 8:** treated as a rule 2 fail, above.
+
+**Who decides:** hear-experiment runs the look and reports it; hear-planning checks it and recommends; the owner decides
+any further rental, on a new quote with a new yes in the experiment window. No threshold is changed after the run.
+
+**5. Known limits.** The gate tests the decode, not whether the policy is good. 10 episodes give a rough left share and a
+rough count of endings. One model, one seed. The first-step and 8-step bands compare closed-loop movement, which walls can
+shorten, with open-loop teacher steps at decision steps.
+
+**For the owner,** on the quote: (1) yes or no to the plumbing check; (2) yes or no to the 279 ids in three conditions
+behind it. Recommended: yes to both, as one rental.
+
+Nothing else in the plan is changed by this amendment.
