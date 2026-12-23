@@ -1068,3 +1068,12 @@ On 2026-12-12 the same machine finished train-fs1's whole setup in under 50 minu
 **Not done:** no other machine was taken. The owner's yes covered that one rental, and the next offer costs more per hour.
 
 **Next step:** a new quote to the owner; after a yes, the rental values in `config-sampler-diag.yaml` change in a new run commit. On the next machine: measure the upload from the Mac and PyPI's speed right after the timer is armed, before setup.
+
+## 2026-12-23 [agent, hear-experiment] (the owner's yes to a second machine for the sampler diagnostic)
+
+**Quote** given in the experiment window: Vast offer 67119909, A100 SXM4 80 GB, 32 cores (EPYC 7532), 126 GB RAM, 250 GB disk, reliability 0.996, Poland, machine 152337 (eval-fs1-r2's); 1.294 USD/h with the disk, downloads 13.33 USD/TB (about 128 GB).
+About 9 h and about 13 to 14 USD expected, a stop 13 h after creation, about 19 USD at most. **The owner:** "yes" (experiment window, 2026-12-23, about ten hours later). It covers this one rental. The quoted offer was gone at 17:36Z. Taken by the owner's
+standing rule for a vanished offer (2026-12-04: the next A100 80 GB with at least 32 cores and reliability at least 0.99, at or under the quoted price): offer 53645767, the same provider, card and price, reliability 0.998, machine 152249
+(eval-fs1-r3's), instance 67572194. Part A now runs on another host than train-fs1's; its bars stand as written.
+
+**Next step:** the network check, then the run by RUN-sampler-diag.md; hear-planning recounts part A from the raw files before any sampler choice goes to the owner.
