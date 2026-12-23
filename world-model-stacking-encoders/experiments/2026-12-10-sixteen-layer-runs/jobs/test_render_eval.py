@@ -69,9 +69,14 @@ def test_what_it_renders():
             spec = doc["spec"]["template"]["spec"]
             terms = spec["affinity"]["nodeAffinity"]["requiredDuringSchedulingIgnoredDuringExecution"]["nodeSelectorTerms"]
             assert terms[0]["matchExpressions"][0]["values"] == ["NVIDIA-L40", "NVIDIA-L40S"] and len(terms) == 1
+            assert env["ENVS"] == "4" and env["CUDA_GRAPH"] == "1"
+            if kind == "bridge":
+                assert (env["ROLLOUT_CAP_S"], spec["activeDeadlineSeconds"]) == {"none": ("16800", 19200), "dinov3": ("24900", 27000)}[config]
+            assert doc["spec"]["activeDeadlineSeconds"] >= 604800 + 3 * spec["activeDeadlineSeconds"]
             res = spec["containers"][0]["resources"]
             assert res["requests"]["nvidia.com/gpu"] == res["limits"]["nvidia.com/gpu"] == "1"
             assert res["requests"]["memory"] == ("28Gi" if kind == "bridge" else "36Gi")
+            assert res["limits"]["memory"] == ("33Gi" if kind == "bridge" else "43Gi")
             assert "priorityClassName" not in spec and "tolerations" not in spec
             assert doc["spec"]["ttlSecondsAfterFinished"] == 604800
             has_token = any(e["name"] == "HF_TOKEN" for e in spec["containers"][0]["env"])
@@ -105,11 +110,14 @@ def test_protocol_unchanged():
         have = {e["name"]: e.get("value") for e in yaml.safe_load(E.derive(kind)[0])["spec"]["template"]["spec"]["containers"][0]["env"]}
         added = {"SCRIPT_GIT_COMMIT", "CODE_SHA256", "KIND", "CELL", "LAYERS", "ACTION_MASK"}
         assert set(have) - set(want) == added and all(have[k] == v for k, v in want.items() if k != "SRC_GIT_COMMIT")
-    changed = subprocess.check_output(["git", "-C", str(E.REPO), "diff", "--name-only", "3d2a1cb", E.EVAL_COMMIT, "--",
-                                       *(f"{E.DIR}/src/{k}" for k in E.EVAL_KEYS)], text=True).split()
-    assert changed == [f"{E.DIR}/src/rollout.py"]
-    print("2 ok: the rollout command and the environment are the 8-layer templates' but for --expect-layers and the names; the code "
-          "differs from the finished 8-layer clean shards' (3d2a1cb) in rollout.py only")
+    three = ["lp_eval.py", "proxy_wam.py", "rollout.py"]
+    for commit, want in (("3d2a1cb", ["rollout.py"]), ("92edabcb", three), ("2a9c0583", three),
+                         ("2b9d39ce", ["extract_fastwam.py", "extract_features.py", *three])):
+        changed = subprocess.check_output(["git", "-C", str(E.REPO), "diff", "--name-only", commit, E.EVAL_COMMIT, "--",
+                                           *(f"{E.DIR}/src/{k}" for k in E.EVAL_KEYS)], text=True).split()
+        assert [c.split("/")[-1] for c in changed] == want, (commit, changed)
+    print("2 ok: the rollout command and the environment are the 8-layer templates' but for --expect-layers and the names; the files "
+          "that differ from the four commits of the 8-layer passes are the ones RUN-eval.md names")
 
 
 def test_checkout():
@@ -256,7 +264,16 @@ def test_pod_scripts():
         f = rendered(t / "y", "bridge", "none-j")
         rc, out = pod.go(f, None, 0)
         assert rc == 0 and "COMPLETE:" in out and "PHASE restore" not in out and "=== MODEL " in out and "=== FILE " in out
-        for change, code, words in (({"FAKE_CARD": "NVIDIA A40"}, 15, "not an L40"), ({"FAKE_SHA": "0" * 64}, 13, "differs from the pinned"),
+        rec = next((t / "mnt/proxy/rollouts/l16/bridge/none-j").glob("*shard0of4*try1.jsonl"))
+        rec.write_text("".join(rec.read_text().splitlines(keepends=True)[:499]))
+        rc, out = pod.go(f, None, 0)
+        assert rc == 0 and "COMPLETE:" not in out and "MODE: resume" in out and "finished: 1 records" in out, out[-1500:]
+        errors = rec.with_name(rec.name + ".errors.jsonl")
+        errors.write_text("{}\n")
+        rc, out = pod.go(f, None, 0)
+        assert rc == 0 and "COMPLETE:" not in out and "PHASE restore" in out, out[-1500:]
+        errors.unlink()
+        for change, code, words in (({"FAKE_CARD": "NVIDIA A40"}, 15, "not an L40"), ({"FAKE_CARD": "NVIDIA L4"}, 15, "not an L40"), ({"FAKE_SHA": "0" * 64}, 13, "differs from the pinned"),
                                     ({"ACTION_MASK": "first_frame"}, 13, "carries action mask all"),
                                     ({"LAYERS": "16"}, 10, "with LAYERS 16"), ({"RUN_DIR": "/mnt/runs/none"}, 15, "is missing")):
             rc, out = pod.go(f, None, 1, **change)
@@ -298,13 +315,15 @@ def test_pod_scripts():
             assert rc == 0 and "--expect-layers 16" in out, out[-1500:]
         got = R.tally("none-f", d, "lp", 16, R.SEEDS, SHA["none-f"])
         assert [p["successes"] for p in got["passes"].values()] == [5000] * 3 and got["available"]
+        rc, out = pod.go(f, None, 0)
+        assert rc == 0 and "COMPLETE:" in out and "PHASE restore" not in out, out[-1500:]
         (pod.src / "full-subset.json").write_text("{}")
         rc, out = pod.go(f, None, 1, EVAL_TRY="2")
         assert rc == 21 and "differs from the committed episode list" in out
         f = rendered(t / "y", "smoke", "none-j", "", ("--model-sha", SHA["none-j"]))
         rc, out = pod.go(f, None)
         assert rc == 0 and out.count("=== FILE ") == 2 and '"success"' not in out and '"timing_only": true' in out, out[-2000:]
-        assert "--lp-timing-shard" in out and "--expect-layers 16" in out
+        assert "[cgroup] anon max" in out and "--lp-timing-shard" in out and "--expect-layers 16" in out
         print("6 ok: the 16 LIBERO-Plus shards read back as the planted passes, another episode list stops (21); the smoke prints "
               "timing records and no outcome")
 

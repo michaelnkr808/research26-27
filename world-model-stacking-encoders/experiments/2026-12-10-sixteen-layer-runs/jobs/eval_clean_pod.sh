@@ -48,7 +48,7 @@ ls -la $RUN/model.pt
 [[ "$EVAL_SEED" =~ ^4[123]$ ]] || { echo "ABORT: EVAL_SEED '$EVAL_SEED' is not 41, 42 or 43"; fail 10; }
 HAS=all; if [ -f $RUN/config.json ] && grep -q '"action_mask": *"first_frame"' $RUN/config.json; then HAS=first_frame; fi
 [ "$HAS" = "$ACTION_MASK" ] || { echo "ABORT: $RUN/config.json carries action mask $HAS, this Job is for $ACTION_MASK"; fail 13; }
-echo "checkpoint config.json: action mask $HAS"
+echo "checkpoint config.json: action mask $HAS$([ -f $RUN/config.json ] || echo " (no config.json there: read as all; the records carry the mask stored in model.pt)")"
 if [ -e $OUT ]; then echo "MODE: resume (records file exists, $(wc -l < $OUT) lines already)"; else echo "MODE: fresh"; fi
 nvidia-smi || { echo "ABORT: nvidia-smi failed (a faulty GPU node; retryable)"; exit 1; }
 CARD=$(nvidia-smi --query-gpu=name --format=csv,noheader); echo "CARD $CARD"

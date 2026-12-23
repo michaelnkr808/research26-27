@@ -87,12 +87,18 @@ GUARD = (I10 + "HAS=all; if [ -f $RUN/config.json ] && grep -q '\"action_mask\":
          "HAS=first_frame; fi\n"
          + I10 + '[ "$HAS" = "$ACTION_MASK" ] || { echo "ABORT: $RUN/config.json carries action mask $HAS, this Job is for '
                  '$ACTION_MASK"; fail 13; }\n'
-         + I10 + 'echo "checkpoint config.json: action mask $HAS"\n')
+         + I10 + 'echo "checkpoint config.json: action mask $HAS$([ -f $RUN/config.json ] || echo " (no config.json there: read as all; '
+                 'the records carry the mask stored in model.pt)")"\n')
 CELL_CHECK = (I10 + 'case "$KIND:$LAYERS" in bridge:8|smoke:16|clean:16|lp:16) ;; *) echo "ABORT: KIND $KIND with LAYERS $LAYERS"; '
                     'fail 10 ;; esac\n')
 SMI_OLD = (I10 + 'nvidia-smi || { echo "ABORT: nvidia-smi failed (a faulty GPU node; retryable)"; exit 1; }\n')
 SMI_NEW = SMI_OLD + (I10 + 'CARD=$(nvidia-smi --query-gpu=name --format=csv,noheader); echo "CARD $CARD"\n'
                      + I10 + 'case "$CARD" in *L40*) ;; *) echo "ABORT: not an L40 or L40S"; fail 15 ;; esac\n')
+ANON_ON = (I10 + '( m=0; while sleep 5; do a=$(awk "/^anon /{print \\$2}" /sys/fs/cgroup/memory.stat) || a=0; '
+                 'if [ "${a:-0}" -gt "$m" ]; then m=$a; echo $m > /work/anon-max; fi; done ) > /dev/null 2>&1 &\n'
+           + I10 + 'MEM=$!\n')
+ANON_OFF = (I10 + '  [ -n "$MEM" ] && kill $MEM 2>/dev/null\n'
+            + I10 + '  echo "[cgroup] anon max $(cat /work/anon-max 2>/dev/null || echo n/a) bytes (5 s samples)"\n')
 PIN_OK = I10 + 'echo "model.pt sha256 equals the pinned value"\n'
 COMPLETE = (I10 + "EXP=500\n"
             + I10 + "NKEYS=0\n"
@@ -153,7 +159,14 @@ def derive(kind):
     if kind == "smoke":
         t = rep(t, "# the training Job's out folder (none seed 0: stage 1's baseline-none-s0)", "# render_eval.py")
         t = rep(t, I10 + "ls -la $RUN/model.pt\n", I10 + "ls -la $RUN/model.pt\n" + GUARD)
+        t = rep(t, I10 + 'SMI=""; DECLARED=0\n', I10 + 'SMI=""; MEM=""; DECLARED=0\n')
+        t = rep(t, I10 + "SMI=$!\n", I10 + "SMI=$!\n" + ANON_ON)
+        peak = I10 + '  echo "[cgroup] memory.peak '
+        t = rep(t, peak, ANON_OFF + peak)
     t = rep(t, SMI_OLD, SMI_NEW)
+    if kind != "smoke":
+        t = rep(t, "   # names the records files; a new value starts over (render.sh --try)\n", "   # names the records files\n")
+        t = re.sub(r"(ROLLOUT_CAP_S__\"\}) +#[^\n]*\n", r"\1\n", t)
     t, _ = cut(t, 'echo "/src = ConfigMap ', ') || { echo "ABORT: a /src key differs')
     key = I10 + 'echo "env bundle key: '
     t = rep(t, key, CELL_CHECK + I10 + 'echo "/src: files of commit $SRC_GIT_COMMIT and the pod script of commit '

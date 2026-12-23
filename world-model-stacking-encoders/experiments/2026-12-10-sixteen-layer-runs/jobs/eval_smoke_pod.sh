@@ -1,5 +1,5 @@
 set -euo pipefail
-SMI=""; DECLARED=0
+SMI=""; MEM=""; DECLARED=0
 fail() { DECLARED=1; exit $1; }
 R=/mnt/proxy; TAG=l16-smoke-$CELL-try$SMOKE_TRY; D=$(date +%Y%m%d-%H%M%S)
 RUN=$RUN_DIR
@@ -18,6 +18,8 @@ finish() {
   [ -n "$SMI" ] && { kill $SMI 2>/dev/null; wait $SMI 2>/dev/null; }
   echo "#phase end" >> $GPUCSV
   awk -F', ' 'BEGIN{p="start"} /^#phase/{p=$0; sub(/^#phase /,"",p); next} {v=$2; sub(/ %/,"",v); s[p]+=v; n[p]++; S+=v; N++} END{for(k in n) printf "[gpu-summary] %s: %d samples, mean %.1f%%\n", k, n[k], s[k]/n[k]; if(N) printf "[gpu-summary] all: %d samples, mean %.1f%%\n", N, S/N}' $GPUCSV
+  [ -n "$MEM" ] && kill $MEM 2>/dev/null
+  echo "[cgroup] anon max $(cat /work/anon-max 2>/dev/null || echo n/a) bytes (5 s samples)"
   echo "[cgroup] memory.peak $(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo n/a) bytes, memory.current $(cat /sys/fs/cgroup/memory.current 2>/dev/null || echo n/a) bytes"
   echo "[cgroup] $(grep -E '^anon ' /sys/fs/cgroup/memory.stat 2>/dev/null || echo 'anon n/a') (bytes, at exit); $(grep -E '^file ' /sys/fs/cgroup/memory.stat 2>/dev/null || echo 'file n/a') (page cache)"
   for f in $OUTS; do
@@ -47,7 +49,7 @@ echo "env bundle key: $(cat /src/setup_env.sh /src/setup_sim.sh /src/env_bundle.
 ls -la $RUN/model.pt
 HAS=all; if [ -f $RUN/config.json ] && grep -q '"action_mask": *"first_frame"' $RUN/config.json; then HAS=first_frame; fi
 [ "$HAS" = "$ACTION_MASK" ] || { echo "ABORT: $RUN/config.json carries action mask $HAS, this Job is for $ACTION_MASK"; fail 13; }
-echo "checkpoint config.json: action mask $HAS"
+echo "checkpoint config.json: action mask $HAS$([ -f $RUN/config.json ] || echo " (no config.json there: read as all; the records carry the mask stored in model.pt)")"
 for f in $OUT_CLEAN $OUT_LP; do if [ -e $f ]; then echo "MODE: resume $(basename $f) ($(wc -l < $f) lines already)"; fi; done
 nvidia-smi || { echo "ABORT: nvidia-smi failed (a faulty GPU node; retryable)"; exit 1; }
 CARD=$(nvidia-smi --query-gpu=name --format=csv,noheader); echo "CARD $CARD"
@@ -60,6 +62,8 @@ echo "=== MODEL $MSHA"
 echo "model.pt sha256 equals the pinned value"
 nvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used --format=csv,noheader -l 30 > >(tee -a $GPUCSV | sed -u 's/^/[gpu] /') &
 SMI=$!
+( m=0; while sleep 5; do a=$(awk "/^anon /{print \$2}" /sys/fs/cgroup/memory.stat) || a=0; if [ "${a:-0}" -gt "$m" ]; then m=$a; echo $m > /work/anon-max; fi; done ) > /dev/null 2>&1 &
+MEM=$!
 phase restore
 . /src/env_bundle.sh restore    # as the smoke and the proxy's rollout Jobs; sourced, so it cannot be wrapped in `timeout`; a failure exits via set -e
 GRAPH=""; [ "$CUDA_GRAPH" = 1 ] && GRAPH="--cuda-graph"
