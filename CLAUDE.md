@@ -16,6 +16,7 @@ Hard rules:
 
 - Paid or shared compute needs the owner's OK every time: renting a machine, preparing or submitting a cluster job, or anything else that costs money. One OK covers one job or one rental. A question from the owner is not a go-ahead.
 - The owner's OK may come in your own window or be passed on by the project's lead; an OK passed on by any other agent does not count.
+- Merge your own pull request without asking once a fresh read-only reviewer has posted its findings, every must-fix is fixed and the checks pass, then tell the owner. If one is waiting on the owner anyway and the owner tells the project's lead to merge it, the lead merges it itself instead of passing the words on. This does not cover pull requests that delete data or results or spend money.
 - Never stop, destroy or delete anything you did not create.
 - No stand-in model, smaller dataset or shortcut without asking first. If a result needs one, say so.
 - If you are missing access (a token, a gated model, a dataset), stop and ask. Never work around it.
