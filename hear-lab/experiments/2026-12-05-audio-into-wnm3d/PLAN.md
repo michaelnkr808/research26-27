@@ -1356,7 +1356,8 @@ the cause (`PLUMBING_FAILED` for the check itself), the Mac job copies the files
 **The run stops before the check, or the check has no 10 outcomes with frames** (`SETUP_FAILED`, `HOST_MISMATCH`,
 `RECHECK_FAILED`, `CHECKPOINT_DIFFERS`, `CHECKPOINT_COMPARE_FAILED`, a crash or a check (v) refusal in the plumbing pass): not a
 reading of the decode. The cause is looked for on the Mac; for `CHECKPOINT_DIFFERS` hear-planning also decides which value the
-trained model should see.
+trained model should see. **One exception, as the run sheet has it:** a `SETUP_FAILED` from a passing Hugging Face download limit
+(429) is cleared and setup rerun on the same machine within the stop time (RUN-eval-fs1.md section 4), and is not a stop.
 
 **All 10 have outcomes and frames, and rule 1 or rule 2 of section 11 fails** (which statistics were served; the first step's size and the left share): read as
 "the decode is not shown to be right". The cause is looked for on the Mac.

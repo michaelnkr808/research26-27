@@ -66,7 +66,7 @@ Markers: `SETUP_FAILED`, `RUN_FAILED` (with `HOST_MISMATCH`, `RECHECK_FAILED`, `
 
 **The one commit (`<COMMIT>`) sets exactly these values in `config-eval-fs1.yaml`:** `plan_confirmed` (the date of the
 owner's yes) and `rental.machine`, `rental.disk_gb`, `rental.quote_usd`, `rental.stop_after_create_h` from the quote
-(section 9). Until then every machine command refuses the config (`stope_analyze.load_config`: "values still pending").
+(section 9). Until then the scene check, the pick and `check-config` refuse the config, so no episode can run (`stope_analyze.load_config`: "values still pending").
 `stope_instruction.py config-diff` allows exactly these on top of the build's own differences from `config-eval.yaml`.
 
     cd <REPO>
