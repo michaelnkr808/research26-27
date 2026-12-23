@@ -14,6 +14,7 @@ import hashlib
 import importlib
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -287,6 +288,36 @@ class CheckpointFiles(unittest.TestCase):
         self.assertEqual(sorted((r["key"], r["status"]) for r in rep["comparison"]["asset_paths"]),
                          [("action_head_cfg.config.vae_cfg.vae_pretrained_path", "equal"),
                           ("transforms.3.tokenizer_path", "equal")])
+
+    def hooked_server(self, body: str):
+        """The server hook's own sitecustomize in a fresh Python, on the made-up release modules; body runs after both
+        metadata reads. Returns the finished process and the report as left on disk."""
+        import stope_ckpt as CK
+        f = Folders()
+        out = Path(tempfile.mkdtemp())
+        src = Path(SV.__file__).resolve().parent
+        env = {k: v for k, v in os.environ.items() if k not in ("STOPE_HOOKED_PID", "WORLD_SIZE")}
+        env.update(LOCAL_RANK="0", STOPE_CONFIG=str(config_with(f.entries())), STOPE_VARIANT="T", STOPE_RUN_DIR=str(out),
+                   PYTHONPATH=os.pathsep.join(map(str, (src / "stope_server_hook", Imported(None).d, src))))
+        code = (f"import importlib, json, os, subprocess, sys\np = importlib.import_module({POLICY!r})\n"
+                f"p.WNM3DInferencePolicy({str(f.release)!r})\n"
+                f"importlib.import_module({COMMON!r}).load_checkpoint_metadata({str(f.release)!r}, {TAG!r})\n" + body)
+        r = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=120)
+        return r, json.loads((out / CK.REPORT_NAME).read_text(encoding="utf-8"))
+
+    def test_a_python_started_by_the_server_leaves_the_report(self):
+        child = "subprocess.run([sys.executable, '-c', 'pass'], check=True, stderr=subprocess.DEVNULL)\n"
+        for name, body in {"no child": "", "child": child}.items():
+            r, rep = self.hooked_server(body)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("[stope server] hook armed", r.stderr)
+            self.assertEqual([x["reader"] for x in rep["reads"]], [POLICY, COMMON], name)
+            self.assertTrue(rep["complete"] and rep["comparison"]["passed"], name)
+
+    def test_the_child_is_not_hooked_and_says_so(self):
+        r, _ = self.hooked_server("subprocess.run([sys.executable, '-c', 'pass'], check=True)\n")
+        self.assertEqual(r.stderr.count("[stope server] hook armed"), 1, r.stderr)
+        self.assertEqual(r.stderr.count(": not hooked"), 1, r.stderr)
 
     def test_fields_the_inference_path_does_not_read_do_not_refuse(self):
         refused, server = self.both_ways()
