@@ -181,12 +181,37 @@ def main():
         half = checkpoint(d / "half", 16, dtype=torch.bfloat16)
         refused(["bfloat16", "fp32 only"], go(half, "x4.jsonl", "--expect-layers", "16"))
         assert not any((d / f"x{i}.jsonl").exists() for i in range(1, 5))
+        uneven = checkpoint(d / "uneven", 16)
+        ck = torch.load(uneven / "model.pt", weights_only=False)
+        ck["model"] = {k: v for k, v in ck["model"].items() if not k.startswith("action_expert.blocks.15.")}
+        torch.save(ck, uneven / "model.pt")
+        refused(["'video_expert': 16", "'action_expert': 15"], go(uneven, "x5.jsonl", "--expect-layers", "16"))
+        assert not (d / "x5.jsonl").exists()
         refused(["layers 16", "one file, one depth"], go(c16, "c16.jsonl"))
         refused(["layers None", "one file, one depth"], go(c8, "new.jsonl", "--expect-layers", "8"))
         again, _ = evaluate(R, d, c16, d / "c16.jsonl", "--expect-layers", "16")
         assert len(again) == 4
-        print("4 ok: refused: another depth, a config that disagrees with the weights, bf16 weights, a records file of "
+        print("4 ok: refused: another depth, a config that disagrees with the weights, experts of different depth, bf16 weights, a records file of "
               "another depth; the same depth resumes")
+
+        seen, real = [], PW.infer_actions
+
+        def spy(*a, **kw):
+            seen.append(kw.get("t_d"))
+            return real(*a, **kw)
+
+        PW.infer_actions = spy
+        try:
+            held, _ = evaluate(R, d, c16, d / "c16-td1.jsonl", "--expect-layers", "16", "--t-d", "1")
+            assert set(seen) == {1} and all(r["t_d"] == 1 and r["layers"] == 16 for r in held)
+            seen.clear()
+            evaluate(R, d, c16, d / "c16-again.jsonl", "--expect-layers", "16")
+            assert set(seen) == {None}
+        finally:
+            PW.infer_actions = real
+        acts = [R.Policy.load(c16, d / "t5", None, "cpu", t_d=t).act(requests()) for t in (None, 1)]
+        assert not np.array_equal(*acts)
+        print("5 ok: --t-d reaches every policy call and changes the actions; without it no call carries one")
     print("all checks passed")
 
 

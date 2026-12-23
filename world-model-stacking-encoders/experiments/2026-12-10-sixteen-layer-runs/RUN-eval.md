@@ -44,7 +44,7 @@ Cells: `none-j`, `dinov3-j` (joint mask), `none-f`, `dinov3-f` (first-frame mask
 6. **Smoke, read:** GPU memory (`[gpu]` samples), `[gpu-summary]` of each rollout phase, `[cgroup]` lines, the card, and the rate: episodes divided by the pass's wall time, for LIBERO-Plus weighted by cell size as in `../2026-11-15-pretrained-start-pairings/jobs/lp_timing_rate.py`.
 7. **Each finished pod:** save its log and pod JSON the same day into `results/eval/<stage>/<cell>/` (one folder for all evaluation seeds of a cell: `depth_reading.py` reads one folder per cell), one log per shard, that of the last attempt. Ledger row. A failed shard's log goes to `results/eval/<stage>/<cell>-failed/`.
 8. **A rollout that raises** fails its shard's pod; Kubernetes reruns the shard twice, which reruns that rollout. If it still raises, the lead reads the error text and keys, the records file is copied from the volume next to the log, and the log is named with `--errors-read` (header of `depth_reading.py`, R11).
-9. **Reading:** `depth_reading.py bridge`, then `clean` (its report `analysis/clean-report.json` is committed at once), then `full`. The lead recounts before any case is named.
+9. **Reading:** `depth_reading.py bridge`, then `clean` (its report `analysis/clean-report.json` is committed at once), then `full`. The lead recounts before any case is named. After a reading, `analysis/also_reported.py outcomes` prints the PLAN's "Also reported" tables from the same records (it opens only what that reading's report holds); its `training` stage needs only training logs and may run when a run ends.
 
 ## Readings for the planning lead to confirm
 
