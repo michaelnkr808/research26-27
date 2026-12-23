@@ -65,7 +65,9 @@ def test_replacements_exact():
     _, body = R.body_of(text)
     for old, new, count in R.REPLACEMENTS:
         assert body.count(old) == count, (count, body.count(old), old[:80])
-    derived_body = R.body_of(R.derive(text)[len(R.HDR):])[1]
+    manifest, script = R.derive_all(text)
+    derived_body = R.body_of(manifest[len(R.HDR):])[1] + "".join(R.I10 + l if l.strip() else l
+                                                                 for l in script.splitlines(keepends=True))
     for old, new, count in R.REPLACEMENTS:
         assert derived_body.count(new) >= count, new[:80]
     head = text[:len(text) - len(body)]
@@ -137,7 +139,7 @@ def test_rendered_jobs():
             assert env["CKPT_A100"] == str(EXPECT[c]["ckpt"]) and env["FIT_STEPS"] == "5"
             assert env["TRAIN_TIMEOUT_S"] == str(EXPECT[c]["cap_h"] * 3600)
             assert env["RUN_ROOT"] == "/mnt/runs/runs" and env["SRC_GIT_COMMIT"] == "FILL_AT_SUBMIT"
-            script = main_container(doc)["args"][0]
+            script = R.script_text()
             assert "TAG=l16-$CFGK-$MK-s$SEED;" in script and "OUT=$RUN_ROOT/$TAG\n" in script
             assert R.out_dir(c, m) == f"/mnt/runs/runs/l16-{cfgk}-{mk}-s0"
             assert "CLAIM=$OUT.claim" in script
@@ -150,23 +152,134 @@ def test_rendered_jobs():
             assert "09ec5ef720d8396f6cfa51fbdcbdb2327e37722afd6e89fd38f1e7e5e782c283  diffusion_pytorch_model-00002" in script
             assert "*A100*80GB*) CKPT_EVERY=$CKPT_A100" in script and "fail 22" in script
             vols = {v["name"]: v for v in spec["volumes"]}
-            assert vols["src"]["configMap"]["name"] == "stacking-encoders-l16-train-src"
+            check_no_code_in_manifest(doc)
+            assert vols["code"] == {"name": "code", "emptyDir": {"sizeLimit": "1Gi"}}
+            assert [v for v in main_container(doc)["volumeMounts"] if v["name"] == "code"] == \
+                [{"name": "code", "mountPath": "/src", "subPath": "src", "readOnly": True}]
             assert vols["runs"]["persistentVolumeClaim"]["claimName"] == "stacking-encoders-runs"
             assert spec["activeDeadlineSeconds"] == R.timing(c)[5] and doc["spec"]["activeDeadlineSeconds"] == R.timing(c)[6]
             assert subprocess.run(["bash", "-n"], input=script, text=True).returncode == 0
             assert re.search(r"__[A-Z0-9_]+__", "\n".join(l for l in p.read_text().splitlines()
                                                          if not l.lstrip().startswith("#"))) is None
             assert "afm" not in script and "L40" not in script
-        commit = subprocess.check_output(["git", "-C", str(HERE), "log", "-1", "--format=%H", "--", "../../../src/fit_watch.py"],
-                                         text=True).strip()
-        assert re.fullmatch(r"[0-9a-f]{40}", commit), "src/fit_watch.py is not committed yet; commit it, then rerun"
+        commit = script_commit()
         assert run(["train", "dinov3", "F", "--commit", commit], t) == 0
         text = (Path(t) / R.file_name("dinov3", "F")).read_text()
         body = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
-        assert "FILL_" not in body and f"value: {commit}}}" in body
-        assert len(re.findall(r"(?m)^ +[0-9a-f]{64}  \S", body)) == len(R.KEYS) + 5
+        assert "FILL_" not in body and body.count(f"{{name: SRC_GIT_COMMIT, value: {commit}}}") == 2
+        assert len(re.findall(r"CODE_SHA256, value: [0-9a-f]{64}}", body)) == 1
+        assert len(re.findall(r"(?m)^[0-9a-f]{64}  \S", R.script_text())) == 5
+        before = subprocess.check_output(["git", "-C", str(HERE), "rev-parse", "1245bc2be13683fc5d21aebf22ecd546631eaf56"],
+                                         text=True).strip()
+        assert run(["train", "dinov3", "F", "--commit", before], t) != 0
     print("the four rendered Jobs parse; GPU resource, 80 GB pin, region rule, micro-batch, keep, mask, steps, "
           "checkpoint interval, TTL, names, output folders, memory and deadlines as RUN.md; --commit fills every hash")
+
+
+def script_commit():
+    c = subprocess.check_output(["git", "-C", str(HERE), "log", "-1", "--format=%H", "--", R.POD_SCRIPT], text=True).strip()
+    assert re.fullmatch(r"[0-9a-f]{40}", c), "jobs/train_pod.sh is not committed yet; commit it, then rerun"
+    return c
+
+
+def check_no_code_in_manifest(doc):
+    assert doc["kind"] == "Job"
+    spec = doc["spec"]["template"]["spec"]
+    for v in spec["volumes"]:
+        assert set(v) - {"name"} <= {"emptyDir", "persistentVolumeClaim"}, v
+    containers = spec["initContainers"] + spec["containers"]
+    assert [c["name"] for c in containers] == ["code", "main"]
+    for c in containers:
+        assert "envFrom" not in c
+        call = " ".join(c["command"] + c["args"])
+        assert len(call.encode()) < 800, (c["name"], len(call.encode()))
+        assert "<<" not in call and "base64" not in call
+        assert sum(len(e["name"]) + len(e.get("value", "")) for e in c["env"]) < 1200
+        for e in c["env"]:
+            assert set(e) == {"name", "value"} or e["name"] == "JOB_NAME", e
+
+
+def test_script_file_is_derived():
+    assert (HERE / R.POD_SCRIPT).read_text() == R.script_text()
+    assert subprocess.run(["bash", "-n", str(HERE / R.POD_SCRIPT)]).returncode == 0
+    old = subprocess.check_output(["git", "-C", str(HERE), "show", "1245bc2be13683fc5d21aebf22ecd546631eaf56:"
+                                   + R.DIR + "/experiments/2026-12-10-sixteen-layer-runs/jobs/render.py"], text=True)
+    with tempfile.TemporaryDirectory() as t:
+        p = Path(t) / "old.py"
+        p.write_text(old.replace('HERE = Path(__file__).resolve().parent', f"HERE = Path({str(HERE)!r})"))
+        out = subprocess.run([sys.executable, str(p), "train", "none", "J", "--out-dir", t], capture_output=True, text=True)
+        assert out.returncode == 0, out.stderr
+        before = main_container(yaml.safe_load((Path(t) / R.file_name("none", "J")).read_text()))["args"][0]
+    a, b = before.splitlines(), R.script_text().splitlines()
+    i = next(k for k, l in enumerate(a) if l.startswith('echo "/src = ConfigMap'))
+    j = next(k for k, l in enumerate(a) if l.startswith(') || { echo "ABORT: a /src key differs'))
+    assert a[:i] == b[:i] and a[j + 1:] == b[i + 2:]
+    print(f"jobs/train_pod.sh is the derived script; against the script the Job of 1245bc2b carried in its args, only the "
+          f"/src hash block differs (its lines {i + 1} to {j + 1})")
+
+
+def sh_run(script, env, cwd):
+    return subprocess.run(["bash", "-c", script], env={"PATH": "/usr/bin:/bin:/sbin", **env}, cwd=cwd, capture_output=True,
+                          text=True)
+
+
+def test_checkout_and_hash_check():
+    commit = script_commit()
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        assert run(["train", "none", "J", "--commit", commit], str(t)) == 0
+        doc = yaml.safe_load((t / R.file_name("none", "J")).read_text())
+        init, main = doc["spec"]["template"]["spec"]["initContainers"][0], main_container(doc)
+        bare = t / "origin.git"
+        subprocess.check_call(["git", "clone", "-q", "--bare", "--shared", str(R.REPO), str(bare)])
+        for k in ("uploadpack.allowFilter", "uploadpack.allowAnySHA1InWant"):
+            subprocess.check_call(["git", "-C", str(bare), "config", k, "true"])
+        code = t / "code"
+        code.mkdir()
+        env = {e["name"]: e["value"] for e in init["env"]}
+        assert env["CODE_REPO"] == R.CODE_REPO and env["SRC_GIT_COMMIT"] == commit
+        env["CODE_REPO"] = f"file://{bare}"
+        script = init["args"][0].replace("/code", str(code)).replace("sleep 20", "sleep 0")
+        for _ in range(2):
+            r = subprocess.run([*init["command"], script], env={"PATH": "/usr/bin:/bin"} | env, capture_output=True, text=True)
+            assert r.returncode == 0 and f"code: commit {commit} checked out" in r.stdout, (r.stdout, r.stderr)
+        got = sorted(p.name for p in (code / "src").iterdir())
+        assert got == sorted(R.KEYS + [R.POD_SCRIPT])
+        for p in R.CODE_FILES:
+            assert (code / "src" / p.rsplit("/", 1)[1]).read_bytes() == R.git_show(commit, p)
+        bad = subprocess.run([*init["command"], script], capture_output=True, text=True,
+                             env={"PATH": "/usr/bin:/bin"} | env | {"SRC_GIT_COMMIT": "0" * 40})
+        assert bad.returncode != 0 and bad.stdout.count("failed") == 5
+
+        r = subprocess.run([*init["command"], script], env={"PATH": "/usr/bin:/bin"} | env, capture_output=True, text=True)
+        assert r.returncode == 0
+        call = main["args"][0].replace("/src", str(code / "src"))
+        sha = {e["name"]: e.get("value") for e in main["env"]}["CODE_SHA256"]
+        (code / "src" / R.POD_SCRIPT).write_text("echo SCRIPT-RAN\n")
+        r = sh_run(call, {"CODE_SHA256": sha}, t)
+        assert r.returncode == 19 and "is not the code this Job was rendered from" in r.stdout and "SCRIPT-RAN" not in r.stdout, r
+        stub = {p.name: p.read_bytes() for p in (code / "src").iterdir()}
+        r = sh_run(call, {"CODE_SHA256": R.code_sha256(stub)}, t)
+        assert r.returncode == 0 and r.stdout == "SCRIPT-RAN\n", r
+        (code / "src" / "extra.py").write_text("")
+        assert sh_run(call, {"CODE_SHA256": R.code_sha256(stub)}, t).returncode == 19
+        assert sha == R.code_sha256({p.rsplit("/", 1)[1]: R.git_show(commit, p) for p in R.CODE_FILES})
+    print("the init script checks the ten files out at the commit (twice in a row works; an unknown commit fails); a changed "
+          "or an extra /src file exits 19 before the pod script; the right files run it")
+
+
+def test_nrp_preflight():
+    found = sorted((Path.home() / ".claude/plugins/cache/sdsc-marketplace/nrp-nautilus").glob(
+        "*/skills/nrp/scripts/nrp_preflight.py"))
+    assert found, "NRP's preflight is not installed: claude plugin install nrp-nautilus@sdsc-marketplace"
+    with tempfile.TemporaryDirectory() as t:
+        for c, m in sorted(PLAN_RUNS):
+            for pr in R.PRIORITIES:
+                assert run(["train", c, m, "--priority", pr, "--commit", script_commit()], t) == 0
+                p = Path(t) / R.file_name(c, m, pr)
+                r = subprocess.run([sys.executable, str(found[-1]), str(p)], capture_output=True, text=True)
+                assert r.returncode == 0 and r.stdout.splitlines()[-1] == "RESULT=ok", (r.stdout, r.stderr)
+                print(f"nrp_preflight {found[-1].parents[3].name} {p.name}: {' | '.join(r.stdout.splitlines())}")
 
 
 SRC_DIR = HERE.parents[2] / "src"
@@ -180,10 +293,7 @@ BLOCK_LAST = "FIT: NO VERDICT, tell the planning lead before reading anything fr
 def launch_block():
     """The lines of the rendered dinov3 F script from the fit-stop reset to the end-of-run NO VERDICT check, cut out
     as test_volume_read.py cuts its script out of its manifest."""
-    with tempfile.TemporaryDirectory() as t:
-        assert run(["train", "dinov3", "F"], t) == 0
-        doc = yaml.safe_load((Path(t) / R.file_name("dinov3", "F")).read_text())
-    lines = main_container(doc)["args"][0].splitlines()
+    lines = R.script_text().splitlines()
     i = [k for k, l in enumerate(lines) if BLOCK_FIRST in l]
     j = [k for k, l in enumerate(lines) if BLOCK_LAST in l]
     assert len(i) == 1 and len(j) == 1 and i[0] < j[0]
@@ -254,7 +364,8 @@ def script_of(c, m, priority="quota"):
     with tempfile.TemporaryDirectory() as t:
         assert run(["train", c, m, "--priority", priority], t) == 0
         doc = yaml.safe_load((Path(t) / R.file_name(c, m, priority)).read_text())
-    return main_container(doc)["args"][0]
+    assert main_container(doc)["args"][0].splitlines()[-1] == f"exec bash /src/{R.POD_SCRIPT}"
+    return R.script_text()
 
 
 def test_term_trap_present():
@@ -415,8 +526,8 @@ def test_priority_keeps_job_identity():
         assert env_of(dq) == env_of(do)
         sq, so = main_container(dq)["args"][0], main_container(do)["args"][0]
         assert sq == so
-        assert f"OUT=$RUN_ROOT/$TAG\n" in so and "CLAIM=$OUT.claim" in so
-        assert env_of(do)["RUN_ROOT"] == "/mnt/runs/runs" and "TAG=l16-$CFGK-$MK-s$SEED;" in so
+        assert dq["spec"]["template"]["spec"]["initContainers"] == do["spec"]["template"]["spec"]["initContainers"]
+        assert env_of(do)["RUN_ROOT"] == "/mnt/runs/runs"
         pq, po = dict(dq["spec"]["template"]["spec"]), dict(do["spec"]["template"]["spec"])
         assert po.pop("priorityClassName") == "opportunistic" and pq == po
         assert dq["spec"]["template"]["metadata"] == do["spec"]["template"]["metadata"]
@@ -428,7 +539,10 @@ if __name__ == "__main__":
     test_accepted_runs_equal_plan()
     test_replacements_exact()
     test_arithmetic()
+    test_script_file_is_derived()
     test_rendered_jobs()
+    test_checkout_and_hash_check()
+    test_nrp_preflight()
     test_launch_block_bash()
     test_term_trap_present()
     test_term_trap_exit_143()
