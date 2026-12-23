@@ -224,6 +224,8 @@ INIT = f"""      initContainers:
         env:
         - {{name: SRC_GIT_COMMIT, value: FILL_AT_SUBMIT}}
         - {{name: CODE_REPO, value: "{CODE_REPO}"}}
+        - {{name: GIT_HTTP_LOW_SPEED_LIMIT, value: "1000"}}
+        - {{name: GIT_HTTP_LOW_SPEED_TIME, value: "60"}}
         - {{name: CODE_FILES, value: "{' '.join(CODE_FILES)}"}}
         resources:
           requests: {{cpu: 500m, memory: 512Mi, ephemeral-storage: 1Gi}}

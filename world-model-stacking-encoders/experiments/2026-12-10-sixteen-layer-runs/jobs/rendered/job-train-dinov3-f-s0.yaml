@@ -182,6 +182,8 @@ spec:
         env:
         - {name: SRC_GIT_COMMIT, value: 98ea709d659101b60be6125dd2d85ff1ab17a8b8}
         - {name: CODE_REPO, value: "https://github.com/michaelnkr808/research26-27.git"}
+        - {name: GIT_HTTP_LOW_SPEED_LIMIT, value: "1000"}
+        - {name: GIT_HTTP_LOW_SPEED_TIME, value: "60"}
         - {name: CODE_FILES, value: "world-model-stacking-encoders/src/pretrained_train.py world-model-stacking-encoders/src/pretrained_sizing.py world-model-stacking-encoders/src/two_card_split.py world-model-stacking-encoders/src/action_expert_init.py world-model-stacking-encoders/src/proxy_wam.py world-model-stacking-encoders/src/diagnostics.py world-model-stacking-encoders/src/t5_cache.py world-model-stacking-encoders/src/setup_env.sh world-model-stacking-encoders/src/fit_watch.py world-model-stacking-encoders/experiments/2026-12-10-sixteen-layer-runs/jobs/train_pod.sh"}
         resources:
           requests: {cpu: 500m, memory: 512Mi, ephemeral-storage: 1Gi}

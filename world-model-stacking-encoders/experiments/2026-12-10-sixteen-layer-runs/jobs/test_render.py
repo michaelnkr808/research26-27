@@ -236,7 +236,9 @@ def test_checkout_and_hash_check():
             subprocess.check_call(["git", "-C", str(bare), "config", k, "true"])
         code = t / "code"
         code.mkdir()
+        assert init["volumeMounts"] == [{"name": "code", "mountPath": "/code"}]
         env = {e["name"]: e["value"] for e in init["env"]}
+        assert int(env["GIT_HTTP_LOW_SPEED_LIMIT"]) > 0 and 0 < int(env["GIT_HTTP_LOW_SPEED_TIME"]) <= 60
         assert env["CODE_REPO"] == R.CODE_REPO and env["SRC_GIT_COMMIT"] == commit
         env["CODE_REPO"] = f"file://{bare}"
         script = init["args"][0].replace("/code", str(code)).replace("sleep 20", "sleep 0")
@@ -266,6 +268,21 @@ def test_checkout_and_hash_check():
         assert sha == R.code_sha256({p.rsplit("/", 1)[1]: R.git_show(commit, p) for p in R.CODE_FILES})
     print("the init script checks the ten files out at the commit (twice in a row works; an unknown commit fails); a changed "
           "or an extra /src file exits 19 before the pod script; the right files run it")
+
+
+def test_committed_renders_are_fresh():
+    files = sorted((HERE / "rendered").glob("*.yaml"))
+    commits = set()
+    with tempfile.TemporaryDirectory() as t:
+        for p in files:
+            doc = yaml.safe_load(p.read_text())
+            env = env_of(doc)
+            pr = doc["spec"]["template"]["spec"].get("priorityClassName", "quota")
+            commits.add(env["SRC_GIT_COMMIT"])
+            assert run(["train", env["CONFIG"], env["MK"].upper(), "--commit", env["SRC_GIT_COMMIT"], "--priority", pr], t) == 0
+            assert (Path(t) / p.name).read_bytes() == p.read_bytes(), f"{p.name} is not what render.py writes"
+    assert len(commits) <= 1, commits
+    print(f"the {len(files)} committed Job files equal a fresh render at their one commit {', '.join(commits)}")
 
 
 def test_nrp_preflight():
@@ -542,6 +559,7 @@ if __name__ == "__main__":
     test_script_file_is_derived()
     test_rendered_jobs()
     test_checkout_and_hash_check()
+    test_committed_renders_are_fresh()
     test_nrp_preflight()
     test_launch_block_bash()
     test_term_trap_present()
