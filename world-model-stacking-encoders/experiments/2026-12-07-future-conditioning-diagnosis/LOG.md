@@ -740,7 +740,7 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 - **`lp`, `smoke`, `partb`** renders refuse `--commit` until their code comes from git too.
 - **Next step:** the nine missing shards (none e41 1; dinov3 e41 1, e42 2, e43 1; c-radiov4 e42 3, e43 1; six Jobs) on the owner's go per Job.
 
-## 2026-12-23T17:55Z [agent] Part A clean LIBERO at t_d = 1: the six Jobs with missing shards submitted; all pods waiting for an L4
+## 2026-12-23T17:46Z [agent] Part A clean LIBERO at t_d = 1: the six Jobs with missing shards submitted; all pods waiting for an L4
 - **Go:** the owner's OK for these six Jobs, passed on by the lead (2026-12-23, about 17:35Z). Test-set use: clean LIBERO, three checkpoints of training seed 0, evaluation seeds as in the names.
 - **Submitted (verified, kubectl; created 2026-12-23T17:38:09Z to 17:38:14Z),** rendered on main from code commit 3d2a1cb5ba7b7c33ea3a84526ba980be4d37d178 and script commit 8198afd9643226b0643916b19245bfad3e01b633, `--try 1`, `--parallel 2`:
   - `stacking-encoders-fcd-clean-none-s0-td1-e41`: uid a8904064-4f31-45f6-9938-b83d517e45f6; file sha256 96ce24d01106; still to run: shard 3 (0 to 2 were finished)
