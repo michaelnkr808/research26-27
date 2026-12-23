@@ -16,7 +16,7 @@ render reads every code file from the commit it is given, here HEAD.
      (stacking-encoders-fd16-split-recheck-<card>, fd16-split-recheck-<card>-try<N>), never Job 1's
   6. the renderer refuses a bad part, a bad card, a commit that is not 40 hex, an unknown commit, an existing output
   7. the init script and the hash check run here against a local clone: the 12 files, a changed, extra or missing file exits
-     19, POD_T0 is the init container's start; no manifest keeps code in a Kubernetes object, NRP's preflight passes on all 12
+     19, POD_T0 is the main container's start less the checkout's seconds; no manifest keeps code in a Kubernetes object, NRP's preflight passes on all 12
 """
 
 import difflib
@@ -24,6 +24,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import yaml
@@ -123,7 +124,7 @@ def main():
                       f"  name: stacking-encoders-fd16-split-{TAG[part]}-{card}\n", "restartPolicy: Never\n",
                       "claimName: stacking-encoders-runs}", "claimName: stacking-encoders-proxy, readOnly: true}",
                       f"{{name: RES, value: /mnt/runs/sizing/fd16-split-{TAG[part]}-{card}-try1}}",
-                      "          export POD_T0=$(cat /src/.t0)\n", "date +%s > /code/src/.t0;",
+                      "          export POD_T0=$(( $(date +%s) - $(cat /src/.checkout_s) ))\n", "> /code/src/.checkout_s\n",
                       f'{{name: PART, value: "{part}"}}', '{name: SPLIT_CHECK_DRY_RUN, value: "0"}',
                       "exec bash /src/split_check.sh", f"ephemeral-storage: {req}}}", f"ephemeral-storage: {lim}}}",
                       f"emptyDir: {{sizeLimit: {work}}}"):
@@ -167,8 +168,14 @@ def main():
         print(f"6. refused: {e0!r}; {e!r}; {e2!r}; {e3!r}; {e4!r}; --part 3 exit {e5}")
 
         for part, card in ((2, "l40"), ("recheck", "l40")):
-            out = TG.exercise(yaml.safe_load(texts[part, card]), "split_check.sh", git)
-            assert re.search(r"SCRIPT-RAN POD_T0=\d{10}\n", out), out
+            for slept in (0, 100):
+                doc = yaml.safe_load(texts[part, card])
+                main = doc["spec"]["template"]["spec"]["containers"][0]
+                main["args"][0] = main["args"][0].replace("$(cat /src/.checkout_s)", f"($(cat /src/.checkout_s) + {slept})")
+                before = time.time()
+                out = TG.exercise(doc, "split_check.sh", git)
+                t0 = int(re.search(r"SCRIPT-RAN POD_T0=(\d{10})\n", out).group(1))
+                assert before - slept - 60 <= t0 <= time.time() - slept, (before, t0, slept)
         preflight = sorted((Path.home() / ".claude/plugins/cache/sdsc-marketplace/nrp-nautilus").glob(
             "*/skills/nrp/scripts/nrp_preflight.py"))
         assert preflight, "NRP's preflight is not installed: claude plugin install nrp-nautilus@sdsc-marketplace"

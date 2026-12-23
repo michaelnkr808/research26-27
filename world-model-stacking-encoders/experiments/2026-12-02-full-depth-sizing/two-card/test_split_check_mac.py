@@ -3,7 +3,7 @@
 Run with the training venv (torch, Fast-WAM 7faa711):
   <venv>/bin/python test_split_check_mac.py
 
-What it does: copies the 12 ConfigMap keys (render_split_check.KEYS, from the working tree) into a /src stand-in, builds
+What it does: copies the 12 code files (render_split_check.KEYS, from the working tree) into a /src stand-in, builds
 a tiny made-up cache in the slice's layout (meta, vae, dinov3, t5, MANIFEST.sha256; test_proxy_wam.fake_cache) and a
 tiny Wan folder (test_pretrained_sizing.fake_wan, 4 blocks), and runs the driver under /bin/bash with
 SPLIT_CHECK_DRY_RUN=1, once per Job (PART=1, PART=2): 4 layers split 2 | 2, micro-batch 4 of a global batch of 8, the
@@ -770,7 +770,7 @@ def main():
     every time in RUN-two-card-check.md
   - the real inputs: the slice on /mnt/runs, the Wan files and their pins (a made-up pins file is used), setup_env.sh
     and its pip installs (skipped), the image's tools (GNU coreutils there, BSD here)
-  - the cluster: the manifest, the ConfigMap mount and its hash check, the deadlines (a TERM is sent here by hand,
+  - the cluster: the manifest, the code checkout and its hash check, the deadlines (a TERM is sent here by hand,
     under macOS bash 3.2; the pod runs bash 5), an out-of-memory kill
   - whether the trainer's start, rebuilt by trainer-compare on the straight run's device, equals the real start on
     CUDA (on CPU it is rebuilt on CPU, as the runs were)

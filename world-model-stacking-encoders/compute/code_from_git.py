@@ -10,7 +10,8 @@ Kubernetes objects are not storage). The renderers import this file; it never co
   python3.11 compute/code_from_git.py check FILE...
 prints one line per file and exits 1 if a manifest mounts or creates a ConfigMap or Secret volume, carries a string longer
 than MAX_STRING in command, args or env, or runs /src without a pinned commit and CODE_SHA256. Run it on a Job file before
-every submit: the Job files of finished experiments fail it.
+every submit: the Job files of finished experiments fail it. "ok" speaks of where the code lives and of nothing else (a Job
+that deletes files passes).
 """
 
 import hashlib
@@ -65,29 +66,31 @@ def code_sha256(files):
 
 
 def init_container(sources, stamp=False):
-    """stamp: the container's start time goes to /src/.t0 (outside the hash, which covers the listed files)."""
+    """stamp: the seconds the checkout took go to /src/.checkout_s (a dot file, so outside the hash of the listed files)."""
     names = [(c, c.replace("_GIT_COMMIT", "_FILES")) for c, _, _ in sources]
     takes = "".join(f'          take "${c}" "${f}"\n' for c, f in names)
     env = "".join(f'        - {{name: {c}, value: "{commit}"}}\n        - {{name: {f}, value: "{" ".join(paths)}"}}\n'
                   for (c, f), (_, commit, paths) in zip(names, sources))
+    stamped = "          echo $(( $(date +%s) - T0 )) > /code/src/.checkout_s\n" if stamp else ""
     return f"""      initContainers:
       - name: code
         image: {CODE_IMAGE}
         command: ["sh", "-ec"]
         args:
         - |
-          rm -rf /code/repo /code/src; mkdir /code/src; {"date +%s > /code/src/.t0; " if stamp else ""}git init -q /code/repo; cd /code/repo
+          rm -rf /code/repo /code/src; mkdir /code/src; {"T0=$(date +%s); " if stamp else ""}git init -q /code/repo; cd /code/repo
           git remote add origin $CODE_REPO
           take() {{
+            got=no
             for i in 1 2 3 4 5; do
-              git fetch -q --depth 1 --filter=blob:none origin $1 && git checkout -q FETCH_HEAD -- $2 && break
+              git fetch -q --depth 1 --filter=blob:none origin $1 && git checkout -q FETCH_HEAD -- $2 && got=yes && break
               echo "code checkout attempt $i failed"; sleep 20
             done
-            [ "$(git rev-parse FETCH_HEAD)" = "$1" ]
+            [ $got = yes ] && [ "$(git rev-parse FETCH_HEAD)" = "$1" ]
             cp $2 /code/src/
             echo "code: commit $1 checked out"
           }}
-{takes}        env:
+{takes}{stamped}        env:
         - {{name: CODE_REPO, value: "{CODE_REPO}"}}
         - {{name: GIT_HTTP_LOW_SPEED_LIMIT, value: "1000"}}
         - {{name: GIT_HTTP_LOW_SPEED_TIME, value: "60"}}
@@ -110,14 +113,22 @@ def call(script):
 def problems(text):
     import yaml
     out = []
-    for doc in yaml.safe_load_all(text):
-        if not doc:
+    try:
+        docs = list(yaml.safe_load_all(text))
+    except yaml.YAMLError:
+        return ["it is not valid YAML (a template?)"]
+    while docs:
+        doc = docs.pop(0)
+        if not isinstance(doc, dict):
             continue
+        docs += doc.get("items") or []
         kind = doc.get("kind")
         if kind in ("ConfigMap", "Secret"):
             out.append(f"it creates a {kind}")
             continue
         spec = doc.get("spec") or {}
+        if kind == "CronJob":
+            spec = (spec.get("jobTemplate") or {}).get("spec") or {}
         pod = spec if kind == "Pod" else ((spec.get("template") or {}).get("spec") or {})
         for v in pod.get("volumes") or []:
             for k in ("configMap", "secret", "projected"):

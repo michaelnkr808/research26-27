@@ -54,6 +54,16 @@ def exercise(doc, script, expect):
         for k in commits:
             bad = checkout(**{k: "0" * 40})
             assert bad.returncode != 0 and bad.stdout.count("failed") == 5, (k, bad)
+        shim = t / "shim"
+        shim.mkdir()
+        for k in commits:
+            files = env[k.replace("_GIT_COMMIT", "_FILES")]
+            (shim / "git").write_text(f'#!/bin/sh\ncase "$*" in "checkout -q FETCH_HEAD -- {files}") : > {files.split()[0]}; exit 1;; esac\n'
+                                      'exec /usr/bin/git "$@"\n')
+            (shim / "git").chmod(0o755)
+            bad = checkout(PATH=f"{shim}:{env['PATH']}")
+            assert bad.returncode != 0 and bad.stdout.count("failed") == 5, (k, bad)
+            assert f"code: commit {env[k]} checked out" not in bad.stdout, bad.stdout
         assert checkout().returncode == 0
         sha = env_of(main)["CODE_SHA256"]
         assert sha == G.code_sha256(expect)
@@ -102,11 +112,15 @@ spec:
     assert "is a configMap" in G.problems(good.replace("emptyDir: {sizeLimit: 1Gi}", "configMap: {name: y}"))[0]
     assert "is a secret" in G.problems(good.replace("emptyDir: {sizeLimit: 1Gi}", "secret: {secretName: y}"))[0]
     assert "carries a string of" in G.problems(good.replace("value: \"" + "a" * 64, "value: \"" + "a" * 3000))[0]
+    assert G.problems("kind: List\nitems:\n- {kind: ConfigMap}\n") == ["it creates a ConfigMap"]
+    cron = ("kind: CronJob\nspec: {jobTemplate: {spec: {template: {spec: {volumes: [{name: y, configMap: {name: z}}]}}}}}\n")
+    assert G.problems(cron) == ["volume y is a configMap"]
+    assert G.problems("a: [") == ["it is not valid YAML (a template?)"]
     assert G.problems("kind: ConfigMap\ndata: {a: b}\n") == ["it creates a ConfigMap"]
     assert any("configMap" in p for p in G.problems(OLD_JOB.read_text()))
     assert yaml.safe_load(good)["kind"] == "Job"
     print("the check passes a git-checkout Job and refuses a ConfigMap or Secret volume, a long string, an unpinned commit, "
-          "a missing CODE_SHA256, a ConfigMap object and a finished experiment's Job file")
+          "a missing CODE_SHA256, a ConfigMap object (also in a List), a CronJob that mounts one, invalid YAML and a finished experiment's Job file")
 
 
 def test_read_files():

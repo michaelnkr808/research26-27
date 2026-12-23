@@ -6,9 +6,10 @@
 # Steps around it: RUN-two-card-check.md. Render with render_split_check.py --part 1|2|recheck; never apply this file.
 # One pod, two cards of one type on one node; the driver is split_check.sh, run with PART.
 # Code: no ConfigMap and no code in this manifest (NRP policy: Kubernetes objects are not storage). The init container
-# "code" checks the 12 files out of the public repository at SRC_GIT_COMMIT into /src and stamps the time it started; the
+# "code" checks the 12 files out of the public repository at SRC_GIT_COMMIT into /src and notes the seconds that took; the
 # main container compares one sha256 over the 12 with CODE_SHA256 (exit 19 ends the Job, backoffLimit 0) and runs the
-# driver. POD_T0 is the init container's start, so a slow checkout counts against the driver's own time limit.
+# driver. POD_T0 is the main container's start less the checkout's seconds: the driver's 300 s allowance stands for the
+# image pull, as before, and the checkout counts against its time limit.
 # Requests and their sources:
 #   cards      2 of the rendered type; L40 and L40S by nvidia.com/gpu with gpu.product affinity, RTX A6000 and A40
 #              only by name (_standards/08-compute-nautilus.md lines 77 and 78; PLAN amendment 2026-12-10 section 3).
@@ -65,7 +66,7 @@ __INIT_CONTAINER__      containers:
         command: ["bash", "-c"]
         args:
         - |
-          export POD_T0=$(cat /src/.t0)
+          export POD_T0=$(( $(date +%s) - $(cat /src/.checkout_s) ))
           echo "=== FD16 SPLIT CHECK part $PART try $TRY, cards $EXPECT_CARD, results $RES, /src = commit $SRC_GIT_COMMIT"; date -u
 __CODE_CALL__        env:
         - {name: SRC_GIT_COMMIT, value: __SRC_GIT_COMMIT__}
