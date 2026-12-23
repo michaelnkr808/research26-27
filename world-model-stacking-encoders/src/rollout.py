@@ -296,9 +296,10 @@ class Policy:
         self.graphed = GraphedInfer(self.model, self.t_d) if cuda_graph else None
 
     @classmethod
-    def load(cls, run_dir, t5_dir, vae_path, device, cuda_graph=False, t_d=None):
+    def load(cls, run_dir, t5_dir, vae_path, device, cuda_graph=False, t_d=None, expect_layers=None):
         ck = torch.load(Path(run_dir) / "model.pt", map_location="cpu", weights_only=False)
         cfg = ck["config"]
+        check_layers(cfg, ck["model"], expect_layers)
         model = PW.build_model(cfg["in_dim"], device, **cfg["model_kw"])
         model.load_state_dict(ck["model"])
         PW.check_t_d(model, t_d)            # refuse before the featurizer loads its encoders
@@ -559,10 +560,42 @@ def worker_main(conn, env_spec, mujoco_gl, timing_only=False):
 # Main process: job queue and batched inference
 # ---------------------------------------------------------------------------
 
-def record(job, res, config, train_seed, checkpoint, t_d=None):
+def check_layers(cfg, state, expect_layers):
+    """With --expect-layers: the checkpoint's depth by its config and by the blocks of both experts in its weights must
+    be expect_layers, and every floating-point weight must be fp32 (the evaluations run fp32 weights under bf16
+    autocast). Without it nothing is checked. Raises SystemExit."""
+    if expect_layers is None:
+        return
+    want = int(expect_layers)
+    got = {"config": cfg["model_kw"].get("layers", 8)}
+    for expert in ("video_expert", "action_expert"):
+        blocks = {int(k.split(".")[2]) for k in state if k.startswith(f"{expert}.blocks.")}
+        got[expert] = len(blocks) if blocks == set(range(len(blocks))) else sorted(blocks)
+    if any(v != want for v in got.values()):
+        raise SystemExit(f"--expect-layers {want}: the checkpoint has {got}")
+    other = sorted({str(v.dtype) for v in state.values() if v.is_floating_point() and v.dtype != torch.float32})
+    if other:
+        raise SystemExit(f"--expect-layers {want}: the checkpoint holds {other} weights, expected fp32 only")
+
+
+def check_layers_out(out, expect_layers):
+    """One records file, one depth: an existing file must hold only records with this run's `layers` (absent without
+    --expect-layers). Raises SystemExit."""
+    want = None if expect_layers is None else int(expect_layers)
+    if Path(out).exists():
+        for line in Path(out).read_text().splitlines():
+            if line.strip():
+                got = json.loads(line).get("layers")
+                if got != want:
+                    raise SystemExit(f"{out} holds a record with layers {got}, this run has {want}: one file, one depth")
+
+
+def record(job, res, config, train_seed, checkpoint, t_d=None, layers=None, action_mask=None):
     """One JSON record. t_d (the --t-d switch) is written into the record only when it was given, so a run without
-    --t-d writes exactly the records it wrote before the switch."""
+    --t-d writes exactly the records it wrote before the switch; layers and action_mask likewise (--expect-layers)."""
     extra = {} if t_d is None else {"t_d": int(t_d)}
+    if layers is not None:
+        extra.update(layers=int(layers), action_mask=action_mask)
     if "success" not in res:        # timing-only result: no outcome field, so lp_eval cannot read or score the file
         assert job["benchmark"] in (lp_eval.LP, lp_eval.CLEAN), job["benchmark"]
         return {"benchmark": job["benchmark"], "suite": job["suite"], "episode_id": int(job["episode_id"]),
@@ -818,6 +851,10 @@ def main():
                     "t_d in the records. Given: written into every record and <out>.run-config.json; the --out name "
                     "must carry 'td<t_d>'; refused for a first_frame-mask checkpoint when < 10 "
                     "(experiments/2026-12-07-future-conditioning-diagnosis)")
+    s2.add_argument("--expect-layers", type=int, default=None, help="depth the checkpoint must have (8 or 16 blocks in "
+                    "both experts, fp32 weights), else refused at load; written with the checkpoint's action mask into "
+                    "every record. Omitted: no check and records as before "
+                    "(experiments/2026-12-10-sixteen-layer-runs)")
     s2.add_argument("--out", required=True, help="JSONL, one writer per file")
     args = p.parse_args()
     t0 = time.time()
@@ -903,17 +940,18 @@ def main():
     jobs = order_jobs(all_jobs, args.order_seed)[i::n]
     check_resume(jobs, args.out, args.timing_only)      # before the model load: a mixed-mode file fails fast
     check_t_d_out(args.out, args.t_d)
+    check_layers_out(args.out, args.expect_layers)
     torch.set_num_threads(args.torch_threads)
-    if args.t_d is None:
-        policy = Policy.load(args.run_dir, args.t5, args.vae_path, args.device, cuda_graph=args.cuda_graph)
-    else:
-        policy = Policy.load(args.run_dir, args.t5, args.vae_path, args.device, cuda_graph=args.cuda_graph,
-                             t_d=args.t_d)
+    given = {k: v for k, v in (("t_d", args.t_d), ("expect_layers", args.expect_layers)) if v is not None}
+    policy = Policy.load(args.run_dir, args.t5, args.vae_path, args.device, cuda_graph=args.cuda_graph, **given)
     cfg = policy.cfg
     log(f"checkpoint {args.run_dir}: config {cfg['config']} seed {cfg['seed']} commit {cfg['git_commit']}; "
         f"{len(jobs)} jobs in shard {i}/{n}, order seed {args.order_seed}; torch threads {args.torch_threads}, cuda graph {args.cuda_graph}, timing only {args.timing_only}")
     meta = {"config": cfg["config"], "train_seed": int(cfg["seed"]), "checkpoint": str(args.run_dir)}
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    if args.expect_layers is not None:
+        meta.update(layers=args.expect_layers, action_mask=cfg["model_kw"].get("action_mask", "all"))
+        log(f"DEPTH {args.expect_layers} layers in both experts, fp32 weights, action mask {meta['action_mask']}")
     if args.t_d is not None:
         meta["t_d"] = int(args.t_d)
         run_cfg = {"t_d": int(args.t_d), "infer_steps": PW.INFER_STEPS, "run_dir": str(args.run_dir),
