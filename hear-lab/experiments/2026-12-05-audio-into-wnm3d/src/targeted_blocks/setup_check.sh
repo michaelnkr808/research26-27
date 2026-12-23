@@ -1,7 +1,7 @@
 #!/bin/bash
 BLOCK=setup_check KIND=SETUP; source "$(dirname "${BASH_SOURCE[0]}")/../train_blocks/common.sh"; source "$(dirname "${BASH_SOURCE[0]}")/vars.sh"
 rm -f $HFT
-if ls $HF_TOKEN_FILES $HFT 2>/dev/null; then echo "TOKEN FILE PRESENT"; false; fi
+for f in $HF_TOKEN_FILES $HFT; do [ ! -e $f ] || { echo "TOKEN FILE PRESENT: $f"; false; }; done
 SPL=$(val train.split); HELD=$(val train.heldout_ids_file --path); H_HO=$(val train.heldout_ids_sha256); N=$(tval targeted.n_heldout)
 STEPS=$(tval targeted.steps_file --path); H_ST=$(tval targeted.steps_sha256); H_W=$(tval targeted.weights_sha256)
 H_CFG=$(tval train_config_sha256); SEC=$(tval targeted.secondary)

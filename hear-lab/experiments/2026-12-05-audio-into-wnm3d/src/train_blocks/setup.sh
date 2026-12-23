@@ -16,5 +16,5 @@ P2=${BGPIDS##* }
 rc=0; wait $P1 || rc=1; wait $P2 || rc=1
 [ $rc -eq 0 ] && [ -f $O/ENV_WNM_DONE ] && [ -f $O/ENV_GN0_DONE ] || { step "a setup block failed: see blocks/env_*.log"; false; }
 rm -f $HFT
-if ls $HF_TOKEN_FILES $HFT 2>/dev/null; then echo "TOKEN FILE PRESENT"; false; fi
+for f in $HF_TOKEN_FILES $HFT; do [ ! -e $f ] || { echo "TOKEN FILE PRESENT: $f"; false; }; done
 touch $O/SETUP_ENVS_DONE; step "4a environments done"

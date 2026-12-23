@@ -1041,6 +1041,6 @@ episodes and fails eval-fs1-r2's mis-decoded intact pass on the first step, the 
 statistics. And the training transforms crop and recolour frames at random, so the three arms would only have had equal inputs by luck of the random state; S1 and S2 now start every sample from S0's saved state and the inputs' hashes are compared.
 
 **The dry run found a fault in our own scripts:** the "no token left" check `ls A B` only fired when every listed file existed, so one leftover token file would have passed. No past run is known to have left one (each deleted its token file
-by name before the check). Fixed in the new scripts and in `train_blocks/setup_check.sh`; the old run sheets keep the old line.
+by name before the check). Fixed in the new scripts and in the training blocks' three (`train_blocks/setup.sh`, `train_blocks/setup_check.sh`, `targeted_blocks/setup_check.sh`); the old run sheets keep the old line.
 
 **Next step:** a fresh read-only review, then hear-planning's check, then a quote for the owner in the experiment window.
