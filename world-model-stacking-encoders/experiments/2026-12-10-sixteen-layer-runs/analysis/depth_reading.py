@@ -293,7 +293,8 @@ def tally(cell, folder, bench, depth, seeds, pin, errors_read=(), fields=True, l
     ok = all("rate" in p for p in passes.values())
     if not ok:
         passes = {k: {"evaluated": p["evaluated"], "missing": p["missing"]} for k, p in passes.items()}
-    return {"available": ok, "passes": passes, "why": None if ok else "coverage", "raised_again": sorted(raised)}
+    return {"available": ok, "passes": passes, "why": None if ok else "coverage", "raised_again": sorted(raised),
+            "errors_read": [f.name for f in files if f.resolve() in errors_read]}
 
 
 def pass_rates(t):
@@ -323,6 +324,8 @@ class Report:
                                               f"{p['missing']})" for k, p in t["passes"].items())
                      + (f"; mean {f3(mean(r))}" if len(r) > 1 else "") + f" {TAG}")
 
+        if t.get("errors_read"):
+            self.say(f"{title}: read with --errors-read: {', '.join(t['errors_read'])}")
         if t.get("raised_again"):
             self.say(f"{title}: {len(t['raised_again'])} rollouts raised again and count as missing: "
                      + ", ".join(f"pass {k} {suite} {i}" for k, suite, i in t["raised_again"]))

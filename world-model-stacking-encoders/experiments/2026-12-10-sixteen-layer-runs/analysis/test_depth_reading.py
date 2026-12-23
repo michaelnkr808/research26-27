@@ -319,7 +319,8 @@ def test_files():
             data, out = run(c=other(cl, "clean", it), extra=named(it))
             cell = data["clean"]["cells"]["none-j"]
             assert data["case"]["case"] == "1" and cell["passes"][41]["missing"] == drop
-            assert cell["raised_again"] == [last] * drop
+            assert cell["raised_again"] == [last] * drop and cell["errors_read"] == ["shard0.log"]
+            assert "none-j: read with --errors-read: shard0.log" in out
             assert (f"1 rollouts raised again and count as missing: pass 41 {last[1]} {last[2]}" in out) == bool(drop)
             fresh()
         many = [(41, *k) for k in sorted(KEYS["clean"], key=lambda k: (k[1], k[0]))[-21:]]
