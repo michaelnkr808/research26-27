@@ -1310,8 +1310,9 @@ Nothing else in the plan is changed by this amendment.
 
 Append only: no line above is edited. **State when written:** eval-fs1-r2's server decoded train-fs1's outputs with the
 released model's action statistics, so its closed-loop readings are void (LOG 2026-12-20). The fix is on main (PR #238).
-**What has been seen:** every void number of eval-fs1-r2 (M1, M2, the grid cell, the per-query check). No rule below is
-changed because of them. **Not approved:** the rental needs the owner's own words in the experiment window on the quote
+**What has been seen:** every void number of eval-fs1-r2: M1, M2, the grid cell, the per-query check, the comparison with the
+released model, the step sizes, turn shares and end reasons (LOG 2026-12-20), and PR #236's model side. No reading rule is
+changed because of them. The gate's bands (section 11) and the look below were written after the step sizes were seen. **Not approved:** the rental needs the owner's own words in the experiment window on the quote
 (RUN-eval-fs1.md section 9).
 
 **1. What the rerun is, and what it replaces.** Run name `eval-fs1-r3` on the Mac. The same weights (sha256
@@ -1327,7 +1328,9 @@ train-fs1.
 **2. The reading rules are unchanged:** S3-14; 2026-12-07 Part B (exact two-sided McNemar, the paired scene bootstrap with
 its fixed seed) and rule (b); the 2026-12-08 grid; 2026-12-12 F4, so **S3-1's degradation check stays dropped for
 train-fs1**; 2026-12-14 (the 279); 2026-12-16 for the per-query check, still post hoc and descriptive. A comparison with
-the released model, if reported, is descriptive only.
+the released model, if reported, is descriptive only. **One sentence is still open with the owner** (2026-12-08): "a significant
+gain, observed below 5 points" beside a "not settled" M2. It did not arise in eval-fs1-r2 and can here; it is put to the owner
+before the rerun is read, and without an answer the numbers are given and the sentence is not said.
 
 **3. The shape: one rental with a gate** (our recommendation; the owner chooses). On one machine: setup, host check,
 scene check, the recheck (R and Z0 on the first 10 ids), then the plumbing check (T, intact, the same 10 ids), then the
@@ -1346,13 +1349,19 @@ Two rentals cost about 4.6 USD more on a pass and buy a pause between the check 
 **A yes to the check only** means a rental that ends after the check; it does not allow the 279. **A yes to the 279**
 holds only behind a `PLUMBING PASS`; after any other line the 279 need a new quote and a new yes.
 
-**4. If the gate does not pass, no machine waits for a decision.** `run.sh` writes `PLUMBING_FAILED` and `RUN_FAILED`,
-the Mac job copies the files off, and the machine stops itself 20 minutes later. hear-experiment checks the copy
+**4. If the gate does not pass, no machine waits for a decision.** `run.sh` writes `RUN_FAILED` beside the marker that names
+the cause (`PLUMBING_FAILED` for the check itself), the Mac job copies the files off, and the machine stops itself 20 minutes later. hear-experiment checks the copy
 (manifest and token check), then destroys the instance, before anyone reads the result. The look is on the Mac and free.
 
-**Rule 1 or rule 2 of section 11 fails** (which statistics were served; the first step's size and the left share): read as
-"the decode is not shown to be right". The cause is looked for on the Mac. No rental is asked for until it is found and
-fixed by its own reviewed PR.
+**The run stops before the check, or the check has no 10 outcomes with frames** (`SETUP_FAILED`, `HOST_MISMATCH`,
+`RECHECK_FAILED`, `CHECKPOINT_DIFFERS`, `CHECKPOINT_COMPARE_FAILED`, a crash or a check (v) refusal in the plumbing pass): not a
+reading of the decode. The cause is looked for on the Mac; for `CHECKPOINT_DIFFERS` hear-planning also decides which value the
+trained model should see.
+
+**All 10 have outcomes and frames, and rule 1 or rule 2 of section 11 fails** (which statistics were served; the first step's size and the left share): read as
+"the decode is not shown to be right". The cause is looked for on the Mac.
+
+In both cases no rental is asked for until the cause is found and, where it is ours, fixed by its own reviewed PR.
 
 **Only rule 3 fails** (none of the 10 episodes ends by the policy's own stop). This can happen with a right decode: if the
 true share of such endings were 1 in 4, 10 episodes would show none with a chance of 0.056 (0.75^10); at Step 1's share for
@@ -1361,9 +1370,11 @@ median over the 10 episodes of the horizontal path walked in the first 8 steps (
 `stope_client_frames.jsonl`), against 0.5 to 1.5 times the teacher's median 8-step path, 1.141 m
 (`results/decode-fix-check-v1/decode_fix_check.json`), so 0.570 to 1.711 m. For scale, on these same 10 ids in
 eval-fs1-r2 (`verified`): the released model with the right statistics (Z0) 1.277 m, inside; the mis-decoded T 2.624 m,
-outside. Reported beside it, with no bar: each episode's end reason, and Z0's on the same ids from the same rental.
-- **Inside the band:** "the decode is right; the policy did not stop itself in 10 episodes". The 279 may be asked for
-  without rule 3 as a gate.
+outside (2.086 m over all 279). **The look is weak alone:** about 19 % of random draws of 10 mis-decoded episodes have a median
+inside the band (found in review). Rule 2's first step separates better (0.352 m against at most 0.214 m), and it has passed here. Reported beside it, with no bar: each episode's end reason, and Z0's on the same ids from the same rental.
+- **Inside the band:** "rules 1 and 2 and the look agree with a right decode; the policy did not stop itself in 10 episodes".
+  The 279 may then be asked for with rules 1 and 2 as the gate. Rule 3 is fixed in the reader's code, so that needs its own
+  reviewed change and a dated amendment first.
 - **Outside, or an episode without frame 8:** treated as a rule 2 fail, above.
 
 **Who decides:** hear-experiment runs the look and reports it; hear-planning checks it and recommends; the owner decides

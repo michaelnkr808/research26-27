@@ -514,6 +514,7 @@ class SheetPlumbing(unittest.TestCase):
     def test_a_crashed_plumbing_pass_still_goes_to_the_reader(self):
         out = self.run_block(pass_rc=3, reader="PLUMBING FAIL: no first step", reader_rc=5)
         self.assertIn("STEP plumbing pass ended with exit 3", out.stdout)
+        self.assertNotIn("TRAPPED", out.stdout)
         self.assertIn("MARKER PLUMBING_FAILED: PLUMBING FAILED: PLUMBING FAIL: no first step", out.stdout)
 
     def test_every_other_outcome_stops_before_the_t_passes(self):

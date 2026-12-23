@@ -953,6 +953,11 @@ fails, with who decides. RUN-eval-fs1.md: quote and time restated for the rerun,
 cut. `config-eval-fs1.yaml`: `plan_confirmed` and `rental.*` are pending again. They still held the owner's 2026-12-15 yes, which
 covered eval-fs1-r2 only, so the machine commands would have accepted the rerun without a new yes.
 
+**A run-sheet bug found in review of PR #239 and fixed here** (`verified` with stubs on the Mac): `set +e` does not switch off
+`run.sh`'s `ERR` trap, so a T pass that crashed would have written `RUN_FAILED` and the timer would have stopped the machine
+20 minutes later, inside the next pass. It never happened: every pass of eval-fs1-r2 exited 0. The six lines now read
+`rc=0; <command> || rc=$?`, with tests.
+
 Numbers new here (`verified`, from eval-fs1-r2's `stope_client_frames.jsonl` and `rung1_episodes.jsonl` on the Mac; not
 readings): median path over the first 8 steps on the recheck's 10 ids, Z0 1.277 m and the mis-decoded T intact 2.624 m;
 those 10 T episodes took 1,883 s.
