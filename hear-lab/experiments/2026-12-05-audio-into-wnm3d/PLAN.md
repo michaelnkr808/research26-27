@@ -1389,3 +1389,13 @@ shorten, with open-loop teacher steps at decision steps.
 behind it. Recommended: yes to both, as one rental.
 
 Nothing else in the plan is changed by this amendment.
+
+### 2026-12-23: the sentence "a significant gain, observed below 5 points" is confirmed (the owner's "and yes on the significant gain", planning window, 2026-12-23 about 01:01Z, relayed by the planning lead, hear-planning; written before any correctly decoded closed-loop number exists)
+
+Append only: no line above is edited. This closes the item that amendments 2026-12-08 and 2026-12-22 left open. When M2 reads
+"not settled", the exact two-sided McNemar p is below 0.05, the observed gain is below 5 points and the interval's upper
+bound is at or above 5 points, the report says "a significant gain, observed below 5 points" beside the cell's sentence
+(2026-12-07 Part B, the planning lead's reading, now the owner's). It is not a pass of M2. It holds for the rerun
+eval-fs1-r3; in eval-fs1-r2 (void) it did not arise.
+
+Nothing else in the plan is changed by this amendment, and it approves no rental.
