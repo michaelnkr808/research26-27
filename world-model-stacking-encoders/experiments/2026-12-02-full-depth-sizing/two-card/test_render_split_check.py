@@ -1,8 +1,9 @@
 """Checks render_split_check.py without the cluster (python3.11, stdlib only). Run after the files are committed: the
-render reads every ConfigMap key from the commit it is given, here HEAD.
+render reads every code file from the commit it is given, here HEAD.
 
   1. both parts and the re-check render for every card type (12 manifests), and no placeholder is left
-  2. every /src hash in the manifest equals sha256(git show HEAD:<path>), and SRC_GIT_COMMIT is HEAD
+  2. the init container checks out the 12 files at HEAD, CODE_SHA256 is the sha256 over git show HEAD:<path> of the 12, and
+     SRC_GIT_COMMIT is HEAD
   3. within a part, between any two card types only the card differs: the gpu.product line, the GPU resource name in
      the requests and limits, EXPECT_CARD, the card in the Job name and in RES, and the RENDERED header line
   4. for one card type, between the two parts only the part differs: the Job name, the part label, PART, RES, the
@@ -14,21 +15,23 @@ render reads every ConfigMap key from the commit it is given, here HEAD.
      request and limit, the /work size limit and the header differ; its Job name and results folder are its own
      (stacking-encoders-fd16-split-recheck-<card>, fd16-split-recheck-<card>-try<N>), never Job 1's
   6. the renderer refuses a bad part, a bad card, a commit that is not 40 hex, an unknown commit, an existing output
-  7. the ConfigMap read-back accepts the commit's files and refuses a changed key
+  7. the init script and the hash check run here against a local clone: the 12 files, a changed, extra or missing file exits
+     19, POD_T0 is the init container's start; no manifest keeps code in a Kubernetes object, NRP's preflight passes on all 12
 """
 
 import difflib
-import hashlib
-import json
 import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+import yaml
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import render_split_check as R  # noqa: E402
+import test_code_from_git as TG  # noqa: E402
 
 DISK = {1: ("128Gi", "150Gi", "140Gi"), 2: ("72Gi", "86Gi", "80Gi"), "recheck": ("192Gi", "230Gi", "220Gi")}
 TAG = {1: "check-p1", 2: "check-p2", "recheck": "recheck"}
@@ -55,7 +58,8 @@ def changed(a, b):
 
 def main():
     c = head()
-    git = {k: hashlib.sha256(R.git_bytes(c, p)).hexdigest() for k, p in R.KEYS.items()}
+    git = {k: R.G.git_show(c, p) for k, p in R.KEYS.items()}
+    want = R.G.code_sha256(git)
     texts = {}
     with tempfile.TemporaryDirectory() as td:
         for part in (1, 2, "recheck"):
@@ -68,11 +72,11 @@ def main():
         for key, t in texts.items():
             left = re.findall(r"__[A-Z_]+__|FILL_[A-Za-z_.]+", t)
             assert not left, (key, left)
-            hashes = dict((k, h) for h, k in re.findall(r"^ +([0-9a-f]{64})  (\S+)$", t, re.M))
-            assert hashes == git, (key, hashes, git)
-            assert f"{{name: SRC_GIT_COMMIT, value: {c}}}" in t, key
+            assert t.count(f'{{name: SRC_GIT_COMMIT, value: "{c}"}}') == 2, key
+            assert t.count(f'{{name: CODE_SHA256, value: "{want}"}}') == 1, key
+            assert f'{{name: SRC_FILES, value: "{" ".join(R.KEYS.values())}"}}' in t, key
         assert "pairs_rule.py" in git and len(git) == 12, sorted(git)
-        print(f"2. the {len(git)} key hashes equal git's at {c[:12]} in all {len(texts)}; no placeholder left")
+        print(f"2. the {len(git)} files are checked out at {c[:12]} and CODE_SHA256 is git's in all {len(texts)}; no placeholder left")
 
         card_lines = (re.compile(r"^# RENDERED by "), re.compile(r"^ +- \{key: nvidia\.com/gpu\.product, "),
                       re.compile(r"^ +(requests|limits): +\{cpu: "), re.compile(r"^ +- \{name: EXPECT_CARD, "),
@@ -117,17 +121,16 @@ def main():
                       "ttlSecondsAfterFinished: 604800\n",
                       f'labels: {{experiment: stacking-fd16, kind: split-check, part: "{part}"}}',
                       f"  name: stacking-encoders-fd16-split-{TAG[part]}-{card}\n", "restartPolicy: Never\n",
-                      "configMap: {name: stacking-encoders-fd16-split-check-src}",
                       "claimName: stacking-encoders-runs}", "claimName: stacking-encoders-proxy, readOnly: true}",
                       f"{{name: RES, value: /mnt/runs/sizing/fd16-split-{TAG[part]}-{card}-try1}}",
-                      "          export POD_T0=$(date +%s)\n", "checking its 12 keys", "  pairs_rule.py\n",
+                      "          export POD_T0=$(cat /src/.t0)\n", "date +%s > /code/src/.t0;",
                       f'{{name: PART, value: "{part}"}}', '{name: SPLIT_CHECK_DRY_RUN, value: "0"}',
                       "exec bash /src/split_check.sh", f"ephemeral-storage: {req}}}", f"ephemeral-storage: {lim}}}",
                       f"emptyDir: {{sizeLimit: {work}}}"):
                 assert s in t, (part, card, s)
             assert "podFailurePolicy" not in t and "parallelism" not in t and "completions" not in t
-            assert t.count("ephemeral-storage") == 2
-        print("5. all 12: deadlines 9000 s (pod) and 172800 s (Job), ttl 604800, backoffLimit 0, one pod, labels, 12 keys, "
+            assert t.count("ephemeral-storage") == 4
+        print("5. all 12: deadlines 9000 s (pod) and 172800 s (Job), ttl 604800, backoffLimit 0, one pod, labels, "
               "POD_T0, volumes; part 1 128Gi / 150Gi with /work 140Gi, part 2 72Gi / 86Gi with /work 80Gi, re-check "
               "192Gi / 230Gi with /work 220Gi")
         rc_lines = (re.compile(r"^# RENDERED by "), re.compile(r"^  name: stacking-encoders-fd16-split-(check-p1|recheck)-"),
@@ -163,15 +166,19 @@ def main():
                                          "--out", str(Path(td) / "x.yaml")]), "--part 3 on the command line")
         print(f"6. refused: {e0!r}; {e!r}; {e2!r}; {e3!r}; {e4!r}; --part 3 exit {e5}")
 
-        d = Path(td) / "cm"
-        assert R.main(["configmap", "--commit", c, "--dir", str(d)]) == 0
-        cm = {"data": {k: (d / k).read_text() for k in R.KEYS}}
-        (Path(td) / "cm.json").write_text(json.dumps(cm))
-        assert R.main(["readback", "--commit", c, "--json", str(Path(td) / "cm.json")]) == 0
-        cm["data"]["split_check.sh"] += "\n"
-        (Path(td) / "cm2.json").write_text(json.dumps(cm))
-        assert R.main(["readback", "--commit", c, "--json", str(Path(td) / "cm2.json")]) == 1
-        print("7. read-back: the commit's files pass, one changed key fails")
+        for part, card in ((2, "l40"), ("recheck", "l40")):
+            out = TG.exercise(yaml.safe_load(texts[part, card]), "split_check.sh", git)
+            assert re.search(r"SCRIPT-RAN POD_T0=\d{10}\n", out), out
+        preflight = sorted((Path.home() / ".claude/plugins/cache/sdsc-marketplace/nrp-nautilus").glob(
+            "*/skills/nrp/scripts/nrp_preflight.py"))
+        assert preflight, "NRP's preflight is not installed: claude plugin install nrp-nautilus@sdsc-marketplace"
+        for (part, card), t in sorted(texts.items(), key=str):
+            assert R.G.problems(t) == [], (part, card)
+            p = Path(td) / f"p{part}-{card}.yaml"
+            r = subprocess.run([sys.executable, str(preflight[-1]), str(p)], capture_output=True, text=True)
+            assert r.returncode == 0 and r.stdout.splitlines()[-1] == "RESULT=ok", (r.stdout, r.stderr)
+            print(f"   nrp_preflight {preflight[-1].parents[3].name} part {part} {card}: {' | '.join(r.stdout.splitlines())}")
+        print("7. the init script and the hash check run as rendered; no code in a Kubernetes object; the preflight passes")
     print("ALL RENDER CHECKS PASSED")
     return 0
 

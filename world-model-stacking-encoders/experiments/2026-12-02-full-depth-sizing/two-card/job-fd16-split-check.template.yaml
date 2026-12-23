@@ -4,7 +4,11 @@
 # The re-check of part 1 (PLAN amendment 2026-12-14, sections 4 to 6) is a third Job of its own, PART=recheck, with its
 # own Job name and results folder (stacking-encoders-fd16-split-recheck-<card>, fd16-split-recheck-<card>-try<N>).
 # Steps around it: RUN-two-card-check.md. Render with render_split_check.py --part 1|2|recheck; never apply this file.
-# One pod, two cards of one type on one node; the driver is split_check.sh from the ConfigMap, run with PART.
+# One pod, two cards of one type on one node; the driver is split_check.sh, run with PART.
+# Code: no ConfigMap and no code in this manifest (NRP policy: Kubernetes objects are not storage). The init container
+# "code" checks the 12 files out of the public repository at SRC_GIT_COMMIT into /src and stamps the time it started; the
+# main container compares one sha256 over the 12 with CODE_SHA256 (exit 19 ends the Job, backoffLimit 0) and runs the
+# driver. POD_T0 is the init container's start, so a slow checkout counts against the driver's own time limit.
 # Requests and their sources:
 #   cards      2 of the rendered type; L40 and L40S by nvidia.com/gpu with gpu.product affinity, RTX A6000 and A40
 #              only by name (_standards/08-compute-nautilus.md lines 77 and 78; PLAN amendment 2026-12-10 section 3).
@@ -55,35 +59,17 @@ spec:
               - {key: nvidia.com/cuda.driver.major, operator: Gt, values: ["569"]}
               - {key: topology.kubernetes.io/region, operator: In, values: [us-west]}
               - {key: kubernetes.io/hostname, operator: NotIn, values: [k8s-chase-ci-07.calit2.optiputer.net, ry-gpu-08.sdsc.optiputer.net]}
-      containers:
+__INIT_CONTAINER__      containers:
       - name: main
         image: pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
         command: ["bash", "-c"]
         args:
         - |
-          export POD_T0=$(date +%s)
-          set -euo pipefail
-          echo "=== FD16 SPLIT CHECK part $PART try $TRY, cards $EXPECT_CARD, results $RES"; date -u
-          [[ "$SRC_GIT_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "ABORT: SRC_GIT_COMMIT is not a 40-hex commit (not rendered?)"; exit 10; }
-          echo "/src = ConfigMap stacking-encoders-fd16-split-check-src at $SRC_GIT_COMMIT; checking its 12 keys against the hashes rendered here:"
-          ( cd /src && sha256sum -c - <<'EOF'
-          FILL_SHA_pretrained_sizing.py  pretrained_sizing.py
-          FILL_SHA_pretrained_train.py  pretrained_train.py
-          FILL_SHA_two_card_split.py  two_card_split.py
-          FILL_SHA_step_records.py  step_records.py
-          FILL_SHA_proxy_wam.py  proxy_wam.py
-          FILL_SHA_action_expert_init.py  action_expert_init.py
-          FILL_SHA_diagnostics.py  diagnostics.py
-          FILL_SHA_t5_cache.py  t5_cache.py
-          FILL_SHA_setup_env.sh  setup_env.sh
-          FILL_SHA_split_check.sh  split_check.sh
-          FILL_SHA_split_check_tools.py  split_check_tools.py
-          FILL_SHA_pairs_rule.py  pairs_rule.py
-          EOF
-          ) || { echo "ABORT: a /src key differs from the hash rendered at submit"; exit 19; }
-          exec bash /src/split_check.sh
-        env:
-        - {name: SRC_GIT_COMMIT, value: FILL_AT_SUBMIT}
+          export POD_T0=$(cat /src/.t0)
+          echo "=== FD16 SPLIT CHECK part $PART try $TRY, cards $EXPECT_CARD, results $RES, /src = commit $SRC_GIT_COMMIT"; date -u
+__CODE_CALL__        env:
+        - {name: SRC_GIT_COMMIT, value: __SRC_GIT_COMMIT__}
+        - {name: CODE_SHA256, value: __CODE_SHA__}
         - {name: PART, value: "__PART__"}
         - {name: TRY, value: "__TRY__"}
         - {name: EXPECT_CARD, value: "__EXPECT_CARD__"}
@@ -105,16 +91,13 @@ spec:
           limits:   {cpu: "2400m", memory: 38Gi, __GPU_RESOURCE__: "2", ephemeral-storage: __EPH_LIM__}
         volumeMounts:
         - {name: work, mountPath: /work}
-        - {name: src, mountPath: /src, readOnly: true}
-        - {name: proxy, mountPath: /mnt/proxy, readOnly: true}
+__CODE_MOUNT__        - {name: proxy, mountPath: /mnt/proxy, readOnly: true}
         - {name: runs, mountPath: /mnt/runs}
         - {name: dshm, mountPath: /dev/shm}
       volumes:
       - name: work
         emptyDir: {sizeLimit: __WORK_LIMIT__}
-      - name: src
-        configMap: {name: stacking-encoders-fd16-split-check-src}
-      - name: proxy
+__CODE_VOLUME__      - name: proxy
         persistentVolumeClaim: {claimName: stacking-encoders-proxy, readOnly: true}
       - name: runs
         persistentVolumeClaim: {claimName: stacking-encoders-runs}

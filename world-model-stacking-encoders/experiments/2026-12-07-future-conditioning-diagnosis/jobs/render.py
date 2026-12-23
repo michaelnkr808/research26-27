@@ -1,5 +1,5 @@
 """Render the Job manifests of experiments/2026-12-07-future-conditioning-diagnosis (RUN.md). Runs on the Mac; reads only
-templates of earlier experiments and, with --commit, git objects; writes one file into jobs/rendered/. Never contacts the
+templates of earlier experiments and, with --script-commit, git objects; writes one file into jobs/rendered/. Never contacts the
 cluster and submits nothing (every Job needs the user's go in the experiment window, PLAN "Compute").
 
 Each manifest is DERIVED from a merged, run template by exact string replacements, each asserted to match the expected
@@ -10,18 +10,23 @@ number of times (a template that changed underneath fails the render instead of 
   partb      from ../../2026-11-15-pretrained-start-pairings/jobs/job-imagined-future-test.yaml (the imagined-future full
              run), eight checkpoints, future_quality.py instead of imagined_future_test.py.
 
-  render.py lp    <config> --t-d 1 [--parallel P] [--envs N] [--try T] [--commit C]
-  render.py clean <config> <evalseed> --t-d {1,5,8,10} [--parallel P] [--envs N] [--try T] [--commit C]
-  render.py smoke <config> [--commit C]
-  render.py partb [--mode full|dryrun] [--try T] [--commit C]
+  render.py lp    <config> --t-d 1 [--parallel P] [--envs N] [--try T]
+  render.py clean <config> <evalseed> --t-d {1,5,8,10} [--parallel P] [--envs N] [--try T] [--script-commit S]
+  render.py script          write jobs/clean_pod.sh, the clean Job's pod script, derived from the same template
+  render.py smoke <config>
+  render.py partb [--mode full|dryrun] [--try T]
   render.py derive          derive the four templates and report (no file)
 configs: none, dinov3, c-radiov4 (wave 1), dinov3+c-radiov4 (wave 2). Cells (PLAN Part A "Cells"): lp at t_d 1 only (t_d K
 reuses stage 2's passes); clean t_d 1, 5, 8 at seeds 41, 42, 43 and t_d 10 at seeds 42, 43 (seed 41 at t_d K reuses stage
 2 / stage 1).
+The clean Job carries no code (NRP policy: Kubernetes objects are not storage). Its init container checks the 11 evaluation
+files out of the public repository at CLEAN_COMMIT, the commit the finished clean shards ran, and clean_pod.sh at
+--script-commit; the main container compares one sha256 over the 12 files with CODE_SHA256 (exit 19, FailJob) before it runs
+/src/clean_pod.sh. lp, smoke and partb still name a ConfigMap in their derivation, so --commit is refused for them: they
+render for the tests only and cannot be submitted.
 """
 
 import argparse
-import hashlib
 import re
 import subprocess
 import sys
@@ -31,9 +36,15 @@ HERE = Path(__file__).resolve().parent
 EXP = HERE.parent
 REPO = Path(subprocess.check_output(["git", "-C", str(HERE), "rev-parse", "--show-toplevel"], text=True).strip())
 DIR = "world-model-stacking-encoders"
+sys.path.insert(0, str(REPO / DIR / "compute"))
+import code_from_git as G  # noqa: E402
+
+CLEAN_COMMIT = "3d2a1cb5ba7b7c33ea3a84526ba980be4d37d178"
+POD_SCRIPT = "clean_pod.sh"
+TTL_S = 604800
+POD_SCRIPT_PATH = f"{DIR}/experiments/2026-12-07-future-conditioning-diagnosis/jobs/{POD_SCRIPT}"
 MASK_JOBS = EXP.parent / "2026-11-30-action-first-frame-mask" / "jobs"
 IFT_JOB = EXP.parent / "2026-11-15-pretrained-start-pairings" / "jobs" / "job-imagined-future-test.yaml"
-BASE = "5468297f7ea74e7b93b8a8e071c8c9b6481d60ac"     # the code before the switch (gpu_checks.py --base)
 K = 10
 CONFIGS = ("none", "dinov3", "c-radiov4", "dinov3+c-radiov4")
 # Joint-mask checkpoints (stage 2 job-imagined-future-test.yaml header, the pods' === MODEL lines)
@@ -61,7 +72,7 @@ PAIR_CLEAN_CELLS = {1: (41, 42, 43), 10: (42, 43)}                              
 def clean_cells(config):
     """PLAN Part A "Cells": items 2 and 3 for the three wave 1 checkpoints, item 4 for the pair."""
     return PAIR_CLEAN_CELLS if config == "dinov3+c-radiov4" else CLEAN_CELLS
-# ConfigMap keys -> repo paths (the rendered sha256 come from these at --commit)
+# file name in /src -> repo path
 SRC = f"{DIR}/src"
 EVAL_KEYS = ["rollout.py", "lp_eval.py", "proxy_wam.py", "t5_cache.py", "diagnostics.py", "extract_fastwam.py",
              "extract_features.py", "fastwam_data.py", "setup_env.sh", "setup_sim.sh", "env_bundle.sh"]
@@ -70,7 +81,6 @@ KEY_PATH = {k: f"{SRC}/{k}" for k in EVAL_KEYS}
 KEY_PATH.update({"gpu_checks.py": f"{EXP_REL}/gpu_checks.py", "future_quality.py": f"{EXP_REL}/future_quality.py",
                  "imagined_future_test.py": f"{DIR}/experiments/2026-11-15-pretrained-start-pairings/diagnosis/"
                                             "imagined_future_test.py"})
-BASE_KEY = "proxy_wam_base.py"       # src/proxy_wam.py at BASE (smoke only)
 
 
 class RenderError(SystemExit):
@@ -171,6 +181,72 @@ def derive_eval(kind, tpl_text):
            "clean-td<T>-e<k>-shard<i>of4-try<N>.jsonl")
     return HDR_EVAL.format(what=what, tpl=tpl, kind=kind, seed=", evaluation seed" if kind == "clean" else "",
                            eseed="-e<k>" if kind == "clean" else "", rec=rec) + t
+
+
+CONFIGMAP_NOTE = "#   D. Code ConfigMap stacking-encoders-fcd-eval-src: the same 11 keys at this experiment's source commit (proxy_wam.py,\n"
+GIT_NOTE = ("#   D. NO CONFIGMAP and no script in this manifest (NRP policy: Kubernetes objects are not storage). The init container\n"
+            "#      \"code\" checks the same 11 files out of the public repository at SRC_GIT_COMMIT and clean_pod.sh, the script the\n"
+            "#      template carried in its args, at SCRIPT_GIT_COMMIT into /src; the main container's args compare one sha256 over\n"
+            "#      the 12 with CODE_SHA256 (exit 19, FailJob) and run /src/clean_pod.sh. What the inherited header says of a\n"
+            "#      ConfigMap does not hold. ttlSecondsAfterFinished is 604800 (it was 86400: finished pods' logs were lost\n"
+            "#      to it, LOG 2026-12-18). The 11 files are this experiment's (proxy_wam.py,\n")
+I10 = " " * 10
+HASH_OLD = (I10 + 'echo "/src = ConfigMap stacking-encoders-fcd-eval-src; checking its 11 keys against the hashes rendered into '
+                  'this manifest (RUN-stage2-eval.md step 4):"\n'
+            + I10 + "( cd /src && sha256sum -c - <<'EOF'\n"
+            + "".join(f"{I10}FILL_SHA_{k}  {k}\n" for k in EVAL_KEYS)
+            + I10 + "EOF\n"
+            + I10 + ') || { echo "ABORT: a /src key differs from the hash rendered at submit (the ConfigMap changed after the '
+                    'render, or the render did not run)"; fail 19; }\n')
+HASH_NEW = (I10 + 'echo "/src = 11 files of commit $SRC_GIT_COMMIT and clean_pod.sh of commit $SCRIPT_GIT_COMMIT, public '
+                  'repository, checked against CODE_SHA256 $CODE_SHA256 before this script started (RUN.md); its files:"\n'
+            + I10 + "( export LC_ALL=C; cd /src && sha256sum * )\n")
+ARGS_HEAD = "        args:\n        - |\n"
+
+
+def clean_sources(script_commit):
+    return [("SRC_GIT_COMMIT", CLEAN_COMMIT, [KEY_PATH[k] for k in EVAL_KEYS]),
+            ("SCRIPT_GIT_COMMIT", script_commit, [POD_SCRIPT_PATH])]
+
+
+def derive_clean(tpl_text, script_commit="FILL_AT_SUBMIT", code_sha="FILL_CODE_SHA256"):
+    """(the clean Job's manifest with its code from git, the pod script)."""
+    t = derive_eval("clean", tpl_text)
+    if t.count(CONFIGMAP_NOTE) != 1:
+        die("the header's ConfigMap line was not found exactly once")
+    t = t.replace(CONFIGMAP_NOTE, GIT_NOTE)
+    t = rep(t, HASH_OLD, HASH_NEW)
+    t = rep(t, "  ttlSecondsAfterFinished: 86400\n", f"  ttlSecondsAfterFinished: {TTL_S}\n")
+    t = rep(t, "        env:\n        - {name: SRC_GIT_COMMIT, value: FILL_AT_SUBMIT}\n",
+            f'        env:\n        - {{name: SRC_GIT_COMMIT, value: "{CLEAN_COMMIT}"}}\n'
+            f'        - {{name: SCRIPT_GIT_COMMIT, value: "{script_commit}"}}\n'
+            f'        - {{name: CODE_SHA256, value: "{code_sha}"}}\n')
+    t = rep(t, "        - {name: src, mountPath: /src, readOnly: true}\n", G.MOUNT)
+    t = rep(t, "      - name: src\n        configMap: {name: stacking-encoders-fcd-eval-src}\n", G.VOLUME)
+    at = t.index("      - name: main\n")
+    start = t.index(ARGS_HEAD, at) + len(ARGS_HEAD)
+    end = t.index("        env:\n", start)
+    block = t[start:end].splitlines(keepends=True)
+    if not all(l.startswith(I10) or not l.strip() for l in block):
+        die("the main container's args are not one indented script")
+    script = "".join(l[len(I10):] if l.strip() else "\n" for l in block)
+    if re.search(r"__[A-Z0-9_]+__|FILL_|@HFTOKEN|@RUNSVOL", script):
+        die("a placeholder is inside the pod script")
+    t = t[:start] + G.call(POD_SCRIPT) + t[end:]
+    return rep(t, "      containers:\n      - name: main\n",
+               G.init_container(clean_sources(script_commit)) + "      containers:\n      - name: main\n"), script
+
+
+def clean_manifest(tpl_text, script_commit):
+    if script_commit is None:
+        return derive_clean(tpl_text)[0]
+    try:
+        files = G.read_files(clean_sources(script_commit))
+    except G.CodeError as e:
+        die(str(e))
+    if files[POD_SCRIPT] != derive_clean(tpl_text)[1].encode():
+        die(f"{POD_SCRIPT} at {script_commit} is not the script derived from the template: run render.py script and commit it")
+    return derive_clean(tpl_text, script_commit, G.code_sha256(files))[0]
 
 
 SMOKE_HDR = """# SMOKE (PLAN Hand-off (i) through the CUDA graph, (iii) on a real checkpoint, (vi)): one pod, one L4. First
@@ -311,28 +387,9 @@ def derive_partb(t):
 # Fill and write
 # ---------------------------------------------------------------------------
 
-def git_show(commit, path):
-    return subprocess.check_output(["git", "-C", str(REPO), "show", f"{commit}:{path}"])
-
-
-def fill_commit(t, commit):
-    if not re.fullmatch(r"[0-9a-f]{40}", commit):
-        die("--commit must be a 40-hex commit")
-    subprocess.check_call(["git", "-C", str(REPO), "cat-file", "-e", f"{commit}^{{commit}}"])
-    t = rep(t, "{name: SRC_GIT_COMMIT, value: FILL_AT_SUBMIT}", f"{{name: SRC_GIT_COMMIT, value: {commit}}}")
-    body = [l for l in t.splitlines() if not l.lstrip().startswith("#")]
-    keys = sorted({m for l in body for m in re.findall(r"FILL_SHA_([A-Za-z0-9_.]+) ", l)})
-    for k in keys:
-        data = git_show(BASE, f"{SRC}/proxy_wam.py") if k == BASE_KEY else git_show(commit, KEY_PATH[k])
-        t = rep(t, f"FILL_SHA_{k} ", hashlib.sha256(data).hexdigest() + " ")
-    return t
-
-
-def finish(t, subs, commit, name, summary, out_dir):
+def finish(t, subs, name, summary, out_dir):
     for k, v in subs.items():
         t = t.replace(k, str(v))
-    if commit:
-        t = fill_commit(t, commit)
     body = "\n".join(l for l in t.splitlines() if not l.lstrip().startswith("#"))
     left = sorted(set(re.findall(r"__[A-Z0-9_]+__", body)))
     if left:
@@ -346,7 +403,7 @@ def finish(t, subs, commit, name, summary, out_dir):
 
 def render(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("kind", choices=("lp", "clean", "smoke", "partb", "derive"))
+    ap.add_argument("kind", choices=("lp", "clean", "smoke", "partb", "derive", "script"))
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--t-d", type=int)
     ap.add_argument("--parallel", type=int)
@@ -354,6 +411,7 @@ def render(argv=None):
     ap.add_argument("--try", dest="try_", type=int, default=1)
     ap.add_argument("--mode", choices=("full", "dryrun"), default="full")
     ap.add_argument("--commit")
+    ap.add_argument("--script-commit")
     ap.add_argument("--out-dir", default=str(HERE / "rendered"))
     a = ap.parse_args(argv)
     out_dir = Path(a.out_dir)
@@ -362,15 +420,24 @@ def render(argv=None):
             die(f"{n} must be a positive integer")
     lp_t = (MASK_JOBS / "job-lp-eval.template.yaml").read_text()
     cl_t = (MASK_JOBS / "job-clean-eval.template.yaml").read_text()
+    if a.kind == "script":
+        (HERE / POD_SCRIPT).write_text(derive_clean(cl_t)[1])
+        print(f"wrote {HERE / POD_SCRIPT}")
+        return 0
+    if a.commit:
+        die(f"--commit is refused: clean runs the code of {CLEAN_COMMIT} (pass --script-commit), and {a.kind} would name a "
+            "ConfigMap, which NRP forbids for code; move it to a git checkout as clean first")
+    if a.script_commit and a.kind != "clean":
+        die("--script-commit is for clean only")
     if a.kind == "derive":
-        for name, t in (("lp", derive_eval("lp", lp_t)), ("clean", derive_eval("clean", cl_t)),
+        for name, t in (("lp", derive_eval("lp", lp_t)), ("clean", derive_clean(cl_t)[0]),
                         ("smoke", derive_smoke(cl_t)), ("partb", derive_partb(IFT_JOB.read_text()))):
             print(f"{name}: derived, {len(t.splitlines())} lines")
         return 0
     if a.kind == "partb":
         if a.rest or a.t_d is not None:
             die("partb takes no config and no --t-d")
-        p, fills = finish(derive_partb(IFT_JOB.read_text()), {"__MODE__": a.mode, "__TRY__": a.try_}, a.commit,
+        p, fills = finish(derive_partb(IFT_JOB.read_text()), {"__MODE__": a.mode, "__TRY__": a.try_},
                           f"job-partb-{a.mode}.yaml", f"partb mode {a.mode}, try {a.try_}, eight checkpoints", out_dir)
         print(f"wrote {p}\n  remaining FILL_ placeholders: {' '.join(fills) or 'none'}")
         return 0
@@ -410,7 +477,7 @@ def render(argv=None):
         jobd = ceil(72000 + (max(2, (4 + par - 1) // par) + 2) * pod, 3600)
         subs.update({"__TD__": a.t_d, "__EVAL_SEED__": e, "__ROLLOUT_CAP_S__": cap, "__POD_DEADLINE_S__": pod,
                      "__JOB_DEADLINE_S__": jobd, "__PARALLEL__": par})
-        t, name = derive_eval("clean", cl_t), f"job-clean-{cfgk(c)}-s0-td{a.t_d}-e{e}.yaml"
+        t, name = clean_manifest(cl_t, a.script_commit), f"job-clean-{cfgk(c)}-s0-td{a.t_d}-e{e}.yaml"
         summary = (f"clean {c} seed 0 t_d {a.t_d} evaluation seed {e}: 4 shards, parallel {par}, rate "
                    f"{CLEAN_RATE[c]}/h, cap {cap} s, pod {pod} s, Job {jobd} s, envs {a.envs}, try {a.try_}, "
                    f"checkpoint {run_dir} ({sha[:12]})")
@@ -426,7 +493,7 @@ def render(argv=None):
                    f"envs {a.envs}, checkpoint {run_dir} ({sha[:12]})")
     if c == "none":
         t = "\n".join(l for l in t.splitlines() if "@HFTOKEN" not in l) + "\n"
-    p, fills = finish(t, subs, a.commit, name, summary, out_dir)
+    p, fills = finish(t, subs, name, summary, out_dir)
     print(f"wrote {p}\n  {summary}\n  remaining FILL_ placeholders: {' '.join(fills) or 'none'}")
     return 0
 
