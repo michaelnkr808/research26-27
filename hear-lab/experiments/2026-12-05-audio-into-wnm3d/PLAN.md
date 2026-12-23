@@ -1476,6 +1476,7 @@ and its recording is fixed in PR #244. The right-decode columns are open loop or
 
 **6. Time and cost, a rough size only** (`speculative`; not a quote). Setup with both environments, the 85 held-out episodes' data and the uploads about 1.5 to 2 h; A0 1.5 h (measured on train-fs1's run: 1,088 blocks in 87 min); A1 and A2 about 2 and 2.5 h if a model pass costs
 the same as in the server; the recheck 0.55 h and each closed-loop pass about 0.2 h. Together about 8 to 10 h, about 12 to 15 USD at the last machine's price.
+
 **7. Before a rental:** the sampler switch for `stopa_measure.py` and `stope_run.sh`, the new rule 2 in `closedloop_plumbing.py`, a reader for part A and a run sheet with a stop, by a reviewed PR with a Mac dry run; then a quote; then the owner's own yes in the experiment window.
 
 **For the owner:** (1) yes or no to preparing this diagnostic (free; the rental is asked again with a price); (2) yes or no to the new rule 2. Recommended: yes to both.
