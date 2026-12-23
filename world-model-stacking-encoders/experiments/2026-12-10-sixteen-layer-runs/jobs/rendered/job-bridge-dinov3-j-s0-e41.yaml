@@ -69,7 +69,7 @@ spec:
         - {name: GIT_HTTP_LOW_SPEED_TIME, value: "60"}
         - {name: SRC_GIT_COMMIT, value: "6cd1ad341621962cb086755d82dcd8321f19e4f8"}
         - {name: SRC_FILES, value: "world-model-stacking-encoders/src/rollout.py world-model-stacking-encoders/src/lp_eval.py world-model-stacking-encoders/src/proxy_wam.py world-model-stacking-encoders/src/t5_cache.py world-model-stacking-encoders/src/diagnostics.py world-model-stacking-encoders/src/extract_fastwam.py world-model-stacking-encoders/src/extract_features.py world-model-stacking-encoders/src/fastwam_data.py world-model-stacking-encoders/src/setup_env.sh world-model-stacking-encoders/src/setup_sim.sh world-model-stacking-encoders/src/env_bundle.sh"}
-        - {name: SCRIPT_GIT_COMMIT, value: "d71a71ac3ee70036e6dfe27ff590dc2099af33db"}
+        - {name: SCRIPT_GIT_COMMIT, value: "60b9d4d50f7c6f119b496fccb948e54f127c9a8b"}
         - {name: SCRIPT_FILES, value: "world-model-stacking-encoders/experiments/2026-12-10-sixteen-layer-runs/jobs/eval_clean_pod.sh"}
         resources:
           requests: {cpu: 500m, memory: 512Mi, ephemeral-storage: 1Gi}
@@ -86,8 +86,8 @@ spec:
           exec bash /src/eval_clean_pod.sh
         env:
         - {name: SRC_GIT_COMMIT, value: "6cd1ad341621962cb086755d82dcd8321f19e4f8"}
-        - {name: SCRIPT_GIT_COMMIT, value: "d71a71ac3ee70036e6dfe27ff590dc2099af33db"}
-        - {name: CODE_SHA256, value: "c7a29ab158e8ecda74abb885f07f14ae2865ec6e80f5558e1a6eb7d1e2988063"}
+        - {name: SCRIPT_GIT_COMMIT, value: "60b9d4d50f7c6f119b496fccb948e54f127c9a8b"}
+        - {name: CODE_SHA256, value: "7a4e73629b9cd3ab161bf3b1e0125e3673b5e14b614f1ee56d0ed0c681a67329"}
         - {name: KIND, value: "bridge"}
         - {name: CELL, value: "dinov3-j"}
         - {name: LAYERS, value: "8"}
@@ -105,10 +105,10 @@ spec:
           valueFrom:
             fieldRef: {fieldPath: "metadata.annotations['batch.kubernetes.io/job-completion-index']"}
         - {name: NSHARDS, value: "4"}          # equals spec.completions
-        - {name: EVAL_TRY, value: "1"}   # names the records files; a new value starts over (render.sh --try)
+        - {name: EVAL_TRY, value: "1"}   # names the records files
         - {name: ENVS, value: "4"}      # from this config's smoke (stage 1 rule: raise until GPU >= 40%); none: 4
         - {name: CUDA_GRAPH, value: "1"}
-        - {name: ROLLOUT_CAP_S, value: "24900"}   # 2 x the timing-only upper bound per shard (header)
+        - {name: ROLLOUT_CAP_S, value: "24900"}
         - {name: HF_HOME, value: /work/hf}
         - {name: PYTHONUNBUFFERED, value: "1"}
         - {name: PYTHONPATH, value: /src}
