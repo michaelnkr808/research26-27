@@ -1096,13 +1096,13 @@ touching what S1 or S2 compute or how they are read would have meant that arm is
 
 **Next step:** S1, S2, B3 if part A says S0; copy off, check, destroy; hear-planning recounts part A from the raw files before any sampler choice goes to the owner.
 
-## 2026-12-24 [agent, hear-experiment] (the sampler diagnostic finished: the reader names S2; hear-planning's recount pending, nothing chosen)
+## 2026-12-24 [agent, hear-experiment] (the sampler diagnostic finished: the reader names S2 and hear-planning's recount matches; two questions of reading with the owner)
 
 **Run** (`verified`). Instance 67572194, S1 and S2 at 806176ef: S1 ended 2026-12-23T23:09:58Z and S2 2026-12-24T01:44:57Z, both exit 0 with 1,088 rows; `WORK_DONE` 01:44:59Z. The Mac job copied everything to `results/sampler-diag-v1/` and
 `results/sampler-diag-v1-logs/` (main checkout). The copy equals the machine by checksum; every file in the manifest checks (only the Mac's own `instance.json` is unlisted); no token file on the machine and no token in the copy. The job's own manifest check did not run
 (a wrong path in the scratch script) and was run by hand before the destroy. Destroyed 01:47:59Z, no instance left. Invoice 12.336 USD (GPU 9.609, storage 0.986, download 1.707 for 128 GB, upload 0.034) against about 13 to 14 quoted.
 
-**Part A, by the pre-written rule** (`verified` as printed; `parta/parta.json`; hear-planning's recount from the raw files still to come). Error against the teacher's first block, 544 intact samples, 9 scenes, 95 % scene bootstrap:
+**Part A, by the pre-written rule** (`verified`; `parta/parta.json`; hear-planning's own recount from the raw files, 2026-12-24, matches). Error against the teacher's first block, 544 intact samples, 9 scenes, 95 % scene bootstrap:
 
 | Arm | Mean error | Above S0 (bar: 0.025 and interval above 0) | Chunks under 0.15 m (bar: 28) | Breaks |
 |---|---|---|---|---|
@@ -1112,6 +1112,7 @@ touching what S1 or S2 compute or how they are read would have meant that arm is
 
 It prints `SAMPLER S2`: "the sampler is not shown to be the cause: the early stops are the policy or the shift of driving itself (not separated)". Both arms are somewhat worse than S0 with intervals above 0, and S1 comes near the bar; "does not break" is not "no effect".
 Rerunning `sampler_read.py parta` on the Mac copy gives the same outcome and values, up to the last floating-point digits.
+**hear-planning's recount** (its own script and its own resampling, reported by it 2026-12-24): S0 0.000055 from the saved predictions; S1 +0.0202 [0.0148, 0.0249], 2 chunks; S2 +0.0107 [0.0022, 0.0171], 4 chunks; indices, teacher blocks, seeds and input hashes equal, and all 1,088 logged inference lines per arm with the arm's settings.
 
 **Reported, not used to choose** (`verified`): intact minus exchanged error is -0.0334 (S0), -0.0327 (S1) and -0.0332 (S2), each interval below 0, so the open-loop contrast from exchanging the ears is about the same under all three samplers.
 
@@ -1122,8 +1123,9 @@ Rerunning `sampler_read.py parta` on the Mac copy gives the same outcome and val
 | B1 (S2) | 8 chunk_low_translation, 2 action_near_zero | 1 | 3.21 m | 8 of 35 |
 | B2 (S1) | 3 chunk_low_translation, 7 action_near_zero | 0 | 3.14 m | 3 of 32 |
 
-Ten episodes cannot settle a difference. Whether the two "look different" (PLAN amendment 2026-12-23, item 4) has no bar; if they do, it is an open question for the owner, and no 279-id quote is made before the answer. Asked of hear-planning.
+Ten episodes cannot settle a difference. Whether the two "look different" (PLAN amendment 2026-12-23, item 4) has no bar. hear-planning's reading: on what the item is about, whether leaving guidance out changes the early stopping, they do not (10 of 10 self-stops in both, about the same distance); what differs is which self-stop fires and the count
+of short chunks. It does not decide this itself: the counts and that reading go to the owner, with what staying at S2 means (M2 expected near the floor, M1 carries the reading). No 279-id quote is made before the answer.
 
 B3 did not run: it needs `SAMPLER S0`. The first S1 and S2 tries (the crash of 2026-12-23) are in `parta/failed-212307/`.
 
-**Next step:** hear-planning's recount and its word on B1 against B2; then the owner. A 279-id run needs its own quote and the owner's own yes.
+**Next step:** the owner's answer on B1 against B2 (hear-planning asks). Meanwhile, on the Mac and from saved files only, a post hoc descriptive look at why train-fs1 stops after about 3 m. A 279-id run needs its own quote and the owner's own yes.
