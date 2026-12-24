@@ -1,6 +1,6 @@
 #!/bin/bash
 BLOCK=loopenv KIND=SETUP; source "$(dirname "${BASH_SOURCE[0]}")/../train_blocks/common.sh"; source "$(dirname "${BASH_SOURCE[0]}")/../targeted_blocks/vars.sh"; source "$(dirname "${BASH_SOURCE[0]}")/../trainfs1_blocks/vars.sh"; source "$(dirname "${BASH_SOURCE[0]}")/vars.sh"
-trap 'rm -f $HFT2' EXIT
+trap 'rm -f $HFT $HFT2' EXIT
 step "4e the closed loop on the training machine's WNM-3D and GN0: a link gives the bae environment its second name"
 ext ln -sfn $GMC/envs/bae $MF/envs/bae
 cact $MF bae
@@ -13,7 +13,7 @@ cact $MF wnm_3d
 HF_TOKEN="$(cat $HFT2)" hf download spatialverse/InteriorGS --repo-type dataset --revision $INTERIORGS_REV --local-dir $LOOP/scenes-hc \
   --include 0710_841546/labels.json 0710_841546/structure.json 0710_841546/occupancy.json 0710_841546/occupancy.png
 cdeact
-rm -f $HFT2
+rm -f $HFT $HFT2
 for f in $HF_TOKEN_FILES $HFT $HFT2; do [ ! -e $f ] || { echo "TOKEN FILE PRESENT: $f"; false; }; done
 step "4g the audio renderer (Step 2's environment and library; RUN-stope.md section 4)"
 cact $MF base

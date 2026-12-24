@@ -119,7 +119,7 @@ To commit after a scan for ids, each with its own `.gitignore` line: `steps.log`
 
 | Part | Minutes | Source |
 |---|---|---|
-| Create to `setup_check` done | 46 | train-fs1 |
+| Create to `setup_check` done | 49 | train-fs1 |
 | `loopenv`, `dcheck` | 40 | sampler-diag-v1's extra setup, about 0.5 h; the scene check scaled |
 | A0 | 55 | 30 episodes at about 90 s, two loads |
 | Data, 462 routes | 32 | train-fs1 (train-v1: 65) |
@@ -131,9 +131,9 @@ To commit after a scan for ids, each with its own `.gitignore` line: `steps.log`
 | A1 | 55 | as A0 |
 | Check B, twice 510 blocks | 150 | 8.5 s a block (sampler-diag-v1, S2) |
 | Finish, copy-off | 10 | |
-| **Together** | **2,116, about 35 h** | |
+| **Together** | **2,119, about 35 h** | |
 
-**The stop: 39 h proposed.** The collection guard is reached about 4.7 h after create and needs 1,773 min there with train-fs1's step time (its budgets, the training and the 45 min reserve), so any stop under about 34.3 h would end the run before the collection. Check B needs the stop at about 36.1 h or later.
+**The stop: 39 h proposed.** The collection guard is reached about 4.7 h after create and needs 1,773 min there with train-fs1's step time (its budgets, the training and the 45 min reserve), so any stop under about 34.3 h would end the run before the collection. Check B needs the stop at about 36.3 h or later.
 39 h leaves about 3 h beyond that for a slower host: the collection guard passes up to about 32 s a step.
 If A0 misses, the run ends after about 2.4 h.
 
