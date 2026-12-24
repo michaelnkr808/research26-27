@@ -754,3 +754,11 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 - **State at 2026-12-23T17:46Z (verified):** all 12 pods Pending, no node assigned. Job deadlines about 2026-12-25T11:38Z (none), 19:38Z (dinov3), 20:38Z (c-radiov4). A finished Job and its logs are deleted by the cluster 7 days after it ends.
 - **Not done, on purpose:** no count, no outcome read.
 - **Next step:** first pod: `kubectl logs POD -c code` (two "checked out" lines), env bundle key 9182f8131559, `MODE: resume` where records exist. Save each finished pod's log and pod JSON into `results/clean/<cfgk>-td1-e<k>/`, ledger rows; tell the lead when a configuration has its three passes.
+
+## 2026-12-24T03:10Z [agent] Part A clean LIBERO at t_d = 1: 1 of the 9 missing shards finished, dinov3 evaluation seed 41 at 4 of 4; 8 shards wait for an L4
+- **State (verified, kubectl 2026-12-24T03:08Z):** no failed pod. Shards succeeded per Job: none e41 2; dinov3 e41 4 (Complete 2026-12-24T01:56:46Z), e42 1, e43 0; c-radiov4 e42 1, e43 0. No pod Running, 10 Pending.
+- **New rollouts:** only dinov3 e41 shard 3 (276 records existed, 224 run, container 23:52:38Z to 00:19:48Z on nautilus-it-gpu06, GPU use 83.1% on average over the rollout phase). The other seven finished pods found 500 of 500 records and reprinted them, about 5 to 7 minutes each at 0% GPU use.
+- **Saved in this check (verified):** log, `code` container log and pod JSON of the eight pods in `results/clean/<cfgk>-td1-e<k>/` (gitignored), and `job-e41-20261223.json` for dinov3 e41. Checked with `chk_fcd_shard.py`: exit 0, file hash as printed, 500 rows, t_d 1, the one evaluation seed of the name, no repeated key, no error field, in each. 0 token patterns. Each `code` log has its two "checked out" lines.
+- **Still to run:** none e41 shard 3; dinov3 e42 shards 2 and 3, e43 shard 3; c-radiov4 e42 shards 1 to 3, e43 shard 3. Eight more reprint pods stand in the same queue. No configuration has its three passes in this resubmit yet.
+- **Deadlines:** 2026-12-25T11:38Z (none), 19:38Z (dinov3), 20:38Z (c-radiov4). dinov3 e41 is deleted by the cluster with its logs about 2026-12-31T01:56Z.
+- **Not done, on purpose:** no count, no outcome read. **Ledger:** eight rows. **Next step:** the same check at the next status; tell the lead when a configuration has its three passes.
