@@ -147,3 +147,14 @@
 - **Saved (verified):** the pod itself is gone, so its log comes from the proxy volume, read with `kubectl exec ... cat` in our running none J pod: `results/stacking-encoders-l16-train-none-f-s0/volume-log-vklm7.log`, sha256 37ecff503fba, equal on both sides.
 - **The others at 06:59Z:** none J, dinov3 J, dinov3 F Running, 0 restarts. Bridge none-j Pending, never started.
 - **Next step:** when k9tx4 starts: `MODE: resume`, "resuming from ... at step 10500", the FIT line and the first steps; count the resume in the results. A second stop goes to the lead and the owner.
+
+## 2026-12-24T08:22Z [agent] Training none F resumed from step 10,500, on the same node but another GPU
+- **Pod (verified, kubectl and its log):** `stacking-encoders-l16-train-none-f-s0-k9tx4`, created 06:47:53Z, container started 07:58:40Z (1.18 h in line), on node-1-3.sdsc.optiputer.net again, NVIDIA A100-SXM4-80GB at bus 40:00.0. The stopped pod had bus 8B:00.0 on this node.
+- **Same run (verified):** init container exit 0; commit 98ea709d659101b60be6125dd2d85ff1ab17a8b8, the same ten source-file hashes and the same training flags as the first pod, `--action-mask first_frame` included; CLAIM held by this Job; `MODE: resume`; "resuming from /mnt/runs/runs/l16-none-f-s0/ckpt.pt at step 10500"; `FIT: pass`.
+- **The resume repeats the old step (verified):** step 10,500 gives loss 0.19453 and grad_norm 0.222 in both pods' logs, to the digits printed.
+- **Lost:** 8 steps of training, and about 1.27 h from the old pod's end to the new pod's first step.
+- **Differs from the first pod:** peak reserved memory 73,888,956,416 B against 70,250,397,696 B; under the fit line of 76,610,823,782 B.
+- **Pace:** 8.79 s/step at step 10,600; GPU use mostly 87 to 98% since the first step. Expected end about 2026-12-25T12:15Z (arithmetic: 11,095 steps at 8.79 s plus an 83 s write every 300 steps; speculative, no interruption).
+- **Risk:** the cause of the 06:47Z fault on node-1-3 is still unknown to us, and this pod is on that node. A second stop goes to the lead and the owner.
+- **The others at 08:21Z (verified):** none J (step 11,800), dinov3 J (9,600), dinov3 F (7,900) Running, 0 restarts. Bridge none-j Pending, never started.
+- **Next step:** a kubectl read every 20 min; first minutes of the bridge when it starts; each training run's end. Compute: the four A100s on Nautilus (free); nothing submitted.
