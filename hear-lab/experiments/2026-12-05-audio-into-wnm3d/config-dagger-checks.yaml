@@ -25,3 +25,15 @@ open_loop:
   on_the_way: 340
   on_the_way_ends_max: 17
   teacher_stops_share_drop_max: 0.10
+
+schedule:
+  reserve_min: 45
+  budgets_min:
+    collection: 625
+    collection_check: 10
+    after_training: 10
+    heldout_data: 15
+    gate: 90
+    rooms_after: 75
+    finish: 10
+    openloop: 175
