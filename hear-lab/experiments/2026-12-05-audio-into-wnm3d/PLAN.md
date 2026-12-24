@@ -1635,3 +1635,12 @@ Append only: no line above is edited. Item 6 of amendment "2026-12-24: PROPOSED 
 - **Why not "no step at all":** eval-fs1-r2 also holds 4 single jumps of 0.70, 0.74, 0.97 and 2.80 m, in 4 of its 837 episodes, whose cause is not known. At that rate about one in eight 30-episode passes would hold one with a correct decode (calculated; a rough rate, since those passes were mis-decoded).
 
 The plumbing gate's own rule (no executed step beyond the limits, on the 279-id rental) is the owner's and is not changed here.
+
+### 2026-12-24: the DAgger retraining draws afresh in each pass, and its rental stops at 39 h (the owner's "yes to all", experiment window; no rental approved)
+
+Append only: no line above is edited. The owner answered three questions put in the experiment window:
+1. **Fresh samples on every training pass: yes.** The run sets the release's switch `DATALOADER_PERSISTENT_WORKERS=false`. With the default the loader repeats its first pass; train-fs1's second pass very probably did (`speculative`). This is a second difference from train-fs1, beside the collected windows, so a change after this retraining cannot be put down to the windows alone.
+2. **The stop at 39 h: yes.** `machine.stop_hours` in `config-train-dagger.yaml`.
+3. **A price search: yes.** The quote is in `RUN-dagger.md`, section "Time".
+
+**The rental is not approved.** It needs the owner's own yes on that quote.

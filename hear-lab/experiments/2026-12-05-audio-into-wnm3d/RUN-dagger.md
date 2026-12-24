@@ -30,7 +30,7 @@ At or under 1 % the pass is read, and `a0.json` and `a1.json` give the count, th
 
 ## 0. On the Mac, before renting (free)
 
-`<COMMIT>` sets `machine.stop_hours` in `config-train-dagger.yaml` after the owner's yes (proposed: 39, section "Time"); until then `timer.sh` and the blocks refuse. `test_dagger_run.py`'s `test_the_stop_time_is_the_owners` pins `pending` and is changed in the same commit.
+`machine.stop_hours` in `config-train-dagger.yaml` is 39, on the owner's yes of 2026-12-24; `timer.sh` and the blocks refuse any config where it is pending, and `test_dagger_run.py` pins the value. The stop time is not a rental approval: that needs the owner's own yes on the quote (section "Time").
 
     cd <worktree>/$X/src
     PYTHONDONTWRITEBYTECODE=1 /opt/homebrew/bin/python3.11 -m unittest test_dagger test_dagger_read test_dagger_run test_stope test_train_fs1 test_train_blocks test_targeted
@@ -106,7 +106,7 @@ The training refuses to start unless the collection's check passed. The training
 The windows (`$O/windows`, rendered pictures and features) come along and stay local. Then `vastai destroy instance <id>`, `vastai show instances`, the ledger row and the LOG entry. `results/.gitignore` keeps the whole folder out of git.
 To commit after a scan for ids, each with its own `.gitignore` line: `steps.log`, `outcome.json`, `a0.json`, `a1.json`, `collection.json`, `gate.json`, `b.json`, `trained.json`, `fits.json`, `manifest.sha256`.
 
-## Choices made here (the lead's to confirm before the quote)
+## Choices made here (confirmed by the lead 2026-12-24; number 3 and the stop by the owner the same day)
 
 1. **A0 comes before the data and the re-checks**, so a miss costs setup and one pass, as item 6 prices it.
 2. **No comparison of the released model's two passes (R against Z0) on this machine.** The host check (the reference render's sha256), the metadata pinned by sha256 and the decode limits read on A0 and A1 stand in for it (hear-planning's condition, 2026-12-24).
@@ -134,11 +134,13 @@ To commit after a scan for ids, each with its own `.gitignore` line: `steps.log`
 | Finish, copy-off | 10 | |
 | **Together** | **2,119, about 35 h** | |
 
-**The stop: 39 h proposed.** The collection guard is reached about 4.7 h after create and needs 1,773 min there with train-fs1's step time (its budgets, the training and the 45 min reserve), so any stop under about 34.3 h would end the run before the collection. Check B needs the stop at about 36.3 h or later.
+**The stop: 39 h** (the owner's yes, 2026-12-24). The collection guard is reached about 4.7 h after create and needs 1,773 min there with train-fs1's step time (its budgets, the training and the 45 min reserve), so any stop under about 34.3 h would end the run before the collection. Check B needs the stop at about 36.3 h or later.
 39 h leaves about 3 h beyond that for a slower host: the collection guard passes up to about 32 s a step.
 If A0 misses, the run ends after about 2.4 h.
 
-**Cost** (a rough size, not a quote): at 1.04 to 1.29 USD/h, expected 37 to 46 USD, at most 41 to 50 USD by the stop, downloads apart. The closed-loop run after it is about 33 USD (PLAN, item 7). At the dearer rate a run that uses its whole stop would leave less than that of the 81.37 USD (read 2026-12-24).
+**Quote, read 2026-12-24T21:34Z** (offers change; read again before `vastai create`): offer 67119903, one A100 SXM4 80 GB, 32 cores, 126 GB RAM, 250 GB disk, Poland, machine 152337 (the one that ran eval-fs1-r2), reliability 0.9964, CUDA 13.2, 1.294 USD/h with the disk, download 13.65 USD/TB.
+Expected about 35 h: 45.7 USD, plus about 2 USD for downloads (0.14 TB assumed; sampler-diag-v1 was billed for 0.128), so **about 48 USD; at the 39 h stop at most about 53 USD**. Credit 81.37 USD: about 33 left in the expected case, which is the closed-loop run's rough price, and about 28 at the stop, which is not enough for it.
+Cheaper by the hour but not taken: Czechia (1.217, reliability 0.9921, dearer downloads, about 1.5 USD less in all, a host we have not used) and an A100 PCIe in Hungary (1.226, no fixed address, a slower card type). If the offer is gone, the owner's standing rule applies: the next A100 80 GB with at least 32 cores and reliability at least 0.99, at or under this price.
 
 ## Disk (250 GB)
 
