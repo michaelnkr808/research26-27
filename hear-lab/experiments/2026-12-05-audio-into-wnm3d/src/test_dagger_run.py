@@ -69,9 +69,12 @@ class Configs(Tmp):
         self.assertEqual((e["n"], e["recheck_n"], e["candidates_first_n"]), (377, 30, 377))
 
     def test_the_stop_time_is_the_owners(self):
-        self.assertEqual(M.load(EXP / "config-train-dagger.yaml")["machine"]["stop_hours"], "pending")
+        text = (EXP / "config-train-dagger.yaml").read_text(encoding="utf-8")
+        self.assertEqual(C.load_config(EXP / "config-train-dagger.yaml")["machine"]["stop_hours"], 39)
+        self.assertEqual(text.count("  stop_hours: 39\n"), 1)
+        (self.d / "pending.yaml").write_text(text.replace("  stop_hours: 39\n", "  stop_hours: pending\n"), encoding="utf-8")
         with self.assertRaises(SystemExit):
-            C.load_config(EXP / "config-train-dagger.yaml")
+            C.load_config(self.d / "pending.yaml")
 
     def test_a1s_config_differs_in_the_weights_alone(self):
         for f in ("model.safetensors", "config.json", "experiment_cfg/metadata.json", "experiment_cfg/conf.yaml"):
@@ -100,7 +103,7 @@ class Trained(Tmp):
         (self.d / "run/model.safetensors").write_text("w", encoding="utf-8")
         C.write_json(self.d / "run/stopa_sampling.json", [{}, {"base_starts": 13168, "windows": windows, "windows_share_of_draws": share or 2000 / 15168}])
         C.write_json(self.d / "c.json", {"windows": 2000})
-        c = (EXP / "config-train-dagger.yaml").read_text(encoding="utf-8").replace("stop_hours: pending", "stop_hours: 39")
+        c = (EXP / "config-train-dagger.yaml").read_text(encoding="utf-8")
         (self.d / "c.yaml").write_text(c, encoding="utf-8")
         return ("trained", "--run", self.d / "run", "--collection", self.d / "c.json", "--config", self.d / "c.yaml", "--fs1", self.d / "fs1",
                 "--sha-out", self.d / "sha", "--out", self.d / "t.json")

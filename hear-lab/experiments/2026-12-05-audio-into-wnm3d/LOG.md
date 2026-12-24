@@ -1202,3 +1202,5 @@ as a count unless marked, and **post hoc**: chosen after seeing the stops. Ten i
 **Time and money** (`speculative`): about 35 h, 37 to 46 USD at 1.04 to 1.29 USD/h, a stop at 39 h proposed. The stop time in `config-train-dagger.yaml` is `pending`, so nothing starts without the owner's decision.
 
 **Next step:** hear-planning confirms the choices listed in `RUN-dagger.md`; then a quote; then the owner's own yes in the experiment window. No instance exists from this build.
+
+**Added 2026-12-24, after the merge of #256** (a0d0ab67): hear-planning confirmed the choices, and the owner said "yes to all" in the experiment window to three questions: fresh samples on every training pass, the stop at 39 h, and a price search (PLAN note of the same day). The stop is set in `config-train-dagger.yaml`. Quote: a Poland machine used before, about 48 USD expected, at most about 53 (`RUN-dagger.md`, "Time"). **Next step:** the owner's yes or no on that quote. No instance exists.
