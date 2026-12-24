@@ -1,0 +1,36 @@
+{
+ "n_ids": 10,
+ "episodes_with_first_step": 10,
+ "frame_steps": 290,
+ "first_step_m_median": 0.14477787548829918,
+ "first_step_range_m": [
+  0.07141546595586201,
+  0.21424639786758604
+ ],
+ "largest_step_m": 0.1478133601359188,
+ "largest_left_deg": 11.76775371166186,
+ "largest_right_deg": 12.343283218014632,
+ "left_share": 0.6827586206896552,
+ "left_share_of_turns_above_1_deg": 0.5365853658536586,
+ "episodes_with_outcome": 10,
+ "self_stops": 10,
+ "passed": true,
+ "reasons": [],
+ "rule": {
+  "teacher_step_m": 0.14283093191172402,
+  "first_step_range": [
+   0.5,
+   1.5
+  ],
+  "step_max_m": 0.25,
+  "turn_max_deg": {
+   "left": 13.251428405692502,
+   "right": 13.934553190625913
+  },
+  "self_stops": [
+   "chunk_low_translation",
+   "action_near_zero"
+  ],
+  "min_self_stops": 1
+ }
+}

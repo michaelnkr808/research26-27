@@ -607,7 +607,7 @@ teacher's (median step 0.142 m against 0.143 m; near-zero steps, shorter than 0.
 0.503 against 0.471), where the release's statistics give a median step of 0.345 m and a left share of 0.690. A "no move"
 output decodes to zero with the fix and to 0.052 m forward with the release's statistics.
 
-## The sampler diagnostic (PLAN amendments 2026-12-23; RUN-sampler-diag.md; built, not run)
+## The sampler diagnostic (PLAN amendments 2026-12-23; RUN-sampler-diag.md; run 2026-12-23/24, LOG 2026-12-24)
 
 | File | What it does |
 |---|---|

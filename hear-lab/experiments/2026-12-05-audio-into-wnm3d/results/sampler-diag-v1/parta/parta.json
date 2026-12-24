@@ -1,0 +1,276 @@
+{
+ "bars": {
+  "reproduce_prediction_max": 0.014,
+  "reproduce_error_max": 0.012,
+  "error_above_a0_min": 0.025,
+  "near_zero_m": 0.15,
+  "near_zero_n": 28
+ },
+ "S0": {
+  "difference_from_saved_mean": 5.53131103515625e-05,
+  "difference_from_saved_median": 0.0,
+  "difference_from_saved_max": 0.033732096354166664,
+  "difference_from_saved_mean_by_condition": {
+   "intact": 4.8618690640318624e-05,
+   "swapped": 6.200753006280637e-05
+  },
+  "intact_error_mean": 0.12325799419982907,
+  "saved_intact_error_mean": 0.12323929470342897,
+  "reproduced": true,
+  "reasons": [],
+  "intact": {
+   "error_mean": 0.12325799419982907,
+   "error_median": 0.0875177395840486,
+   "chunk_median_m": 1.1234936075308775,
+   "step_median_m": 0.14211135368049682,
+   "chunks_below_near_zero": 1,
+   "left_share": 0.5034466911764706
+  },
+  "swapped": {
+   "error_mean": 0.1566782885130641,
+   "error_median": 0.09964385131994884,
+   "chunk_median_m": 1.1308541202092544,
+   "step_median_m": 0.14251218222084652,
+   "chunks_below_near_zero": 1,
+   "left_share": 0.49816176470588236
+  },
+  "intact_against_swapped_not_used_for_the_choice": {
+   "error_intact_minus_swapped": {
+    "mean": -0.03342029431323502,
+    "lo": -0.04227030645469549,
+    "hi": -0.024308353650929475,
+    "n_samples": 544,
+    "n_scenes": 9,
+    "resamples": 10000,
+    "level": 0.95,
+    "seed": 20261207
+   },
+   "predictions_apart_mean": 0.06913255140477535,
+   "turning_toward_the_source": {
+    "rule": "PLAN amendment 2026-12-10 item 4: descriptive, no bar. Sign check first: the reference block's summed dyaw agrees in sign with the poses' net yaw over the same 8 frames on at least the minimum share of decision samples whose |poses' net yaw| is at least the minimum; else not readable.",
+    "n_samples": 544,
+    "sign_check": {
+     "n_eligible": 474,
+     "n_agree": 468,
+     "share": 0.9873417721518988,
+     "min_abs_yaw_deg": 5.0,
+     "min_agreement": 0.95,
+     "readable": true
+    },
+    "share_toward_source_intact": {
+     "mean": 0.8676470588235294,
+     "lo": 0.8320748175712999,
+     "hi": 0.9134864077044481,
+     "n_samples": 544,
+     "n_scenes": 9,
+     "resamples": 10000,
+     "level": 0.95,
+     "seed": 20261207
+    },
+    "share_toward_source_exchanged": {
+     "mean": 0.8143382352941176,
+     "lo": 0.7632537044978084,
+     "hi": 0.8694103236491616,
+     "n_samples": 544,
+     "n_scenes": 9,
+     "resamples": 10000,
+     "level": 0.95,
+     "seed": 20261207
+    },
+    "paired_difference_intact_minus_exchanged": {
+     "mean": 0.05330882352941176,
+     "lo": 0.03693498325475611,
+     "hi": 0.0738255033557047,
+     "n_samples": 544,
+     "n_scenes": 9,
+     "resamples": 10000,
+     "level": 0.95,
+     "seed": 20261207
+    },
+    "reading": "readable: descriptive, no bar"
+   }
+  }
+ },
+ "S1": {
+  "read": true,
+  "reasons": [],
+  "error_minus_s0": {
+   "mean": 0.020249324795954367,
+   "lo": 0.014736649847521308,
+   "hi": 0.02493112295341219,
+   "n_samples": 544,
+   "n_scenes": 9,
+   "resamples": 10000,
+   "level": 0.95,
+   "seed": 20261207
+  },
+  "chunks_below_near_zero": 2,
+  "breaks_by_error": false,
+  "breaks_by_near_zero": false,
+  "breaks": false,
+  "intact": {
+   "error_mean": 0.14350731899578342,
+   "error_median": 0.09997256224354109,
+   "chunk_median_m": 1.1333700609349568,
+   "step_median_m": 0.14326600688478752,
+   "chunks_below_near_zero": 2,
+   "left_share": 0.45703125
+  },
+  "swapped": {
+   "error_mean": 0.17620065354961245,
+   "error_median": 0.11190457021196683,
+   "chunk_median_m": 1.1378996249407949,
+   "step_median_m": 0.1435345630162904,
+   "chunks_below_near_zero": 1,
+   "left_share": 0.4411764705882353
+  },
+  "intact_against_swapped_not_used_for_the_choice": {
+   "error_intact_minus_swapped": {
+    "mean": -0.03269333455382901,
+    "lo": -0.04290482154398253,
+    "hi": -0.02448965644780746,
+    "n_samples": 544,
+    "n_scenes": 9,
+    "resamples": 10000,
+    "level": 0.95,
+    "seed": 20261207
+   },
+   "predictions_apart_mean": 0.07518068248150395,
+   "turning_toward_the_source": {
+    "rule": "PLAN amendment 2026-12-10 item 4: descriptive, no bar. Sign check first: the reference block's summed dyaw agrees in sign with the poses' net yaw over the same 8 frames on at least the minimum share of decision samples whose |poses' net yaw| is at least the minimum; else not readable.",
+    "n_samples": 544,
+    "sign_check": {
+     "n_eligible": 474,
+     "n_agree": 468,
+     "share": 0.9873417721518988,
+     "min_abs_yaw_deg": 5.0,
+     "min_agreement": 0.95,
+     "readable": true
+    },
+    "share_toward_source_intact": {
+     "mean": 0.8621323529411765,
+     "lo": 0.8207527266937347,
+     "hi": 0.9121098040696397,
+     "n_samples": 544,
+     "n_scenes": 9,
+     "resamples": 10000,
+     "level": 0.95,
+     "seed": 20261207
+    },
+    "share_toward_source_exchanged": {
+     "mean": 0.8106617647058824,
+     "lo": 0.7526859365569043,
+     "hi": 0.8594087772917772,
+     "n_samples": 544,
+     "n_scenes": 9,
+     "resamples": 10000,
+     "level": 0.95,
+     "seed": 20261207
+    },
+    "paired_difference_intact_minus_exchanged": {
+     "mean": 0.051470588235294115,
+     "lo": 0.03345657365781966,
+     "hi": 0.07894736842105263,
+     "n_samples": 544,
+     "n_scenes": 9,
+     "resamples": 10000,
+     "level": 0.95,
+     "seed": 20261207
+    },
+    "reading": "readable: descriptive, no bar"
+   }
+  }
+ },
+ "S2": {
+  "read": true,
+  "reasons": [],
+  "error_minus_s0": {
+   "mean": 0.010663366027395515,
+   "lo": 0.0022749175747406782,
+   "hi": 0.016977579887169067,
+   "n_samples": 544,
+   "n_scenes": 9,
+   "resamples": 10000,
+   "level": 0.95,
+   "seed": 20261207
+  },
+  "chunks_below_near_zero": 4,
+  "breaks_by_error": false,
+  "breaks_by_near_zero": false,
+  "breaks": false,
+  "intact": {
+   "error_mean": 0.1339213602272246,
+   "error_median": 0.09516525516907373,
+   "chunk_median_m": 1.137101552839896,
+   "step_median_m": 0.14335793784471929,
+   "chunks_below_near_zero": 4,
+   "left_share": 0.4625459558823529
+  },
+  "swapped": {
+   "error_mean": 0.1670862180500419,
+   "error_median": 0.10382180785139401,
+   "chunk_median_m": 1.1400691731435009,
+   "step_median_m": 0.14375725916040583,
+   "chunks_below_near_zero": 5,
+   "left_share": 0.4476102941176471
+  },
+  "intact_against_swapped_not_used_for_the_choice": {
+   "error_intact_minus_swapped": {
+    "mean": -0.033164857822817334,
+    "lo": -0.045506617392906346,
+    "hi": -0.02056025819477756,
+    "n_samples": 544,
+    "n_scenes": 9,
+    "resamples": 10000,
+    "level": 0.95,
+    "seed": 20261207
+   },
+   "predictions_apart_mean": 0.07682634568681904,
+   "turning_toward_the_source": {
+    "rule": "PLAN amendment 2026-12-10 item 4: descriptive, no bar. Sign check first: the reference block's summed dyaw agrees in sign with the poses' net yaw over the same 8 frames on at least the minimum share of decision samples whose |poses' net yaw| is at least the minimum; else not readable.",
+    "n_samples": 544,
+    "sign_check": {
+     "n_eligible": 474,
+     "n_agree": 468,
+     "share": 0.9873417721518988,
+     "min_abs_yaw_deg": 5.0,
+     "min_agreement": 0.95,
+     "readable": true
+    },
+    "share_toward_source_intact": {
+     "mean": 0.8639705882352942,
+     "lo": 0.8359370669345898,
+     "hi": 0.9005690375136911,
+     "n_samples": 544,
+     "n_scenes": 9,
+     "resamples": 10000,
+     "level": 0.95,
+     "seed": 20261207
+    },
+    "share_toward_source_exchanged": {
+     "mean": 0.8143382352941176,
+     "lo": 0.7696076470588236,
+     "hi": 0.8608161436589485,
+     "n_samples": 544,
+     "n_scenes": 9,
+     "resamples": 10000,
+     "level": 0.95,
+     "seed": 20261207
+    },
+    "paired_difference_intact_minus_exchanged": {
+     "mean": 0.04963235294117647,
+     "lo": 0.03364471691102918,
+     "hi": 0.07024849229394683,
+     "n_samples": 544,
+     "n_scenes": 9,
+     "resamples": 10000,
+     "level": 0.95,
+     "seed": 20261207
+    },
+    "reading": "readable: descriptive, no bar"
+   }
+  }
+ },
+ "sampler": "S2",
+ "reads": "the sampler is not shown to be the cause: the early stops are the policy or the shift of driving itself (not separated)"
+}

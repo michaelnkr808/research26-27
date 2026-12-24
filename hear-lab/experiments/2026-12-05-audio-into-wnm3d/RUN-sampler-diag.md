@@ -1,6 +1,6 @@
 # sampler-diag: which sampler, or the policy, stops train-fs1 early (PLAN amendments 2026-12-23)
 
-Built, dry-run on the Mac, rented on the owner's yes on 2026-12-23 (LOG). One rental: two or three closed-loop passes on the gate's 10 ids (part B) and train-fs1's open-loop blocks under three samplers (part A). The rules are in the PLAN;
+Built, dry-run on the Mac, rented on the owner's yes on 2026-12-23, finished and destroyed 2026-12-24 (LOG). One rental: two or three closed-loop passes on the gate's 10 ids (part B) and train-fs1's open-loop blocks under three samplers (part A). The rules are in the PLAN;
 their bars are in `config-sampler-diag.yaml`. Everything runs from committed scripts: `src/diag_blocks/machine_setup.sh` and `machine_run.sh`.
 
 | Sampler | Steps | Cache | Text guidance |
