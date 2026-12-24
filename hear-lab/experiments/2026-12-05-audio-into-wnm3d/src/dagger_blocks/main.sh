@@ -42,6 +42,7 @@ for b in $BLOCKS; do
   if [ -f $O/ENDED ] && [ $b != finish ]; then continue; fi
   run_block $b || {
     rc=$?
+    rm -f $HFT2
     ls $O/*_FAILED >/dev/null 2>&1 || { touch $O/RUN_FAILED; step "block $b exited $rc without a marker: RUN_FAILED written"; }
     step "block $b failed (exit $rc): see blocks/$b.log and the *_FAILED marker; chain stopped"; exit 1
   }

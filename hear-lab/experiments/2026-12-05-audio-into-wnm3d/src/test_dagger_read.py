@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -58,17 +59,19 @@ class Base(unittest.TestCase):
         self.assertEqual(rc, D.EXIT[last.split(":")[0].split()[1]])
         return last
 
-    def run_folder(self, kinds, sha=OLD, name="run", condition="intact", asked=30):
+    def run_folder(self, kinds, sha=OLD, name="run", condition="intact", asked=30, step=0.14, turn=0.0, framed=30):
         d = self.d / name
         d.mkdir(exist_ok=True)
         eps = [k for k, n in kinds for _ in range(n)]
         jsonl(d / "rung1_episodes.jsonl", [dict(k, id=e) for e, k in zip(self.ids, eps)])
+        jsonl(d / "stope_client_frames.jsonl", [{"episode_id": e, "frame": k, "eye": [step * k, 0.0, 1.3], "forward": [math.cos(k * math.radians(turn)), math.sin(k * math.radians(turn)), 0.0]}
+                                                for e in self.ids[:framed] for k in range(3)])
         jsonl(d / "stope_client_queries.jsonl", [{"episode_id": e, "condition": condition} for e in self.ids[:asked]])
         (d / "stope_server_install.json").write_text(json.dumps({"install": {"trained_weights": {"sha256": sha}}}))
         return d
 
-    def rooms(self, cmd, kinds, sha=OLD, condition="intact", asked=30, **more):
-        return self.call(cmd, run=self.run_folder(kinds, sha, condition=condition, asked=asked), ids=self.d / "ids.txt", gn=self.d / "x.parquet", **more)
+    def rooms(self, cmd, kinds, sha=OLD, folder=None, **more):
+        return self.call(cmd, run=self.run_folder(kinds, sha, **(folder or {})), ids=self.d / "ids.txt", gn=self.d / "x.parquet", **more)
 
 
 class Rooms(Base):
@@ -103,12 +106,23 @@ class Rooms(Base):
         good = [(EARLY, 5), (GOOD, 25)]
         self.assertEqual(self.after(good), "A1 PASS")
         for r in (self.after(good, sha=OLD), self.after(good, sha="c" * 64), self.after(good, sha=OLD, weights=OLD), self.after(good, weights=""),
-                  self.after(good, condition="off"), self.after(good, asked=29), self.rooms("a0", [(EARLY, 30)], condition="swapped"),
+                  self.after(good, folder=dict(condition="off")), self.after(good, folder=dict(asked=29)), self.rooms("a0", [(EARLY, 30)], folder=dict(condition="swapped")),
                   self.after(good, result="A0 MISS: x"), self.after([(EARLY, 5), (GOOD, 24)]),
                   self.after([(EARLY, 29), (dict(EARLY, distance_to_goal=float("nan")), 1)]), self.rooms("a0", [(EARLY, 30)], NEW)):
             self.assertIn(" BROKEN: ", r)
         (self.d / "ids.txt").write_text("\n".join(self.ids[::-1]) + "\n")
         self.assertIn(" BROKEN: ", self.rooms("a0", [(EARLY, 30)]))
+
+
+    def test_a_pass_decoded_with_other_statistics_is_broken(self):
+        kinds = [(EARLY, 30)]
+        for f in (dict(step=0.249), dict(turn=13.2), dict(turn=-13.9), dict(step=0.0)):
+            self.assertEqual(self.rooms("a0", kinds, folder=f), "A0 PASS")
+        for f in (dict(step=0.251), dict(turn=13.3), dict(turn=-14.0)):
+            self.assertIn("A0 BROKEN: a step or turn beyond", self.rooms("a0", kinds, folder=f))
+        self.assertIn("A1 BROKEN: a step or turn beyond", self.after([(EARLY, 5), (GOOD, 25)], folder=dict(step=0.35)))
+        for f in (dict(framed=29), dict(step=float("nan")), dict(framed=0)):
+            self.assertIn("A0 BROKEN", self.rooms("a0", kinds, folder=f))
 
 
 class Gate(Base):

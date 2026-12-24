@@ -22,8 +22,8 @@ mkdir -p $O/$N
 cp $IDS $O/$N/ids.txt
 rc=0; loop_pass --variant T --condition intact --config $C --run-root $O/$N --ids $O/$N/ids.txt --repo-commit $(cat $TR/commit) --exp-config $EXPCFG $AUDIO_ARGS || rc=$?
 step "$UPPER: the pass ended with exit $rc"
-python stope_analyze.py --config $C report --run $O/$N > $O/$N/report.log 2>&1
-chk grep -q "^\[T\] finished 30 of 30; queries [0-9]*, audio problems 0$" $O/$N/report.log
+real stope_analyze.py --config $C report --run $O/$N > $O/$N/report.log 2>&1
+grep -q "^\[T\] finished 30 of 30; queries [0-9]*, audio problems 0$" $O/$N/report.log || { step "$UPPER BROKEN: the pass or its audio is not whole ($(grep '^\[T\]' $O/$N/report.log || echo 'no line'))"; false; }
 rc=0; real dagger_read.py $N --config $CHK --run $O/$N/runs/T --ids $O/$N/ids.txt --gn $GNP $EXTRA --out $O/$N.json > $O/$N/read.log 2>&1 || rc=$?
 cdeact
 LINE=$(tail -n 1 $O/$N/read.log)

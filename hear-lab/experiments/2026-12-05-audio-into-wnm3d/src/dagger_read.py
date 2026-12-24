@@ -27,6 +27,7 @@ from pathlib import Path
 
 import numpy as np
 
+import closedloop_plumbing as P
 import stopa_common as C
 import teacher_turns as TT
 
@@ -87,6 +88,23 @@ def intact_only(run: Path, ids: list) -> None:
         raise Broken("the pass is not one with the audio intact for every one of the ids")
 
 
+def decoded(run: Path, ids: list) -> dict:
+    """The plumbing gate's limits on what was executed (PLAN amendment 2026-12-23, new rule 2, items 2 and 3): a step or a turn
+    beyond them means the actions were decoded with other statistics than the training's, so the pass is not read."""
+    rows = C.read_jsonl(Path(run) / "stope_client_frames.jsonl")
+    if {r["episode_id"] for r in rows} != set(ids):
+        raise Broken("the frames are not those of the ids")
+    _, out = P.frames_check(rows, ids)
+    if not out["frame_steps"]:
+        raise Broken("no executed step")
+    seen = {k: out[k] for k in ("largest_step_m", "largest_left_deg", "largest_right_deg")}
+    limits = (P.STEP_MAX_M, P.TRAINED_LEFT_DEG + P.TURN_OVER_DEG, P.TRAINED_RIGHT_DEG + P.TURN_OVER_DEG)
+    if not all(v <= m for v, m in zip(seen.values(), limits)):
+        raise Broken("a step or turn beyond the plumbing gate's limits, so the decode is not shown to be right ("
+                     + ", ".join(f"{k} {v:.3f} of at most {m:.3f}" for (k, v), m in zip(seen.items(), limits)) + ")")
+    return seen
+
+
 def new_weights(cfg: dict, sha: str) -> str:
     if len(sha) != 64 or sha == cfg["rooms"]["weights_before_sha256"]:
         raise Broken("--weights is not the sha256 of new weights")
@@ -113,7 +131,7 @@ def rooms(cfg: dict, a) -> dict:
     if len(ids) != c["episodes"]:
         raise Broken(f"{len(ids)} ids, the plan has {c['episodes']}")
     intact_only(a.run, ids)
-    return dict(count(episodes(a.run, ids, TT.gn_matrix_rows(a.gn))), weights_sha256=weights_of(a.run), ids_sha256=c["ids_sha256"])
+    return dict(count(episodes(a.run, ids, TT.gn_matrix_rows(a.gn))), **decoded(a.run, ids), weights_sha256=weights_of(a.run), ids_sha256=c["ids_sha256"])
 
 
 def read_a0(cfg: dict, a) -> tuple:

@@ -20,11 +20,12 @@ Below, `$X` = `hear-lab/experiments/2026-12-05-audio-into-wnm3d`, `$S1` = `hear-
 | `train`, `instr_post`, `trained` | train-fs1's training block with the windows as second source and fresh draws in every pass; the draw, the statistics and the instruction as saved | `RUN_FAILED` |
 | `aside`, `tdata`, `gate` | the 85 held-out routes; the decision-step losses, intact and exchanged; the gate | read on; no closed-loop run is asked for |
 | `a1` | the same 30 routes with the new weights | read on; no closed-loop run is asked for |
-| `openloop` | check B, before and after | reported only; skipped if its time is gone |
+| `openloop` | check B, before and after | reported only; skipped if its time is gone, "not read" if its measurement fails |
 | `finish` | `outcome.json` and the last line: may a closed-loop run be asked for | |
 
 "The run ends" is not a failure: `$O/ENDED` holds the sentence, `finish` writes the manifest and `WORK_DONE`, and the timer stops the machine after the grace. A run that has ended is not started again. After the training no miss stops the machine, because the readings that are left are cheap next to it.
 `BROKEN` means a file, episode, number or weight file is missing or is not the one named; nothing is concluded from it, and the block fails.
+A0 and A1 are also `BROKEN` if any executed step is above 0.25 m or any turn more than 1.5 degrees beyond the trained limits (the plumbing gate's limits, PLAN amendment 2026-12-23): the actions were then decoded with other statistics, and a collection must not be driven like that.
 
 ## 0. On the Mac, before renting (free)
 
@@ -39,7 +40,12 @@ The dry run walks the whole chain on a scratch folder once per way it can go (ev
 
 ## 1. Machine
 
-As RUN-train-fs1.md section 1 (one A100 80 GB, at least 32 cores, at least 64 GB RAM, CUDA 12.9 or higher, reliability at least 0.99, image `nvidia/cuda:12.9.1-devel-ubuntu22.04`), but **250 GB disk**, as sampler-diag-v1. Run name `train-dagger`:
+As RUN-train-fs1.md section 1 (one A100 80 GB, at least 32 cores, at least 64 GB RAM, CUDA 12.9 or higher, reliability at least 0.99, image `nvidia/cuda:12.9.1-devel-ubuntu22.04`), but **250 GB disk**, as sampler-diag-v1. Run name `train-dagger`. The two values are read before anything bills; both must print a number (39 and 2700):
+
+    cd <worktree>
+    HOURS=$(/opt/homebrew/bin/python3.11 $X/src/stopa_measure.py value --config $X/config-train-dagger.yaml --key machine.stop_hours)
+    GRACE_S=$(( $(/opt/homebrew/bin/python3.11 $X/src/stopa_measure.py value --config $X/config-train-dagger.yaml --key machine.grace_after_done_min) * 60 ))
+    echo $HOURS $GRACE_S
 
     vastai create instance <offer> --image nvidia/cuda:12.9.1-devel-ubuntu22.04 --disk 250 --ssh --direct
     CREATED=$(date +%s)
@@ -48,9 +54,7 @@ As RUN-train-fs1.md section 1 (one A100 80 GB, at least 32 cores, at least 64 GB
 
 ## 2. The stop timer first (before any other upload and before the token)
 
-    cd <MAIN>
-    V="/opt/homebrew/bin/python3.11 <worktree>/$X/src/stopa_measure.py value --config <worktree>/$X/config-train-dagger.yaml --key"
-    HOURS=$($V machine.stop_hours); GRACE_S=$(( $($V machine.grace_after_done_min) * 60 ))
+    cd <worktree>
     ssh -p <port> root@<host> mkdir -p /workspace/tr/repo
     git archive --format=tar <COMMIT> $X/src/train_blocks | ssh -p <port> root@<host> 'tar -x -C /workspace/tr/repo'
     ssh -p <port> root@<host> bash /workspace/tr/repo/$X/src/train_blocks/timer.sh train-dagger $CREATED $HOURS $GRACE_S
@@ -86,7 +90,9 @@ One look a few minutes into each new kind of block (A0, the collection, the trai
 The training block checks the GPU's use itself.
 
 A download's 429 in `setup` is handled as RUN-train.md section 4 says; if it was the second token's download (`loopenv`), put `/dev/shm/hft2` back, remove `SETUP_FAILED` and start again with `main.sh loopenv` after removing `/workspace/tr/loop` and any environment it had made.
-Any other failure: read the marker and the block's log. A block can be started again by name (`main.sh <block>`) after its marker and its half-written output are removed, inside the grace (45 min) with `touch $O/COPYING`. The training cannot be resumed; a second start is the owner's decision.
+Any failure deletes the second token too, so a start from `setup`, `setup_check` or `loopenv` needs it put back first (section 3a's token line). `dcheck` started again: first remove `$O/hostcheck` and `$O/hostcheck_ids.txt` (the host check runs once per folder).
+Any other failure: read the marker and the block's log. A block can be started again by name (`main.sh <block>`) after its marker and its half-written output are removed, inside the grace (45 min) with `touch $O/COPYING`. If the gate's measurement fails, `main.sh a1` can still read A1, which needs only the new weights.
+The training refuses to start unless the collection's check passed. The training cannot be resumed; a second start is the owner's decision.
 
 ## 5. Results, copy-off, destroy
 
@@ -102,7 +108,7 @@ To commit after a scan for ids, each with its own `.gitignore` line: `steps.log`
 ## Choices made here (the lead's to confirm before the quote)
 
 1. **A0 comes before the data and the re-checks**, so a miss costs setup and one pass, as item 6 prices it.
-2. **No comparison of the released model's two passes (R against Z0) on this machine.** The host check (the reference render's sha256) and A0 itself stand in for it: A0 needs train-fs1 to stop early as it did on two other machines.
+2. **No comparison of the released model's two passes (R against Z0) on this machine.** The host check (the reference render's sha256), the metadata pinned by sha256 and the decode limits read on A0 and A1 stand in for it (hear-planning's condition, 2026-12-24).
 3. **Each pass of the training draws afresh** (`DATALOADER_PERSISTENT_WORKERS=false`). train-fs1's second pass very probably repeated its first. This is a second difference from train-fs1 (CODE.md).
 4. **The re-checks run on the old data alone**, as train-fs1's did; the windows enter only at the training itself.
 5. **After the training nothing stops the machine** but a broken reading: the gate, A1 and B are all read and reported.
@@ -113,25 +119,25 @@ To commit after a scan for ids, each with its own `.gitignore` line: `steps.log`
 
 | Part | Minutes | Source |
 |---|---|---|
-| Create to `setup_check` | 30 | train-v1 (29.7) |
+| Create to `setup_check` done | 46 | train-fs1 |
 | `loopenv`, `dcheck` | 40 | sampler-diag-v1's extra setup, about 0.5 h; the scene check scaled |
 | A0 | 55 | 30 episodes at about 90 s, two loads |
-| Data, 462 routes | 65 | train-v1 |
-| Re-checks | 105 | train-v1 |
+| Data, 462 routes | 32 | train-fs1 (train-v1: 65) |
+| Re-checks | 108 | train-fs1 |
 | Collection | 620 | its cap, 600, and the load; the check |
-| Training, 2,200 steps | 807 | train-v1 (21.8 s a step) |
-| Checks after it, 85 routes | 18 | train-fs1, targeted-v1 |
-| Gate, two conditions | 72 | two fifths of targeted-v1's 155.6, plus the load |
+| Training, 2,200 steps | 905 | train-fs1 (24.3 s a step; train-v1: 807) |
+| Checks after it, 85 routes | 18 | train-fs1 |
+| Gate, two conditions | 77 | two fifths of train-fs1's 168, plus the load |
 | A1 | 55 | as A0 |
 | Check B, twice 510 blocks | 150 | 8.5 s a block (sampler-diag-v1, S2) |
 | Finish, copy-off | 10 | |
-| **Together** | **2,027, about 34 h** | |
+| **Together** | **2,116, about 35 h** | |
 
-**The stop: 39 h proposed.** The collection guard is reached about 5 h after create and needs 1,687 min there with train-v1's step time (its budgets, the training and the 45 min reserve), so any stop under about 33.1 h would end the run before the collection. Check B needs the stop at 34.8 h or later.
-39 h leaves about 4 h for a slower host: the collection guard passes up to about 31 s a step.
-If A0 misses, the run ends after about 2.1 h.
+**The stop: 39 h proposed.** The collection guard is reached about 4.7 h after create and needs 1,773 min there with train-fs1's step time (its budgets, the training and the 45 min reserve), so any stop under about 34.3 h would end the run before the collection. Check B needs the stop at about 36.1 h or later.
+39 h leaves about 3 h beyond that for a slower host: the collection guard passes up to about 32 s a step.
+If A0 misses, the run ends after about 2.4 h.
 
-**Cost** (a rough size, not a quote): at 1.04 to 1.29 USD/h, expected 35 to 44 USD, at most 41 to 50 USD by the stop, downloads apart. The closed-loop run after it is about 33 USD (PLAN, item 7). At the dearer rate a run that uses its whole stop would leave less than that of the 81.37 USD (read 2026-12-24).
+**Cost** (a rough size, not a quote): at 1.04 to 1.29 USD/h, expected 37 to 46 USD, at most 41 to 50 USD by the stop, downloads apart. The closed-loop run after it is about 33 USD (PLAN, item 7). At the dearer rate a run that uses its whole stop would leave less than that of the 81.37 USD (read 2026-12-24).
 
 ## Disk (250 GB)
 

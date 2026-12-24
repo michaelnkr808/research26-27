@@ -130,6 +130,18 @@ class TestRead(unittest.TestCase):
         with self.assertRaises(ValueError):
             T.analyse([r for r in rows if not (r["index"] == 0 and r["condition"] == "off")], steps, BOOT)
 
+    def test_the_two_gated_conditions_alone_are_read_only_when_named(self):
+        rows, steps = both([-0.002 - 1e-4 * (k % 5) for k in range(36)], [0.001, -0.001] * 3)
+        two = [r for r in rows if r["condition"] in ("intact", "swapped")]
+        with self.assertRaises(ValueError):
+            T.analyse(two, steps, BOOT)
+        got, full = T.analyse(two, steps, BOOT, required=("intact", "swapped")), T.analyse(rows, steps, BOOT)
+        for s in ("decision", "control"):
+            self.assertEqual(got[s]["intact_minus_swapped"], full[s]["intact_minus_swapped"])
+            self.assertEqual(got[s]["beside"], {})
+        with self.assertRaises(ValueError):
+            T.analyse([r for r in two if r["condition"] == "intact"], steps, BOOT, required=("intact", "swapped"))
+
     def test_m0_beside(self):
         m0 = []
         for i, (ep, st, d) in enumerate([("0001_840001_1", 3, -0.5), ("0001_840001_2", 4, 0.25), ("0002_840002_1", 7, 0.0)]):

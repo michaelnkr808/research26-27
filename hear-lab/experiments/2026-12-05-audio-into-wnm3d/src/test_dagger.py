@@ -199,7 +199,7 @@ class Data(Tmp):
         (self.d / "counts.json").write_text(json.dumps({"splitrun": {"heldout_share": 0.25, "train_ids_sha256": sha["train"],
                                                                      "heldout_ids_sha256": sha["held"]}}))
         (self.d / "metadata.json").write_text(json.dumps({"interiorgs": {"statistics": {"action": {"nav_delta": STATS}}}}))
-        cfg = C.load_config(CONFIG)
+        cfg = C.load_config(CONFIG, allow_pending=True)
         cfg["train"].update(train_ids_file=str(self.d / "train.txt"), heldout_ids_file=str(self.d / "held.txt"), heldout_share=0.25,
                             train_ids_sha256=sha["train"], heldout_ids_sha256=sha["held"])
         cfg["windows"].update({"base_starts": 30, "min_windows": 3, "min_scenes": 2, "statistics_file": str(self.d / "metadata.json"),

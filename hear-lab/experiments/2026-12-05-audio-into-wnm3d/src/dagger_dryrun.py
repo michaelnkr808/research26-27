@@ -39,8 +39,9 @@ MAY, NOT = "OUTCOME: A closed-loop run may be asked for.", "OUTCOME: No closed-l
 SCENARIOS = {
     "every check passes": ("", ALL, [MAY, "OUTCOME b: B PASS"]),
     "A0 misses": ("a0_miss", upto("a0", True), [NOT, "A0 MISS: the problem does not show in these rooms"]),
-    "A0 with an episode missing": ("a0_broken", upto("a0"), ["A0 BROKEN"]),
+    "A0 with an episode missing": ("a0_broken", upto("a0"), ["A0 BROKEN: the pass or its audio is not whole ([T] finished 29 of 30; queries 30, audio problems 0)"]),
     "A0 driven with the ears exchanged": ("a0_swapped", upto("a0"), ["A0 BROKEN: the pass is not one with the audio intact"]),
+    "A0 decoded with other statistics": ("a0_decode", upto("a0"), ["A0 BROKEN: a step or turn beyond the plumbing gate's limits"]),
     "a scene that does not build": ("scene", upto("dcheck"), []),
     "no time left for the collection": ("late_collect", upto("collect_guard", True), [NOT, "TIME: SKIP collection"]),
     "too few windows": ("few", upto("collect", True), [NOT, "COLLECTION MISS"]),
@@ -50,6 +51,7 @@ SCENARIOS = {
     "the timed run is missing": ("no_fits", upto("collect_guard"), []),
     "the training drew from the old data alone": ("draw", upto("trained"), []),
     "the loader kept its workers": ("workers", upto("trained"), []),
+    "check B's measurement crashes": ("b_crash", ALL, [MAY, "check B NOT READ", "OUTCOME b: not run"]),
     "the gate misses": ("gate", ALL, [NOT, "GATE MISS: the use of the sound is not shown"]),
     "the gate read other weights": ("gate_old", upto("gate"), ["GATE BROKEN: targeted: not measured with the weights named"]),
     "A1: still stops early": ("a1_early", ALL, [NOT, "A1 MISS: the retraining did not fix the early stop"]),
@@ -112,12 +114,20 @@ def fake_pass(argv, scene: str) -> int:
         route = TT.raster_length(gn[e])
         kind = "early" if i < early else "good" if i < early + good else "late"
         rows.append({"id": e, "stop": "chunk_low_translation", "path_length": route * (0.2 if kind == "early" else 0.9),
-                     "distance_to_goal": 1.0 if kind == "good" else 6.0, "success": float(kind == "good"), "oracle_success": float(kind == "good")})
+                     "distance_to_goal": 1.0 if kind == "good" else 6.0, "success": float(kind == "good"), "oracle_success": float(kind == "good"), "wall_s": 1.0})
     if scene == "a0_broken" and name == "a0":
         rows.pop()
+    step = 0.35 if scene == "a0_decode" else 0.14
+    (d / "stope_client_frames.jsonl").write_text("".join(json.dumps({"episode_id": e, "frame": k, "eye": [step * k, 0.0, 1.3], "forward": [1.0, 0.0, 0.0]}) + "\n"
+                                                         for e in ids for k in range(3)), encoding="utf-8")
     condition = "swapped" if scene == "a0_swapped" else "intact"
     (d / "rung1_episodes.jsonl").write_text("".join(json.dumps(x) + "\n" for x in rows), encoding="utf-8")
-    (d / "stope_client_queries.jsonl").write_text("".join(json.dumps({"episode_id": e, "condition": condition}) + "\n" for e in ids), encoding="utf-8")
+    at = {"query_index": 0, "frame_index": 0}
+    client = [dict(at, episode_id=e, condition=condition, tokens_sha256=e, feats_sha256=e, frame_is_step=True, frames_match=True,
+                   t_window_s=1.0, t_encode_call_s=1.0, t_request_s=1.0, t_ref_s=1.0) for e in ids]
+    server = [dict(at, session_id=e, consumed=True, sha_sent=e, sha_received=e, feats_sha_sent=e, feats_sha_received=e) for e in ids]
+    for f, r in (("stope_client_queries.jsonl", client), ("stope_server_queries.jsonl", server)):
+        (d / f).write_text("".join(json.dumps(x) + "\n" for x in r), encoding="utf-8")
     (d / "stope_server_install.json").write_text(json.dumps({"install": {"trained_weights": {"sha256": w["sha256"]}}}), encoding="utf-8")
     if scene == "late_b" and name == "a1":
         put_stop(120)
@@ -144,19 +154,20 @@ def fake_trained(argv, scene: str) -> int:
 def fake_targeted(argv, scene: str) -> int:
     out, fs1 = Path(opt(argv, "--out")), Path(opt(argv, "--fs1"))
     out.mkdir(parents=True, exist_ok=True)
-    shutil.copy(fs1 / "losses.jsonl", out / "losses.jsonl")
-    s, r = (json.loads((fs1 / f).read_text(encoding="utf-8")) for f in ("losses_summary.json", "read.json"))
+    other = {"intact": "swapped", "swapped": "intact"} if scene == "gate" else {}
+    rows = [r for r in C.read_jsonl(fs1 / "losses.jsonl") if r["condition"] in opt(argv, "--conditions").split(",")]
+    (out / "losses.jsonl").write_text("".join(json.dumps(dict(r, condition=other.get(r["condition"], r["condition"]))) + "\n" for r in rows), encoding="utf-8")
+    s = json.loads((fs1 / "losses_summary.json").read_text(encoding="utf-8"))
     if scene != "gate_old":
         s["weights"]["sha256"] = C.sha256_file(Path(opt(argv, "--run")) / "model.safetensors")
-    if scene == "gate":
-        r["decision"]["intact_minus_swapped"].update(step=3, reading="made up")
     C.write_json(out / "losses_summary.json", s)
-    C.write_json(out / "read.json", r)
     return 0
 
 
 def fake_blocks(argv, scene: str) -> int:
     out, after = Path(opt(argv, "--out")), opt(argv, "--name") == "after"
+    if scene == "b_crash" and after:
+        return 1
     ends = {"teacher_stop": 150, "on_the_way": 40 if after and scene == "b" else 8}
     out.mkdir(parents=True)
     rows = []
@@ -312,9 +323,15 @@ def main_run(a) -> int:
         ws, out, t = start("a token file left on the disk", "")
         (ws / "tr/dry_hf_token").write_text("not-a-token", encoding="utf-8")
         m = shell(ws, ["dagger_blocks/main.sh"], "", parquet, cache)
-        report("a token file left on the disk", m.returncode == 1 and (out / "SETUP_FAILED").exists(), "refused", out, m.stdout)
+        report("a token file left on the disk", m.returncode == 1 and (out / "SETUP_FAILED").exists() and not (ws / "tr/dry_hft2").exists(),
+               "refused, the second token deleted", out, m.stdout)
+        ws, out, t = walked["a window's video cut short"][:3]
+        (out / "RUN_FAILED").unlink()
+        m = shell(ws, ["dagger_blocks/main.sh", "train"], "", parquet, cache)
+        report("the training started by hand after a broken collection", m.returncode == 1 and "no training" in (out / "steps.log").read_text(encoding="utf-8")
+               and not (out / "runs/train").exists(), "refused", out, m.stdout)
     say("")
-    say("not reachable on the Mac: the installs and downloads, the server, GN0 and its collector, the renderer, the encoder, the GPU, the trainer, the pose export and converter")
+    say("not reachable on the Mac: the installs and downloads, the server, GN0 and its collector, the renderer, the encoder, the GPU, the trainer, stopa_measure.py's losses and blocks, the pose export and converter")
     say(f"DRY RUN {'PASSED' if not failures else 'FAILED: ' + '; '.join(failures)}")
     text = "\n".join(lines).replace(str(scratch), "<scratch>").replace(str(a.main), "<REPO>").replace(str(SD.REPO), "<WORKTREE>") + "\n"
     for i in sorted(set((main / "results/train-inputs-v2/available_ids.txt").read_text(encoding="utf-8").split()) - {SD.HOST_CHECK_ID}):

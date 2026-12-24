@@ -1191,9 +1191,14 @@ as a count unless marked, and **post hoc**: chosen after seeing the stops. Ten i
   So the training blocks set the release's switch `DATALOADER_PERSISTENT_WORKERS=false`, a second difference from train-fs1, put to hear-planning.
 - The readers of #255 first accepted a reading made with other weights (reviewer). Each now needs the new weights' sha256 and refuses the rest.
 
-**Checks.** The readers give the amendment's counts on the saved passes (9, 9 and 0 of 10 premature). Unit tests before the merges: 490 OK for #254, 500 OK for #255, 2 skipped each. The dry run walks 19 ways the run can go, a refused second start after each early end, and three refusals before the start: `results/dagger-dryrun/dryrun-mac.txt`. Its episodes, windows and losses are made up.
+- A0 and A1 did not look at the decode (hear-planning, reading #256). They now refuse a pass with a step or turn beyond the plumbing gate's limits. On saved passes this refuses eval-fs1-r2's mis-decoded ones and lets sampler-diag-v1's two and eval-fs1-r3's gate pass through (`verified`).
+
+- **The gate would have crashed after the training was paid for** (#256's reviewer, by running the real reader): `targeted_read.py` asked for the audio-off losses this run does not measure, and the dry run copied a finished reading instead of making one. The reader now takes the conditions it must find (default unchanged), and the dry run makes the reading, and the passes' report, with the real programs.
+  Also fixed from that review: a crash in check B no longer costs the outcome file, the training refuses to start on a collection whose check did not pass, and the time table uses train-fs1's pace.
+
+**Checks.** The readers give the amendment's counts on the saved passes (9, 9 and 0 of 10 premature). Unit tests before the merges: 490 OK for #254, 500 OK for #255, 2 skipped each. The dry run walks 21 ways the run can go, a refused second start after each early end, a refused training by hand after a broken collection, and three refusals before the start: `results/dagger-dryrun/dryrun-mac.txt`. Its episodes, windows and losses are made up.
 **Not reachable on the Mac:** the real renderer and planner in the collector, the time per window, the trainer on two sources. The run sheet asks for a look at the first windows after 20 minutes.
 
-**Time and money** (`speculative`): about 34 h, 35 to 44 USD at 1.04 to 1.29 USD/h, a stop at 39 h proposed. The stop time in `config-train-dagger.yaml` is `pending`, so nothing starts without the owner's decision.
+**Time and money** (`speculative`): about 35 h, 37 to 46 USD at 1.04 to 1.29 USD/h, a stop at 39 h proposed. The stop time in `config-train-dagger.yaml` is `pending`, so nothing starts without the owner's decision.
 
 **Next step:** hear-planning confirms the choices listed in `RUN-dagger.md`; then a quote; then the owner's own yes in the experiment window. No instance exists from this build.
