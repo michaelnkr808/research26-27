@@ -12,6 +12,10 @@ Rule (section 11; part 2 is PLAN amendment 2026-12-23's, which replaced the left
    reported, over all turns and over those above BIG_TURN_DEG, and fails nothing; LEFT_SHARE_MAX is its old limit.
 3. At least MIN_SELF_STOPS episodes end by one of SELF_STOPS (rung1_episodes.jsonl, field stop).
 Every id of the ids file needs a row in rung1_episodes.jsonl and frames 0 and 1; a missing file, row or frame fails.
+
+With --routes (PLAN amendment 2026-12-24 item 6, for weights retrained against the early stop), a fourth rule, read apart from
+the three: at most EARLY_MAX of the EARLY_OF episodes end in a premature stop (dagger_read.premature). Rules 1 to 3 kept and
+this one missed prints EARLY STOP: <the plan's sentence> and exits 7. Without it the reading says it was not asked for.
 """
 from __future__ import annotations
 
@@ -35,6 +39,9 @@ BIG_TURN_DEG = 1.0
 SELF_STOPS = ("chunk_low_translation", "action_near_zero")
 MIN_SELF_STOPS = 1
 EXIT_FAIL = 5
+EARLY_MAX, EARLY_OF = 3, 10
+EARLY_SAYS = "the early stop is back in the development rooms"
+EXIT_EARLY = 7
 
 
 def rows(path: Path) -> list:
@@ -142,19 +149,42 @@ def read(cfg: dict, run: Path, ids: list) -> dict:
     return out
 
 
+def early_stops(run: Path, ids: list, routes: Path) -> dict:
+    import dagger_read as DR
+    import teacher_turns as TT
+    try:
+        n = DR.count(DR.episodes(run, ids, TT.gn_matrix_rows(routes)))
+    except (DR.Broken, OSError, ValueError, KeyError, TypeError) as exc:
+        return {"passed": None, "reason": f"rule 4 has no reading: {exc if isinstance(exc, DR.Broken) else exc.__class__.__name__}"}
+    if len(ids) != EARLY_OF:
+        return {"passed": None, "reason": f"rule 4 is written for {EARLY_OF} episodes, not {len(ids)}"}
+    return dict(n, passed=n["premature"] <= EARLY_MAX, at_most=EARLY_MAX)
+
+
 def main(argv=None) -> int:
     import yaml
     ap = argparse.ArgumentParser(description="RUN-eval-fs1.md section 11: the plumbing check's pass rule")
     ap.add_argument("--config", type=Path, required=True)
     ap.add_argument("--run", type=Path, required=True, help="the T variant folder of the plumbing pass (runs/T)")
     ap.add_argument("--ids", type=Path, required=True)
+    ap.add_argument("--routes", type=Path, help="GN-Matrix's parquet with these ids' routes: also read rule 4")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args(argv)
     cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
     ids = a.ids.read_text(encoding="utf-8").split()
     rep = read(cfg, a.run, ids)
+    early = early_stops(a.run, ids, a.routes) if a.routes else None
+    rep["rule_4"] = early or "not asked for"
+    if early and early["passed"] is None:
+        rep.update(passed=False, reasons=rep["reasons"] + [early["reason"]])
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(json.dumps(rep, indent=1) + "\n", encoding="utf-8")
+    if early and early["passed"] is not None:
+        print(f"RULE 4: {early['premature']} of {early['episodes']} premature; median share of the route driven at the model's own "
+              f"stops {early['route_share_driven_at_own_stops_median']}")
+    if rep["passed"] and early and not early["passed"]:
+        print(f"EARLY STOP: {EARLY_SAYS}")
+        return EXIT_EARLY
     print("PLUMBING PASS" if rep["passed"] else "PLUMBING FAIL: " + "; ".join(rep["reasons"]))
     return 0 if rep["passed"] else EXIT_FAIL
 

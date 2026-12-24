@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""The readers of PLAN amendment 2026-12-24 item 6, by the bars written there before any run (config-dagger-checks.yaml). Ours.
+
+  dagger_read.py starts --config C --results DIR --out F                         Mac: check B's list (episode ids, stays local)
+  dagger_read.py a0     --config C --run T --ids F --gn PARQUET --out F          before collecting
+  dagger_read.py a1     --config C --run T --ids F --gn PARQUET --a0 A0 --out F  after training
+  dagger_read.py gate   --config C --targeted READING --out F                    the decision-step gate, from targeted_read.py's --out
+  dagger_read.py b      --config C --before DIR --after DIR --starts F --out F   reported only: no bar here stops anything
+
+T is a pass's variant folder (runs/T), DIR of b a folder with stopa_measure.py actions' two files. Last line and exit:
+"<CHECK> PASS" 0; "<CHECK> MISS: <the plan's sentence>" 5; "<CHECK> BROKEN: <why>" 6 (a file, episode or number is missing or
+is not the one the plan names, so there is no reading). No ids in the output, apart from starts.
+
+A stop is premature if the model stops itself (OWN) before it has driven half the route's length and more than NEAR_M from the
+goal; it came near if GN-Bench's oracle_success is set (within 3 m at any time); it stopped where it should if it stopped
+itself and GN-Bench counts a success.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import statistics
+import sys
+from pathlib import Path
+
+import numpy as np
+
+import stopa_common as C
+import teacher_turns as TT
+
+OWN = ("chunk_low_translation", "action_near_zero")
+NEAR_M, HALF, STOP_M, STOP_EPS = 3.0, 0.5, 0.15, 1e-3
+EXIT = {"PASS": 0, "MISS": 5, "BROKEN": 6}
+SAYS = {"A0": "the problem does not show in these rooms, so the corrections may not contain it: stop, copy off, back to planning",
+        "A1": "the retraining did not fix the early stop",
+        "A1_STOPS": "it is not shown to stop where it should",
+        "GATE": "the use of the sound is not shown for the new model"}
+KINDS = ("teacher_stop", "on_the_way")
+
+
+class Broken(Exception):
+    pass
+
+
+def premature(stop: str, driven: float, route: float, left_m: float) -> bool:
+    return stop in OWN and driven < HALF * route and left_m > NEAR_M
+
+
+def ends_episode(block) -> bool:
+    a = np.asarray(block, float)[:, :3]
+    return bool(np.hypot(a[:, 0], a[:, 1]).sum() < STOP_M or (np.abs(a) <= STOP_EPS).all(1).any())
+
+
+def episodes(run: Path, ids: list, gn: dict) -> list:
+    if not ids or len(set(ids)) != len(ids):
+        raise Broken(f"{len(ids)} ids, {len(set(ids))} different")
+    rows = C.read_jsonl(Path(run) / "rung1_episodes.jsonl")
+    by = {r["id"]: r for r in rows}
+    if len(rows) != len(ids) or set(by) != set(ids):
+        raise Broken(f"{len(rows)} outcomes ({len(set(by) & set(ids))} of the ids) for {len(ids)} ids")
+    out = []
+    for e in ids:
+        r, g = by[e], gn.get(e)
+        route = TT.raster_length(g) if g else 0.0
+        v = {"driven": float(r["path_length"]), "left_m": float(r["distance_to_goal"]), "success": float(r["success"]),
+             "near": float(r["oracle_success"]), "route": route}
+        if not all(math.isfinite(x) for x in v.values()) or route <= 0 or not r.get("stop"):
+            raise Broken("an episode without a route length, a stop reason or a finite number")
+        out.append(dict(v, own=r["stop"] in OWN, premature=premature(r["stop"], v["driven"], route, v["left_m"])))
+    return out
+
+
+def count(eps: list) -> dict:
+    near = [e for e in eps if e["near"] > 0]
+    own = [e for e in eps if e["own"]]
+    return {"episodes": len(eps), "own_stops": len(own), "premature": sum(e["premature"] for e in eps),
+            "successes": sum(e["success"] > 0 for e in eps), "came_within_3_m": len(near),
+            "came_within_3_m_and_own_stop_success": sum(e["own"] and e["success"] > 0 for e in near),
+            "route_share_driven_at_own_stops_median": statistics.median(e["driven"] / e["route"] for e in own) if own else None}
+
+
+def weights_of(run: Path) -> str:
+    rep = json.loads((Path(run) / "stope_server_install.json").read_text(encoding="utf-8"))
+    return rep["install"]["trained_weights"]["sha256"]
+
+
+def rooms(cfg: dict, a) -> dict:
+    c = cfg["rooms"]
+    if C.sha256_file(a.ids) != c["ids_sha256"]:
+        raise Broken("the ids file is not the one the config names")
+    ids = Path(a.ids).read_text(encoding="utf-8").split()
+    if len(ids) != c["episodes"]:
+        raise Broken(f"{len(ids)} ids, the plan has {c['episodes']}")
+    return dict(count(episodes(a.run, ids, TT.gn_matrix_rows(a.gn))), weights_sha256=weights_of(a.run), ids_sha256=c["ids_sha256"])
+
+
+def read_a0(cfg: dict, a) -> tuple:
+    c, out = cfg["rooms"], rooms(cfg, a)
+    if out["weights_sha256"] != c["weights_before_sha256"]:
+        raise Broken("the run did not serve train-fs1's weights")
+    return out, [] if out["premature"] >= c["premature_before_min"] else [
+        f"{SAYS['A0']} ({out['premature']} of {out['episodes']} premature, at least {c['premature_before_min']} are needed)"]
+
+
+def read_a1(cfg: dict, a) -> tuple:
+    c, out = cfg["rooms"], rooms(cfg, a)
+    before = json.loads(Path(a.a0).read_text(encoding="utf-8"))
+    if before.get("result") != "A0 PASS" or before.get("weights_sha256") != c["weights_before_sha256"]:
+        raise Broken("A0's reading is not a pass on train-fs1's weights")
+    if out["weights_sha256"] == before["weights_sha256"]:
+        raise Broken("the run served train-fs1's weights, not the new ones")
+    most = min(c["premature_after_max"], c["premature_after_max_share_of_before"] * before["premature"])
+    near, good, miss = out["came_within_3_m"], out["came_within_3_m_and_own_stop_success"], []
+    if out["premature"] > most:
+        miss.append(f"{SAYS['A1']} ({out['premature']} of {out['episodes']} premature, {before['premature']} before, at most {most:g} allowed)")
+    if near < c["came_near_min"] or good < c["own_success_min_share"] * near:
+        miss.append(f"{SAYS['A1_STOPS']} ({near} episodes came within 3 m, {good} of them a success by the model's own stop)")
+    return dict(out, premature_before=before["premature"], premature_allowed=most), miss
+
+
+def read_gate(cfg: dict, a) -> tuple:
+    c, t = cfg["gate"], json.loads(Path(a.targeted).read_text(encoding="utf-8"))
+    primary = t["primary_set"]
+    if primary != "decision":
+        raise Broken(f"the reading's primary set is {primary!r}")
+    r = t[primary]["intact_minus_swapped"]
+    if t[primary]["n_scenes"] < 2 or not math.isfinite(r["interval"]["mean"]):
+        raise Broken("the reading has no scenes or no number")
+    out = {"step": int(r["step"]), "reading": r["reading"], "interval": r["interval"], "n_samples": t[primary]["n_samples"],
+           "n_scenes": t[primary]["n_scenes"]}
+    return out, [] if out["step"] == c["reading"] else [f"{SAYS['GATE']} (reading {out['step']}: {out['reading']})"]
+
+
+def list_starts(cfg: dict, results: Path) -> list:
+    c = cfg["open_loop"]
+    held = (results / "train-split-v2-h20" / "heldout_ids.txt").read_text(encoding="utf-8").split()
+    stops, way = [], []
+    for e in sorted(held):
+        ext = TT.collector_ext(json.loads((results / "stopd-v1" / "export" / "poses" / f"{e}.json").read_text(encoding="utf-8")))
+        for t in range(len(ext)):
+            b = TT.nav_actions(ext, t)[:TT.BLOCK]
+            if np.hypot(b[:, 0], b[:, 1]).sum() < STOP_M:
+                stops.append((e, t))
+            elif len(ext) - 1 - t >= TT.BLOCK:
+                way.append((e, t))
+    if len(stops) != c["teacher_stops"] or len(way) < c["on_the_way"]:
+        raise Broken(f"{len(stops)} starts with a stopping teacher and {len(way)} on the way")
+    pick = np.random.default_rng(c["seed"]).choice(len(way), c["on_the_way"], replace=False)
+    return [{"episode": e, "step": t, "set": c["set"], "kind": k} for k, v in zip(KINDS, (stops, [way[i] for i in sorted(pick)]))
+            for e, t in v]
+
+
+def blocks(folder: Path, cfg: dict, starts: dict) -> dict:
+    c = cfg["open_loop"]
+    rows = C.read_jsonl(Path(folder) / "actions.jsonl")
+    if (json.loads((Path(folder) / "actions_summary.json").read_text(encoding="utf-8")).get("sampler") or {}).get("name") != c["sampler"]:
+        raise Broken(f"{Path(folder).name}: not measured with sampler {c['sampler']}")
+    by = {(r["episode"], int(r["step"])): r for r in rows if r["condition"] == "intact"}
+    if len(by) != len(rows) or set(by) != set(starts):
+        raise Broken(f"{Path(folder).name}: {len(rows)} rows for {len(starts)} starts")
+    if not all(np.isfinite(np.asarray(r["actions"], float)).all() for r in by.values()):
+        raise Broken(f"{Path(folder).name}: a prediction that is not a number")
+    return by
+
+
+def read_b(cfg: dict, a) -> tuple:
+    c = cfg["open_loop"]
+    if C.sha256_file(a.starts) != c["starts_sha256"]:
+        raise Broken("the starts file is not the one the config names")
+    starts = {(r["episode"], int(r["step"])): r["kind"] for r in C.read_jsonl(a.starts)}
+    b, f = blocks(a.before, cfg, starts), blocks(a.after, cfg, starts)
+    if any(b[k]["input_sha256"] != f[k]["input_sha256"] for k in starts):
+        raise Broken("before and after did not get the same inputs")
+    n = {k: sum(v == k for v in starts.values()) for k in KINDS}
+    ends = {name: {k: sum(ends_episode(x[s]["actions"]) for s, v in starts.items() if v == k) for k in KINDS}
+            for name, x in (("before", b), ("after", f))}
+    drop = (ends["before"]["teacher_stop"] - ends["after"]["teacher_stop"]) / n["teacher_stop"]
+    miss = []
+    if ends["after"]["on_the_way"] > c["on_the_way_ends_max"]:
+        miss.append(f"{ends['after']['on_the_way']} of {n['on_the_way']} starts on the way would end the episode, at most {c['on_the_way_ends_max']} allowed")
+    if drop > c["teacher_stops_share_drop_max"] + 1e-9:
+        miss.append(f"where the teacher stops, the share that would end the episode fell by {100 * drop:.1f} points, at most "
+                    f"{100 * c['teacher_stops_share_drop_max']:.0f} allowed")
+    return {"starts": n, "would_end_the_episode": ends, "teacher_stop_share_drop": drop}, miss
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    more = {"starts": ("results",), "a0": ("run", "ids", "gn"), "a1": ("run", "ids", "gn", "a0"), "gate": ("targeted",),
+            "b": ("before", "after", "starts")}
+    for name, args in more.items():
+        p = sub.add_parser(name)
+        for x in ("config", *args, "out"):
+            p.add_argument(f"--{x}", type=Path, required=True)
+    a = ap.parse_args(argv)
+    cfg = C.load_config(a.config)
+    a.out.parent.mkdir(parents=True, exist_ok=True)
+    if a.cmd == "starts":
+        rows = list_starts(cfg, a.results)
+        a.out.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+        print(f"{len(rows)} starts from {len({r['episode'] for r in rows})} episodes, sha256 {C.sha256_file(a.out)}")
+        return 0
+    name = a.cmd.upper()
+    try:
+        out, miss = {"a0": read_a0, "a1": read_a1, "gate": read_gate, "b": read_b}[a.cmd](cfg, a)
+        word = "MISS" if miss else "PASS"
+        result = f"{name} {word}" + (": " + "; ".join(miss) if miss else "")
+    except (Broken, OSError, ValueError, KeyError, TypeError) as exc:
+        out, word = {}, "BROKEN"
+        result = f"{name} BROKEN: {exc if isinstance(exc, Broken) else exc.__class__.__name__}"
+    C.write_json(a.out, dict(out, result=result))
+    print(json.dumps(out))
+    print(result)
+    return EXIT[word]
+
+
+if __name__ == "__main__":
+    sys.exit(main())
