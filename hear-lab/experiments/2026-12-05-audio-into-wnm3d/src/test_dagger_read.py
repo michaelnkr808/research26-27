@@ -59,13 +59,13 @@ class Base(unittest.TestCase):
         self.assertEqual(rc, D.EXIT[last.split(":")[0].split()[1]])
         return last
 
-    def run_folder(self, kinds, sha=OLD, name="run", condition="intact", asked=30, step=0.14, turn=0.0, framed=30):
+    def run_folder(self, kinds, sha=OLD, name="run", condition="intact", asked=30, step=0.14, turn=0.0, framed=30, jumps=0, frames=3):
         d = self.d / name
         d.mkdir(exist_ok=True)
         eps = [k for k, n in kinds for _ in range(n)]
         jsonl(d / "rung1_episodes.jsonl", [dict(k, id=e) for e, k in zip(self.ids, eps)])
-        jsonl(d / "stope_client_frames.jsonl", [{"episode_id": e, "frame": k, "eye": [step * k, 0.0, 1.3], "forward": [math.cos(k * math.radians(turn)), math.sin(k * math.radians(turn)), 0.0]}
-                                                for e in self.ids[:framed] for k in range(3)])
+        jsonl(d / "stope_client_frames.jsonl", [{"episode_id": e, "frame": k, "eye": [step * k + 0.7 * (i < jumps and k == frames - 1), 0.0, 1.3], "forward": [math.cos(k * math.radians(turn)), math.sin(k * math.radians(turn)), 0.0]}
+                                                for i, e in enumerate(self.ids[:framed]) for k in range(frames)])
         jsonl(d / "stope_client_queries.jsonl", [{"episode_id": e, "condition": condition} for e in self.ids[:asked]])
         (d / "stope_server_install.json").write_text(json.dumps({"install": {"trained_weights": {"sha256": sha}}}))
         return d
@@ -119,10 +119,19 @@ class Rooms(Base):
         for f in (dict(step=0.249), dict(turn=13.2), dict(turn=-13.9), dict(step=0.0)):
             self.assertEqual(self.rooms("a0", kinds, folder=f), "A0 PASS")
         for f in (dict(step=0.251), dict(turn=13.3), dict(turn=-14.0)):
-            self.assertIn("A0 BROKEN: a step or turn beyond", self.rooms("a0", kinds, folder=f))
-        self.assertIn("A1 BROKEN: a step or turn beyond", self.after([(EARLY, 5), (GOOD, 25)], folder=dict(step=0.35)))
-        for f in (dict(framed=29), dict(step=float("nan")), dict(framed=0)):
+            self.assertIn("A0 BROKEN: more than 1% of the steps are beyond", self.rooms("a0", kinds, folder=f))
+        self.assertIn("A1 BROKEN: more than 1% of the steps are beyond", self.after([(EARLY, 5), (GOOD, 25)], folder=dict(step=0.35)))
+        for f in (dict(framed=29), dict(step=float("nan")), dict(framed=0), dict(frames=1)):
             self.assertIn("A0 BROKEN", self.rooms("a0", kinds, folder=f))
+
+    def test_a_few_odd_jumps_are_reported_and_do_not_break_the_pass(self):
+        for jumps, says in ((3, "A0 PASS"), (4, "A0 BROKEN")):
+            self.assertIn(says, self.rooms("a0", [(EARLY, 30)], folder=dict(jumps=jumps, frames=11)))
+            if jumps == 3:
+                rep = json.loads((self.d / "a0.json").read_text())
+                self.assertEqual((rep["executed_steps"], rep["steps_beyond_a_limit"], rep["episodes_with_a_step_beyond"]), (300, 3, 3))
+                self.assertEqual([x["step_m"] for x in rep["sizes_beyond"]], [0.84] * 3)
+                self.assertAlmostEqual(rep["largest_step_m"], 0.84)
 
 
 class Gate(Base):

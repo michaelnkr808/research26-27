@@ -25,7 +25,8 @@ Below, `$X` = `hear-lab/experiments/2026-12-05-audio-into-wnm3d`, `$S1` = `hear-
 
 "The run ends" is not a failure: `$O/ENDED` holds the sentence, `finish` writes the manifest and `WORK_DONE`, and the timer stops the machine after the grace. A run that has ended is not started again. After the training no miss stops the machine, because the readings that are left are cheap next to it.
 `BROKEN` means a file, episode, number or weight file is missing or is not the one named; nothing is concluded from it, and the block fails.
-A0 and A1 are also `BROKEN` if any executed step is above 0.25 m or any turn more than 1.5 degrees beyond the trained limits (the plumbing gate's limits, PLAN amendment 2026-12-23): the actions were then decoded with other statistics, and a collection must not be driven like that.
+A0 and A1 are also `BROKEN` if more than 1 % of the executed steps are above 0.25 m or turn more than 1.5 degrees beyond the trained limits (the limits are the plumbing gate's, PLAN amendment 2026-12-23; the 1 % is PLAN's note of 2026-12-24 on the decode check): the actions were then probably decoded with other statistics, and a collection must not be driven like that.
+At or under 1 % the pass is read, and `a0.json` and `a1.json` give the count, the episodes and each size: look at them before going on.
 
 ## 0. On the Mac, before renting (free)
 

@@ -1191,7 +1191,7 @@ as a count unless marked, and **post hoc**: chosen after seeing the stops. Ten i
   So the training blocks set the release's switch `DATALOADER_PERSISTENT_WORKERS=false`, a second difference from train-fs1, put to hear-planning.
 - The readers of #255 first accepted a reading made with other weights (reviewer). Each now needs the new weights' sha256 and refuses the rest.
 
-- A0 and A1 did not look at the decode (hear-planning, reading #256). They now refuse a pass with a step or turn beyond the plumbing gate's limits. On saved passes this refuses eval-fs1-r2's mis-decoded ones and lets sampler-diag-v1's two and eval-fs1-r3's gate pass through (`verified`).
+- A0 and A1 did not look at the decode (hear-planning, reading #256). They now refuse a pass with more than 1 % of its steps beyond the plumbing gate's limits (first written as "no step"; changed after #256's second review, because eval-fs1-r2 has four single jumps nobody has explained; PLAN note 2026-12-24 on the decode check). On saved passes this refuses eval-fs1-r2's mis-decoded ones and lets sampler-diag-v1's two and eval-fs1-r3's gate pass through (`verified`).
 
 - **The gate would have crashed after the training was paid for** (#256's reviewer, by running the real reader): `targeted_read.py` asked for the audio-off losses this run does not measure, and the dry run copied a finished reading instead of making one. The reader now takes the conditions it must find (default unchanged), and the dry run makes the reading, and the passes' report, with the real programs.
   Also fixed from that review: a crash in check B no longer costs the outcome file, the training refuses to start on a collection whose check did not pass, and the time table uses train-fs1's pace.

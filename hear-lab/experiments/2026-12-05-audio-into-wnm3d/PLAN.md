@@ -1625,3 +1625,13 @@ Append only: no line above is edited. The owner answered the two questions of am
 **The rental is not approved.** The retraining, and later the closed-loop run, each need a real quote and the owner's own yes in the experiment window.
 
 Nothing else in the plan is changed by this amendment.
+
+### 2026-12-24: a decode check on A0 and A1 of the DAgger retraining (set by the planning lead, hear-planning; written before the run; no rental approved)
+
+Append only: no line above is edited. Item 6 of amendment "2026-12-24: PROPOSED ... one retraining that fixes train-fs1's early stop" gets one more reason not to read a pass:
+- **Bar:** A0 and A1 are `BROKEN` (not read, neither pass nor miss) when more than 1 % of the executed steps are above 0.25 m or turn more than 1.5 degrees beyond the trained limits. The limits are the plumbing gate's (amendment 2026-12-23). The number of such steps, the episodes they are in and the largest step and turns are always printed; under the bar each one's size is listed too. Value: `rooms.steps_beyond_limits_max_share` in `config-dagger-checks.yaml`.
+- **Consequence:** the run stops there and the lead looks at the decode. It says nothing about the model.
+- **Whose bar, and when:** ours, from no paper, and chosen today **knowing the saved passes (post hoc)**. Steps beyond a limit there (`verified`, counted 2026-12-24): eval-fs1-r2, decoded with the wrong statistics, 4,394 of 35,193 (intact), 3,908 of 33,468 (swapped) and 3,727 of 32,204 (off), so 11.6 to 12.5 %; the lowest share in 2,000 random draws of 30 episodes from each pass is 8.1 %. Decoded right (eval-fs1-r3's gate pass, sampler-diag-v1's B1 and B2): 0 of 290, 0 of 290 and 0 of 286.
+- **Why not "no step at all":** eval-fs1-r2 also holds 4 single jumps of 0.70, 0.74, 0.97 and 2.80 m, in 4 of its 837 episodes, whose cause is not known. At that rate about one in eight 30-episode passes would hold one with a correct decode (calculated; a rough rate, since those passes were mis-decoded).
+
+The plumbing gate's own rule (no executed step beyond the limits, on the 279-id rental) is the owner's and is not changed here.

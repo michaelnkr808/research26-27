@@ -41,7 +41,7 @@ SCENARIOS = {
     "A0 misses": ("a0_miss", upto("a0", True), [NOT, "A0 MISS: the problem does not show in these rooms"]),
     "A0 with an episode missing": ("a0_broken", upto("a0"), ["A0 BROKEN: the pass or its audio is not whole ([T] finished 29 of 30; queries 30, audio problems 0)"]),
     "A0 driven with the ears exchanged": ("a0_swapped", upto("a0"), ["A0 BROKEN: the pass is not one with the audio intact"]),
-    "A0 decoded with other statistics": ("a0_decode", upto("a0"), ["A0 BROKEN: a step or turn beyond the plumbing gate's limits"]),
+    "A0 decoded with other statistics": ("a0_decode", upto("a0"), ["A0 BROKEN: more than 1% of the steps are beyond the plumbing gate's limits"]),
     "a scene that does not build": ("scene", upto("dcheck"), []),
     "no time left for the collection": ("late_collect", upto("collect_guard", True), [NOT, "TIME: SKIP collection"]),
     "too few windows": ("few", upto("collect", True), [NOT, "COLLECTION MISS"]),

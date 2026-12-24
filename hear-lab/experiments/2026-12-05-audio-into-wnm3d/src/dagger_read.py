@@ -88,21 +88,27 @@ def intact_only(run: Path, ids: list) -> None:
         raise Broken("the pass is not one with the audio intact for every one of the ids")
 
 
-def decoded(run: Path, ids: list) -> dict:
-    """The plumbing gate's limits on what was executed (PLAN amendment 2026-12-23, new rule 2, items 2 and 3): a step or a turn
-    beyond them means the actions were decoded with other statistics than the training's, so the pass is not read."""
-    rows = C.read_jsonl(Path(run) / "stope_client_frames.jsonl")
-    if {r["episode_id"] for r in rows} != set(ids):
+def decoded(run: Path, ids: list, share_max: float) -> dict:
+    """How many executed steps are beyond the plumbing gate's step and turn limits (PLAN amendment 2026-12-23, new rule 2, items
+    2 and 3). More than share_max of them means the actions were decoded with other statistics than the training's, so the
+    pass is not read (PLAN note 2026-12-24 on the decode check); fewer are reported with their sizes."""
+    by = {}
+    for r in C.read_jsonl(Path(run) / "stope_client_frames.jsonl"):
+        by.setdefault(r["episode_id"], {})[r["frame"]] = r
+    if set(by) != set(ids):
         raise Broken("the frames are not those of the ids")
-    _, out = P.frames_check(rows, ids)
-    if not out["frame_steps"]:
-        raise Broken("no executed step")
-    seen = {k: out[k] for k in ("largest_step_m", "largest_left_deg", "largest_right_deg")}
-    limits = (P.STEP_MAX_M, P.TRAINED_LEFT_DEG + P.TURN_OVER_DEG, P.TRAINED_RIGHT_DEG + P.TURN_OVER_DEG)
-    if not all(v <= m for v, m in zip(seen.values(), limits)):
-        raise Broken("a step or turn beyond the plumbing gate's limits, so the decode is not shown to be right ("
-                     + ", ".join(f"{k} {v:.3f} of at most {m:.3f}" for (k, v), m in zip(seen.items(), limits)) + ")")
-    return seen
+    left, right = P.TRAINED_LEFT_DEG + P.TURN_OVER_DEG, P.TRAINED_RIGHT_DEG + P.TURN_OVER_DEG
+    moves = [(e, math.dist(f[k]["eye"][:2], f[k - 1]["eye"][:2]), math.degrees(P.turn(f[k - 1]["forward"], f[k]["forward"])))
+             for e, f in by.items() for k in sorted(f) if k - 1 in f]
+    if len({e for e, _, _ in moves}) != len(by) or not all(math.isfinite(s) and math.isfinite(t) for _, s, t in moves):
+        raise Broken("an episode without an executed step, or a step without a number")
+    beyond = [(e, s, t) for e, s, t in moves if s > P.STEP_MAX_M or t > left or -t > right]
+    out = {"executed_steps": len(moves), "steps_beyond_a_limit": len(beyond), "episodes_with_a_step_beyond": len({e for e, _, _ in beyond}),
+           "largest_step_m": max(s for _, s, _ in moves), "largest_left_deg": max(t for _, _, t in moves), "largest_right_deg": -min(t for _, _, t in moves)}
+    if len(beyond) > share_max * len(moves):
+        raise Broken(f"more than {share_max:.0%} of the steps are beyond the plumbing gate's limits, so the decode is not shown to be right ("
+                     + ", ".join(f"{k} {v:.3f}" if isinstance(v, float) else f"{k} {v}" for k, v in out.items()) + ")")
+    return dict(out, sizes_beyond=[{"step_m": round(s, 3), "left_turn_deg": round(t, 2)} for _, s, t in beyond])
 
 
 def new_weights(cfg: dict, sha: str) -> str:
@@ -131,7 +137,7 @@ def rooms(cfg: dict, a) -> dict:
     if len(ids) != c["episodes"]:
         raise Broken(f"{len(ids)} ids, the plan has {c['episodes']}")
     intact_only(a.run, ids)
-    return dict(count(episodes(a.run, ids, TT.gn_matrix_rows(a.gn))), **decoded(a.run, ids), weights_sha256=weights_of(a.run), ids_sha256=c["ids_sha256"])
+    return dict(count(episodes(a.run, ids, TT.gn_matrix_rows(a.gn))), **decoded(a.run, ids, c["steps_beyond_limits_max_share"]), weights_sha256=weights_of(a.run), ids_sha256=c["ids_sha256"])
 
 
 def read_a0(cfg: dict, a) -> tuple:

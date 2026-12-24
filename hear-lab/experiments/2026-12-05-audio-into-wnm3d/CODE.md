@@ -658,7 +658,7 @@ The two id lists are made in `src/` and stay local (`results/dagger-inputs-v1/`)
 | File | What it does |
 |---|---|
 | `config-dagger-checks.yaml` | item 6's bars, the two id lists' sha256, the sampler |
-| `src/dagger_read.py` | `a0`, `a1`, `gate`, `b`: each prints `PASS`, `MISS` with the plan's sentence, or `BROKEN` (a file, episode, number, weight file or input is missing or is not the one named, so nothing is read), exits 0, 5 or 6. `a0` and `a1` also refuse a pass with a step or turn beyond the plumbing gate's limits (2026-12-24: eval-fs1-r2's mis-decoded passes are refused, sampler-diag-v1's two and eval-fs1-r3's gate pass are not). `starts` makes check B's list on the Mac |
+| `src/dagger_read.py` | `a0`, `a1`, `gate`, `b`: each prints `PASS`, `MISS` with the plan's sentence, or `BROKEN` (a file, episode, number, weight file or input is missing or is not the one named, so nothing is read), exits 0, 5 or 6. `a0` and `a1` also refuse a pass with more than 1 % of its steps beyond the plumbing gate's step or turn limits, and list the sizes of the ones beyond when there are fewer (2026-12-24: eval-fs1-r2's mis-decoded passes are refused, sampler-diag-v1's two and eval-fs1-r3's gate pass are not). `starts` makes check B's list on the Mac |
 | `src/closedloop_plumbing.py` | with `--routes <test_unseen parquet>`, the fourth rule: at most 3 of the 10 premature, else `EARLY STOP: the early stop is back in the development rooms` and exit 7 (rules 1 to 3 missed: exit 5, as before). Without the option nothing changes but the json's `rule_4: not asked for` |
 | `src/test_dagger_read.py` | the tests |
 

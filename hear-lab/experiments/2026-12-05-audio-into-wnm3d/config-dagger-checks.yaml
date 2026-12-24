@@ -6,6 +6,7 @@ rooms:
   ids_file: results/dagger-inputs-v1/rooms_ids.txt
   ids_sha256: 67955ad7a1b20ef9e3bb79bc56b8f5c342b7569c897896930e74316e09749a13
   weights_before_sha256: 61378d677b2721abe67b9141a31cad33e9f43169f8776882cf2006d7405119da
+  steps_beyond_limits_max_share: 0.01
   premature_before_min: 15
   premature_after_max: 9
   premature_after_max_share_of_before: 0.5
