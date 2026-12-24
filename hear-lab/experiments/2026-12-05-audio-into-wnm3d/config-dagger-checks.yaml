@@ -1,0 +1,28 @@
+plan_confirmed: 2026-12-24
+run_name: dagger-checks
+
+rooms:
+  episodes: 30
+  ids_file: results/dagger-inputs-v1/rooms_ids.txt
+  ids_sha256: 67955ad7a1b20ef9e3bb79bc56b8f5c342b7569c897896930e74316e09749a13
+  weights_before_sha256: 61378d677b2721abe67b9141a31cad33e9f43169f8776882cf2006d7405119da
+  premature_before_min: 15
+  premature_after_max: 9
+  premature_after_max_share_of_before: 0.5
+  came_near_min: 6
+  own_success_min_share: 0.5
+
+gate:
+  reading: 5
+  steps_sha256: 258d25fe87a21101289e8b05c321e96ab7faefbd4f01747ba01436fbffcf6c04
+
+open_loop:
+  starts_file: results/dagger-inputs-v1/openloop_starts.jsonl
+  starts_sha256: a7153ea178101df7b6dc8fa6d9a86a5de848926cc87bf26da02b353850381f99
+  set: stop_check
+  sampler: S2
+  seed: 20261224
+  teacher_stops: 170
+  on_the_way: 340
+  on_the_way_ends_max: 17
+  teacher_stops_share_drop_max: 0.10

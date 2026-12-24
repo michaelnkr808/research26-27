@@ -652,3 +652,15 @@ What this cannot show: the real renderer, planner, services and video encoder, a
 With an assumed 3,300 windows about 57 % of all starts would be seen in 2,200 steps; with fresh draws about 80 % (calculated). The DAgger training is therefore started with the release's own switch `DATALOADER_PERSISTENT_WORKERS=false`, a second difference from train-fs1.
 
 The two id lists are made in `src/` and stay local (`results/dagger-inputs-v1/`): `dagger_windows.py order --config ../config-train-dagger.yaml --out ...` (377 ids, 58 scenes, sha256 `f1781dc4...`) and `... longest --config ... --gn-train <train_seen parquet> --n 30 --out ...` (30 ids, 10 scenes, sha256 `67955ad7...`).
+
+### The readers of the amendment's item 6 and the gate's fourth rule (2026-12-24)
+
+| File | What it does |
+|---|---|
+| `config-dagger-checks.yaml` | item 6's bars, the two id lists' sha256, the sampler |
+| `src/dagger_read.py` | `a0`, `a1`, `gate`, `b`: each prints `PASS`, `MISS` with the plan's sentence, or `BROKEN` (a file, episode, number, weight file or input is missing or is not the one named, so nothing is read), exits 0, 5 or 6. `starts` makes check B's list on the Mac |
+| `src/closedloop_plumbing.py` | with `--routes <test_unseen parquet>`, the fourth rule: at most 3 of the 10 premature, else `EARLY STOP: the early stop is back in the development rooms` and exit 7 (rules 1 to 3 missed: exit 5, as before). Without the option nothing changes but the json's `rule_4: not asked for` |
+| `src/test_dagger_read.py` | the tests |
+
+On the saved passes the readers give the counts the amendment quotes (run 2026-12-24): premature 9 of 10 (B1), 9 of 10 (B2), 0 of 10 (released); median route share at own stops 0.26, 0.29, 0.87; released model within 3 m in 5 episodes, all 5 ended by its own stop as a success; blocks that end the episode 14 (S1) and 8 (S2) of 544; train-fs1's targeted reading passes the gate.
+Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 `a7153ea1...`): 170 starts where the teacher stops and 340 on the way, from the 85 held-out episodes; made with `dagger_read.py starts --config ../config-dagger-checks.yaml --results <results> --out ...`.

@@ -1,0 +1,203 @@
+"""Tests of the readers of PLAN amendment 2026-12-24 item 6 (dagger_read.py) and of the plumbing gate's fourth rule: the bars at
+their edges, and that nothing incomplete is read. Run from this folder: /opt/homebrew/bin/python3.11 -m unittest test_dagger_read"""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import yaml
+
+import closedloop_plumbing as P
+import dagger_read as D
+import stopa_common as C
+
+EXP = Path(__file__).resolve().parent.parent
+CONFIG = EXP / "config-dagger-checks.yaml"
+OLD, NEW = "61378d677b2721abe67b9141a31cad33e9f43169f8776882cf2006d7405119da", "b" * 64
+EARLY = dict(stop="chunk_low_translation", path_length=2.0, distance_to_goal=6.0, success=0.0, oracle_success=0.0)
+GOOD = dict(stop="action_near_zero", path_length=9.0, distance_to_goal=1.0, success=1.0, oracle_success=1.0)
+HARNESS = dict(GOOD, stop="distance_to_goal_unchanged")
+LATE = dict(EARLY, path_length=5.0)
+FAR = dict(EARLY, stop="distance_to_goal_unchanged")
+GO, STAND = [[0.14, 0.0, 0.0]] * 8, [[0.0, 0.0, 0.0]] * 8
+
+
+def jsonl(p: Path, rows) -> Path:
+    p.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    return p
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.d = Path(t.name)
+        self.cfg = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+        self.ids = [f"{i:04d}_1_1" for i in range(30)]
+        (self.d / "ids.txt").write_text("\n".join(self.ids) + "\n")
+        self.cfg["rooms"]["ids_sha256"] = C.sha256_file(self.d / "ids.txt")
+        route = {"path_raster_world_x": [0.0, 10.0], "path_raster_world_y": [0.0, 0.0]}
+        p = mock.patch.object(D.TT, "gn_matrix_rows", lambda _: {e: route for e in self.ids})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def call(self, cmd, **args):
+        (self.d / "c.yaml").write_text(yaml.safe_dump(self.cfg))
+        out, buf = self.d / f"{cmd}.json", io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = D.main([cmd, "--config", str(self.d / "c.yaml"), "--out", str(out), *[x for k, v in args.items() for x in (f"--{k}", str(v))]])
+        last = buf.getvalue().splitlines()[-1]
+        rep = json.loads(out.read_text())
+        self.assertEqual(last, rep["result"])
+        self.assertNotIn("_1_1", buf.getvalue() + out.read_text())
+        self.assertEqual(rc, D.EXIT[last.split(":")[0].split()[1]])
+        return last
+
+    def run_folder(self, kinds, sha=OLD, name="run", condition="intact", asked=30):
+        d = self.d / name
+        d.mkdir(exist_ok=True)
+        eps = [k for k, n in kinds for _ in range(n)]
+        jsonl(d / "rung1_episodes.jsonl", [dict(k, id=e) for e, k in zip(self.ids, eps)])
+        jsonl(d / "stope_client_queries.jsonl", [{"episode_id": e, "condition": condition} for e in self.ids[:asked]])
+        (d / "stope_server_install.json").write_text(json.dumps({"install": {"trained_weights": {"sha256": sha}}}))
+        return d
+
+    def rooms(self, cmd, kinds, sha=OLD, condition="intact", asked=30, **more):
+        return self.call(cmd, run=self.run_folder(kinds, sha, condition=condition, asked=asked), ids=self.d / "ids.txt", gn=self.d / "x.parquet", **more)
+
+
+class Rooms(Base):
+    def test_premature_needs_all_three(self):
+        self.assertTrue(D.premature("chunk_low_translation", 4.9, 10, 3.1))
+        for x in (("distance_to_goal_unchanged", 4.9, 10, 3.1), ("chunk_low_translation", 5.0, 10, 3.1), ("action_near_zero", 4.9, 10, 3.0)):
+            self.assertFalse(D.premature(*x))
+
+    def test_a0_bar(self):
+        self.assertEqual(self.rooms("a0", [(EARLY, 15), (LATE, 15)]), "A0 PASS")
+        self.assertIn("A0 MISS: the problem does not show in these rooms", self.rooms("a0", [(EARLY, 14), (FAR, 16)]))
+
+    def after(self, kinds, before=20, sha=NEW, result="A0 PASS", weights=NEW, **k):
+        (self.d / "a0r.json").write_text(json.dumps({"result": result, "premature": before, "weights_sha256": OLD}))
+        return self.rooms("a1", kinds, sha, a0=self.d / "a0r.json", weights=weights, **k)
+
+    def test_a1_bars(self):
+        fixed, stops = D.SAYS["A1"], D.SAYS["A1_STOPS"]
+        self.assertEqual(self.after([(EARLY, 9), (GOOD, 6), (LATE, 15)]), "A1 PASS")
+        self.assertEqual(self.after([(EARLY, 7), (GOOD, 3), (HARNESS, 3), (LATE, 17)], before=15), "A1 PASS")
+        for kinds, before, says, quiet in (([(EARLY, 10), (GOOD, 20)], 30, fixed, stops), ([(EARLY, 8), (GOOD, 22)], 15, fixed, stops),
+                                           ([(EARLY, 5), (GOOD, 5), (LATE, 20)], 20, stops, fixed),
+                                           ([(GOOD, 9), (HARNESS, 10), (LATE, 11)], 20, stops, fixed)):
+            r = self.after(kinds, before)
+            self.assertTrue(r.startswith("A1 MISS"), r)
+            self.assertIn(says, r)
+            self.assertNotIn(quiet, r)
+        both = self.after([(EARLY, 30)])
+        self.assertTrue(fixed in both and stops in both)
+
+    def test_nothing_incomplete_or_mixed_up_is_read(self):
+        good = [(EARLY, 5), (GOOD, 25)]
+        self.assertEqual(self.after(good), "A1 PASS")
+        for r in (self.after(good, sha=OLD), self.after(good, sha="c" * 64), self.after(good, sha=OLD, weights=OLD), self.after(good, weights=""),
+                  self.after(good, condition="off"), self.after(good, asked=29), self.rooms("a0", [(EARLY, 30)], condition="swapped"),
+                  self.after(good, result="A0 MISS: x"), self.after([(EARLY, 5), (GOOD, 24)]),
+                  self.after([(EARLY, 29), (dict(EARLY, distance_to_goal=float("nan")), 1)]), self.rooms("a0", [(EARLY, 30)], NEW)):
+            self.assertIn(" BROKEN: ", r)
+        (self.d / "ids.txt").write_text("\n".join(self.ids[::-1]) + "\n")
+        self.assertIn(" BROKEN: ", self.rooms("a0", [(EARLY, 30)]))
+
+
+class Gate(Base):
+    def read(self, step=5, ps="decision", measured=NEW, steps=None, weights=NEW, losses="x"):
+        jsonl(self.d / "losses.jsonl", ["x"])
+        sha = C.sha256_file(self.d / "losses.jsonl")
+        (self.d / "losses_summary.json").write_text(json.dumps({"weights": {"sha256": measured}}))
+        r = {"step": step, "reading": "words", "interval": {"mean": -0.1}}
+        (self.d / "t.json").write_text(json.dumps({"primary_set": ps, ps: {"intact_minus_swapped": r, "n_samples": 5, "n_scenes": 4},
+                                                   "inputs": {"losses_sha256": sha if losses == "x" else losses, "steps_sha256": steps or self.cfg["gate"]["steps_sha256"]}}))
+        return self.call("gate", targeted=self.d / "t.json", losses=self.d, weights=weights)
+
+    def test_a_reading_of_other_weights_losses_or_samples_is_broken(self):
+        self.assertEqual(self.read(), "GATE PASS")
+        for k in (dict(measured=OLD), dict(measured=OLD, weights=OLD), dict(losses="0" * 64), dict(steps="0" * 64)):
+            self.assertIn("GATE BROKEN", self.read(**k))
+
+    def test_only_reading_5_passes(self):
+        for step in range(1, 6):
+            for ps, ok in (("decision", True), ("control", False)):
+                got = self.read(step, ps)
+                self.assertTrue(got.startswith(("GATE PASS" if step == 5 else "GATE MISS: " + D.SAYS["GATE"]) if ok else "GATE BROKEN"), got)
+        self.assertEqual(self.call("gate", targeted=self.d / "none.json", losses=self.d, weights=NEW), "GATE BROKEN: FileNotFoundError")
+
+
+class OpenLoop(Base):
+    def folder(self, name, stops, way, sampler="S2", digest="d", drop=0, sha=NEW, short=None):
+        d = self.d / name
+        d.mkdir(exist_ok=True)
+        rows = [{"episode": f"{i:04d}_1_1", "step": 0, "condition": "intact", "input_sha256": digest,
+                 "actions": STAND if i < stops or 170 <= i < 170 + way else GO} for i in range(510)]
+        if short is not None:
+            rows[0]["actions"] = short
+        jsonl(d / "actions.jsonl", rows[drop:])
+        (d / "actions_summary.json").write_text(json.dumps({"sampler": {"name": sampler}, "weights": {"sha256": sha}}))
+        return d
+
+    def read(self, before=(150, 8), after=(133, 17), sha0=OLD, **k):
+        starts = jsonl(self.d / "s.jsonl", [{"episode": f"{i:04d}_1_1", "step": 0, "set": "stop_check", "kind": D.KINDS[i >= 170]} for i in range(510)])
+        self.cfg["open_loop"]["starts_sha256"] = C.sha256_file(starts)
+        return self.call("b", before=self.folder("b0", *before, sha=sha0), after=self.folder("b1", *after, **k), starts=starts, weights=NEW)
+
+    def test_bars_and_refusals(self):
+        self.assertEqual(self.read(), "B PASS")
+        self.assertIn("18 of 340 starts on the way", self.read(after=(133, 18)))
+        self.assertIn("fell by 10.6 points", self.read(after=(132, 0)))
+        for k in (dict(sampler="S1"), dict(digest="e"), dict(drop=1), dict(sha=OLD), dict(sha0=NEW), dict(sha0=NEW, sha=OLD), dict(short=[]), dict(short=GO[:7])):
+            self.assertIn("B BROKEN", self.read(**k))
+
+    def test_a_block_that_ends_the_episode(self):
+        self.assertFalse(D.ends_episode(GO))
+        self.assertTrue(D.ends_episode([[0.018, 0.0, 0.1]] * 8))
+        self.assertTrue(D.ends_episode(GO[:7] + [[0.0005, 0.0005, 0.001]]))
+        self.assertFalse(D.ends_episode(GO[:7] + [[0.0, 0.0, 0.01]]))
+
+
+class RuleFour(Base):
+    def gate(self, kinds, n=10, first_three=True, routes=True):
+        ids = self.ids[:n]
+        (self.d / "i.txt").write_text("\n".join(ids))
+        d = self.run_folder(kinds)
+        buf, out = io.StringIO(), self.d / "p.json"
+        with mock.patch.object(P, "read", lambda *a: {"passed": first_three, "reasons": [] if first_three else ["rule 2"]}), contextlib.redirect_stdout(buf):
+            rc = P.main(["--config", str(CONFIG), "--run", str(d), "--ids", str(self.d / "i.txt"), "--out", str(out)] + (["--routes", "x"] if routes else []))
+        return rc, buf.getvalue().splitlines()[-1], json.loads(out.read_text())["rule_4"]
+
+    def test_the_fourth_rule(self):
+        self.assertEqual(self.gate([(EARLY, 3), (GOOD, 7)])[:2], (0, "PLUMBING PASS"))
+        self.assertEqual(self.gate([(EARLY, 4), (GOOD, 6)])[:2], (7, "EARLY STOP: the early stop is back in the development rooms"))
+        self.assertEqual(self.gate([(EARLY, 4), (GOOD, 6)], first_three=False)[:2], (5, "PLUMBING FAIL: rule 2"))
+        self.assertEqual(self.gate([(EARLY, 10)], routes=False), (0, "PLUMBING PASS", "not asked for"))
+        for rc, line, _ in (self.gate([(GOOD, 9)], n=9), self.gate([(GOOD, 9)])):
+            self.assertEqual(rc, 5)
+            self.assertIn("PLUMBING FAIL: rule 4", line)
+
+
+class Plan(unittest.TestCase):
+    def test_the_configs_bars_are_the_plans(self):
+        c = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+        r, o = c["rooms"], c["open_loop"]
+        self.assertEqual((r["episodes"], r["premature_before_min"], r["premature_after_max"], r["premature_after_max_share_of_before"],
+                          r["came_near_min"], r["own_success_min_share"], c["gate"]["reading"]), (30, 15, 9, 0.5, 6, 0.5, 5))
+        self.assertEqual((o["teacher_stops"], o["on_the_way"], o["on_the_way_ends_max"], o["teacher_stops_share_drop_max"], o["sampler"]), (170, 340, 17, 0.10, "S2"))
+        self.assertEqual((P.EARLY_MAX, P.EARLY_OF), (3, 10))
+        served = yaml.safe_load((EXP / "config-eval-fs1.yaml").read_text(encoding="utf-8"))["server"]["trained_weights"]
+        self.assertEqual(r["weights_before_sha256"], served["sha256"])
+        steps = yaml.safe_load((EXP / "config-targeted.yaml").read_text(encoding="utf-8"))["targeted"]["steps_sha256"]
+        self.assertEqual(c["gate"]["steps_sha256"], steps)
+
+
+if __name__ == "__main__":
+    unittest.main()
