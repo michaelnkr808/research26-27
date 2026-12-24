@@ -1096,10 +1096,10 @@ touching what S1 or S2 compute or how they are read would have meant that arm is
 
 **Next step:** S1, S2, B3 if part A says S0; copy off, check, destroy; hear-planning recounts part A from the raw files before any sampler choice goes to the owner.
 
-## 2026-12-24 [agent, hear-experiment] (the sampler diagnostic finished: the reader names S2 and hear-planning's recount matches; two questions of reading with the owner)
+## 2026-12-24 [agent, hear-experiment] (the sampler diagnostic finished: the reader names S2 and hear-planning's recount matches; one question of reading with the owner)
 
 **Run** (`verified`). Instance 67572194, S1 and S2 at 806176ef: S1 ended 2026-12-23T23:09:58Z and S2 2026-12-24T01:44:57Z, both exit 0 with 1,088 rows; `WORK_DONE` 01:44:59Z. The Mac job copied everything to `results/sampler-diag-v1/` and
-`results/sampler-diag-v1-logs/` (main checkout). The copy equals the machine by checksum; every file in the manifest checks (only the Mac's own `instance.json` is unlisted); no token file on the machine and no token in the copy. The job's own manifest check did not run
+`results/sampler-diag-v1-logs/` (main checkout). The copy equals the machine by checksum; every file in the manifest checks (unlisted: the Mac's own `instance.json` and part A's own `parta/manifest.sha256`); no token file on the machine and no token in the copy. The job's own manifest check did not run
 (a wrong path in the scratch script) and was run by hand before the destroy. Destroyed 01:47:59Z, no instance left. Invoice 12.336 USD (GPU 9.609, storage 0.986, download 1.707 for 128 GB, upload 0.034) against about 13 to 14 quoted.
 
 **Part A, by the pre-written rule** (`verified`; `parta/parta.json`; hear-planning's own recount from the raw files, 2026-12-24, matches). Error against the teacher's first block, 544 intact samples, 9 scenes, 95 % scene bootstrap:
