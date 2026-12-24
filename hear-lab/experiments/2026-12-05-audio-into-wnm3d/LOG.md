@@ -1174,6 +1174,6 @@ as a count unless marked, and **post hoc**: chosen after seeing the stops. Ten i
 
 **A gap in the earlier entry, found here:** the client also ends an episode on a single action whose components are all within 0.001 of zero. Seven of B2's ten stops and two of B1's are of that kind. "Short block" counts (this file, 2026-12-24 "where train-fs1 stops"; sampler-diag-v1's rule 2) miss them. With both kinds counted, S1 has 14 and S2 8 of 544, still under the bar of 28, so sampler-diag-v1's reading does not change.
 
-**Decision proposed, not taken:** DAgger with train-fs1 driving the training routes, mixed into its old training set. It keeps a trained stop, so M1 and M2 stay readable as written. It costs more than the plain retraining planned for (about 35 to 45 USD against 26), so the closed-loop run after it would have to leave out audio off to fit the credit.
+**Decision proposed, not taken:** DAgger with train-fs1 driving the training routes, mixed into its old training set. It keeps a trained stop, so M1 and M2 stay readable as written. It costs more than the plain retraining planned for (about 36 to 46 USD against 26), so the closed-loop run after it would have to leave out audio off to fit the credit.
 
 **Next step:** hear-planning checks the draft PR and brings it to the owner. If yes: the free build in the amendment's item 8, then a quote. No instance exists.
