@@ -129,13 +129,19 @@ def on_lerobot(module) -> None:
     if not audio_dir:
         raise RuntimeError("no audio store: STOPA_AUDIO_DIR is not set and the config has no audio.store.dir")
     store = P.AudioStore(audio_dir, fmt)
+    windows_dir = os.environ.get("STOPA_WINDOWS_DIR")
+    if windows_dir:
+        import dagger_data as DD
+        if "windows" not in cfg or cfg["sampling"]["mode"] != "as_they_come" or fmt != 2:
+            raise RuntimeError("STOPA_WINDOWS_DIR needs a config with a windows block, as_they_come and store format 2")
     mode = cfg["sampling"]["mode"]
     only_path = os.environ.get("STOPA_ONLY_EPISODES")
     if only_path:
         C.check_overfit_file(cfg, only_path)       # the chosen split's overfit_ids.txt when overfit.episodes_file: split
     only_env = read_ids(only_path) if only_path else None
     only, held = restriction(cfg, only_env)
-    P.install_data_hook(cls, store, float(cfg["audio"]["drop_rate"]), int(cfg["audio"]["drop_seed"]), heldout=held)
+    P.install_data_hook(cls, DD.TwoStores(store) if windows_dir else store, float(cfg["audio"]["drop_rate"]),
+                        int(cfg["audio"]["drop_seed"]), heldout=held)
     vis = read_visibility(cfg["sampling"]["visibility_file"]) if mode == "rebalance_visibility" else None
     orig_init = cls.__init__
 
@@ -143,14 +149,15 @@ def on_lerobot(module) -> None:
         orig_init(self, *a, **k)
         report, to_check = [], {}
         for i, ds in enumerate(self.datasets):
-            keys = episode_keys_of(ds)
+            windows = bool(windows_dir) and DD.is_windows(ds.dataset_path)
+            keys = [r["key"] for r in DD.window_rows(ds.dataset_path)] if windows else episode_keys_of(ds)
             before = np.asarray(self._trajectory_sampling_weights[i], dtype=np.float64)
             after = reweight(before, keys, mode, vis, only)
             self._trajectory_sampling_weights[i] = after
             sampled = sampled_keys(keys, after)
             if held is not None and set(sampled) & held:
                 raise RuntimeError(f"held-out episodes would be sampled: {sorted(set(sampled) & held)[:5]}")
-            if fmt == 2:
+            if fmt == 2 and not windows:
                 lengths = {r["key"]: int(r["length"])
                            for r in C.converted_episodes(Path(ds.dataset_path) / "meta")}
                 to_check.update({k_: lengths[k_] for k_ in sampled})
@@ -159,6 +166,8 @@ def on_lerobot(module) -> None:
                            "only": (sorted(only) if only_env is not None else len(only)) if only else None})
             if held is not None:
                 report[-1]["n_heldout_named"] = len(held)
+        if windows_dir:
+            report.append(DD.join(self, cfg, windows_dir))
         _say(f"sampling: {report}")
         out = os.environ.get("OUTPUT_DIR")
         if out:
@@ -174,6 +183,10 @@ def on_lerobot(module) -> None:
                                    f"episodes, e.g. {pf['failures'][:3]}")
             _say(f"preflight ok: {pf['n_episodes']} episodes, {pf['n_rows']} rows, {pf['seconds']:.1f} s")
 
+    if windows_dir:
+        released = cls.from_mixture_spec.__func__
+        cls.from_mixture_spec = classmethod(
+            lambda c, mixture_spec, *a, **k: released(c, DD.add_source(mixture_spec, windows_dir), *a, **k))
     cls.__init__ = __init__
     _say(f"data hook installed on {cls.__name__} (drop rate {cfg['audio']['drop_rate']}, sampling {mode})")
 

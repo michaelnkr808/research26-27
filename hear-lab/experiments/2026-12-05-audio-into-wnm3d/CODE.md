@@ -632,3 +632,21 @@ prediction only (1939 to 1949); the action's prediction is the conditional branc
 
 - `probe`: windows of all 462 episodes (72 scenes), five folds over scenes; inputs are the newest of the 10 bins, the mean of the bins, and newest minus oldest; logistic regression for the yes/no targets and ridge for log distance, the penalty picked inside each training fold; intervals resample scenes with the fitted scores held fixed.
 - `loops`: a block "ends" the episode by the client's rule (GN0 c927781, `remote.py` 1165 to 1178). In eval-fs1-r2, decoded with the wrong statistics, a zero block came out as 0.414 m, so there a block asked for at most 0.5 m is called an end; blocks that were short but not near zero are missed.
+
+## The DAgger retraining: collection and training data (PLAN amendments 2026-12-24, fix (d), item 8; built on the Mac, not run on a machine)
+
+| File | What it does |
+|---|---|
+| `src/dagger_client.py` | armed after `stope_client.py` when `DAGGER_ROOT` is set: GN0's collector runs unchanged, but only at policy queries; the tokens and features of that query go to `audio/episode_<n>.npz` with a row in `meta/audio_windows.jsonl`; the 32 planned renders are taken out of the pose bookkeeping; the client ends cleanly at `DAGGER_CAP_MIN` |
+| `src/stope_run.sh` | new options `--exp-config`, `--dagger-root`, `--cap-min` (T only). Without them nothing changes |
+| `src/dagger_windows.py` | the seeded order round the scenes, the 30 longest held-out routes, GN-Bench's settings for train_seen without its shuffle, and the collection's check: `COLLECTION PASS`, `MISS` (under 2,000 windows or 50 scenes) or `BROKEN` (a window whose files, episode or audio do not agree), with the share of labels outside train-fs1's limits |
+| `src/dagger_data.py`, `src/stopa_runtime.py` | with `STOPA_WINDOWS_DIR` set, the release's dataset gets the windows folder as a second source; every start of both has the same chance; train-fs1's action statistics replace the computed ones, also in the saved `metadata.json`; the held-out guard covers the windows. Without it nothing changes |
+| `config-train-dagger.yaml` | `config-train-fs1.yaml` with another run name and the `windows` block (a test compares the two) |
+| `src/test_dagger.py` | the tests |
+
+**The conflict the plan inferred is real.** Without the restore in `dagger_client.py`, `stope_client.py` stops at the frame after the first window ("renderer calls since the previous frame differ in pose (33 calls)").
+**Checked against the release's own code** (scratch script, not committed because it needs the upstream files; 2026-12-24): GN0's `agents/remote.py` and `collection/dagger.py` (c927781) and WNM-3D's data package (7fe2d5f), with a made-up simulator, policy, sound and video writer.
+17 queries gave 15 windows (none at an episode's first query, as in GN0), each with its own query's audio, and every frame's pose was the agent's. The release's loader then read both sources: all 66 starts were drawn at 0.93 to 1.09 of an even rate in 40,000 draws, a window's labels equal `dagger_windows.py`'s, and the saved statistics are train-fs1's.
+What this cannot show: the real renderer, planner, services and video encoder, and the time per window.
+
+The two id lists are made in `src/` and stay local (`results/dagger-inputs-v1/`): `dagger_windows.py order --config ../config-train-dagger.yaml --out ...` (377 ids, 58 scenes, sha256 `f1781dc4...`) and `... longest --config ... --gn-train <train_seen parquet> --n 30 --out ...` (30 ids, 10 scenes, sha256 `67955ad7...`).

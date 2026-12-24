@@ -8,12 +8,16 @@
 #                     [--scenes-root S --rlr-root R --hrtf H --sound W --e1-model-dir M --gain-file G]   (Z0, Z, T)
 #                     [--condition intact|swapped|off|one_channel] [--subset-of FILE]
 #                     [--sampler-config FILE --sampler S0|S1|S2]                                      (T)
+#                     [--exp-config FILE] [--dagger-root DIR --cap-min N]                             (T)
 #
 # --config: default config-stope.yaml (stop E, unchanged); config-eval.yaml for the training build's closed loop
 # (the second audio stream; T = the trained model, CODE.md "Training build: closed loop with the second stream").
 # The same file goes to the check, both audio services, the server hook and the client hook.
 # --sampler (PLAN amendment 2026-12-23): the server runs with that sampler of --sampler-config instead of Step 1's; only
 # the four sampler values of Step 1's server settings change (sampler_arms.py), kept as launch_*/step1-config.yaml.
+# --exp-config (PLAN amendment 2026-12-24): the client reads that GN-Bench file instead of Step 1's test_unseen.yaml
+# (dagger_windows.py exp-config: train_seen's routes in the order of --ids). --dagger-root: GN0's DAgger collection is on,
+# its windows go to DIR (which must not exist), and the client ends after --cap-min minutes (dagger_client.py).
 #
 # Writes DIR/runs/<variant>/ (gn0/, rung1_episodes.jsonl, launch_*/{server,client,render,encoder}.log, run_meta.jsonl,
 # and for Z0 and Z the stope_* jsonl files). Refuses a variant folder that already exists (no resume: a stopped pass
@@ -37,6 +41,7 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 
 VARIANT=""; RUN_ROOT=""; IDS=""; REPO_COMMIT=""
 SCENES=""; RLR=""; HRTF=""; SOUND=""; E1DIR=""; GAIN=""; CONDITION_ARG=""; SUBSET=""; ARM=""; ARM_CONFIG=""
+EXP_CONFIG=""; DAGGER_ROOT=""; CAP_MIN=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --variant) VARIANT="$2"; shift 2 ;;
@@ -54,6 +59,9 @@ while [[ $# -gt 0 ]]; do
         --subset-of) SUBSET="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
         --sampler) ARM="$2"; shift 2 ;;
         --sampler-config) ARM_CONFIG="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
+        --exp-config) EXP_CONFIG="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
+        --dagger-root) DAGGER_ROOT="$2"; shift 2 ;;
+        --cap-min) CAP_MIN="$2"; shift 2 ;;
         *) die "unknown argument: $1" ;;
     esac
 done
@@ -72,6 +80,14 @@ if [[ -n "$ARM$ARM_CONFIG" ]]; then
     [[ -n "$ARM" && -f "$ARM_CONFIG" ]] || die "--sampler and --sampler-config (a file) go together"
     [[ "$VARIANT" == T ]] || die "--sampler is for T"
     case "$ARM" in S0|S1|S2) ;; *) die "--sampler must be S0, S1 or S2" ;; esac
+fi
+if [[ -n "$EXP_CONFIG" ]]; then
+    [[ "$VARIANT" == T && -f "$EXP_CONFIG" ]] || die "--exp-config is a file, for T"
+fi
+if [[ -n "$DAGGER_ROOT$CAP_MIN" ]]; then
+    [[ "$VARIANT" == T && "${CONDITION_ARG:-intact}" == intact && -n "$EXP_CONFIG" ]] || die "--dagger-root is for T with intact audio and --exp-config"
+    [[ "$DAGGER_ROOT" == /* && ! -e "$DAGGER_ROOT" ]] || die "--dagger-root must be an absolute path that does not exist"
+    [[ "$CAP_MIN" =~ ^[1-9][0-9]*$ ]] || die "--dagger-root needs --cap-min, whole minutes"
 fi
 [[ "$(uname -s)" == "Linux" ]] || die "run mode needs the rented Linux machine"
 
@@ -102,12 +118,24 @@ if [[ -n "$ARM" ]]; then
     "$PY" "$SRC_DIR/sampler_arms.py" step1-config --config "$ARM_CONFIG" --arm "$ARM" --base "$S1_CONFIG" --out "$BUILD_CONFIG" \
         || die "sampler $ARM could not be put into Step 1's settings"
 fi
+if [[ -n "$EXP_CONFIG" ]]; then
+    NEXT_CONFIG="$(mktemp)"
+    "$PY" "$SRC_DIR/dagger_windows.py" step1-config --base "$BUILD_CONFIG" --exp-config "$EXP_CONFIG" --out "$NEXT_CONFIG" \
+        || die "$EXP_CONFIG could not be put into Step 1's settings"
+    BUILD_CONFIG="$NEXT_CONFIG"
+fi
 BUILD=("$PY" "$S1_DIR/src/build_commands.py" --config "$BUILD_CONFIG")
 read_nul_array SERVER_CMD "${BUILD[@]}" --emit server
 read_nul_array SERVER_ENV "${BUILD[@]}" --emit server-env
 read_nul_array SERVER_BANNER "${BUILD[@]}" --emit server-banner
 read_nul_array CLIENT_CMD "${BUILD[@]}" --emit client --result-dir "$RESULT_DIR"
 read_nul_array CLIENT_BANNER "${BUILD[@]}" --emit client-banner
+if [[ -n "$DAGGER_ROOT" ]]; then
+    CLIENT_CMD+=(--dagger --dagger-output-root "$DAGGER_ROOT")
+    for i in "${!CLIENT_BANNER[@]}"; do [[ "${CLIENT_BANNER[$i]}" == "DAgger: false" ]] && CLIENT_BANNER[$i]="DAgger: true"; done
+    CLIENT_BANNER+=("DAgger output root: $DAGGER_ROOT" "DAgger future actions: 32" "DAgger history sampling: uniform"
+                    "DAgger history end: current" "DAgger stop radius: 1.5")
+fi
 yq() { "$PY" -c 'import sys,yaml; d=yaml.safe_load(open(sys.argv[1]))
 for k in sys.argv[2:]: d=d[k]
 print(d)' "$@"; }
@@ -133,11 +161,13 @@ printf '{"kind": "launch", "variant": "%s", "launch_id": "%s", "repo_commit": "%
 printf '%s\n' "${SERVER_CMD[@]}" > "$LAUNCH_DIR/server_argv.txt"
 printf '%s\n' "${CLIENT_CMD[@]}" > "$LAUNCH_DIR/client_argv.txt"
 sha256sum "$S1_CONFIG" "$CONFIG" "$IDS" > "$LAUNCH_DIR/configs.sha256"
-if [[ -n "$ARM" ]]; then
+if [[ -n "$ARM$EXP_CONFIG" ]]; then
     mv "$BUILD_CONFIG" "$LAUNCH_DIR/step1-config.yaml"
-    sha256sum "$ARM_CONFIG" "$LAUNCH_DIR/step1-config.yaml" >> "$LAUNCH_DIR/configs.sha256"
-    log "sampler $ARM of $ARM_CONFIG"
+    sha256sum ${ARM_CONFIG:+"$ARM_CONFIG"} ${EXP_CONFIG:+"$EXP_CONFIG"} "$LAUNCH_DIR/step1-config.yaml" >> "$LAUNCH_DIR/configs.sha256"
 fi
+[[ -z "$ARM" ]] || log "sampler $ARM of $ARM_CONFIG"
+[[ -z "$EXP_CONFIG" ]] || log "GN-Bench settings $EXP_CONFIG"
+[[ -z "$DAGGER_ROOT" ]] || log "DAgger collection into $DAGGER_ROOT, at most $CAP_MIN min"
 (cd "$EXP_DIR" && find src -type f \( -name '*.py' -o -name '*.sh' \) ! -path '*/__pycache__/*' | sort | xargs sha256sum) > "$LAUNCH_DIR/src.sha256"
 nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv > "$LAUNCH_DIR/gpu.csv"
 nvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used,memory.total,power.draw --format=csv -l 5 \
@@ -260,6 +290,7 @@ if [[ "$AUDIO" == 1 ]]; then
 else
     CENV+=("PYTHONPATH=$S1_DIR/src/rung1_hook")
 fi
+[[ -z "$DAGGER_ROOT" ]] || CENV+=("DAGGER_ROOT=$DAGGER_ROOT" "DAGGER_CAP_MIN=$CAP_MIN")
 log "starting client: ${CLIENT_CMD[*]}"
 (
     set +u; source "$CONDA_SH"; conda activate bae; set -u
