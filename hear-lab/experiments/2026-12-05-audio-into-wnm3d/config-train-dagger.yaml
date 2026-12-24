@@ -84,8 +84,8 @@ train:                                # S3-18
   learning_rate: 1.0e-4
   seed: 0
   batch: 12                           # stop A's training batch (README: batch 12 fit); F2's fit is re-checked (A4)
-  max_steps: 2200                     # the owner's yes to the two-pass run, 2026-12-07: two passes over the 13,168 trained
-                                      # windows of h20 at batch 12 are 2,195 steps, rounded up (PLAN note 2026-12-07 run values)
+  max_steps: 2200                     # train-fs1's steps, kept (the owner's yes 2026-12-07 was for two passes over 13,168 starts);
+                                      # with the collected windows beside them, fewer draws per start (CODE.md)
   split: h20                          # the OWNER's, 2026-12-07 ("yeah sure 20% is fine") (PLAN note 2026-12-07, item 3): h10 or h20. load_config copies the
                                       # chosen entry of "splits" below into the five from_split values here, the two
                                       # under audio.features.standardize and m0.frames_per_episode, so ONE value picks

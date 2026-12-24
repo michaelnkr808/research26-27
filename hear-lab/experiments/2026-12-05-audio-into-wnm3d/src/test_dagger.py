@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import collections
 import contextlib
+import functools
 import io
 import json
 import subprocess
@@ -151,6 +152,18 @@ def extrinsics(n, bend=0.0, step=0.14):
     return e
 
 
+@functools.lru_cache(maxsize=None)
+def video(frames: int) -> bytes:
+    import cv2
+    with tempfile.TemporaryDirectory() as t:
+        p = Path(t) / "v.mp4"
+        w = cv2.VideoWriter(str(p), cv2.VideoWriter_fourcc(*"mp4v"), 10, (32, 32))
+        for i in range(frames):
+            w.write(np.full((32, 32, 3), 3 * i, dtype=np.uint8))
+        w.release()
+        return p.read_bytes()
+
+
 def write_windows(root: Path, ids, **parquet):
     import pyarrow as pa
     import pyarrow.parquet as pq
@@ -170,7 +183,7 @@ def write_windows(root: Path, ids, **parquet):
         v = root / "videos" / "chunk-000" / "observation.images.rgb" / f"episode_{i:06d}.mp4"
         p.parent.mkdir(parents=True, exist_ok=True)
         v.parent.mkdir(parents=True, exist_ok=True)
-        v.write_bytes(b"v")
+        v.write_bytes(video(66))
         pq.write_table(pa.table({"observation.camera_extrinsic": extrinsics(66, **parquet).tolist()}), p)
     for k, r in rows.items():
         (root / "meta" / f"{k}.jsonl").write_text("".join(json.dumps(x) + "\n" for x in r))
@@ -212,6 +225,15 @@ class Check(Data):
         self.assertGreater(r["labels"]["outside_train_fs1_limits"]["share_by_channel"]["turn"], 0.8)
         self.assertEqual(self.result(parquet={"step": 0.0})["labels"]["teacher_first_block_under_0.15_m"], 3)
 
+    def test_how_the_pass_ended_is_reported(self):
+        root = self.d / "w"
+        write_windows(root, self.TRAIN)
+        ends = lambda **k: DW.check(self.config(), root, set(), **k)["ended_by"]
+        self.assertEqual((ends(), ends(client_exit=0)), ("not said", "all routes done"))
+        self.assertIn("exited 3", ends(client_exit=3))
+        (root / DC.END_FILE).write_text(json.dumps({"ended_by": "cap"}))
+        self.assertEqual(ends(client_exit=0), "cap")
+
     def test_too_few_is_a_miss(self):
         self.assertEqual(self.result(min_windows=4)["result"], "COLLECTION MISS: 3 windows, at least 4 are needed")
         self.assertEqual(self.result(min_scenes=3)["result"], "COLLECTION MISS: 2 scenes, at least 3 are needed")
@@ -242,6 +264,10 @@ class Check(Data):
                        lambda r: next(r.glob("videos/*/*/episode_000001.mp4")).unlink(),
                        lambda r: next(r.glob("data/*/episode_000001.parquet")).unlink()):
             self.assertTrue(self.result(change=change)["result"].startswith("COLLECTION BROKEN"))
+        for raw in (b"not a video", video(65)):
+            r = self.result(change=lambda r: next(r.glob("videos/*/*/episode_000001.mp4")).write_bytes(raw))
+            self.assertRegex(r["result"], "^COLLECTION BROKEN: window 1: (0|65) readable video frames, not 66$")
+        self.assertIn("a label that is not a number", self.result(parquet={"step": float("nan")})["result"])
         self.assertTrue(self.result(ids=self.TRAIN + ["0009_9_1"])["result"].startswith("COLLECTION BROKEN"))
         self.assertTrue(self.result(forbid=["0002_7_3"])["result"].startswith("COLLECTION BROKEN"))
 

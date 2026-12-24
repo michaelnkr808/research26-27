@@ -6,7 +6,8 @@ config-train-dagger.yaml "windows".
   dagger_windows.py longest --config C --gn-train P --n 30 --out IDS      A0's and A1's ids: the longest held-out routes
   dagger_windows.py exp-config --base YAML --out YAML          GN-Bench's test_unseen.yaml with train_seen's routes, unshuffled
   dagger_windows.py step1-config --base YAML --exp-config YAML --out YAML  Step 1's settings with that file as the client's
-  dagger_windows.py check --config C --root R [--forbid IDS] --out J      the collected windows; the last line printed is
+  dagger_windows.py check --config C --root R [--forbid IDS] [--client-exit N] --out J      the collected windows (every video opened,
+        every label a number, how the pass ended); the last line printed is
         COLLECTION PASS (exit 0), COLLECTION MISS: ... (exit 5, too few) or COLLECTION BROKEN: ... (exit 6)
 """
 from __future__ import annotations
@@ -15,6 +16,7 @@ import argparse
 import collections
 import json
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -69,6 +71,24 @@ def label_actions(parquet) -> np.ndarray:
     return TT.nav_actions(ext, DD.START)
 
 
+def video_frames(path) -> int:
+    """How many frames can be read from a video, 0 if it cannot be opened (the loader would stop the training there)."""
+    import cv2
+    cap = cv2.VideoCapture(str(path))
+    n = 0
+    while cap.isOpened() and n <= DD.LENGTH and cap.grab():
+        n += 1
+    cap.release()
+    return n
+
+
+def ended_by(root: Path, client_exit) -> str:
+    p = root / DC.END_FILE
+    if p.exists():
+        return json.loads(p.read_text(encoding="utf-8"))["ended_by"]
+    return "not said" if client_exit is None else "all routes done" if client_exit == 0 else f"neither the cap nor the last route: the pass exited {client_exit}"
+
+
 def outside(actions: np.ndarray, stats: dict, scale: float) -> np.ndarray:
     a = actions * scale
     return (a < np.asarray(stats["q01"])) | (a > np.asarray(stats["q99"]))
@@ -86,6 +106,7 @@ def read_windows(root: Path, train: set, forbid: set) -> tuple:
     blocked = {int(r["episode_index"]): r["step_indices"] for r in C.read_jsonl(root / "meta" / "step_filter.jsonl")}
     if [r["episode_index"] for r in audio] != list(range(len(rows))):
         return rows, bad + [f"{len(rows)} windows, {len(audio)} rows of audio, not one for one"]
+    videos = []
     start_only = [i for i in range(DD.LENGTH) if i != DD.START]
     for i, (r, a) in enumerate(zip(rows, audio)):
         at = f"chunk-{i // 1000:03d}"
@@ -96,16 +117,22 @@ def read_windows(root: Path, train: set, forbid: set) -> tuple:
         for f in (root / "data" / at / f"episode_{i:06d}.parquet", root / "videos" / at / "observation.images.rgb" / f"episode_{i:06d}.mp4"):
             if not f.is_file() or not f.stat().st_size:
                 bad.append(f"window {i}: no {f.suffix[1:]}")
+            elif f.suffix == ".mp4":
+                videos.append((i, f))
         try:
             z = DD.load_audio(root, i)
             if (L.array_sha256(z["tokens"]), L.array_sha256(z["feats"])) != (a["tokens_sha256"], a["feats_sha256"]):
                 bad.append(f"window {i}: the audio is not what the model was given")
         except (OSError, RuntimeError, KeyError, ValueError) as exc:
             bad.append(f"window {i}: {exc}")
+    with ThreadPoolExecutor(16) as pool:
+        for (i, _), n in zip(videos, pool.map(video_frames, [f for _, f in videos])):
+            if n != DD.LENGTH:
+                bad.append(f"window {i}: {n} readable video frames, not {DD.LENGTH}")
     return rows, bad
 
 
-def check(cfg: dict, root: Path, forbid: set) -> dict:
+def check(cfg: dict, root: Path, forbid: set, client_exit=None) -> dict:
     w = cfg["windows"]
     train, held = C.train_heldout_ids(cfg)
     try:
@@ -115,14 +142,16 @@ def check(cfg: dict, root: Path, forbid: set) -> dict:
             raise RuntimeError("statistics_file is not the metadata.json the config names")
         stats = json.loads(meta.read_text(encoding="utf-8"))["interiorgs"]["statistics"]["action"]["nav_delta"]
         acts = np.stack([label_actions(root / "data" / f"chunk-{i // 1000:03d}" / f"episode_{i:06d}.parquet")
-                         for i in range(len(rows))]) if not bad else None
+                         for i in range(len(rows))]) if rows and not bad else None
+        if acts is not None and not np.isfinite(acts).all():
+            bad.append(f"{int((~np.isfinite(acts).all((1, 2))).sum())} windows with a label that is not a number")
     except (OSError, RuntimeError, KeyError, ValueError) as exc:
         rows, bad, acts = [], [f"{exc.__class__.__name__}: {exc}"], None
     scenes = {scene_of(r["key"]) for r in rows}
     rep = {"windows": len(rows), "episodes": len({r["key"] for r in rows}), "scenes": len(scenes),
            "training_scenes": len({scene_of(e) for e in train}), "bars": {k: w[k] for k in ("min_windows", "min_scenes")},
-           "broken": bad[:20], "n_broken": len(bad)}
-    if acts is not None and len(acts):
+           "ended_by": ended_by(root, client_exit), "broken": bad[:20], "n_broken": len(bad)}
+    if acts is not None and not bad:
         out = outside(acts, stats, float(w["nav_action_scale"]))
         still = np.hypot(acts[:, :8, 0], acts[:, :8, 1]).sum(1) < STAND_STILL_M
         rep["labels"] = {
@@ -147,10 +176,10 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, args in (("order", ("config",)), ("longest", ("config", "gn-train", "n")), ("exp-config", ("base",)),
-                       ("step1-config", ("base", "exp-config")), ("check", ("config", "root", "forbid"))):
+                       ("step1-config", ("base", "exp-config")), ("check", ("config", "root", "forbid", "client-exit"))):
         p = sub.add_parser(name)
         for a in args + ("out",):
-            p.add_argument("--" + a, type=int if a == "n" else Path, required=a != "forbid")
+            p.add_argument("--" + a, type=int if a in ("n", "client-exit") else Path, required=a not in ("forbid", "client-exit"))
     a = ap.parse_args(argv)
     if a.cmd in ("exp-config", "step1-config"):
         base = yaml.safe_load(a.base.read_text(encoding="utf-8"))
@@ -169,9 +198,9 @@ def main(argv=None) -> int:
         gn = TT.gn_matrix_rows(a.gn_train)
         write_ids(a.out, longest(held, {e: TT.raster_length(gn[e]) for e in held}, a.n))
     else:
-        rep = check(cfg, a.root, set(a.forbid.read_text(encoding="utf-8").split()) if a.forbid else set())
+        rep = check(cfg, a.root, set(a.forbid.read_text(encoding="utf-8").split()) if a.forbid else set(), a.client_exit)
         a.out.write_text(json.dumps(rep, indent=1) + "\n", encoding="utf-8")
-        print(json.dumps({k: rep[k] for k in ("windows", "episodes", "scenes", "labels") if k in rep}))
+        print(json.dumps({k: rep[k] for k in ("windows", "episodes", "scenes", "ended_by", "labels") if k in rep}))
         print(rep["result"])
         return EXIT_BROKEN if rep["n_broken"] else 0 if rep["result"] == "COLLECTION PASS" else EXIT_MISS
     return 0
