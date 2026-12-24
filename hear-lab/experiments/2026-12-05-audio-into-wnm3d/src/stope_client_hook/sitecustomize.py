@@ -30,7 +30,11 @@ def _install():
         import rung1_filter
         rung1_filter.install()
         import stope_client
-        stope_client.install(stope_client.session_from_env())
+        session = stope_client.session_from_env()
+        stope_client.install(session)
+        if os.environ.get("DAGGER_ROOT"):
+            import dagger_client
+            dagger_client.install(session)
     except BaseException as exc:  # noqa: BLE001 - any failure must stop the client
         import traceback
         traceback.print_exc()
