@@ -1513,7 +1513,7 @@ Append only: no line above is edited. The owner's choices behind it: no 279-id r
 It keeps a trained stop, so M1 and M2 can be read as written. It fits the credit only if the closed-loop run after it has two conditions instead of three (intact and ears exchanged, without audio off).
 
 **0. What was seen before this was written.** All of eval-fs1-r2 (mis-decoded), eval-fs1-r3's 10 gate episodes, sampler-diag-v1, `results/early-stop-look-v1/` and the look made for this amendment (`src/stop_signal_look.py`, `results/stop-signal-look-v1/`, LOG 2026-12-24 stop-signal look).
-**The bars below were chosen knowing them.** In particular the 10 gate ids suggested the measure in item 5. Counts are `verified` and post hoc; readings are `speculative`.
+**The bars below were chosen knowing them.** In particular the 10 gate ids suggested the measure in item 6. Counts are `verified` and post hoc; readings are `speculative`.
 
 **1. Does the loss count steps past a route's end? Yes** (`verified`, own read of WNM-3D 7fe2d5f, and the precedent note). Their label is exactly "do not move" and the target video repeats the last frame. Only unused action channels are masked.
 - 42 % of all action labels in our 377 routes are such steps, and 71 % of the starts have at least one (13 % of the labels in the first block, the part that is driven).
