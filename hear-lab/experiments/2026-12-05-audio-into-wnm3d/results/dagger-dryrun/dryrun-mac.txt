@@ -1,5 +1,5 @@
 RUN-dagger.md section 0, Mac dry run (dagger_dryrun.py)
-time 2026-12-24T05:29:15Z; code 90552cd31a23540447913920bd193b6b2a09cb36 (clean)
+time 2026-12-24T05:43:41Z; code 527e01d3b1749435aca3b19828393fcc10dbf236 (clean)
 every episode, window, loss and block here is made up: no number below is a result
 
 $ every check passes: ran to finish (20 blocks), WORK_DONE; 130 python lines parsed, 0 refused; as expected
@@ -43,7 +43,7 @@ $ A0 driven with the ears exchanged: ran to a0 (5 blocks), stopped by ['RUN_FAIL
   | main block a0 failed (exit 1): see blocks/a0.log and the *_FAILED marker; chain stopped
 
 $ A0 decoded with other statistics: ran to a0 (5 blocks), stopped by ['RUN_FAILED']; 26 python lines parsed, 0 refused; as expected
-  | rooms_a0 A0 BROKEN: a step or turn beyond the plumbing gate's limits, so the decode is not shown to be right (largest_step_m 0.350 of at most 0.250, largest_left_deg 0.000 of at most 13.251, largest_right_deg -0.000 of at most 13.
+  | rooms_a0 A0 BROKEN: more than 1% of the steps are beyond the plumbing gate's limits, so the decode is not shown to be right (executed_steps 60, steps_beyond_a_limit 60, episodes_with_a_step_beyond 30, largest_step_m 0.350, largest
   | rooms_a0 FAILED (exit 1) at line 30: false
   | main block a0 failed (exit 1): see blocks/a0.log and the *_FAILED marker; chain stopped
 
@@ -59,7 +59,7 @@ $ no time left for the collection: ran to finish (10 blocks), WORK_DONE; 69 pyth
   | recheck 6c fit PASSED
   | recheck 6e overfit PASSED (intact below exchanged)
   | instr_pre check (i) PASSED
-  | collect_guard TIME: SKIP collection+collection_check+after_training+heldout_data+gate+rooms_after+finish: 1500 min to the stop, needs 1642 (with 2200 steps at 22.000 s) + reserve 45
+  | collect_guard TIME: SKIP collection+collection_check+after_training+heldout_data+gate+rooms_after+finish: 1499 min to the stop, needs 1642 (with 2200 steps at 22.000 s) + reserve 45
   | OUTCOME a0: A0 PASS
   | OUTCOME collection: not run
   | OUTCOME gate: not run
@@ -121,7 +121,7 @@ $ the training no longer fits: ran to finish (12 blocks), WORK_DONE; 76 python l
   | recheck 6e overfit PASSED (intact below exchanged)
   | instr_pre check (i) PASSED
   | collect COLLECTION PASS
-  | train_guard TIME: SKIP after_training+heldout_data+gate+rooms_after+finish: 1000 min to the stop, needs 1007 (with 2200 steps at 22.000 s) + reserve 45
+  | train_guard TIME: SKIP after_training+heldout_data+gate+rooms_after+finish: 999 min to the stop, needs 1007 (with 2200 steps at 22.000 s) + reserve 45
   | OUTCOME a0: A0 PASS
   | OUTCOME collection: COLLECTION PASS
   | OUTCOME gate: not run
