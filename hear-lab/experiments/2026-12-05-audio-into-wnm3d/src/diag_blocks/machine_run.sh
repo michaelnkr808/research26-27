@@ -14,6 +14,30 @@ cact() { set +u; conda activate "$1"; set -u; }; cdeact() { set +u; conda deacti
 yv() { /workspace/miniforge3/envs/bae/bin/python -c 'import sys,yaml; d=yaml.safe_load(open(sys.argv[1]))
 for k in sys.argv[2:]: d=d[k]
 print(d)' $CFG "$@"; }
+NR=$(yv episodes recheck_n)
+AUD="--scenes-root $SCN --rlr-root $RLR --hrtf $HRTF --sound $SND --e1-model-dir $W/model --gain-file $W/inputs/gain.json"
+bpass() {
+  local N=$1 S=$2 rc=0
+  step "$N: T intact on the recheck's $NR ids, sampler $S. RULE (PLAN amendment 2026-12-23, items 3 and 5): closedloop_plumbing.py's line is this pass's gate; no reading of M1 or M2; a fail does not stop part A"
+  cact bae; python stope_analyze.py --config $CFG init-run $R/$N; cdeact
+  cp $R/recheck/ids.txt $R/$N/ids.txt
+  bash stope_run.sh --variant T --condition intact --sampler-config $D --sampler $S --run-root $R/$N --ids $R/$N/ids.txt --repo-commit $COMMIT --config $CFG $AUD || rc=$?
+  step "$N ended with exit $rc"
+  cact bae
+  python closedloop_plumbing.py --config $CFG --run $R/$N/runs/T --ids $R/$N/ids.txt --out $R/$N/plumbing.json > $R/$N/plumbing.log 2>&1 || true
+  cat $R/$N/runs/T/launch_*/server.log > $W/server-$N.log 2>/dev/null || true
+  python sampler_arms.py check-log --config $D --arm $S --log $W/server-$N.log > $R/$N/sampler.log 2>&1 || true
+  cdeact
+  step "$N GATE: $(tail -n 1 $R/$N/plumbing.log); $(tail -n 1 $R/$N/sampler.log)"
+}
+ablock() {
+  local n=$1 rc=0; shift
+  TRAIN_CFG_NAME=config-train-fs1.yaml bash "$@" > $PA/blocks/$n.log 2>&1 || rc=$?
+  step "part A $n ended with exit $rc"
+  return $rc
+}
+A=ok
+if [ "${2:-}" != arms ]; then
 cact step2audio
 step "H host check: Step 2 episode 0710_841546_440 with the run's settings (stop D's command)"
 rc=0; OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 python stopd_audio.py hostcheck --run $R --poses-dir $W/inputs/poses --scenes-root $W/scenes-hc \
@@ -25,11 +49,9 @@ python stope_audio_service.py --config $CFG check-scenes --ids $W/inputs/candida
 cdeact; cact bae
 python stope_analyze.py --config $CFG pick --checked $R/scenes_checked.json --out $R/ids.txt
 python stope_analyze.py --config $CFG check-config --ids $R/ids.txt --candidates $W/inputs/dev_set_ids.txt
-NR=$(yv episodes recheck_n)
 python stope_analyze.py --config $CFG init-run $R/recheck
 head -n $NR $R/ids.txt > $R/recheck/ids.txt
 cdeact
-AUD="--scenes-root $SCN --rlr-root $RLR --hrtf $HRTF --sound $SND --e1-model-dir $W/model --gain-file $W/inputs/gain.json"
 step "RECHECK. RULE (R-E (a), amendment 2026-12-07; stop E's rules 1 and 2, amendment 2026-12-06): R and Z0 on the first $NR picked ids, Z0 with both audio streams; the run goes on only if Z0 finished all with 0 audio problems and Z0 equals R on every episode and field ('pass'); R2 runs only to tell 'void' from 'fail'; else RECHECK_FAILED and neither part runs"
 bash stope_run.sh --variant R --run-root $R/recheck --ids $R/recheck/ids.txt --repo-commit $COMMIT --config $CFG
 bash stope_run.sh --variant Z0 --run-root $R/recheck --ids $R/recheck/ids.txt --repo-commit $COMMIT --config $CFG $AUD
@@ -57,33 +79,20 @@ rc=0; python stope_ckpt.py compare --config $CFG --model-path $WNM/checkpoints/w
 cdeact
 [ $rc -eq 9 ] && fail CHECKPOINT_DIFFERS "CHECKPOINT DIFFERS: the release folder builds differently from train-fs1's files ($R/env/checkpoint_compare.json)"
 [ $rc -eq 0 ] || fail CHECKPOINT_COMPARE_FAILED "the checkpoint comparison exited $rc"
-bpass() {
-  local N=$1 S=$2 rc=0
-  step "$N: T intact on the recheck's $NR ids, sampler $S. RULE (PLAN amendment 2026-12-23, items 3 and 5): closedloop_plumbing.py's line is this pass's gate; no reading of M1 or M2; a fail does not stop part A"
-  cact bae; python stope_analyze.py --config $CFG init-run $R/$N; cdeact
-  cp $R/recheck/ids.txt $R/$N/ids.txt
-  bash stope_run.sh --variant T --condition intact --sampler-config $D --sampler $S --run-root $R/$N --ids $R/$N/ids.txt --repo-commit $COMMIT --config $CFG $AUD || rc=$?
-  step "$N ended with exit $rc"
-  cact bae
-  python closedloop_plumbing.py --config $CFG --run $R/$N/runs/T --ids $R/$N/ids.txt --out $R/$N/plumbing.json > $R/$N/plumbing.log 2>&1 || true
-  cat $R/$N/runs/T/launch_*/server.log > $W/server-$N.log 2>/dev/null || true
-  python sampler_arms.py check-log --config $D --arm $S --log $W/server-$N.log > $R/$N/sampler.log 2>&1 || true
-  cdeact
-  step "$N GATE: $(tail -n 1 $R/$N/plumbing.log); $(tail -n 1 $R/$N/sampler.log)"
-}
-ablock() {
-  local n=$1 rc=0; shift
-  TRAIN_CFG_NAME=config-train-fs1.yaml bash "$@" > $PA/blocks/$n.log 2>&1 || rc=$?
-  step "part A $n ended with exit $rc"
-  return $rc
-}
 bpass B1 S2
 bpass B2 S1
 step "PART A. RULE (PLAN amendment 2026-12-23, items 2 and 4): S0 must reproduce train-fs1's saved blocks, else no other sampler is run or read; then S1 and S2 against S0; sampler_read.py's last line names the sampler or none"
-A=ok
 ablock data $E/src/targeted_blocks/data.sh || A=stopped
 if [ $A = ok ]; then ablock pconf $E/src/diag_blocks/pconf.sh || A=stopped; fi
 if [ $A = ok ]; then ablock S0 $E/src/diag_blocks/pactions.sh S0 || A=stopped; fi
+else
+  for f in $PA/S0_DONE $R/B1/plumbing.json $R/B2/plumbing.json; do [ -f $f ]; done
+  F=$PA/failed-$(date -u +%H%M%S); mkdir $F
+  for f in $PA/actions/S[12] $PA/actions/S[12].log $PA/S[12].nvidia-smi.csv $PA/guard_S[12].txt $PA/S[12]_* $PA/RUN_FAILED $PA/parta.json $PA/parta.log $R/partb.json $R/partb.log; do [ ! -e $f ] || mv $f $F/; done
+  for n in S1 S2; do [ ! -e $PA/blocks/$n.log ] || mv $PA/blocks/$n.log $F/block-$n.log; done
+  rm -f $W/out/WORK_DONE $W/out/RUN_FAILED
+  step "PART A AGAIN from S1 at $COMMIT, on the kept S0; the stopped arms are in $F"
+fi
 REF=$E/results/train-fs1/actions/actions.jsonl; STEPS=$E/results/targeted-sets-v1/steps.jsonl
 rc=0; cact bae; python sampler_read.py a0 --config $D --runs $PA/actions --reference $REF --out $PA/a0.json > $PA/a0.log 2>&1 || rc=$?; cdeact
 step "part A: $(tail -n 1 $PA/a0.log)"

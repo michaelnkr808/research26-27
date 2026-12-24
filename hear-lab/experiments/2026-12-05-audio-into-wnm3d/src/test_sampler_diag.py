@@ -8,6 +8,7 @@ import copy
 import io
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -199,6 +200,36 @@ class Reader(unittest.TestCase):
 
 
 class Measure(unittest.TestCase):
+    def test_a_named_sampler_sets_the_limits_before_anything_is_computed(self):
+        from unittest import mock
+        import stopa_measure as M
+        a = SimpleNamespace(data_root=None, sampler="S1", sampler_config="c", index_mode="listed")
+        with mock.patch.object(M, "Harness", return_value=SimpleNamespace(torch="torch")), mock.patch.object(SA, "load"), \
+                mock.patch.object(SA, "arm"), mock.patch.object(SA, "env", return_value={}), \
+                mock.patch.object(M, "server_compile_limits", side_effect=KeyError("called")) as f:
+            with self.assertRaisesRegex(KeyError, "called"):
+                M.cmd_actions(a)
+        f.assert_called_once_with("torch")
+
+    def test_the_servers_compile_limits(self):
+        import types
+        from unittest import mock
+        import stopa_measure as M
+        conf = types.SimpleNamespace(recompile_limit=8, cache_size_limit=8)
+        torch = types.SimpleNamespace(_dynamo=types.SimpleNamespace(config=conf))
+
+        def common(value):
+            return types.SimpleNamespace(configure_torch_dynamo=lambda: conf.__dict__.update(recompile_limit=value, cache_size_limit=value))
+        for value, ok in ((800, True), (8, False)):
+            mods = {"scripts": types.ModuleType("scripts"), "scripts.inference": types.ModuleType("scripts.inference"),
+                    "scripts.inference.wnm_3d_common": common(value)}
+            with mock.patch.dict(sys.modules, mods):
+                if ok:
+                    self.assertEqual(M.server_compile_limits(torch), {"recompile_limit": 800, "cache_size_limit": 800})
+                else:
+                    with self.assertRaises(RuntimeError):
+                        M.server_compile_limits(torch)
+
     def test_digest(self):
         import stopa_measure as M
         b = {"x": np.arange(4.0), "text": ["Go to the sound."], "o": object()}

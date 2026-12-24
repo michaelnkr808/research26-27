@@ -58,3 +58,13 @@
 # the sampler diagnostic's Mac dry run (RUN-sampler-diag.md section 0): ids masked
 !sampler-diag-dryrun/
 !sampler-diag-dryrun/dryrun-mac.txt
+# the sampler diagnostic's readings (RUN-sampler-diag.md section 6; LOG 2026-12-24): counts and quantiles only, no ids
+!sampler-diag-v1/
+!sampler-diag-v1/partb.json
+!sampler-diag-v1/parta/
+!sampler-diag-v1/parta/parta.json
+!sampler-diag-v1/parta/a0.json
+!sampler-diag-v1/B1/
+!sampler-diag-v1/B1/plumbing.json
+!sampler-diag-v1/B2/
+!sampler-diag-v1/B2/plumbing.json

@@ -97,7 +97,7 @@ def shim(argv) -> int:
     if name == "sampler_read.py" and argv[1] in ("a0", "parta"):
         runs, broken = Path(opt(argv, "--runs")), os.environ["DIAG_DRY_BREAK"].split(",")
         for s in (("S0",) if argv[1] == "a0" else ("S1", "S2")):
-            if (runs.parent / f"{s}_DONE").exists():
+            if (runs.parent / f"{s}_DONE").exists() and not (runs / s).exists():
                 fake_arm(runs, s, s in broken, main)
     kept = Path(os.environ["DIAG_DRY_LOG"]).parent.parent / "scenes_checked.json"
     if name == "stope_audio_service.py" and kept.exists():
@@ -175,10 +175,9 @@ def machine(base: Path, main: Path, pending: bool = False) -> Path:
                     (dst / f.name).symlink_to(f)
         elif not dst.exists():
             dst.symlink_to(src)
-    if not pending:
-        c = x / "config-sampler-diag.yaml"
-        t = c.read_text(encoding="utf-8").replace("machine: pending", "machine: dry-run").replace(": pending", ": 1")
-        c.write_text(t, encoding="utf-8")
+    c = x / "config-sampler-diag.yaml"
+    t = re.sub(r"(?m)^(  (?:machine|quote_usd|stop_after_create_h): ).*$", r"\g<1>" + ("pending" if pending else "1"), c.read_text(encoding="utf-8"))
+    c.write_text(t, encoding="utf-8")
     inputs = w / "inputs"
     shutil.copytree(main / "results/evalfs1-inputs", inputs)
     (inputs / "telephone.wav").symlink_to(main.parent / "2026-11-26-step2-audio-check/results/inputs/telephone.wav")
@@ -277,7 +276,7 @@ def main_run(a) -> int:
     r = start(script, ["1"], base, main, ())
     refused = r.returncode != 0 and "REFUSED: values still pending" in r.stdout and (ws / "evalfs1/out/SETUP_FAILED").exists()
     say("")
-    say(f"$ machine_setup.sh with the committed config's pending values: {'refused before any install' if refused else 'NOT REFUSED'}")
+    say(f"$ machine_setup.sh with the rental values set back to pending: {'refused before any install' if refused else 'NOT REFUSED'}")
     if not refused:
         fail("pending values not refused")
     base = scratch / "token"
@@ -328,6 +327,26 @@ def main_run(a) -> int:
         if not ok:
             fail(label)
             lines.extend("  | " + x for x in (r.stdout + r.stderr).splitlines()[-25:])
+        elif want == "SAMPLER S2":
+            done = (res / "parta/S0_DONE").stat().st_mtime_ns
+            (res / "parta/S0_DONE").rename(base / "S0_DONE")
+            r = start(script, [head, "arms"], base, main, broken)
+            refused = r.returncode != 0 and not list((res / "parta").glob("failed-*")) and (out / "RUN_FAILED").exists()
+            say(f"  machine_run.sh <COMMIT> arms without a finished S0: {'refused, nothing moved' if refused else 'NOT REFUSED'}")
+            if not refused:
+                fail(f"{label}: arms without S0")
+            (base / "S0_DONE").rename(res / "parta/S0_DONE")
+            r = start(script, [head, "arms"], base, main, broken)
+            kept = sorted(p.name for d in (res / "parta").glob("failed-*") for p in d.iterdir())
+            again = (res / "parta/parta.log").read_text(encoding="utf-8").splitlines()[-1]
+            ok = (r.returncode == 0 and (out / "WORK_DONE").exists() and not (out / "RUN_FAILED").exists() and again == want
+                  and {"S1", "S2", "S1_DONE", "S2_DONE", "parta.json", "partb.json"} <= set(kept)
+                  and (res / "parta/S1_DONE").exists() and (res / "parta/S2_DONE").exists()
+                  and (res / "parta/S0_DONE").stat().st_mtime_ns == done)
+            say(f"  machine_run.sh <COMMIT> arms, on this finished run: exit {r.returncode}; last line '{again}'; put aside {kept}; {'as expected' if ok else 'NOT AS EXPECTED'}")
+            if not ok:
+                fail(f"{label}: arms again")
+                lines.extend("  | " + x for x in (r.stdout + r.stderr).splitlines()[-25:])
         if (ws / "tr/dry.log").exists():
             check_block_lines(base, say, fail)
     say("")

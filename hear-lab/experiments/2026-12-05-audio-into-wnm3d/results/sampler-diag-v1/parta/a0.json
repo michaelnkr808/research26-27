@@ -1,0 +1,13 @@
+{
+ "difference_from_saved_mean": 5.53131103515625e-05,
+ "difference_from_saved_median": 0.0,
+ "difference_from_saved_max": 0.033732096354166664,
+ "difference_from_saved_mean_by_condition": {
+  "intact": 4.8618690640318624e-05,
+  "swapped": 6.200753006280637e-05
+ },
+ "intact_error_mean": 0.12325799419982907,
+ "saved_intact_error_mean": 0.12323929470342897,
+ "reproduced": true,
+ "reasons": []
+}

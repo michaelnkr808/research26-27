@@ -1047,3 +1047,85 @@ by name before the check). Fixed in the new scripts and in the training blocks' 
 is now read over all saved predictions, as the first amendment words it; the build had narrowed it to the intact samples.
 
 **Next step:** a recheck of the fixes, then hear-planning's check, then a quote for the owner in the experiment window.
+
+## 2026-12-23 [agent, hear-experiment] (the owner's yes to renting for the sampler diagnostic)
+
+**Quote** given in the experiment window (search 2026-12-23 06:21Z, account HEAR Lab, credit 94.30 USD): Vast offer 66465385, A100 SXM4 80 GB, 32 cores (EPYC 7742), 126 GB RAM, 250 GB disk, reliability 0.996, United Arab Emirates,
+machine 144450, the machine train-fs1 ran on; 1.069 USD/h with the disk, downloads 2.67 USD/TB (about 128 GB). About 9 h and about 10 USD expected, a stop 13 h after creation, about 14 USD at most. **The owner:** "yeah go for it"
+(experiment window, 2026-12-23). It covers this one rental. PR #245 merged as 4486cdc8 after a clean review and hear-planning's check.
+
+**Next step:** the run by RUN-sampler-diag.md; hear-planning recounts part A from the raw files before any sampler choice goes to the owner.
+
+## 2026-12-23 [agent, hear-experiment] (the sampler diagnostic's first machine was unusable; destroyed before setup; no result)
+
+**What happened** (`verified`). Instance 67472856 (offer 66465385, machine 144450) was created about 06:22:54Z and reached "running" only about 06:39Z. The stop timer was armed about 06:51Z (hard stop 19:22:54Z): installing the small `vastai` client alone took
+about 10 minutes. Measured on the machine: PyPI 0.03 MB/s at 06:46Z and 0.6 MB/s in total over 16 connections at 06:53Z; Hugging Face 1.7 MB/s on one connection, 24.5 MB/s over 48; the PyTorch index 0.9 to 3.4 MB/s on one. From the Mac, the first
+code archive had moved about 6 MB in 8 minutes, and a 20 MB test did not finish in 90 s, while the Mac itself downloaded at about 90 MB/s. The run needs about 2.4 GB uploaded from the Mac and about 128 GB downloaded, so it could not fit before the stop.
+On 2026-12-12 the same machine finished train-fs1's whole setup in under 50 minutes, so this is its network now, not its hardware (`speculative` as to why).
+
+**Destroyed** 07:02:57Z by hear-experiment; `vastai show instances` empty. Nothing was on it but part of the code: setup never started, the Hugging Face token was never copied there, no model ran. Cost about 0.46 USD by credit.
+
+**Not done:** no other machine was taken. The owner's yes covered that one rental, and the next offer costs more per hour.
+
+**Next step:** a new quote to the owner; after a yes, the rental values in `config-sampler-diag.yaml` change in a new run commit. On the next machine: measure the upload from the Mac and PyPI's speed right after the timer is armed, before setup.
+
+## 2026-12-23 [agent, hear-experiment] (the owner's yes to a second machine for the sampler diagnostic)
+
+**Quote** given in the experiment window: Vast offer 67119909, A100 SXM4 80 GB, 32 cores (EPYC 7532), 126 GB RAM, 250 GB disk, reliability 0.996, Poland, machine 152337 (eval-fs1-r2's); 1.294 USD/h with the disk, downloads 13.33 USD/TB (about 128 GB).
+About 9 h and about 13 to 14 USD expected, a stop 13 h after creation, about 19 USD at most. **The owner:** "yes" (experiment window, 2026-12-23, about ten hours later). It covers this one rental. The quoted offer was gone at 17:36Z. Taken by the owner's
+standing rule for a vanished offer (2026-12-04: the next A100 80 GB with at least 32 cores and reliability at least 0.99, at or under the quoted price): offer 53645767, the same provider, card and price, reliability 0.998, machine 152249
+(eval-fs1-r3's), instance 67572194. Part A now runs on another host than train-fs1's; its bars stand as written.
+
+**Next step:** the network check, then the run by RUN-sampler-diag.md; hear-planning recounts part A from the raw files before any sampler choice goes to the owner.
+
+## 2026-12-23 [agent, hear-experiment] (the sampler diagnostic on the second machine: S0 reproduced; S1 and S2 stopped on a fault of ours, fixed and started again; no reading yet)
+
+**So far** (`verified`, instance 67572194, created 17:36:50Z, stop timer armed for 2026-12-24T06:36:50Z; the network was tested first and was fine). Setup done 18:45:24Z; host check passed; recheck passed 19:20:57Z; B1 (S2) and B2 (S1) each
+`PLUMBING PASS` with their sampler on every forward (46 and 43), 19:32:45Z and 19:42:13Z. S0 ended 21:12:37Z and **reproduced** train-fs1's saved blocks: mean difference 0.00006 over both conditions (bar 0.014), intact error 0.12326 against 0.12324.
+
+**The fault** (`verified` in S1's log and the source). S1 (21:16Z) and S2 (21:19Z) stopped on their first sample, before any prediction, with `FailOnRecompileLimitHit`: WNM-3D compiles its scheduler's step with `fullgraph`, 16 steps need more compiled versions than
+torch's default of 8, and the server raises the limit (`configure_torch_dynamo`, wnm_3d_server.py 749) while `stopa_measure.py actions` did not. The Mac dry run cannot run the model, so it could not show this. The fix calls that same function when a sampler is named.
+It sets two values and nothing else: `recompile_limit` and `cache_size_limit`, 8 before and 800 after on the machine.
+
+**Differences between S0 and the other arms besides the sampler:** S0 ran at commit 58ed0140 with torch's default limits of 8; S1 and S2 run at 806176ef with 800 (in their `actions_summary.json`; S0's file was written before that field existed). The limits decide only
+whether a compiled step stops with an error, not what it computes, and S0's 4 steps never went past 8; it reproduced.
+
+**Departure from the usual order:** the code changed during the rental, and S1 and S2 were started again at 21:23:07Z (`machine_run.sh 806176ef arms`) after the tests and the dry run passed but before the review of 806176ef was in. Agreed with hear-planning: a must-fix
+touching what S1 or S2 compute or how they are read would have meant that arm is not read from this run. The review (PR #246) came back with no must-fix and five nits; they are fixed in the commit of this entry, which the machine does not run. The first automatic line,
+"SAMPLER none: S2 was not read" (21:19:49Z), is the crash and not a reading; it and the stopped arms are kept in `parta/failed-212307/`.
+
+**Next step:** S1, S2, B3 if part A says S0; copy off, check, destroy; hear-planning recounts part A from the raw files before any sampler choice goes to the owner.
+
+## 2026-12-24 [agent, hear-experiment] (the sampler diagnostic finished: the reader names S2 and hear-planning's recount matches; one question of reading with the owner)
+
+**Run** (`verified`). Instance 67572194, S1 and S2 at 806176ef: S1 ended 2026-12-23T23:09:58Z and S2 2026-12-24T01:44:57Z, both exit 0 with 1,088 rows; `WORK_DONE` 01:44:59Z. The Mac job copied everything to `results/sampler-diag-v1/` and
+`results/sampler-diag-v1-logs/` (main checkout). The copy equals the machine by checksum; every file in the manifest checks (unlisted: the Mac's own `instance.json` and part A's own `parta/manifest.sha256`); no token file on the machine and no token in the copy. The job's own manifest check did not run
+(a wrong path in the scratch script) and was run by hand before the destroy. Destroyed 01:47:59Z, no instance left. Invoice 12.336 USD (GPU 9.609, storage 0.986, download 1.707 for 128 GB, upload 0.034) against about 13 to 14 quoted.
+
+**Part A, by the pre-written rule** (`verified`; `parta/parta.json`; hear-planning's own recount from the raw files, 2026-12-24, matches). Error against the teacher's first block, 544 intact samples, 9 scenes, 95 % scene bootstrap:
+
+| Arm | Mean error | Above S0 (bar: 0.025 and interval above 0) | Chunks under 0.15 m (bar: 28) | Breaks |
+|---|---|---|---|---|
+| S0 | 0.1233 | reproduced: mean difference 0.00006 | 1 | |
+| S1 | 0.1435 | 0.0202 [0.0147, 0.0249] | 2 | no |
+| S2 | 0.1339 | 0.0107 [0.0023, 0.0170] | 4 | no |
+
+It prints `SAMPLER S2`: "the sampler is not shown to be the cause: the early stops are the policy or the shift of driving itself (not separated)". Both arms are somewhat worse than S0 with intervals above 0, and S1 comes near the bar; "does not break" is not "no effect".
+Rerunning `sampler_read.py parta` on the Mac copy gives the same outcome and values, up to the last floating-point digits.
+**hear-planning's recount** (its own script and its own resampling, reported by it 2026-12-24): S0 0.000055 from the saved predictions; S1 +0.0202 [0.0148, 0.0249], 2 chunks; S2 +0.0107 [0.0022, 0.0171], 4 chunks; indices, teacher blocks, seeds and input hashes equal, and all 1,088 logged inference lines per arm with the arm's settings.
+
+**Reported, not used to choose** (`verified`): intact minus exchanged error is -0.0334 (S0), -0.0327 (S1) and -0.0332 (S2), each interval below 0, so the open-loop contrast from exchanging the ears is about the same under all three samplers.
+
+**Part B** (`verified`, 10 ids, no bar; `partb.json`). Both passes `PLUMBING PASS`, and all 20 episodes ended by the policy's own stop.
+
+| Pass | End reasons | Successes | Median path | Chunks under 0.15 m after the first query |
+|---|---|---|---|---|
+| B1 (S2) | 8 chunk_low_translation, 2 action_near_zero | 1 | 3.21 m | 8 of 35 |
+| B2 (S1) | 3 chunk_low_translation, 7 action_near_zero | 0 | 3.14 m | 3 of 32 |
+
+Ten episodes cannot settle a difference. Whether the two "look different" (PLAN amendment 2026-12-23, item 4) has no bar. hear-planning's reading: on what the item is about, whether leaving guidance out changes the early stopping, they do not (10 of 10 self-stops in both, about the same distance); what differs is which self-stop fires and the count
+of short chunks. It does not decide this itself: the counts and that reading go to the owner, with what staying at S2 means (M2 expected near the floor, M1 carries the reading). No 279-id quote is made before the answer.
+
+B3 did not run: it needs `SAMPLER S0`. The first S1 and S2 tries (the crash of 2026-12-23) are in `parta/failed-212307/`.
+
+**Next step:** the owner's answer on B1 against B2 (hear-planning asks). Meanwhile, on the Mac and from saved files only, a post hoc descriptive look at why train-fs1 stops after about 3 m. A 279-id run needs its own quote and the owner's own yes.

@@ -1,0 +1,114 @@
+{
+ "B1": {
+  "episodes": 10,
+  "ends": {
+   "chunk_low_translation": 8,
+   "action_near_zero": 2
+  },
+  "successes": 1,
+  "path_length_median_m": 3.209680595435202,
+  "path_length_range_m": [
+   0.665454987436533,
+   4.937822167063132
+  ],
+  "chunks": {
+   "queries": 45,
+   "largest_m": 1.173285,
+   "after_the_first_query": {
+    "n": 35,
+    "below_0.15_m": 8
+   },
+   "by_query": {
+    "0": {
+     "n": 10,
+     "median_m": 1.1588485,
+     "below_0.15_m": 0
+    },
+    "1": {
+     "n": 10,
+     "median_m": 1.1317035,
+     "below_0.15_m": 1
+    },
+    "2": {
+     "n": 8,
+     "median_m": 1.1165340000000001,
+     "below_0.15_m": 0
+    },
+    "3": {
+     "n": 8,
+     "median_m": 1.0352145,
+     "below_0.15_m": 1
+    },
+    "4": {
+     "n": 7,
+     "median_m": 0.133491,
+     "below_0.15_m": 4
+    },
+    "5": {
+     "n": 2,
+     "median_m": 0.013930000000000001,
+     "below_0.15_m": 2
+    }
+   }
+  },
+  "sampler_lines": {
+   "steps=8/16 cfg=on(scale=5) dit_cache=on": 46
+  }
+ },
+ "B2": {
+  "episodes": 10,
+  "ends": {
+   "action_near_zero": 7,
+   "chunk_low_translation": 3
+  },
+  "successes": 0,
+  "path_length_median_m": 3.1391799561679363,
+  "path_length_range_m": [
+   1.031617476604879,
+   4.0430334359407425
+  ],
+  "chunks": {
+   "queries": 42,
+   "largest_m": 1.172812,
+   "after_the_first_query": {
+    "n": 32,
+    "below_0.15_m": 3
+   },
+   "by_query": {
+    "0": {
+     "n": 10,
+     "median_m": 1.154855,
+     "below_0.15_m": 0
+    },
+    "1": {
+     "n": 10,
+     "median_m": 1.145359,
+     "below_0.15_m": 0
+    },
+    "2": {
+     "n": 9,
+     "median_m": 1.083951,
+     "below_0.15_m": 0
+    },
+    "3": {
+     "n": 8,
+     "median_m": 0.3209705,
+     "below_0.15_m": 2
+    },
+    "4": {
+     "n": 2,
+     "median_m": 1.141791,
+     "below_0.15_m": 0
+    },
+    "5": {
+     "n": 2,
+     "median_m": 0.6476179999999999,
+     "below_0.15_m": 1
+    }
+   }
+  },
+  "sampler_lines": {
+   "steps=8/16 cfg=off dit_cache=on": 43
+  }
+ }
+}

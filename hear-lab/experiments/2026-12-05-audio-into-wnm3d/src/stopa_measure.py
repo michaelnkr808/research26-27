@@ -904,6 +904,18 @@ def check_against_reference(ref_row: dict, ref_actions, digest: str) -> None:
         raise SystemExit("the model's input differs from the reference's for the same sample")
 
 
+def server_compile_limits(torch) -> dict:
+    """The server's own call before it builds the model (wnm_3d_server.py 749): more compiled versions of the
+    scheduler's step are kept. More than 4 steps need more than torch's default of 8, and one_graph then raises."""
+    from scripts.inference.wnm_3d_common import configure_torch_dynamo
+    configure_torch_dynamo()
+    c = torch._dynamo.config
+    out = {"recompile_limit": int(c.recompile_limit), "cache_size_limit": int(c.cache_size_limit)}
+    if min(out.values()) < 800:
+        raise RuntimeError(f"torch's compile limits are {out}, not the server's 800")
+    return out
+
+
 def cmd_actions(a) -> int:
     extra = [f"interiorgs_data_root={a.data_root}"] if a.data_root else []
     arm = None
@@ -912,6 +924,7 @@ def cmd_actions(a) -> int:
         arm = SA.arm(SA.load(a.sampler_config), a.sampler)
         os.environ.update(SA.env(arm))
     H = Harness(a, extra, eval_dataset=(a.index_mode == "eval"))
+    limits = server_compile_limits(H.torch) if arm is not None else None
     seed = int(H.scfg["measure"]["seed"])
     norm = json.loads(Path(a.action_normalization).read_text(encoding="utf-8"))
     listed, idx, lrep = prepare_listed(H, a)
@@ -933,6 +946,7 @@ def cmd_actions(a) -> int:
     head = H.model.action_head
     if arm is not None:
         rep["sampler"] = SA.check_head(head, arm)
+        rep["compile_limits"] = limits
     seed0 = getattr(head, "seed", None)
     rep["release_head_seed"] = seed0
     t0 = time.time()
