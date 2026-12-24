@@ -1,0 +1,94 @@
+{
+ "label": "post hoc, descriptive; no rule and no bar",
+ "part": "routes",
+ "episodes": 377,
+ "source_m_at_end": {
+  "n": 377,
+  "min": 0.0048,
+  "q25": 0.5484,
+  "median": 0.7195,
+  "q75": 1.0226,
+  "max": 7.0813
+ },
+ "goal_point_m_at_end": {
+  "n": 377,
+  "min": 0.0,
+  "q25": 0.0,
+  "median": 0.0496,
+  "q75": 0.0935,
+  "max": 0.0999
+ },
+ "source_within_3m_at_end": 376,
+ "source_in_sight_at_end": 175,
+ "source_never_in_sight": 187,
+ "starts": 13168,
+ "starts_with_padding_in_32_steps": 9395,
+ "action_labels": 421376,
+ "action_labels_padded": 175619,
+ "first_block_labels": 105344,
+ "first_block_labels_padded": 13572,
+ "starts_left_without_padding": 3773,
+ "episodes_left_without_padding": 166,
+ "route_m_left_without_padding": {
+  "n": 166,
+  "min": 4.7863,
+  "q25": 6.1741,
+  "median": 7.6239,
+  "q75": 9.9137,
+  "max": 22.5428
+ },
+ "route_m": {
+  "training_377": {
+   "n": 377,
+   "min": 1.1943,
+   "q25": 2.5654,
+   "median": 4.384,
+   "q75": 7.1794,
+   "max": 22.5428
+  },
+  "train_seen_all": {
+   "n": 17123,
+   "min": 1.0003,
+   "q25": 3.0213,
+   "median": 5.3514,
+   "q75": 8.2561,
+   "max": 46.7763
+  },
+  "development_279": {
+   "n": 279,
+   "min": 3.2226,
+   "q25": 5.8107,
+   "median": 8.9123,
+   "q75": 11.9872,
+   "max": 25.7022
+  },
+  "test_unseen_all": {
+   "n": 5000,
+   "min": 3.0082,
+   "q25": 5.0291,
+   "median": 7.7468,
+   "q75": 11.4142,
+   "max": 60.7013
+  }
+ },
+ "development_quintile_edges_m": [
+  5.34,
+  7.32,
+  10.63,
+  12.72
+ ],
+ "train_seen_per_development_quintile": [
+  8540,
+  3131,
+  3321,
+  1018,
+  1113
+ ],
+ "training_377_per_development_quintile": [
+  229,
+  57,
+  61,
+  17,
+  13
+ ]
+}

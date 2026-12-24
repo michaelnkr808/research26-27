@@ -1158,3 +1158,22 @@ as a count unless marked, and **post hoc**: chosen after seeing the stops. Ten i
 **A reading, `speculative`:** train-fs1 has learned to end after a short drive but does not tie the end to being at the source; its own rollouts, off the teacher's route and sometimes held up, set that stop off. What would separate the causes (short training routes, an instruction without a goal, drift, being held up) has not been run. For task 2: a retraining that changes one other thing would probably inherit this.
 
 **Next step:** hear-planning reads this. It changes no rule and no quote.
+
+## 2026-12-24 [agent, hear-experiment] (stop-signal look, and a PROPOSED plan for one retraining that fixes train-fs1's early stop; nothing rented, no quote)
+
+**Goal.** hear-planning's task on the owner's answer in the experiment window: draft the plan for one retraining that deals with the early stop alone. Result: PLAN amendment "2026-12-24: PROPOSED ...". It waits for the owner.
+
+**What ran** (Mac, saved files and the pinned public source only): `src/stop_signal_look.py`, four parts, outputs `results/stop-signal-look-v1/{routes,probe,loops,bars}.json` (no ids; CODE.md "The stop-signal look"). Everything is post hoc and descriptive. Counts are `verified`; readings are `speculative`.
+
+- **Padding** (377 training episodes): 175,619 of 421,376 action labels (42 %) lie past the route's end and are counted by the loss as "do not move"; 9,395 of 13,168 starts have at least one. The LOG's earlier 23 % of starts is about the first 8 steps only. Without padded starts 3,773 starts in 166 episodes are left.
+- **Route ends:** source a median 0.72 m away (quartiles 0.55 and 1.02), within 3 m in 376 of 377, in acoustic line of sight in 175.
+- **Near or far from the saved audio features** (16,715 windows, 462 episodes, scene-held-out linear read-outs): source within 3 m, area under the curve 0.743 [0.713, 0.770] from T1, 0.597 [0.564, 0.629] from level and phase differences; "the route ends within the next block" 0.755 [0.728, 0.780] from T1, 0.963 from the true distance. T1 distance error: a median factor of 1.53. So the sound carries some distance, not enough for a precise stop.
+- **Closed loop, the 10 gate ids:** blocks that end the episode are 10 of 35 later queries in B1, 10 of 32 in B2, 7 of 94 in Z0. With the source within 3 m: 1, 1 and 5 of those. Within 0.5 m of the reference route: 6 of 24, 5 of 23, 4 of 68.
+- **Open loop, the 544 decision samples, by the client's whole rule:** S0 9, S1 14, S2 8 blocks would end the episode (the teacher's: 0).
+- **eval-fs1-r2** (void, mis-decoded; a hint only): nearness to the source did not predict the first zero block (area under the curve 0.50, 0.53, 0.50 for intact, exchanged, off).
+
+**A gap in the earlier entry, found here:** the client also ends an episode on a single action whose components are all within 0.001 of zero. Seven of B2's ten stops and two of B1's are of that kind. "Short block" counts (this file, 2026-12-24 "where train-fs1 stops"; sampler-diag-v1's rule 2) miss them. With both kinds counted, S1 has 14 and S2 8 of 544, still under the bar of 28, so sampler-diag-v1's reading does not change.
+
+**Decision proposed, not taken:** DAgger with train-fs1 driving the training routes, mixed into its old training set. It keeps a trained stop, so M1 and M2 stay readable as written. It costs more than the plain retraining planned for (about 35 to 45 USD against 26), so the closed-loop run after it would have to leave out audio off to fit the credit.
+
+**Next step:** hear-planning checks the draft PR and brings it to the owner. If yes: the free build in the amendment's item 8, then a quote. No instance exists.
