@@ -58,16 +58,17 @@ class Base(unittest.TestCase):
         self.assertEqual(rc, D.EXIT[last.split(":")[0].split()[1]])
         return last
 
-    def run_folder(self, kinds, sha=OLD, name="run"):
+    def run_folder(self, kinds, sha=OLD, name="run", condition="intact", asked=30):
         d = self.d / name
         d.mkdir(exist_ok=True)
         eps = [k for k, n in kinds for _ in range(n)]
         jsonl(d / "rung1_episodes.jsonl", [dict(k, id=e) for e, k in zip(self.ids, eps)])
+        jsonl(d / "stope_client_queries.jsonl", [{"episode_id": e, "condition": condition} for e in self.ids[:asked]])
         (d / "stope_server_install.json").write_text(json.dumps({"install": {"trained_weights": {"sha256": sha}}}))
         return d
 
-    def rooms(self, cmd, kinds, sha=OLD, **more):
-        return self.call(cmd, run=self.run_folder(kinds, sha), ids=self.d / "ids.txt", gn=self.d / "x.parquet", **more)
+    def rooms(self, cmd, kinds, sha=OLD, condition="intact", asked=30, **more):
+        return self.call(cmd, run=self.run_folder(kinds, sha, condition=condition, asked=asked), ids=self.d / "ids.txt", gn=self.d / "x.parquet", **more)
 
 
 class Rooms(Base):
@@ -80,9 +81,9 @@ class Rooms(Base):
         self.assertEqual(self.rooms("a0", [(EARLY, 15), (LATE, 15)]), "A0 PASS")
         self.assertIn("A0 MISS: the problem does not show in these rooms", self.rooms("a0", [(EARLY, 14), (FAR, 16)]))
 
-    def after(self, kinds, before=20, sha=NEW, result="A0 PASS"):
+    def after(self, kinds, before=20, sha=NEW, result="A0 PASS", weights=NEW, **k):
         (self.d / "a0r.json").write_text(json.dumps({"result": result, "premature": before, "weights_sha256": OLD}))
-        return self.rooms("a1", kinds, sha, a0=self.d / "a0r.json")
+        return self.rooms("a1", kinds, sha, a0=self.d / "a0r.json", weights=weights, **k)
 
     def test_a1_bars(self):
         fixed, stops = D.SAYS["A1"], D.SAYS["A1_STOPS"]
@@ -100,7 +101,10 @@ class Rooms(Base):
 
     def test_nothing_incomplete_or_mixed_up_is_read(self):
         good = [(EARLY, 5), (GOOD, 25)]
-        for r in (self.after(good, sha=OLD), self.after(good, result="A0 MISS: x"), self.after([(EARLY, 5), (GOOD, 24)]),
+        self.assertEqual(self.after(good), "A1 PASS")
+        for r in (self.after(good, sha=OLD), self.after(good, sha="c" * 64), self.after(good, sha=OLD, weights=OLD), self.after(good, weights=""),
+                  self.after(good, condition="off"), self.after(good, asked=29), self.rooms("a0", [(EARLY, 30)], condition="swapped"),
+                  self.after(good, result="A0 MISS: x"), self.after([(EARLY, 5), (GOOD, 24)]),
                   self.after([(EARLY, 29), (dict(EARLY, distance_to_goal=float("nan")), 1)]), self.rooms("a0", [(EARLY, 30)], NEW)):
             self.assertIn(" BROKEN: ", r)
         (self.d / "ids.txt").write_text("\n".join(self.ids[::-1]) + "\n")
@@ -108,36 +112,50 @@ class Rooms(Base):
 
 
 class Gate(Base):
+    def read(self, step=5, ps="decision", measured=NEW, steps=None, weights=NEW, losses="x"):
+        jsonl(self.d / "losses.jsonl", ["x"])
+        sha = C.sha256_file(self.d / "losses.jsonl")
+        (self.d / "losses_summary.json").write_text(json.dumps({"weights": {"sha256": measured}}))
+        r = {"step": step, "reading": "words", "interval": {"mean": -0.1}}
+        (self.d / "t.json").write_text(json.dumps({"primary_set": ps, ps: {"intact_minus_swapped": r, "n_samples": 5, "n_scenes": 4},
+                                                   "inputs": {"losses_sha256": sha if losses == "x" else losses, "steps_sha256": steps or self.cfg["gate"]["steps_sha256"]}}))
+        return self.call("gate", targeted=self.d / "t.json", losses=self.d, weights=weights)
+
+    def test_a_reading_of_other_weights_losses_or_samples_is_broken(self):
+        self.assertEqual(self.read(), "GATE PASS")
+        for k in (dict(measured=OLD), dict(measured=OLD, weights=OLD), dict(losses="0" * 64), dict(steps="0" * 64)):
+            self.assertIn("GATE BROKEN", self.read(**k))
+
     def test_only_reading_5_passes(self):
         for step in range(1, 6):
             for ps, ok in (("decision", True), ("control", False)):
-                r = {"step": step, "reading": "words", "interval": {"mean": -0.1}}
-                (self.d / "t.json").write_text(json.dumps({"primary_set": ps, ps: {"intact_minus_swapped": r, "n_samples": 5, "n_scenes": 4}}))
-                got = self.call("gate", targeted=self.d / "t.json")
+                got = self.read(step, ps)
                 self.assertTrue(got.startswith(("GATE PASS" if step == 5 else "GATE MISS: " + D.SAYS["GATE"]) if ok else "GATE BROKEN"), got)
-        self.assertEqual(self.call("gate", targeted=self.d / "none.json"), "GATE BROKEN: FileNotFoundError")
+        self.assertEqual(self.call("gate", targeted=self.d / "none.json", losses=self.d, weights=NEW), "GATE BROKEN: FileNotFoundError")
 
 
 class OpenLoop(Base):
-    def folder(self, name, stops, way, sampler="S2", digest="d", drop=0):
+    def folder(self, name, stops, way, sampler="S2", digest="d", drop=0, sha=NEW, short=None):
         d = self.d / name
         d.mkdir(exist_ok=True)
         rows = [{"episode": f"{i:04d}_1_1", "step": 0, "condition": "intact", "input_sha256": digest,
                  "actions": STAND if i < stops or 170 <= i < 170 + way else GO} for i in range(510)]
+        if short is not None:
+            rows[0]["actions"] = short
         jsonl(d / "actions.jsonl", rows[drop:])
-        (d / "actions_summary.json").write_text(json.dumps({"sampler": {"name": sampler}}))
+        (d / "actions_summary.json").write_text(json.dumps({"sampler": {"name": sampler}, "weights": {"sha256": sha}}))
         return d
 
-    def read(self, before=(150, 8), after=(133, 17), **k):
+    def read(self, before=(150, 8), after=(133, 17), sha0=OLD, **k):
         starts = jsonl(self.d / "s.jsonl", [{"episode": f"{i:04d}_1_1", "step": 0, "set": "stop_check", "kind": D.KINDS[i >= 170]} for i in range(510)])
         self.cfg["open_loop"]["starts_sha256"] = C.sha256_file(starts)
-        return self.call("b", before=self.folder("b0", *before), after=self.folder("b1", *after, **k), starts=starts)
+        return self.call("b", before=self.folder("b0", *before, sha=sha0), after=self.folder("b1", *after, **k), starts=starts, weights=NEW)
 
     def test_bars_and_refusals(self):
         self.assertEqual(self.read(), "B PASS")
         self.assertIn("18 of 340 starts on the way", self.read(after=(133, 18)))
         self.assertIn("fell by 10.6 points", self.read(after=(132, 0)))
-        for k in (dict(sampler="S1"), dict(digest="e"), dict(drop=1)):
+        for k in (dict(sampler="S1"), dict(digest="e"), dict(drop=1), dict(sha=OLD), dict(sha0=NEW), dict(sha0=NEW, sha=OLD), dict(short=[]), dict(short=GO[:7])):
             self.assertIn("B BROKEN", self.read(**k))
 
     def test_a_block_that_ends_the_episode(self):
@@ -177,6 +195,8 @@ class Plan(unittest.TestCase):
         self.assertEqual((P.EARLY_MAX, P.EARLY_OF), (3, 10))
         served = yaml.safe_load((EXP / "config-eval-fs1.yaml").read_text(encoding="utf-8"))["server"]["trained_weights"]
         self.assertEqual(r["weights_before_sha256"], served["sha256"])
+        steps = yaml.safe_load((EXP / "config-targeted.yaml").read_text(encoding="utf-8"))["targeted"]["steps_sha256"]
+        self.assertEqual(c["gate"]["steps_sha256"], steps)
 
 
 if __name__ == "__main__":

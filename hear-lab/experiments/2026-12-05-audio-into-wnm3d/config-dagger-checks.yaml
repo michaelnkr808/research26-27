@@ -14,6 +14,7 @@ rooms:
 
 gate:
   reading: 5
+  steps_sha256: 258d25fe87a21101289e8b05c321e96ab7faefbd4f01747ba01436fbffcf6c04
 
 open_loop:
   starts_file: results/dagger-inputs-v1/openloop_starts.jsonl

@@ -3,11 +3,12 @@
 
   dagger_read.py starts --config C --results DIR --out F                         Mac: check B's list (episode ids, stays local)
   dagger_read.py a0     --config C --run T --ids F --gn PARQUET --out F          before collecting
-  dagger_read.py a1     --config C --run T --ids F --gn PARQUET --a0 A0 --out F  after training
-  dagger_read.py gate   --config C --targeted READING --out F                    the decision-step gate, from targeted_read.py's --out
-  dagger_read.py b      --config C --before DIR --after DIR --starts F --out F   reported only: no bar here stops anything
+  dagger_read.py a1     --config C --run T --ids F --gn PARQUET --a0 A0 --weights SHA --out F        after training
+  dagger_read.py gate   --config C --targeted READING --losses DIR --weights SHA --out F            the decision-step gate, from targeted_read.py's --out
+  dagger_read.py b      --config C --before DIR --after DIR --starts F --weights SHA --out F         reported only: no bar here stops anything
 
-T is a pass's variant folder (runs/T), DIR of b a folder with stopa_measure.py actions' two files. Last line and exit:
+T is a pass's variant folder (runs/T), DIR a folder with the two files of stopa_measure.py losses (gate) or actions (b), SHA the
+new weights' sha256, one value for all three: each refuses a file measured with any other weights. Last line and exit:
 "<CHECK> PASS" 0; "<CHECK> MISS: <the plan's sentence>" 5; "<CHECK> BROKEN: <why>" 6 (a file, episode or number is missing or
 is not the one the plan names, so there is no reading). No ids in the output, apart from starts.
 
@@ -80,6 +81,25 @@ def count(eps: list) -> dict:
             "route_share_driven_at_own_stops_median": statistics.median(e["driven"] / e["route"] for e in own) if own else None}
 
 
+def intact_only(run: Path, ids: list) -> None:
+    rows = C.read_jsonl(Path(run) / "stope_client_queries.jsonl")
+    if {r["condition"] for r in rows} != {"intact"} or {r["episode_id"] for r in rows} != set(ids):
+        raise Broken("the pass is not one with the audio intact for every one of the ids")
+
+
+def new_weights(cfg: dict, sha: str) -> str:
+    if len(sha) != 64 or sha == cfg["rooms"]["weights_before_sha256"]:
+        raise Broken("--weights is not the sha256 of new weights")
+    return sha
+
+
+def measured_with(folder: Path, name: str, sha: str) -> dict:
+    s = json.loads((Path(folder) / name).read_text(encoding="utf-8"))
+    if s["weights"]["sha256"] != sha:
+        raise Broken(f"{Path(folder).name}: not measured with the weights named")
+    return s
+
+
 def weights_of(run: Path) -> str:
     rep = json.loads((Path(run) / "stope_server_install.json").read_text(encoding="utf-8"))
     return rep["install"]["trained_weights"]["sha256"]
@@ -92,6 +112,7 @@ def rooms(cfg: dict, a) -> dict:
     ids = Path(a.ids).read_text(encoding="utf-8").split()
     if len(ids) != c["episodes"]:
         raise Broken(f"{len(ids)} ids, the plan has {c['episodes']}")
+    intact_only(a.run, ids)
     return dict(count(episodes(a.run, ids, TT.gn_matrix_rows(a.gn))), weights_sha256=weights_of(a.run), ids_sha256=c["ids_sha256"])
 
 
@@ -108,8 +129,8 @@ def read_a1(cfg: dict, a) -> tuple:
     before = json.loads(Path(a.a0).read_text(encoding="utf-8"))
     if before.get("result") != "A0 PASS" or before.get("weights_sha256") != c["weights_before_sha256"]:
         raise Broken("A0's reading is not a pass on train-fs1's weights")
-    if out["weights_sha256"] == before["weights_sha256"]:
-        raise Broken("the run served train-fs1's weights, not the new ones")
+    if out["weights_sha256"] != new_weights(cfg, a.weights):
+        raise Broken("the run did not serve the new weights")
     most = min(c["premature_after_max"], c["premature_after_max_share_of_before"] * before["premature"])
     near, good, miss = out["came_within_3_m"], out["came_within_3_m_and_own_stop_success"], []
     if out["premature"] > most:
@@ -121,6 +142,11 @@ def read_a1(cfg: dict, a) -> tuple:
 
 def read_gate(cfg: dict, a) -> tuple:
     c, t = cfg["gate"], json.loads(Path(a.targeted).read_text(encoding="utf-8"))
+    measured_with(a.losses, "losses_summary.json", new_weights(cfg, a.weights))
+    if t["inputs"]["losses_sha256"] != C.sha256_file(Path(a.losses) / "losses.jsonl"):
+        raise Broken("the reading was not made from these losses")
+    if t["inputs"]["steps_sha256"] != c["steps_sha256"]:
+        raise Broken("the reading is not on train-fs1's samples")
     primary = t["primary_set"]
     if primary != "decision":
         raise Broken(f"the reading's primary set is {primary!r}")
@@ -151,16 +177,16 @@ def list_starts(cfg: dict, results: Path) -> list:
             for e, t in v]
 
 
-def blocks(folder: Path, cfg: dict, starts: dict) -> dict:
+def blocks(folder: Path, cfg: dict, starts: dict, sha: str) -> dict:
     c = cfg["open_loop"]
     rows = C.read_jsonl(Path(folder) / "actions.jsonl")
-    if (json.loads((Path(folder) / "actions_summary.json").read_text(encoding="utf-8")).get("sampler") or {}).get("name") != c["sampler"]:
+    if (measured_with(folder, "actions_summary.json", sha).get("sampler") or {}).get("name") != c["sampler"]:
         raise Broken(f"{Path(folder).name}: not measured with sampler {c['sampler']}")
     by = {(r["episode"], int(r["step"])): r for r in rows if r["condition"] == "intact"}
     if len(by) != len(rows) or set(by) != set(starts):
         raise Broken(f"{Path(folder).name}: {len(rows)} rows for {len(starts)} starts")
-    if not all(np.isfinite(np.asarray(r["actions"], float)).all() for r in by.values()):
-        raise Broken(f"{Path(folder).name}: a prediction that is not a number")
+    if not all(np.shape(r["actions"]) == (TT.BLOCK, 3) and np.isfinite(np.asarray(r["actions"], float)).all() for r in by.values()):
+        raise Broken(f"{Path(folder).name}: a prediction that is not {TT.BLOCK} actions of three numbers")
     return by
 
 
@@ -169,7 +195,8 @@ def read_b(cfg: dict, a) -> tuple:
     if C.sha256_file(a.starts) != c["starts_sha256"]:
         raise Broken("the starts file is not the one the config names")
     starts = {(r["episode"], int(r["step"])): r["kind"] for r in C.read_jsonl(a.starts)}
-    b, f = blocks(a.before, cfg, starts), blocks(a.after, cfg, starts)
+    new = new_weights(cfg, a.weights)
+    b, f = blocks(a.before, cfg, starts, cfg["rooms"]["weights_before_sha256"]), blocks(a.after, cfg, starts, new)
     if any(b[k]["input_sha256"] != f[k]["input_sha256"] for k in starts):
         raise Broken("before and after did not get the same inputs")
     n = {k: sum(v == k for v in starts.values()) for k in KINDS}
@@ -188,12 +215,12 @@ def read_b(cfg: dict, a) -> tuple:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    more = {"starts": ("results",), "a0": ("run", "ids", "gn"), "a1": ("run", "ids", "gn", "a0"), "gate": ("targeted",),
-            "b": ("before", "after", "starts")}
+    more = {"starts": ("results",), "a0": ("run", "ids", "gn"), "a1": ("run", "ids", "gn", "a0", "weights"),
+            "gate": ("targeted", "losses", "weights"), "b": ("before", "after", "starts", "weights")}
     for name, args in more.items():
         p = sub.add_parser(name)
         for x in ("config", *args, "out"):
-            p.add_argument(f"--{x}", type=Path, required=True)
+            p.add_argument(f"--{x}", type=str if x == "weights" else Path, required=True)
     a = ap.parse_args(argv)
     cfg = C.load_config(a.config)
     a.out.parent.mkdir(parents=True, exist_ok=True)
@@ -207,7 +234,7 @@ def main(argv=None) -> int:
         out, miss = {"a0": read_a0, "a1": read_a1, "gate": read_gate, "b": read_b}[a.cmd](cfg, a)
         word = "MISS" if miss else "PASS"
         result = f"{name} {word}" + (": " + "; ".join(miss) if miss else "")
-    except (Broken, OSError, ValueError, KeyError, TypeError) as exc:
+    except (Broken, OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
         out, word = {}, "BROKEN"
         result = f"{name} BROKEN: {exc if isinstance(exc, Broken) else exc.__class__.__name__}"
     C.write_json(a.out, dict(out, result=result))
