@@ -3,6 +3,7 @@ CHK=$X/config-dagger-checks.yaml
 ROOMS=$X/config-dagger-rooms.yaml
 A1CFG=$X/config-dagger-a1.yaml
 SAMPLERS=$X/config-sampler-diag.yaml
+NEWSHA=$O/env/new_weights_sha256
 FS1RUN=$X/results/train-fs1/runs/train
 LISTS=$X/results/dagger-inputs-v1
 DEVIDS=$X/results/evalfs1-inputs/dev_set_ids.txt

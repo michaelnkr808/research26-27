@@ -9,7 +9,7 @@ if [ $N = a0 ]; then
   C=$ROOMS; EXTRA=""
   step "A0. RULE (PLAN amendment 2026-12-24, item 6): train-fs1, closed loop, intact, the 30 longest held-out routes: at least $(cval rooms.premature_before_min) of 30 premature, else the run ends here"
 else
-  C=$A1CFG; EXTRA="--a0 $O/a0.json"
+  C=$A1CFG; EXTRA="--a0 $O/a0.json --weights $(cat $NEWSHA)"
   cact $MF bae
   real dagger_machine.py a1-config --base $ROOMS --run $O/runs/train --out $A1CFG
   python stope_ckpt.py compare --config $A1CFG --model-path $WNM/checkpoints/wnm_3d_stage3_release --out $O/env/checkpoint_compare_a1.json

@@ -179,8 +179,8 @@ def write_windows(root: Path, ids, **parquet):
         np.savez(root / DC.AUDIO_DIR / f"episode_{i:06d}.npz", **z)
         rows["audio_windows"].append({"episode_index": i, "episode_id": e, "query_step": 8 + i, "tokens_sha256": L.array_sha256(z["tokens"]),
                                       "feats_sha256": L.array_sha256(z["feats"])})
-        p = root / "data" / "chunk-000" / f"episode_{i:06d}.parquet"
-        v = root / "videos" / "chunk-000" / "observation.images.rgb" / f"episode_{i:06d}.mp4"
+        p = root / "data" / f"chunk-{i // 1000:03d}" / f"episode_{i:06d}.parquet"
+        v = root / "videos" / f"chunk-{i // 1000:03d}" / "observation.images.rgb" / f"episode_{i:06d}.mp4"
         p.parent.mkdir(parents=True, exist_ok=True)
         v.parent.mkdir(parents=True, exist_ok=True)
         v.write_bytes(video(66))
@@ -311,6 +311,8 @@ class Inputs(Tmp):
         a, b = (yaml.safe_load(p.read_text()) for p in (EXP / "config-train-fs1.yaml", CONFIG))
         w = b.pop("windows")
         self.assertEqual((a.pop("run_name"), b.pop("run_name")), ("train-fs1", "train-dagger"))
+        for x in (a, b):
+            x["machine"].pop("stop_hours")
         self.assertEqual(a, b)
         self.assertEqual((w["base_starts"], w["min_windows"], w["min_scenes"], w["cap_min"]), (13168, 2000, 50, 600))
         served = yaml.safe_load((EXP / "config-eval-fs1.yaml").read_text())["server"]["trained_weights"]["metadata"]

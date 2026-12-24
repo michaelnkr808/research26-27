@@ -4,7 +4,7 @@
   dagger_machine.py inputs    --config C --base FS1 --rooms R --eval-config E --checks K --out J    the configs' differences and the lists' sha256
   dagger_machine.py upstream  --config R --wnm-root W --gn0-root G                                  the hooked upstream files at their pins
   dagger_machine.py scenes    --checked J --ids F                                                   every route's scene builds
-  dagger_machine.py trained   --run DIR --collection J --config C --fs1 DIR --out J                 the draw and the statistics of the finished training
+  dagger_machine.py trained   --run DIR --collection J --config C --fs1 DIR --sha-out F --out J     the draw and the statistics of the finished training
   dagger_machine.py a1-config --base R --run DIR --out YAML                                         the closed loop's config with the new weights
   dagger_machine.py outcome   --out-dir O                                                           every reading's last line, and what it allows
 """
@@ -73,6 +73,12 @@ def cmd_scenes(a) -> str:
     return f"scene check ok: {len(ids)} routes"
 
 
+def persistent(node) -> list:
+    if isinstance(node, dict):
+        return [v for k, v in node.items() if k == "dataloader_persistent_workers"] + [x for v in node.values() for x in persistent(v)]
+    return [x for v in node for x in persistent(v)] if isinstance(node, list) else []
+
+
 def cmd_trained(a) -> str:
     cfg = C.load_config(a.config)
     rec = json.loads((a.run / "stopa_sampling.json").read_text(encoding="utf-8"))[-1]
@@ -80,13 +86,18 @@ def cmd_trained(a) -> str:
     base = cfg["windows"]["base_starts"]
     if rec.get("windows") != n or rec.get("base_starts") != base or not math.isclose(rec["windows_share_of_draws"], n / (n + base), rel_tol=1e-9):
         raise SystemExit(f"REFUSED: the training's draw was {rec}, not {n} windows beside {base} starts at even chance")
+    kept = persistent(load(a.run / "experiment_cfg" / "conf.yaml"))
+    if not kept or any(kept):
+        raise SystemExit("REFUSED: the training kept its loader's workers between passes, so its second pass repeated the first")
     same = {f: C.sha256_file(a.run / f) == C.sha256_file(a.fs1 / f) for f in ("action_normalization.json",)}
     x, y = (json.loads((d / "experiment_cfg" / "metadata.json").read_text(encoding="utf-8")) for d in (a.run, a.fs1))
     same["metadata.json"] = x == y
     if not all(same.values()):
         raise SystemExit(f"REFUSED: not train-fs1's action statistics: {same}")
-    C.write_json(a.out, dict(rec, statistics_as_train_fs1=same))
-    return f"training drew {n} windows beside {base} starts at even chance, with train-fs1's action statistics"
+    sha = C.sha256_file(a.run / "model.safetensors")
+    a.sha_out.write_text(sha + "\n", encoding="utf-8")
+    C.write_json(a.out, dict(rec, statistics_as_train_fs1=same, weights_sha256=sha))
+    return f"training drew {n} windows beside {base} starts at even chance, afresh in every pass, with train-fs1's action statistics; new weights {sha}"
 
 
 def cmd_a1_config(a) -> str:
@@ -125,7 +136,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     cmds = {"inputs": (cmd_inputs, "config base rooms eval-config checks out"), "upstream": (cmd_upstream, "config wnm-root gn0-root"),
-            "scenes": (cmd_scenes, "checked ids"), "trained": (cmd_trained, "run collection config fs1 out"),
+            "scenes": (cmd_scenes, "checked ids"), "trained": (cmd_trained, "run collection config fs1 sha-out out"),
             "a1-config": (cmd_a1_config, "base run out"), "outcome": (cmd_outcome, "out-dir")}
     for name, (fn, args) in cmds.items():
         p = sub.add_parser(name)

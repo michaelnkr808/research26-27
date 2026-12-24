@@ -9,7 +9,7 @@ if ls $O/*_FAILED >/dev/null 2>&1; then
   step "a *_FAILED marker exists ($(ls $O/*_FAILED | xargs -n1 basename | tr '\n' ' ')): read it, remove it, then start again"; exit 2
 fi
 if [ -f $O/ENDED ]; then step "this run has ended ($(cat $O/ENDED)); it is not started again"; exit 2; fi
-unset STOPA_WINDOWS_DIR
+unset STOPA_WINDOWS_DIR DATALOADER_PERSISTENT_WORKERS
 done_marker() {
   case $1 in
     setup) echo SETUP_ENVS_DONE ;; setup_check) echo SETUP_DONE ;; loopenv) echo LOOPENV_DONE ;; dcheck) echo DCHECK_DONE ;;
@@ -21,7 +21,7 @@ done_marker() {
 }
 script_of() {
   case $1 in
-    setup|setup_check|data|recheck|train) echo $TB/$1.sh ;;
+    setup|setup_check|data|recheck) echo $TB/$1.sh ;;
     instr_pre|instr_post) echo $X/src/trainfs1_blocks/$1.sh ;;
     tdata) echo $TGB/data.sh ;;
     a0|a1) echo $B/rooms.sh $1 ;;
@@ -32,11 +32,7 @@ script_of() {
 run_block() {
   local mk; mk=$(done_marker $1); rm -f $O/$mk
   step "block $1"
-  if [ $1 = train ]; then
-    STOPA_WINDOWS_DIR=$WIN bash $(script_of $1) > $O/blocks/$1.log 2>&1 || return $?
-  else
-    bash $(script_of $1) > $O/blocks/$1.log 2>&1 || return $?
-  fi
+  bash $(script_of $1) > $O/blocks/$1.log 2>&1 || return $?
   [ -f $O/$mk ] || { step "block $1 ended without $mk"; return 99; }
 }
 go=0

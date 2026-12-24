@@ -1,0 +1,142 @@
+# train-dagger: train-fs1's data plus corrections from its own driving (PLAN amendments 2026-12-24)
+
+Built and dry-run on the Mac. **Nothing is rented and no rental is approved**: the quote comes first, then the owner's own yes in the experiment window. One rental does everything: check A0, the collection, the training, the decision-step gate, checks A1 and B.
+The rules and bars are in the PLAN (amendment 2026-12-24, items 5 to 7) and in `config-dagger-checks.yaml`; this sheet only says how they are run. Training values: `config-train-dagger.yaml` (train-fs1's plus the `windows` block). Blocks: `src/dagger_blocks/`, on top of train-fs1's.
+
+Below, `$X` = `hear-lab/experiments/2026-12-05-audio-into-wnm3d`, `$S1` = `hear-lab/experiments/2026-11-21-rung1-wnm3d-baseline`, `$S2` = `hear-lab/experiments/2026-11-26-step2-audio-check`, `<MAIN>` the main checkout, `<COMMIT>` the run commit, `$DB` = `/workspace/tr/repo/$X/src/dagger_blocks`, `$O` = `/workspace/tr/out/train-dagger`.
+
+## What happens, and where it can end
+
+| Block | What it does | A miss |
+|---|---|---|
+| `setup`, `setup_check` | train-v1's, unchanged | `SETUP_FAILED` |
+| `loopenv` | the closed loop's renderer and encoder environments, as sampler-diag-v1 had them; the second token deleted | `SETUP_FAILED` |
+| `dcheck` | configs, lists, upstream pins, tests, host check, every route's scene builds | `SETUP_FAILED` (`HOST_MISMATCH` beside it: another host) |
+| `a0` | train-fs1 on the 30 longest held-out routes, intact, S2 | the run ends: `ENDED`, then `finish` |
+| `data`, `recheck`, `instr_pre` | train-fs1's, unchanged, on the old data alone | `RUN_FAILED` or `RECHECK_FAILED` |
+| `collect_guard` | everything up to A1 must fit before the stop | the run ends |
+| `collect` | train-fs1 drives the 377 training routes, at most 600 min; then `dagger_windows.py check` | `MISS`: the run ends, no training. `BROKEN`: `RUN_FAILED` |
+| `train_guard` | the same sum without the collection | the run ends |
+| `train`, `instr_post`, `trained` | train-fs1's training block with the windows as second source and fresh draws in every pass; the draw, the statistics and the instruction as saved | `RUN_FAILED` |
+| `aside`, `tdata`, `gate` | the 85 held-out routes; the decision-step losses, intact and exchanged; the gate | read on; no closed-loop run is asked for |
+| `a1` | the same 30 routes with the new weights | read on; no closed-loop run is asked for |
+| `openloop` | check B, before and after | reported only; skipped if its time is gone |
+| `finish` | `outcome.json` and the last line: may a closed-loop run be asked for | |
+
+"The run ends" is not a failure: `$O/ENDED` holds the sentence, `finish` writes the manifest and `WORK_DONE`, and the timer stops the machine after the grace. A run that has ended is not started again. After the training no miss stops the machine, because the readings that are left are cheap next to it.
+`BROKEN` means a file, episode, number or weight file is missing or is not the one named; nothing is concluded from it, and the block fails.
+
+## 0. On the Mac, before renting (free)
+
+`<COMMIT>` sets `machine.stop_hours` in `config-train-dagger.yaml` after the owner's yes (proposed: 39, section "Time"); until then `timer.sh` and the blocks refuse. `test_dagger_run.py`'s `test_the_stop_time_is_the_owners` pins `pending` and is changed in the same commit.
+
+    cd <worktree>/$X/src
+    PYTHONDONTWRITEBYTECODE=1 /opt/homebrew/bin/python3.11 -m unittest test_dagger test_dagger_read test_dagger_run test_stope test_train_fs1 test_train_blocks test_targeted
+    /opt/homebrew/bin/python3.11 dagger_dryrun.py --main <MAIN> --out ../results/dagger-dryrun/dryrun-mac.txt
+    vastai show user                                               # HEAR Lab; anything else or a 2FA prompt: stop
+
+The dry run walks the whole chain on a scratch folder once per way it can go (every miss in the table, broken readings, no time left, a pending stop, a token left on the disk). Its episodes, windows and losses are made up. What it cannot reach is its last lines.
+
+## 1. Machine
+
+As RUN-train-fs1.md section 1 (one A100 80 GB, at least 32 cores, at least 64 GB RAM, CUDA 12.9 or higher, reliability at least 0.99, image `nvidia/cuda:12.9.1-devel-ubuntu22.04`), but **250 GB disk**, as sampler-diag-v1. Run name `train-dagger`:
+
+    vastai create instance <offer> --image nvidia/cuda:12.9.1-devel-ubuntu22.04 --disk 250 --ssh --direct
+    CREATED=$(date +%s)
+    mkdir -p <MAIN>/$X/results/train-dagger && vastai show instance <id> --raw > <MAIN>/$X/results/train-dagger/instance.json   # never uploaded, never committed
+    vastai attach ssh <id> "$(cat ~/.ssh/id_ed25519.pub)"
+
+## 2. The stop timer first (before any other upload and before the token)
+
+    cd <MAIN>
+    V="/opt/homebrew/bin/python3.11 <worktree>/$X/src/stopa_measure.py value --config <worktree>/$X/config-train-dagger.yaml --key"
+    HOURS=$($V machine.stop_hours); GRACE_S=$(( $($V machine.grace_after_done_min) * 60 ))
+    ssh -p <port> root@<host> mkdir -p /workspace/tr/repo
+    git archive --format=tar <COMMIT> $X/src/train_blocks | ssh -p <port> root@<host> 'tar -x -C /workspace/tr/repo'
+    ssh -p <port> root@<host> bash /workspace/tr/repo/$X/src/train_blocks/timer.sh train-dagger $CREATED $HOURS $GRACE_S
+
+**If timer.sh fails, destroy the instance at once.** Only after "timer armed" is anything else uploaded.
+
+## 3. Upload
+
+**3a, before setup:** the code, the small inputs, the token twice (setup deletes the first after its downloads, `loopenv` the second), then the chain.
+
+    git archive --format=tar <COMMIT> hear-lab/src $X $S1 $S2 hear-lab/experiments/2026-12-03-encoder-check hear-lab/experiments/2026-11-29-midasheng-spatial-bringup \
+      hear-lab/experiments/2026-11-29-scene-generator hear-lab/experiments/2026-12-01-scored-run-10s hear-lab/experiments/2026-11-20-route-a-checks | ssh -p <port> root@<host> 'tar -x -C /workspace/tr/repo'
+    cd <MAIN>/$X/results; R=/workspace/tr/repo/$X/results
+    ssh -p <port> root@<host> "echo <COMMIT> > /workspace/tr/commit; mkdir -p /workspace/tr/inputs/stopd/export $R/train-fs1/runs/train/experiment_cfg"
+    rsync -av --exclude store --exclude manifest.sha256 --exclude counts.json -e "ssh -p <port>" train-inputs-v2/ root@<host>:$R/train-inputs-v2/
+    for d in train-split-v2-h20 targeted-sets-v1; do rsync -av --exclude manifest.sha256 --exclude counts.json -e "ssh -p <port>" $d/ root@<host>:$R/$d/; done
+    for d in dagger-inputs-v1 evalfs1-inputs; do rsync -av -e "ssh -p <port>" $d/ root@<host>:$R/$d/; done
+    rsync -av -e "ssh -p <port>" stopd-v1/export/poses/ root@<host>:/workspace/tr/inputs/stopd/export/poses/
+    rsync -av -e "ssh -p <port>" <MAIN>/$S2/results/inputs/telephone.wav root@<host>:/workspace/tr/inputs/
+    ssh -p <port> root@<host> 'umask 077 && cat > /dev/shm/hft && cp /dev/shm/hft /dev/shm/hft2' < ~/.cache/huggingface/token
+    ssh -p <port> root@<host> "nohup bash $DB/main.sh > $O/blocks/main.log 2>&1 < /dev/null &"
+
+**3b, while setup runs,** in one awaited command: train-fs1's weights and its three files, the audio store, then the marker `setup_check` waits for.
+
+    T=train-fs1/runs/train
+    rsync -av --partial -e "ssh -p <port>" $T/model.safetensors $T/config.json $T/action_normalization.json root@<host>:$R/$T/ \
+      && rsync -av -e "ssh -p <port>" $T/experiment_cfg/metadata.json $T/experiment_cfg/conf.yaml root@<host>:$R/$T/experiment_cfg/ \
+      && rsync -av --partial -e "ssh -p <port>" train-inputs-v2/store/ root@<host>:$R/train-inputs-v2/store/ && ssh -p <port> root@<host> touch /workspace/tr/UPLOAD_DONE
+
+## 4. While it runs
+
+One look a few minutes into each new kind of block (A0, the collection, the training): `nvidia-smi`, `$O/steps.log`, `$O/blocks/<block>.log`. In the first 20 minutes of the collection also `ls $O/windows/data/chunk-000 | wc -l`: no window after 20 minutes means the collector does not write, and the chain is stopped by hand.
+The training block checks the GPU's use itself.
+
+A download's 429 in `setup` is handled as RUN-train.md section 4 says; if it was the second token's download (`loopenv`), put `/dev/shm/hft2` back, remove `SETUP_FAILED` and start again with `main.sh loopenv` after removing `/workspace/tr/loop` and any environment it had made.
+Any other failure: read the marker and the block's log. A block can be started again by name (`main.sh <block>`) after its marker and its half-written output are removed, inside the grace (45 min) with `touch $O/COPYING`. The training cannot be resumed; a second start is the owner's decision.
+
+## 5. Results, copy-off, destroy
+
+    ssh -p <port> root@<host> touch $O/COPYING
+    rsync -av --include 'runs/train/model.safetensors' --exclude '*.safetensors' --exclude 'global_step*' -e "ssh -p <port>" root@<host>:$O/ <MAIN>/$X/results/train-dagger/
+    cd <MAIN>/$X && shasum -a 256 results/train-dagger/runs/train/model.safetensors && cat results/train-dagger/env/new_weights_sha256
+    /opt/homebrew/bin/python3.11 ../2026-11-26-step2-audio-check/src/make_manifest.py results/train-dagger --check | /usr/bin/grep -v '^missing '
+    ssh -p <port> root@<host> 'ls ~/.cache/huggingface/token /dev/shm/hft /dev/shm/hft2; rm -f $O/COPYING'   # all absent
+
+The windows (`$O/windows`, rendered pictures and features) come along and stay local. Then `vastai destroy instance <id>`, `vastai show instances`, the ledger row and the LOG entry. `results/.gitignore` keeps the whole folder out of git.
+To commit after a scan for ids, each with its own `.gitignore` line: `steps.log`, `outcome.json`, `a0.json`, `a1.json`, `collection.json`, `gate.json`, `b.json`, `trained.json`, `fits.json`, `manifest.sha256`.
+
+## Choices made here (the lead's to confirm before the quote)
+
+1. **A0 comes before the data and the re-checks**, so a miss costs setup and one pass, as item 6 prices it.
+2. **No comparison of the released model's two passes (R against Z0) on this machine.** The host check (the reference render's sha256) and A0 itself stand in for it: A0 needs train-fs1 to stop early as it did on two other machines.
+3. **Each pass of the training draws afresh** (`DATALOADER_PERSISTENT_WORKERS=false`). train-fs1's second pass very probably repeated its first. This is a second difference from train-fs1 (CODE.md).
+4. **The re-checks run on the old data alone**, as train-fs1's did; the windows enter only at the training itself.
+5. **After the training nothing stops the machine** but a broken reading: the gate, A1 and B are all read and reported.
+6. **The closed-loop run may be asked for** if A0, the collection, the gate and A1 pass. B is reported beside them and decides nothing.
+7. **A collection whose client crashed is used if its windows pass the check**; the report says how the pass ended.
+
+## Time (sums and scalings are `speculative`)
+
+| Part | Minutes | Source |
+|---|---|---|
+| Create to `setup_check` | 30 | train-v1 (29.7) |
+| `loopenv`, `dcheck` | 40 | sampler-diag-v1's extra setup, about 0.5 h; the scene check scaled |
+| A0 | 55 | 30 episodes at about 90 s, two loads |
+| Data, 462 routes | 65 | train-v1 |
+| Re-checks | 105 | train-v1 |
+| Collection | 620 | its cap, 600, and the load; the check |
+| Training, 2,200 steps | 807 | train-v1 (21.8 s a step) |
+| Checks after it, 85 routes | 18 | train-fs1, targeted-v1 |
+| Gate, two conditions | 72 | two fifths of targeted-v1's 155.6, plus the load |
+| A1 | 55 | as A0 |
+| Check B, twice 510 blocks | 150 | 8.5 s a block (sampler-diag-v1, S2) |
+| Finish, copy-off | 10 | |
+| **Together** | **2,027, about 34 h** | |
+
+**The stop: 39 h proposed.** The collection guard is reached about 5 h after create and needs 1,687 min there with train-v1's step time (its budgets, the training and the 45 min reserve), so any stop under about 33.1 h would end the run before the collection. Check B needs the stop at 34.8 h or later.
+39 h leaves about 4 h for a slower host: the collection guard passes up to about 31 s a step.
+If A0 misses, the run ends after about 2.1 h.
+
+**Cost** (a rough size, not a quote): at 1.04 to 1.29 USD/h, expected 35 to 44 USD, at most 41 to 50 USD by the stop, downloads apart. The closed-loop run after it is about 33 USD (PLAN, item 7). At the dearer rate a run that uses its whole stop would leave less than that of the 81.37 USD (read 2026-12-24).
+
+## Disk (250 GB)
+
+As RUN-train.md and RUN-train-fs1.md "Disk", plus the closed loop's environments and model (sampler-diag-v1 fitted both in 250 GB) and the windows (66 small frames and 40 KB of audio each). A sum of parts, not measured (`speculative`).
+
+## Download (for the quote)
+
+About 77 GB as train-v1, plus the encoder model and the two extra environments. Upload from the Mac about 2.6 GB (weights 1.25, store 1.28).

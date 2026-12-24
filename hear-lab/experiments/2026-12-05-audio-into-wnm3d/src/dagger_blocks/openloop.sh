@@ -13,10 +13,10 @@ blocks_of() {
   python stopa_measure.py actions --config $CFG --wnm3d-root $WNM --dry-run-log $TDRY --audio-dir $STORE --weights $2/model.safetensors --steps-file $LIST \
     --set $(cval open_loop.set) --conditions intact --action-normalization $2/action_normalization.json --index-mode $(tval targeted.index_mode) \
     --listed-transforms $(tval targeted.transforms) --metadata $2/experiment_cfg/metadata.json --sampler-config $SAMPLERS --sampler $(cval open_loop.sampler) $3 --out $O/openloop/$1
-  made blocks --name $1 --out $O/openloop/$1 --starts $LIST
+  made blocks --name $1 --out $O/openloop/$1 --starts $LIST --run $2
 }
 blocks_of before $FS1RUN ""
 blocks_of after $O/runs/train "--reference $O/openloop/before/actions.jsonl"
-rc=0; real dagger_read.py b --config $CHK --before $O/openloop/before --after $O/openloop/after --starts $LIST --out $O/b.json > $O/b.log 2>&1 || rc=$?
+rc=0; real dagger_read.py b --config $CHK --before $O/openloop/before --after $O/openloop/after --starts $LIST --weights $(cat $NEWSHA) --out $O/b.json > $O/b.log 2>&1 || rc=$?
 step "$(tail -n 1 $O/b.log)"
 touch $O/OPENLOOP_DONE

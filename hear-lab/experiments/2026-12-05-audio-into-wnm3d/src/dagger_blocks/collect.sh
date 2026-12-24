@@ -10,10 +10,11 @@ mkdir -p $O/collection
 cp $LISTS/collect_ids.txt $O/collection/ids.txt
 rc=0; loop_pass --variant T --condition intact --config $ROOMS --run-root $O/collection --ids $O/collection/ids.txt --repo-commit $(cat $TR/commit) --exp-config $EXPCFG \
   --dagger-root $WIN --cap-min $CAP $AUDIO_ARGS || rc=$?
+CLIENT=$rc
 step "the collection ended with exit $rc: $(cat $WIN/collection_end.json 2>/dev/null || echo 'before its cap')"
 cdeact
 cact $MF wnm_3d
-rc=0; real dagger_windows.py check --config $CFG --root $WIN --forbid $DEVIDS --out $O/collection.json > $O/collection/check.log 2>&1 || rc=$?
+rc=0; real dagger_windows.py check --config $CFG --root $WIN --forbid $DEVIDS --client-exit $CLIENT --out $O/collection.json > $O/collection/check.log 2>&1 || rc=$?
 cdeact
 LINE=$(tail -n 1 $O/collection/check.log)
 grep -v '^COLLECTION' $O/collection/check.log >> $O/steps.log || true

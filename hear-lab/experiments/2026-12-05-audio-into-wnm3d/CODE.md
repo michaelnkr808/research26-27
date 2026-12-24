@@ -664,3 +664,16 @@ The two id lists are made in `src/` and stay local (`results/dagger-inputs-v1/`)
 
 On the saved passes the readers give the counts the amendment quotes (run 2026-12-24): premature 9 of 10 (B1), 9 of 10 (B2), 0 of 10 (released); median route share at own stops 0.26, 0.29, 0.87; released model within 3 m in 5 episodes, all 5 ended by its own stop as a success; blocks that end the episode 14 (S1) and 8 (S2) of 544; train-fs1's targeted reading passes the gate.
 Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 `a7153ea1...`): 170 starts where the teacher stops and 340 on the way, from the 85 held-out episodes; made with `dagger_read.py starts --config ../config-dagger-checks.yaml --results <results> --out ...`.
+
+### The DAgger run on one machine (2026-12-24)
+
+`RUN-dagger.md` is the sheet. The setup, data, re-check, instruction and training blocks are train-fs1's; the only edit to them is that `trainfs1_blocks/vars.sh` takes the config's name from `FS1_CFG_NAME` when it is set.
+
+| File | What it does |
+|---|---|
+| `src/dagger_blocks/` | `main.sh` (the order, the early end, no second start), `loopenv`, `dcheck`, `rooms` (A0, A1), `guard`, `collect`, `train` (the two switches, then train-v1's block), `trained`, `aside`, `gate`, `openloop`, `finish` |
+| `src/dagger_machine.py` | the configs' differences and the lists, the upstream pins, the scenes, what the training drew and saved, A1's config with the new weights, the outcome |
+| `config-dagger-rooms.yaml` | config-eval-fs1.yaml with the training routes as its ids (377, or the 30 of A0 and A1); A1's copy with the new weights is written on the machine |
+| `config-dagger-checks.yaml` "schedule" | the minutes the guards add up |
+| `src/dagger_dryrun.py` | the Mac dry run; `results/dagger-dryrun/dryrun-mac.txt` is its transcript |
+| `src/test_dagger_run.py` | the tests |

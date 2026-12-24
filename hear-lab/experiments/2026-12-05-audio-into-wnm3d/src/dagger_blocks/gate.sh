@@ -14,9 +14,9 @@ python stopa_measure.py losses --config $CFG --wnm3d-root $WNM --dry-run-log $TD
   --index-mode $(tval targeted.index_mode) --listed-transforms $(tval targeted.transforms) --metadata $FMETA --conditions intact,swapped --out $TOUT
 python $FS1PY summary --summary $TOUT/losses_summary.json --config $CFG | tee -a $O/steps.log
 python targeted_read.py --losses $TOUT/losses.jsonl --steps $STEPS --config $TCFG --out $TOUT/read.json --summary $TOUT/summary.json | tee -a $O/steps.log
-made targeted --out $TOUT/read.json
+made targeted --out $TOUT --fs1 $X/results/train-fs1/targeted --run $O/runs/train
 step "the decision-step gate. RULE (item 6): reading $(cval gate.reading) again (PLAN 2026-12-10 item 3), else no closed-loop run is asked for"
-rc=0; real dagger_read.py gate --config $CHK --targeted $TOUT/read.json --out $O/gate.json > $O/gate.log 2>&1 || rc=$?
+rc=0; real dagger_read.py gate --config $CHK --targeted $TOUT/read.json --losses $TOUT --weights $(cat $NEWSHA) --out $O/gate.json > $O/gate.log 2>&1 || rc=$?
 step "$(tail -n 1 $O/gate.log)"
 case $rc in 0|5) ;; *) false ;; esac
 touch $O/GATE_DONE
