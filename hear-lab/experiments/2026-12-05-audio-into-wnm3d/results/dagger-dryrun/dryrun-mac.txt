@@ -1,5 +1,5 @@
 RUN-dagger.md section 0, Mac dry run (dagger_dryrun.py)
-time 2026-12-24T05:11:08Z; code 080d7a13a9b7061aa85ef517272a9d40159a269d (clean)
+time 2026-12-24T05:29:15Z; code 90552cd31a23540447913920bd193b6b2a09cb36 (clean)
 every episode, window, loss and block here is made up: no number below is a result
 
 $ every check passes: ran to finish (20 blocks), WORK_DONE; 130 python lines parsed, 0 refused; as expected
@@ -10,6 +10,7 @@ $ every check passes: ran to finish (20 blocks), WORK_DONE; 130 python lines par
   | instr_pre check (i) PASSED
   | collect COLLECTION PASS
   | instr_post checks (ii) and (iii) PASSED
+  | [summary] PASSED: {"missing": [], "passed": true, "summary": "<scratch>/every-check-passes/workspace/tr/out/train-dagger/targeted/losses_summary.json", "wanted": ["mode
   | gate GATE PASS
   | rooms_a1 A1 PASS
   | openloop B PASS
@@ -31,13 +32,18 @@ $ A0 misses: ran to finish (6 blocks), WORK_DONE; 27 python lines parsed, 0 refu
 
 $ A0 misses, started again: refused; as expected
 
-$ A0 with an episode missing: ran to a0 (5 blocks), stopped by ['RUN_FAILED']; 26 python lines parsed, 0 refused; as expected
-  | rooms_a0 A0 BROKEN: 29 outcomes (29 of the ids) for 30 ids
-  | rooms_a0 FAILED (exit 1) at line 30: false
+$ A0 with an episode missing: ran to a0 (5 blocks), stopped by ['RUN_FAILED']; 25 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 BROKEN: the pass or its audio is not whole ([T] finished 29 of 30; queries 30, audio problems 0)
+  | rooms_a0 FAILED (exit 1) at line 26: false
   | main block a0 failed (exit 1): see blocks/a0.log and the *_FAILED marker; chain stopped
 
 $ A0 driven with the ears exchanged: ran to a0 (5 blocks), stopped by ['RUN_FAILED']; 26 python lines parsed, 0 refused; as expected
   | rooms_a0 A0 BROKEN: the pass is not one with the audio intact for every one of the ids
+  | rooms_a0 FAILED (exit 1) at line 30: false
+  | main block a0 failed (exit 1): see blocks/a0.log and the *_FAILED marker; chain stopped
+
+$ A0 decoded with other statistics: ran to a0 (5 blocks), stopped by ['RUN_FAILED']; 26 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 BROKEN: a step or turn beyond the plumbing gate's limits, so the decode is not shown to be right (largest_step_m 0.350 of at most 0.250, largest_left_deg 0.000 of at most 13.251, largest_right_deg -0.000 of at most 13.
   | rooms_a0 FAILED (exit 1) at line 30: false
   | main block a0 failed (exit 1): see blocks/a0.log and the *_FAILED marker; chain stopped
 
@@ -97,6 +103,7 @@ $ the collection's client crashed late: ran to finish (20 blocks), WORK_DONE; 13
   | instr_pre check (i) PASSED
   | collect COLLECTION PASS
   | instr_post checks (ii) and (iii) PASSED
+  | [summary] PASSED: {"missing": [], "passed": true, "summary": "<scratch>/the-collection-s-client-crashed-late/workspace/tr/out/train-dagger/targeted/losses_summary.json"
   | gate GATE PASS
   | rooms_a1 A1 PASS
   | openloop B PASS
@@ -159,6 +166,24 @@ $ the loader kept its workers: ran to trained (14 blocks), stopped by ['RUN_FAIL
   | trained FAILED (exit 1) at line 7: tee -a $O/steps.log
   | main block trained failed (exit 1): see blocks/trained.log and the *_FAILED marker; chain stopped
 
+$ check B's measurement crashes: ran to finish (20 blocks), WORK_DONE; 129 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 PASS
+  | recheck 6b zero-init PASSED by the amended rule
+  | recheck 6c fit PASSED
+  | recheck 6e overfit PASSED (intact below exchanged)
+  | instr_pre check (i) PASSED
+  | collect COLLECTION PASS
+  | instr_post checks (ii) and (iii) PASSED
+  | [summary] PASSED: {"missing": [], "passed": true, "summary": "<scratch>/check-B-s-measurement-crashes/workspace/tr/out/train-dagger/targeted/losses_summary.json", "want
+  | gate GATE PASS
+  | rooms_a1 A1 PASS
+  | OUTCOME a0: A0 PASS
+  | OUTCOME collection: COLLECTION PASS
+  | OUTCOME gate: GATE PASS
+  | OUTCOME a1: A1 PASS
+  | OUTCOME b: not run
+  | OUTCOME: A closed-loop run may be asked for.
+
 $ the gate misses: ran to finish (20 blocks), WORK_DONE; 130 python lines parsed, 0 refused; as expected
   | rooms_a0 A0 PASS
   | recheck 6b zero-init PASSED by the amended rule
@@ -167,12 +192,13 @@ $ the gate misses: ran to finish (20 blocks), WORK_DONE; 130 python lines parsed
   | instr_pre check (i) PASSED
   | collect COLLECTION PASS
   | instr_post checks (ii) and (iii) PASSED
-  | gate GATE MISS: the use of the sound is not shown for the new model (reading 3: made up)
+  | [summary] PASSED: {"missing": [], "passed": true, "summary": "<scratch>/the-gate-misses/workspace/tr/out/train-dagger/targeted/losses_summary.json", "wanted": ["model_s
+  | gate GATE MISS: the use of the sound is not shown for the new model (reading 2: the intact audio raises the action loss at decision steps)
   | rooms_a1 A1 PASS
   | openloop B PASS
   | OUTCOME a0: A0 PASS
   | OUTCOME collection: COLLECTION PASS
-  | OUTCOME gate: GATE MISS: the use of the sound is not shown for the new model (reading 3: made up)
+  | OUTCOME gate: GATE MISS: the use of the sound is not shown for the new model (reading 2: the intact audio raises the action loss at decision steps)
   | OUTCOME a1: A1 PASS
   | OUTCOME b: B PASS
   | OUTCOME: No closed-loop run is asked for.
@@ -185,8 +211,9 @@ $ the gate read other weights: ran to gate (17 blocks), stopped by ['RUN_FAILED'
   | instr_pre check (i) PASSED
   | collect COLLECTION PASS
   | instr_post checks (ii) and (iii) PASSED
+  | [summary] PASSED: {"missing": [], "passed": true, "summary": "<scratch>/the-gate-read-other-weights/workspace/tr/out/train-dagger/targeted/losses_summary.json", "wanted
   | gate GATE BROKEN: targeted: not measured with the weights named
-  | gate FAILED (exit 1) at line 21: false
+  | gate FAILED (exit 1) at line 22: false
   | main block gate failed (exit 1): see blocks/gate.log and the *_FAILED marker; chain stopped
 
 $ A1: still stops early: ran to finish (20 blocks), WORK_DONE; 130 python lines parsed, 0 refused; as expected
@@ -197,6 +224,7 @@ $ A1: still stops early: ran to finish (20 blocks), WORK_DONE; 130 python lines 
   | instr_pre check (i) PASSED
   | collect COLLECTION PASS
   | instr_post checks (ii) and (iii) PASSED
+  | [summary] PASSED: {"missing": [], "passed": true, "summary": "<scratch>/A1-still-stops-early/workspace/tr/out/train-dagger/targeted/losses_summary.json", "wanted": ["mo
   | gate GATE PASS
   | rooms_a1 A1 MISS: the retraining did not fix the early stop (16 of 30 premature, 20 before, at most 9 allowed)
   | openloop B PASS
@@ -215,6 +243,7 @@ $ A1: does not stop where it should: ran to finish (20 blocks), WORK_DONE; 130 p
   | instr_pre check (i) PASSED
   | collect COLLECTION PASS
   | instr_post checks (ii) and (iii) PASSED
+  | [summary] PASSED: {"missing": [], "passed": true, "summary": "<scratch>/A1-does-not-stop-where-it-should/workspace/tr/out/train-dagger/targeted/losses_summary.json", "w
   | gate GATE PASS
   | rooms_a1 A1 MISS: it is not shown to stop where it should (5 episodes came within 3 m, 5 of them a success by the model's own stop)
   | openloop B PASS
@@ -233,6 +262,7 @@ $ check B misses: ran to finish (20 blocks), WORK_DONE; 130 python lines parsed,
   | instr_pre check (i) PASSED
   | collect COLLECTION PASS
   | instr_post checks (ii) and (iii) PASSED
+  | [summary] PASSED: {"missing": [], "passed": true, "summary": "<scratch>/check-B-misses/workspace/tr/out/train-dagger/targeted/losses_summary.json", "wanted": ["model_sp
   | gate GATE PASS
   | rooms_a1 A1 PASS
   | openloop B MISS: 40 of 340 starts on the way would end the episode, at most 17 allowed
@@ -251,6 +281,7 @@ $ no time left for check B: ran to finish (20 blocks), WORK_DONE; 118 python lin
   | instr_pre check (i) PASSED
   | collect COLLECTION PASS
   | instr_post checks (ii) and (iii) PASSED
+  | [summary] PASSED: {"missing": [], "passed": true, "summary": "<scratch>/no-time-left-for-check-B/workspace/tr/out/train-dagger/targeted/losses_summary.json", "wanted": 
   | gate GATE PASS
   | rooms_a1 A1 PASS
   | openloop SKIP openloop: 120 min to the stop, needs 175 + reserve 45
@@ -266,7 +297,9 @@ $ the stop time left pending: timer.sh: refused, so the instance is destroyed; a
 
 $ the config left pending: the blocks: refused; as expected
 
-$ a token file left on the disk: refused; as expected
+$ a token file left on the disk: refused, the second token deleted; as expected
 
-not reachable on the Mac: the installs and downloads, the server, GN0 and its collector, the renderer, the encoder, the GPU, the trainer, the pose export and converter
+$ the training started by hand after a broken collection: refused; as expected
+
+not reachable on the Mac: the installs and downloads, the server, GN0 and its collector, the renderer, the encoder, the GPU, the trainer, stopa_measure.py's losses and blocks, the pose export and converter
 DRY RUN PASSED
