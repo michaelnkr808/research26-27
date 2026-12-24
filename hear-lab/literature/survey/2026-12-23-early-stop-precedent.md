@@ -33,7 +33,7 @@ There is no single convention.
 - `data/wnm_3d/interiorgs_wan22.yaml` sets `allow_padding_at_end: true`. Past the route's end the last pose and frame repeat, so padded actions are exactly zero motion.
 - The action loss masks unused action dimensions only. All 32 time steps count (`wan_flow_matching_action_tf.py`).
 - Nothing about padding at route ends found in the paper.
-- **Our training used this loss and data pipeline unchanged** (`experiments/2026-12-05-audio-into-wnm3d/src/stopa_patch.py` header; no time mask found in `src/`), so padded steps were counted. The experiment LOG records `allow_padding_at_end: true` in train-fs1's own `conf.yaml`, and counts 23% of training starts with a first block running past the route's end, about 6% of them a full stop. Training routes are about half as long as the evaluation's.
+- **Our training used this loss and data pipeline unchanged** (`experiments/2026-12-05-audio-into-wnm3d/src/stopa_patch.py` header; no time mask found in `src/`), so padded steps were counted. The experiment LOG records `allow_padding_at_end: true` in train-fs1's own `conf.yaml`, and counts that 23% of training starts have a first block running past the route's end; 6% of all starts (about a quarter of those) are a full stop. Training routes are about half as long as the evaluation's.
 
 `speculative`: masking the padding would remove the model's main example of stopping. The released model was trained with the same padding and stops near the route's end, so padding alone probably does not explain a stop at 3 m (it also had DAgger and a stop reward that our fine-tune did not repeat).
 
@@ -71,7 +71,7 @@ To tell "stops too soon" from "would not have got there anyway": the free half, 
 - 2609.23407 OmniEcho
 - 2610.15956 ADAPT
 - Searched for the stop mechanism only, counted in the 17: 2607.03920 LH-AVLN, 2609.32224 RAO-Nav, 2202.10910 SAAVN, 2306.04047 CAVEN, 2610.14077 two-stage dynamic AVN, 2609.37084 BCNav
-- 2406.09246 OpenVLA; 2410.24164 pi0; 2504.16054 pi0.5 (code rows)
+- 2410.24164 pi0; 2504.16054 pi0.5; 2503.14734 GR00T N1 (papers for code rows; SmolVLA read as code only)
 - 2304.13705 ACT; 2303.04137 Diffusion Policy; 2502.19645 OpenVLA-OFT; 2602.15922 DreamZero; 2603.16666 Fast-WAM; 2212.06817 RT-1
 - 2310.07896 NoMaD; 2306.14846 ViNT; 2507.05240 StreamVLN
 - 2610.31569 Echo; 2612.12981 AeroWAM; 2612.19947 Knowing When to Stop (abstract area and matching passages)
