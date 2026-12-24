@@ -59,12 +59,12 @@ def chunk_m(a) -> float:
     return float(np.hypot(a[:, 0].sum(), a[:, 1].sum()))
 
 
-def by_bin(t, short) -> dict:
-    t, short = np.asarray(t), np.asarray(short, bool)
+def by_bin(t, hit) -> dict:
+    t, hit = np.asarray(t), np.asarray(hit, bool)
     out = {}
     for lo, hi in BINS:
         m = (t >= lo) & (t < hi)
-        out[f"{lo}-{hi - 1}" if hi < 10000 else f"{lo}+"] = {"n": int(m.sum()), "short": int(short[m].sum())}
+        out[f"{lo}-{hi - 1}" if hi < 10000 else f"{lo}+"] = {"n": int(m.sum()), "count": int(hit[m].sum())}
     return out
 
 
@@ -78,8 +78,8 @@ def teacher(exts: dict) -> dict:
             short.append(chunk_m(TT.nav_actions(ext, t)[:BLOCK]) < STOP_M)
             ends.append(last - t < BLOCK)
     return {"episodes": len(exts), "route_m": quant(metres), "route_steps": quant(len(e) - 1 for e in exts.values()),
-            "starts": len(t_all), "first_block_short": int(sum(short)), "first_block_reaches_the_end": int(sum(ends)),
-            "first_block_short_by_step": by_bin(t_all, short), "first_block_reaches_the_end_by_step": by_bin(t_all, ends)}
+            "starts": len(t_all), "first_block_short": int(sum(short)), "first_block_runs_past_the_end": int(sum(ends)),
+            "first_block_short_by_step": by_bin(t_all, short), "first_block_runs_past_the_end_by_step": by_bin(t_all, ends)}
 
 
 def open_loop(path: Path) -> dict:
@@ -100,10 +100,25 @@ def queries(run: Path) -> list:
     return per
 
 
+def moves(frames: list, chunks: list) -> list:
+    f = sorted(frames, key=lambda x: x["frame"])
+    p, step = np.array([x["eye"][:2] for x in f], float), [x["step_idx"] for x in f]
+    out = []
+    for i, (s, asked) in enumerate(chunks):
+        end = chunks[i + 1][0] if i + 1 < len(chunks) else float("inf")
+        k = [j for j, v in enumerate(step) if s <= v < end]
+        if asked >= STOP_M and k:
+            out.append((asked, float(np.linalg.norm(p[min(k[-1] + 1, len(p) - 1)] - p[k[0]]))))
+    return out
+
+
 def rollouts(run: Path, routes: dict) -> tuple:
     eps, per = rows(run / "rung1_episodes.jsonl"), queries(run)
     if len(eps) != len(per):
         raise SystemExit(f"{run}: {len(eps)} episodes against {len(per)} in the client's log")
+    seen = {}
+    for x in rows(run / "stope_client_frames.jsonl"):
+        seen.setdefault(x["episode_id"], []).append(x)
     sound = {}
     for x in rows(run / "stope_render_frames.jsonl"):
         sound.setdefault(x["episode_id"], []).append(x)
@@ -112,7 +127,7 @@ def rollouts(run: Path, routes: dict) -> tuple:
         s = sorted(sound[e["id"]], key=lambda x: x["frame"])
         out.append({"id": e["id"], "stop": e["stop"], "success": e["success"] > 0, "driven": e["path_length"],
                     "left_m": e["distance_to_goal"], "route": routes[e["id"]], "start_straight": s[0]["distance_m"],
-                    "end_straight": s[-1]["distance_m"], "los_end": bool(s[-1]["los"]), "chunks": q})
+                    "end_straight": s[-1]["distance_m"], "los_end": bool(s[-1]["los"]), "chunks": q, "moves": moves(seen[e["id"]], q)})
     own = [r for r in out if r["stop"] in ("chunk_low_translation", "action_near_zero")]
     by_query = {}
     for r in out:
@@ -121,6 +136,11 @@ def rollouts(run: Path, routes: dict) -> tuple:
     rep = {"episodes": len(out), "own_stops": len(own), "successes": sum(r["success"] for r in out),
            "route_m": quant(r["route"] for r in out),
            "own_stop_driven_m": quant(r["driven"] for r in own),
+           "own_stop_asked_m": quant(sum(a for a, _ in r["moves"]) for r in own),
+           "executed_blocks": sum(len(r["moves"]) for r in out),
+           "executed_blocks_moved_less_than_half": sum(m < a / 2 for r in out for a, m in r["moves"]),
+           "own_stops_with_such_a_block_before": sum(any(m < a / 2 for a, m in r["moves"]) for r in own),
+           "own_stops_with_such_a_block_last": sum(r["moves"][-1][1] < r["moves"][-1][0] / 2 for r in own),
            "own_stop_route_share": quant(r["driven"] / r["route"] for r in own),
            "own_stop_distance_left_m": quant(r["left_m"] for r in own),
            "own_stop_straight_line_to_source_m": quant(r["end_straight"] for r in own),
