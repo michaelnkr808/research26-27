@@ -171,7 +171,7 @@
    "short_by_step": {
     "0-7": {
      "n": 142,
-     "count": 2
+     "count": 1
     },
     "8-15": {
      "n": 120,
@@ -230,7 +230,7 @@
     "max": 5.2389
    },
    "executed_blocks": 37,
-   "executed_blocks_moved_less_than_half": 12,
+   "executed_blocks_moved_less_than_half": 11,
    "own_stops_with_such_a_block_before": 6,
    "own_stops_with_such_a_block_last": 4,
    "own_stop_route_share": {

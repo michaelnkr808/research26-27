@@ -56,7 +56,7 @@ def spearman(a, b):
 
 def chunk_m(a) -> float:
     a = np.asarray(a, float)
-    return float(np.hypot(a[:, 0].sum(), a[:, 1].sum()))
+    return float(np.hypot(a[:, 0], a[:, 1]).sum())
 
 
 def by_bin(t, hit) -> dict:
@@ -108,7 +108,7 @@ def moves(frames: list, chunks: list) -> list:
         end = chunks[i + 1][0] if i + 1 < len(chunks) else float("inf")
         k = [j for j, v in enumerate(step) if s <= v < end]
         if asked >= STOP_M and k:
-            out.append((asked, float(np.linalg.norm(p[min(k[-1] + 1, len(p) - 1)] - p[k[0]]))))
+            out.append((asked, float(np.linalg.norm(np.diff(p[k[0]:k[-1] + 2], axis=0), axis=1).sum())))
     return out
 
 
