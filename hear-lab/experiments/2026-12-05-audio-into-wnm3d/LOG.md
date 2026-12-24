@@ -1129,3 +1129,29 @@ of short chunks. It does not decide this itself: the counts and that reading go 
 B3 did not run: it needs `SAMPLER S0`. The first S1 and S2 tries (the crash of 2026-12-23) are in `parta/failed-212307/`.
 
 **Next step:** the owner's answer on B1 against B2 (hear-planning asks). Meanwhile, on the Mac and from saved files only, a post hoc descriptive look at why train-fs1 stops after about 3 m. A 279-id run needs its own quote and the owner's own yes.
+
+## 2026-12-24 [agent, hear-experiment] (post hoc, descriptive: where train-fs1 stops, from saved files; no rule, no bar, no sampler choice)
+
+Asked by hear-planning after the diagnostic. `src/early_stop_look.py` (run on the Mac: `--results` the main checkout's results, `--gn-train` and `--gn-dev` the two GN-Matrix route tables); output `results/early-stop-look-v1/early_stop_look.json`, no ids. Everything below is `verified`
+as a count unless marked, and **post hoc**: chosen after seeing the stops. Ten ids, the same in every pass, so passes are not independent.
+
+**Closed loop, the same 10 ids** (routes 3.5 to 17.5 m, median 11.4 m):
+
+| Pass | Own stops | Driven at the stop, median (range) | Share of the route, median | Rank correlation of driven with route length |
+|---|---|---|---|---|
+| B1, train-fs1, S2 | 10 of 10 | 3.21 m (0.67 to 4.94) | 0.26 | 0.27 |
+| B2, train-fs1, S1 | 10 of 10 | 3.14 m (1.03 to 4.04) | 0.29 | -0.10 |
+| Z0, released model, goal named in its instruction, no audio | 7 of 10 | 7.15 m (3.73 to 11.99) | 0.87 | 0.93 |
+
+- The released model's stops follow the route's length; train-fs1's do not show that. At its stops train-fs1 is a median 5.8 m (B1) and 5.2 m (B2) from the source in a straight line, with the source in sight in 1 and 0 of 10. The released model drives further than train-fs1 on 9 of 10 ids in both passes.
+- The two models differ in weights, instruction and audio at once, so this does not say which of them matters. Z0's goal is named; "Go to the sound." names none.
+
+**Training episodes** (377; routes median 4.16 m, quartiles 2.37 and 6.84, longest 21.6). The 279 evaluation routes are about twice as long (median 8.9 m against 4.4 m from the same table). The release's loader pads past the end (`allow_padding_at_end: true` in train-fs1's own `conf.yaml`;
+`lerobot.py` 798 to 808 and `lerobot_sharded.py` 577 to 636 at 7fe2d5f, read on GitHub), so starts near an episode's end teach a stop: in 753 of the 13,168 kept steps the first block is shorter than 0.15 m, and in 3,016 (23 %) it reaches the episode's end. For starts 24 to 39 steps in, about where B1 and B2 mostly stop, it is 714 of 2,758 (26 %). (The converter writes no step filter; the 10,152 "training samples" of LOG 2026-12-20 left these padded starts out by that check's own rule.)
+59 % of the training routes are no longer than B1's longest stop (4.94 m) and 37 % no longer than its median stop, so training-length routes do not by themselves account for all 20 stops coming this early.
+
+**Open loop at the same depth it keeps going:** at the 544 decision steps S2's first block is short in 4, and from step 24 on in 3 of 187. So a long history alone does not trigger the stop. These steps are on the teacher's route, with the source out of sight, a turn ahead and the block not padded, so they are not a sample of all steps.
+
+**A reading, `speculative`:** train-fs1 has learned to end after a short drive but does not tie the end to being at the source; its own rollouts, off the teacher's route, set that stop off. What would separate the causes (short training routes, an instruction without a goal, drift) has not been run. For task 2: a retraining that changes one other thing would probably inherit this.
+
+**Next step:** hear-planning reads this. It changes no rule and no quote.

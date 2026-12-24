@@ -68,3 +68,6 @@
 !sampler-diag-v1/B1/plumbing.json
 !sampler-diag-v1/B2/
 !sampler-diag-v1/B2/plumbing.json
+# the look at where train-fs1 stops (LOG 2026-12-24): counts and quantiles only, no ids
+!early-stop-look-v1/
+!early-stop-look-v1/early_stop_look.json
