@@ -1177,3 +1177,5 @@ as a count unless marked, and **post hoc**: chosen after seeing the stops. Ten i
 **Decision proposed, not taken:** DAgger with train-fs1 driving the training routes, mixed into its old training set. It keeps a trained stop, so M1 and M2 stay readable as written. It costs more than the plain retraining planned for (about 36 to 46 USD against 26), so the closed-loop run after it would have to leave out audio off to fit the credit.
 
 **Next step:** hear-planning checks the draft PR and brings it to the owner. If yes: the free build in the amendment's item 8, then a quote. No instance exists.
+
+**Added 2026-12-24, after the owner's answer** ("Yeah, yes for both.", planning window, relayed by hear-planning): preparing the DAgger retraining is approved, and the closed-loop run after it may leave out audio off (PLAN amendment "2026-12-24: the DAgger retraining is ACCEPTED ..."). No rental is approved. Vast credit read 04:25Z: 81.37 USD, no instance (`verified`). **Next step:** the free build of the proposed amendment's item 8, by reviewed PRs, then a quote.

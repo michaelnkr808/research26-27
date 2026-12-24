@@ -1615,3 +1615,13 @@ If that is too tight, the next thing to give is the size of the closed-loop set,
 **For the owner:** (1) yes or no to preparing (d), which is free; the rental is asked again with a price. (2) If yes, is it all right that the closed-loop run after it leaves out the audio-off condition? Recommended: yes to both.
 
 Nothing else in the plan is changed by this amendment, and it approves no rental.
+
+### 2026-12-24: the DAgger retraining is ACCEPTED for preparation, and its closed-loop run may leave out audio off (the owner's "Yeah, yes for both.", planning window, relayed by the planning lead, hear-planning, 2026-12-24; written before anything is built or run; no rental approved)
+
+Append only: no line above is edited. The owner answered the two questions of amendment "2026-12-24: PROPOSED ... one retraining that fixes train-fs1's early stop":
+1. **Yes to preparing fix (d), DAgger:** the free build of its item 8 on the Mac, by reviewed PRs. The amendment's collection, training set, checks, bars and what each miss leads to now hold as written.
+2. **Yes to leaving out audio off** in the closed-loop run after it: the 279 ids run intact and with the ears exchanged only. So S3-13's third condition, outcome reading 3 and M2's contrast against audio off are not made for this model. M1's bar and M2's main bar stay as written. This holds for this model's run only.
+
+**The rental is not approved.** The retraining, and later the closed-loop run, each need a real quote and the owner's own yes in the experiment window.
+
+Nothing else in the plan is changed by this amendment.
