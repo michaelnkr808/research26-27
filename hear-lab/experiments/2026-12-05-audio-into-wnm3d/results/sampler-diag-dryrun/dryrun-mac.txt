@@ -1,6 +1,6 @@
 RUN-sampler-diag.md section 0, Mac dry run (sampler_dryrun.py)
-time 2026-12-23T06:02:13Z; python 3.11.14
-code: 68260a3666980acf401127fb8be75433970d2173 (clean)
+time 2026-12-24T01:55:32Z; python 3.11.14
+code: 646c1e42638c7e4b35873b3e58321206a2e21f3c (clean)
 saved episodes and blocks stand in for every model output: no number below is a result
 
 $ machine_setup.sh against RUN-stope.md's setup.sh: the changed lines
@@ -49,9 +49,35 @@ $ machine_setup.sh against RUN-stope.md's setup.sh: the changed lines
 $ machine_run.sh against RUN-eval-fs1.md's run.sh: the changed lines
   -CFG=$E/config-eval-fs1.yaml
   +CFG=$E/config-eval-fs1.yaml; D=$E/config-sampler-diag.yaml; PA=$R/parta; STOP_AT=$(cat /workspace/tr/stop_at)
+  +NR=$(yv episodes recheck_n)
+  +AUD="--scenes-root $SCN --rlr-root $RLR --hrtf $HRTF --sound $SND --e1-model-dir $W/model --gain-file $W/inputs/gain.json"
+  +bpass() {
+  +  local N=$1 S=$2 rc=0
+  +  step "$N: T intact on the recheck's $NR ids, sampler $S. RULE (PLAN amendment 2026-12-23, items 3 and 5): closedloop_plumbing.py's line is this pass's gate; no reading of M1 or M2; a fail does not 
+  +  cact bae; python stope_analyze.py --config $CFG init-run $R/$N; cdeact
+  +  cp $R/recheck/ids.txt $R/$N/ids.txt
+  +  bash stope_run.sh --variant T --condition intact --sampler-config $D --sampler $S --run-root $R/$N --ids $R/$N/ids.txt --repo-commit $COMMIT --config $CFG $AUD || rc=$?
+  +  step "$N ended with exit $rc"
+  +  cact bae
+  +  python closedloop_plumbing.py --config $CFG --run $R/$N/runs/T --ids $R/$N/ids.txt --out $R/$N/plumbing.json > $R/$N/plumbing.log 2>&1 || true
+  +  cat $R/$N/runs/T/launch_*/server.log > $W/server-$N.log 2>/dev/null || true
+  +  python sampler_arms.py check-log --config $D --arm $S --log $W/server-$N.log > $R/$N/sampler.log 2>&1 || true
+  +  cdeact
+  +  step "$N GATE: $(tail -n 1 $R/$N/plumbing.log); $(tail -n 1 $R/$N/sampler.log)"
+  +}
+  +ablock() {
+  +  local n=$1 rc=0; shift
+  +  TRAIN_CFG_NAME=config-train-fs1.yaml bash "$@" > $PA/blocks/$n.log 2>&1 || rc=$?
+  +  step "part A $n ended with exit $rc"
+  +  return $rc
+  +}
+  +A=ok
+  +if [ "${2:-}" != arms ]; then
+  -NR=$(yv episodes recheck_n)
   -for D in recheck intact swapped off; do python stope_analyze.py --config $CFG init-run $R/$D; done
   +python stope_analyze.py --config $CFG init-run $R/recheck
   -for D in intact swapped off; do cp $R/ids.txt $R/$D/ids.txt; done
+  -AUD="--scenes-root $SCN --rlr-root $RLR --hrtf $HRTF --sound $SND --e1-model-dir $W/model --gain-file $W/inputs/gain.json"
   -step "RECHECK. RULE (R-E (a), amendment 2026-12-07; stop E's rules 1 and 2, amendment 2026-12-06): R and Z0 on the first $NR picked ids, Z0 with both audio streams; the run goes on only if Z0 finishe
   +step "RECHECK. RULE (R-E (a), amendment 2026-12-07; stop E's rules 1 and 2, amendment 2026-12-06): R and Z0 on the first $NR picked ids, Z0 with both audio streams; the run goes on only if Z0 finishe
   -step "PLUMBING (section 11): the release folder's conf.yaml and config.json against train-fs1's. RULE: exit 0 goes on; 9 (they differ) is CHECKPOINT_DIFFERS; any other exit is CHECKPOINT_COMPARE_FAIL
@@ -90,33 +116,20 @@ $ machine_run.sh against RUN-eval-fs1.md's run.sh: the changed lines
   -done
   -step "M environment"
   -cp $CFG $R/env/config-eval-fs1.yaml.txt
-  +bpass() {
-  +  local N=$1 S=$2 rc=0
-  +  step "$N: T intact on the recheck's $NR ids, sampler $S. RULE (PLAN amendment 2026-12-23, items 3 and 5): closedloop_plumbing.py's line is this pass's gate; no reading of M1 or M2; a fail does not 
-  +  cact bae; python stope_analyze.py --config $CFG init-run $R/$N; cdeact
-  +  cp $R/recheck/ids.txt $R/$N/ids.txt
-  +  bash stope_run.sh --variant T --condition intact --sampler-config $D --sampler $S --run-root $R/$N --ids $R/$N/ids.txt --repo-commit $COMMIT --config $CFG $AUD || rc=$?
-  +  step "$N ended with exit $rc"
-  +  cact bae
-  +  python closedloop_plumbing.py --config $CFG --run $R/$N/runs/T --ids $R/$N/ids.txt --out $R/$N/plumbing.json > $R/$N/plumbing.log 2>&1 || true
-  +  cat $R/$N/runs/T/launch_*/server.log > $W/server-$N.log 2>/dev/null || true
-  +  python sampler_arms.py check-log --config $D --arm $S --log $W/server-$N.log > $R/$N/sampler.log 2>&1 || true
-  +  cdeact
-  +  step "$N GATE: $(tail -n 1 $R/$N/plumbing.log); $(tail -n 1 $R/$N/sampler.log)"
-  +}
-  +ablock() {
-  +  local n=$1 rc=0; shift
-  +  TRAIN_CFG_NAME=config-train-fs1.yaml bash "$@" > $PA/blocks/$n.log 2>&1 || rc=$?
-  +  step "part A $n ended with exit $rc"
-  +  return $rc
-  +}
   +bpass B1 S2
   +bpass B2 S1
   +step "PART A. RULE (PLAN amendment 2026-12-23, items 2 and 4): S0 must reproduce train-fs1's saved blocks, else no other sampler is run or read; then S1 and S2 against S0; sampler_read.py's last line
-  +A=ok
   +ablock data $E/src/targeted_blocks/data.sh || A=stopped
   +if [ $A = ok ]; then ablock pconf $E/src/diag_blocks/pconf.sh || A=stopped; fi
   +if [ $A = ok ]; then ablock S0 $E/src/diag_blocks/pactions.sh S0 || A=stopped; fi
+  +else
+  +  for f in $PA/S0_DONE $R/B1/plumbing.json $R/B2/plumbing.json; do [ -f $f ]; done
+  +  F=$PA/failed-$(date -u +%H%M%S); mkdir $F
+  +  for f in $PA/actions/S[12] $PA/actions/S[12].log $PA/S[12].nvidia-smi.csv $PA/guard_S[12].txt $PA/S[12]_* $PA/RUN_FAILED $PA/parta.json $PA/parta.log $R/partb.json $R/partb.log; do [ ! -e $f ] || m
+  +  for n in S1 S2; do [ ! -e $PA/blocks/$n.log ] || mv $PA/blocks/$n.log $F/block-$n.log; done
+  +  rm -f $W/out/WORK_DONE $W/out/RUN_FAILED
+  +  step "PART A AGAIN from S1 at $COMMIT, on the kept S0; the stopped arms are in $F"
+  +fi
   +REF=$E/results/train-fs1/actions/actions.jsonl; STEPS=$E/results/targeted-sets-v1/steps.jsonl
   +rc=0; cact bae; python sampler_read.py a0 --config $D --runs $PA/actions --reference $REF --out $PA/a0.json > $PA/a0.log 2>&1 || rc=$?; cdeact
   +step "part A: $(tail -n 1 $PA/a0.log)"
@@ -135,7 +148,7 @@ $ machine_run.sh against RUN-eval-fs1.md's run.sh: the changed lines
   +cact bae; python sampler_read.py partb $PASSES --out $R/partb.json | tee $R/partb.log; cdeact
   +cp $CFG $R/env/config-eval-fs1.yaml.txt; cp $D $R/env/config-sampler-diag.yaml.txt
 
-$ machine_setup.sh with the committed config's pending values: refused before any install
+$ machine_setup.sh with the rental values set back to pending: refused before any install
 $ machine_setup.sh with a token file left on the disk: refused, no SETUP_DONE
 
 $ scenario: no arm breaks
@@ -163,7 +176,9 @@ $ scenario: no arm breaks
   | part A: SAMPLER S2
   | done (the manifest is written next, after this last steps.log line)
   scripts run for real or parsed: 20; failed: 0
-  the blocks' python lines parsed by the called script's own argparse: {"psetup": 3, "data": 7, "pconf": 10, "pactions_S0": 11, "pactions_S1": 11, "pactions_S2": 11}; 0 refused
+  machine_run.sh <COMMIT> arms without a finished S0: refused, nothing moved
+  machine_run.sh <COMMIT> arms, on this finished run: exit 0; last line 'SAMPLER S2'; put aside ['S1', 'S1.log', 'S1.nvidia-smi.csv', 'S1_DONE', 'S2', 'S2.log', 'S2.nvidia-smi.csv', 'S2_DONE', 'block-S1.log', 'block-S2.log', 'guard_S1.txt', 'guard_S2.txt', 'parta.json', 'parta.log', 'partb.json', 'partb.log']; as expected
+  the blocks' python lines parsed by the called script's own argparse: {"psetup": 3, "data": 7, "pconf": 10, "pactions_S0": 11, "pactions_S1": 22, "pactions_S2": 22}; 0 refused
 
 $ scenario: only S2 breaks
   machine_setup.sh from 'TR=' on: exit 0; SETUP_DONE, no token left
@@ -215,7 +230,7 @@ $ scenario: S1 and S2 break
   | part A S1 ended with exit 0
   | part A S2 ended with exit 0
   | part A: SAMPLER S0
-  | B3 guard: RUN closed_loop_pass: 659 min to the stop, needs 25 + reserve 45
+  | B3 guard: RUN closed_loop_pass: 660 min to the stop, needs 25 + reserve 45
   | B3: T intact on the recheck's 10 ids, sampler S0. RULE (PLAN amendment 2026-12-23, items 3 and 5): closedloop_plumbing.py's line is this pass's gate; no reading of M1 or M2; a fail does not stop part A
   | B3 ended with exit 0
   | B3 GATE: PLUMBING PASS; [sampler S0] 46 forwards: PASSED
