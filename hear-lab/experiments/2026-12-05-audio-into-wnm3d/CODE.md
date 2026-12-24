@@ -611,13 +611,13 @@ output decodes to zero with the fix and to 0.052 m forward with the release's st
 
 | File | What it does |
 |---|---|
-| `config-sampler-diag.yaml` | the three samplers, part A's inputs with their sha256, its bars, time budgets, the rental's pending values |
+| `config-sampler-diag.yaml` | the three samplers, part A's inputs with their sha256, its bars, time budgets, the rental's values (the word "pending" there makes the setup refuse) |
 | `src/sampler_arms.py` | one sampler's settings for the action head (environment variables, read when the head is built) and for Step 1's server config; checks the built head and every logged "full inference" line |
-| `src/stopa_measure.py actions` | new options `--sampler-config`, `--sampler`, `--reference`: refuses a sample whose dataset index, teacher block or model input differs from the reference's; an arm starts each sample from the reference's saved CPU random state. Without them the predictions are made as before; every row now also carries `input_sha256` |
+| `src/stopa_measure.py actions` | new options `--sampler-config`, `--sampler`, `--reference`: refuses a sample whose dataset index, teacher block or model input differs from the reference's; an arm starts each sample from the reference's saved CPU random state. Without them the predictions are made as before; every row now also carries `input_sha256`. With a sampler named it sets the server's own compile limits (`configure_torch_dynamo`) and records them |
 | `src/stope_run.sh` | new options `--sampler-config`, `--sampler` (T only): Step 1's server config with only the sampler's values changed, kept in the launch folder. Without them nothing changes |
 | `src/closedloop_plumbing.py` | the gate's new rule 2 (step and turn limits; the left share is reported only) |
 | `src/sampler_read.py` | parts A and B read by the amendment's rules; no ids in its output |
-| `src/diag_blocks/` | the machine's setup and run, and part A's three blocks on top of the training blocks |
+| `src/diag_blocks/` | the machine's setup and run, and part A's three blocks on top of the training blocks. `machine_run.sh <COMMIT> arms` runs S1 and S2 again on a kept S0 |
 | `src/sampler_dryrun.py` | the Mac dry run: setup's end and the whole run on a scratch machine, once per outcome |
 | `src/test_sampler_diag.py` | the tests |
 

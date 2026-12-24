@@ -257,3 +257,11 @@ Written by the planning lead before any 16-layer run and before any 16-layer out
 - **Gate.** With the re-check (2 cards), the nine clean Jobs of the diagnosis (9 cards at one pod each), the second two-card check (2) and the J pair (2): 15 of 16 GPUs and 13 of 20 Jobs (the experiment session's count for the first two, relayed, plus arithmetic). The F pair would pass 16 unless clean Jobs have finished; that is a stop for the owner at that time (`STANDARDS.md`, the gate).
 - **What does not change.** The question, the four runs, the statistic H, every edge, the reading rule, the cases and their order, the evaluations (E1) and the order of reading. T1 stays open beside this (the sizing PLAN). Every Job still needs the owner's go typed in the experiment window, one per Job.
 - **What had been seen when this was decided.** No 16-layer run and no 16-layer outcome (verified: no 16-layer Job has been asked for in the planning window, and none is logged on main `d7b5f82d`). The re-check of T1 and the nine clean t_d = 1 Jobs of the diagnosis had been submitted and were Pending (relayed, the experiment session's report of 2026-12-19T07:29Z); no 16-layer Job existed (relayed, same report).
+
+### 2026-12-23: the training runs' commit, the A100 quota, and the evaluation Job files
+
+Written by the experiment session before any 16-layer run has ended and before any 16-layer outcome exists. No question, statistic, edge, case or order of reading changes.
+
+- **Quota.** NRP granted the A100 request: the ResourceQuota `a100-limit` in `aria-world` reads 4 (read 2026-12-23T00:10Z). All four runs therefore go on route T2 as normal-priority quota Jobs, one A100 80 GB each, and the opportunistic priority of the third entry of 2026-12-19 is not used.
+- **The runs' commit.** All four runs train from commit `98ea709d659101b60be6125dd2d85ff1ab17a8b8` (`LOG.md`, entries of 2026-12-23; each pod's log prints it).
+- **Evaluation Job files** for option E1 are prepared by reviewed PR: `jobs/render_eval.py`, `RUN-eval.md`. Nothing is submitted; every Job needs the owner's own yes. `RUN-eval.md` lists every difference from the 8-layer evaluation Jobs and the readings the lead confirms.

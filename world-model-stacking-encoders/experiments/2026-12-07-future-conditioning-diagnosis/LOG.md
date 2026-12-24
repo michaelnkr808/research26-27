@@ -739,3 +739,18 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 - **Not tested:** a clean Job on a real pod, a server dry run. The same image and mount ran for the first 16-layer pod on 2026-12-23T03:20Z (that LOG).
 - **`lp`, `smoke`, `partb`** renders refuse `--commit` until their code comes from git too.
 - **Next step:** the nine missing shards (none e41 1; dinov3 e41 1, e42 2, e43 1; c-radiov4 e42 3, e43 1; six Jobs) on the owner's go per Job.
+
+## 2026-12-23T17:46Z [agent] Part A clean LIBERO at t_d = 1: the six Jobs with missing shards submitted; all pods waiting for an L4
+- **Go:** the owner's OK for these six Jobs, passed on by the lead (2026-12-23, about 17:35Z). Test-set use: clean LIBERO, three checkpoints of training seed 0, evaluation seeds as in the names.
+- **Submitted (verified, kubectl; created 2026-12-23T17:38:09Z to 17:38:14Z),** rendered on main from code commit 3d2a1cb5ba7b7c33ea3a84526ba980be4d37d178 and script commit 8198afd9643226b0643916b19245bfad3e01b633, `--try 1`, `--parallel 2`:
+  - `stacking-encoders-fcd-clean-none-s0-td1-e41`: uid a8904064-4f31-45f6-9938-b83d517e45f6; file sha256 96ce24d01106; still to run: shard 3 (0 to 2 were finished)
+  - `stacking-encoders-fcd-clean-dinov3-s0-td1-e41`: uid 9ee94a3c-1858-48de-a5e3-de9203aa25f0; file sha256 e5620a916231; still to run: shard 3 (0 to 2 were finished)
+  - `stacking-encoders-fcd-clean-dinov3-s0-td1-e42`: uid 932e1ba0-7135-4e4b-9f39-d80916600ed8; file sha256 14df34d92711; still to run: shards 2 and 3 (0 and 1 were finished)
+  - `stacking-encoders-fcd-clean-dinov3-s0-td1-e43`: uid d384a204-360f-40d2-b937-cbc032577729; file sha256 610f9b6fd247; still to run: shard 3 (0 to 2 were finished)
+  - `stacking-encoders-fcd-clean-c-radiov4-s0-td1-e42`: uid 3e1a4697-8ede-4a34-8951-94f4f9b3ac97; file sha256 cbfaa516b574; still to run: shards 1 to 3 (0 was finished)
+  - `stacking-encoders-fcd-clean-c-radiov4-s0-td1-e43`: uid 9077619b-093f-44b5-843b-630985faabe1; file sha256 75e3bfe8e98c; still to run: shard 3 (0 to 2 were finished)
+- **Resumed passes:** same names, checkpoints, seeds and records files as the Jobs deleted on 2026-12-21, so each pass counts as one. The four shards cut on 2026-12-21 go on from their partial records. The 15 shards of these six passes that were already finished get a short pod that reprints their records; the recount takes one log per shard.
+- **Checks before the submit (verified):** `jobs/test_render.py` all ok; `compute/code_from_git.py check` ok, NRP preflight RESULT=ok and the server dry run passed on all six files; no Job of these names existed. With the four 16-layer training Jobs: 10 Jobs, at most 16 GPUs, which is the gate's limit.
+- **State at 2026-12-23T17:46Z (verified):** all 12 pods Pending, no node assigned. Job deadlines about 2026-12-25T11:38Z (none), 19:38Z (dinov3), 20:38Z (c-radiov4). A finished Job and its logs are deleted by the cluster 7 days after it ends.
+- **Not done, on purpose:** no count, no outcome read.
+- **Next step:** first pod: `kubectl logs POD -c code` (two "checked out" lines), env bundle key 9182f8131559, `MODE: resume` where records exist. Save each finished pod's log and pod JSON into `results/clean/<cfgk>-td1-e<k>/`, ledger rows; tell the lead when a configuration has its three passes.
