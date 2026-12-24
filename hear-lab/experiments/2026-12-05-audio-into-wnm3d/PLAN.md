@@ -1620,7 +1620,7 @@ Nothing else in the plan is changed by this amendment, and it approves no rental
 
 Append only: no line above is edited. The owner answered the two questions of amendment "2026-12-24: PROPOSED ... one retraining that fixes train-fs1's early stop":
 1. **Yes to preparing fix (d), DAgger:** the free build of its item 8 on the Mac, by reviewed PRs. The amendment's collection, training set, checks, bars and what each miss leads to now hold as written.
-2. **Yes to leaving out audio off** in the closed-loop run after it: the 279 ids run intact and with the ears exchanged only. So S3-13's third condition, outcome reading 3 and M2's contrast against audio off are not made for this model. M1's bar and M2's main bar stay as written. This holds for this model's run only.
+2. **Yes to leaving out audio off** in the closed-loop run after it: the 279 ids run intact and with the ears exchanged only. So S3-13's third condition, outcome reading 3, the half of outcome reading 5 that compares with audio off, and M2's contrast against audio off are not made for this model. M1's bar and M2's main bar stay as written. This holds for this model's run only.
 
 **The rental is not approved.** The retraining, and later the closed-loop run, each need a real quote and the owner's own yes in the experiment window.
 
