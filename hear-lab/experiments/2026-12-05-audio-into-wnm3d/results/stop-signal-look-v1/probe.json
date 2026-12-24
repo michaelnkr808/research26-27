@@ -1,0 +1,211 @@
+{
+ "label": "post hoc, descriptive; no rule and no bar",
+ "part": "probe",
+ "windows": 16715,
+ "episodes": 462,
+ "scenes": 72,
+ "ends_in_next_block": 3696,
+ "within_3m": 8860,
+ "in_sight": 4526,
+ "true_distance_for_ends_in_next_block": {
+  "auc": 0.963,
+  "auc_in_sight": 0.94,
+  "auc_out_of_sight": 0.97
+ },
+ "share_of_windows_within_3m_that_end_in_next_block": 0.416,
+ "share_of_windows_beyond_3m_that_end_in_next_block": 0.001,
+ "inputs": {
+  "t1": {
+   "distance": {
+    "r2_log2": 0.288,
+    "spearman": 0.501,
+    "spearman_in_sight": 0.67,
+    "spearman_out_of_sight": 0.356,
+    "median_factor_off": 1.53
+   },
+   "within_3m": {
+    "auc": 0.743,
+    "interval": [
+     0.713,
+     0.77
+    ],
+    "auc_in_sight": 0.815,
+    "auc_out_of_sight": 0.681
+   },
+   "ends_in_next_block": {
+    "auc": 0.755,
+    "interval": [
+     0.728,
+     0.78
+    ],
+    "auc_in_sight": 0.793,
+    "auc_out_of_sight": 0.696,
+    "auc_steps_16_to_47": 0.757,
+    "at_1_in_20_flagged": {
+     "ends_flagged": 0.144,
+     "flags_that_are_ends": 0.638
+    }
+   }
+  },
+  "ild_ipd": {
+   "distance": {
+    "r2_log2": 0.03,
+    "spearman": 0.195,
+    "spearman_in_sight": 0.052,
+    "spearman_out_of_sight": 0.13,
+    "median_factor_off": 1.67
+   },
+   "within_3m": {
+    "auc": 0.597,
+    "interval": [
+     0.564,
+     0.629
+    ],
+    "auc_in_sight": 0.558,
+    "auc_out_of_sight": 0.561
+   },
+   "ends_in_next_block": {
+    "auc": 0.605,
+    "interval": [
+     0.577,
+     0.631
+    ],
+    "auc_in_sight": 0.55,
+    "auc_out_of_sight": 0.57,
+    "auc_steps_16_to_47": 0.627,
+    "at_1_in_20_flagged": {
+     "ends_flagged": 0.084,
+     "flags_that_are_ends": 0.373
+    }
+   }
+  },
+  "both": {
+   "distance": {
+    "r2_log2": 0.274,
+    "spearman": 0.511,
+    "spearman_in_sight": 0.653,
+    "spearman_out_of_sight": 0.386,
+    "median_factor_off": 1.54
+   },
+   "within_3m": {
+    "auc": 0.747,
+    "interval": [
+     0.721,
+     0.771
+    ],
+    "auc_in_sight": 0.816,
+    "auc_out_of_sight": 0.69
+   },
+   "ends_in_next_block": {
+    "auc": 0.75,
+    "interval": [
+     0.725,
+     0.775
+    ],
+    "auc_in_sight": 0.778,
+    "auc_out_of_sight": 0.699,
+    "auc_steps_16_to_47": 0.76,
+    "at_1_in_20_flagged": {
+     "ends_flagged": 0.145,
+     "flags_that_are_ends": 0.641
+    }
+   }
+  },
+  "level": {
+   "distance": {
+    "r2_log2": 0.069,
+    "spearman": 0.274,
+    "spearman_in_sight": 0.16,
+    "spearman_out_of_sight": 0.152,
+    "median_factor_off": 1.66
+   },
+   "within_3m": {
+    "auc": 0.599,
+    "interval": [
+     0.561,
+     0.635
+    ],
+    "auc_in_sight": 0.559,
+    "auc_out_of_sight": 0.546
+   },
+   "ends_in_next_block": {
+    "auc": 0.611,
+    "interval": [
+     0.581,
+     0.644
+    ],
+    "auc_in_sight": 0.564,
+    "auc_out_of_sight": 0.558,
+    "auc_steps_16_to_47": 0.607,
+    "at_1_in_20_flagged": {
+     "ends_flagged": 0.058,
+     "flags_that_are_ends": 0.257
+    }
+   }
+  },
+  "steps_so_far": {
+   "distance": {
+    "r2_log2": 0.019,
+    "spearman": 0.134,
+    "spearman_in_sight": 0.081,
+    "spearman_out_of_sight": 0.166,
+    "median_factor_off": 1.69
+   },
+   "within_3m": {
+    "auc": 0.519,
+    "interval": [
+     0.476,
+     0.572
+    ],
+    "auc_in_sight": 0.513,
+    "auc_out_of_sight": 0.531
+   },
+   "ends_in_next_block": {
+    "auc": 0.579,
+    "interval": [
+     0.546,
+     0.621
+    ],
+    "auc_in_sight": 0.573,
+    "auc_out_of_sight": 0.594,
+    "auc_steps_16_to_47": 0.459,
+    "at_1_in_20_flagged": {
+     "ends_flagged": 0.082,
+     "flags_that_are_ends": 0.36
+    }
+   }
+  },
+  "both_and_steps": {
+   "distance": {
+    "r2_log2": 0.289,
+    "spearman": 0.525,
+    "spearman_in_sight": 0.664,
+    "spearman_out_of_sight": 0.405,
+    "median_factor_off": 1.53
+   },
+   "within_3m": {
+    "auc": 0.748,
+    "interval": [
+     0.723,
+     0.769
+    ],
+    "auc_in_sight": 0.796,
+    "auc_out_of_sight": 0.697
+   },
+   "ends_in_next_block": {
+    "auc": 0.749,
+    "interval": [
+     0.724,
+     0.775
+    ],
+    "auc_in_sight": 0.773,
+    "auc_out_of_sight": 0.701,
+    "auc_steps_16_to_47": 0.757,
+    "at_1_in_20_flagged": {
+     "ends_flagged": 0.14,
+     "flags_that_are_ends": 0.617
+    }
+   }
+  }
+ }
+}

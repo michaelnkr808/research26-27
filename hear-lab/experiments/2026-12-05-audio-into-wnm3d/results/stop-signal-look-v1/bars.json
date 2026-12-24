@@ -1,0 +1,70 @@
+{
+ "label": "post hoc, descriptive; no rule and no bar",
+ "part": "bars",
+ "premature_means": "own stop before half the route's length was driven, more than 3 m from the goal",
+ "passes": {
+  "B1_S2": {
+   "episodes": 10,
+   "own_stops": 10,
+   "premature": 9,
+   "route_share_driven": {
+    "n": 10,
+    "min": 0.0623,
+    "q25": 0.2114,
+    "median": 0.2553,
+    "q75": 0.3515,
+    "max": 1.1216
+   },
+   "resampled_share_with_at_most_3_premature": 0.0
+  },
+  "B2_S1": {
+   "episodes": 10,
+   "own_stops": 10,
+   "premature": 9,
+   "route_share_driven": {
+    "n": 10,
+    "min": 0.0799,
+    "q25": 0.2153,
+    "median": 0.2861,
+    "q75": 0.329,
+    "max": 1.1516
+   },
+   "resampled_share_with_at_most_3_premature": 0.0
+  },
+  "released_no_audio_Z0": {
+   "episodes": 10,
+   "own_stops": 7,
+   "premature": 0,
+   "route_share_driven": {
+    "n": 10,
+    "min": 0.2419,
+    "q25": 0.6399,
+    "median": 0.8276,
+    "q75": 0.8842,
+    "max": 1.0614
+   },
+   "resampled_share_with_at_most_3_premature": 1.0
+  }
+ },
+ "padded_label_share": {
+  "our 377 routes": 0.417,
+  "all train_seen routes, scaled": 0.357,
+  "development routes, scaled": 0.267
+ },
+ "kept_frames_per_route_m": 6.68,
+ "held_out": {
+  "episodes": 85,
+  "scenes": 14,
+  "starts_with_a_full_stop_block": 170,
+  "starts_with_a_whole_block_left": 2867,
+  "longest_30_m": {
+   "n": 30,
+   "min": 7.437,
+   "q25": 8.2826,
+   "median": 9.6022,
+   "q75": 10.982,
+   "max": 15.1396
+  },
+  "longest_30_scenes": 10
+ }
+}

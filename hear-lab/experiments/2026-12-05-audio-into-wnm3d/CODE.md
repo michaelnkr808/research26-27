@@ -623,3 +623,12 @@ output decodes to zero with the fix and to 0.052 m forward with the release's st
 
 **Where the head uses the sampler** (WNM-3D 7fe2d5f, `wan_flow_matching_action_tf.py`, read on GitHub, sha256 equal to the config's pin): settings at 64 to 76 and 288 to 330, the log line at 1983 to 1996. Guidance is applied to the video
 prediction only (1939 to 1949); the action's prediction is the conditional branch's.
+
+## The stop-signal look (post hoc, 2026-12-24; for PLAN amendment "2026-12-24: PROPOSED ... one retraining that fixes train-fs1's early stop")
+
+`src/stop_signal_look.py` (tests: `src/test_stop_signal_look.py`) reads saved files only and writes counts without ids to `results/stop-signal-look-v1/`. Run on the Mac in `src/`, once per part (`routes`, `probe`, `loops`, `bars`; `probe` takes about 15 min, the others seconds):
+
+    /opt/homebrew/bin/python3.11 stop_signal_look.py --results <REPO>/$E/results --gn-train <REPO>/$E/results/gn-matrix-50a68253/InteriorGS/InteriorGS_train_seen.parquet --gn-dev <REPO>/$E/results/gn-matrix-50a68253/InteriorGS/InteriorGS_test_unseen.parquet --part routes --out <REPO>/$E/results/stop-signal-look-v1/routes.json
+
+- `probe`: windows of all 462 episodes (72 scenes), five folds over scenes; inputs are the newest of the 10 bins, the mean of the bins, and newest minus oldest; logistic regression for the yes/no targets and ridge for log distance, the penalty picked inside each training fold; intervals resample scenes with the fitted scores held fixed.
+- `loops`: a block "ends" the episode by the client's rule (GN0 c927781, `remote.py` 1165 to 1178). In eval-fs1-r2, decoded with the wrong statistics, a zero block came out as 0.414 m, so there a block asked for at most 0.5 m is called an end; blocks that were short but not near zero are missed.

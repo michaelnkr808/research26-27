@@ -1,0 +1,649 @@
+{
+ "label": "post hoc, descriptive; no rule and no bar",
+ "part": "loops",
+ "B1_S2": {
+  "split": {
+   "all": {
+    "queries": 45,
+    "ends": 10,
+    "episodes": 10
+   },
+   "first query": {
+    "queries": 10,
+    "ends": 0,
+    "episodes": 10
+   },
+   "later": {
+    "queries": 35,
+    "ends": 10,
+    "episodes": 10
+   },
+   "later, after a held-up block": {
+    "queries": 10,
+    "ends": 3,
+    "episodes": 5
+   },
+   "later, not after one": {
+    "queries": 25,
+    "ends": 7,
+    "episodes": 9
+   },
+   "later, within 0.5 m of the route": {
+    "queries": 24,
+    "ends": 6,
+    "episodes": 10
+   },
+   "later, 0.5 to 1.5 m off": {
+    "queries": 4,
+    "ends": 1,
+    "episodes": 4
+   },
+   "later, more than 1.5 m off": {
+    "queries": 7,
+    "ends": 3,
+    "episodes": 3
+   },
+   "later, source within 3 m": {
+    "queries": 6,
+    "ends": 1,
+    "episodes": 2
+   },
+   "later, source beyond 3 m": {
+    "queries": 29,
+    "ends": 9,
+    "episodes": 9
+   },
+   "later, source in sight": {
+    "queries": 4,
+    "ends": 1,
+    "episodes": 1
+   },
+   "later, driven under 2 m": {
+    "queries": 15,
+    "ends": 3,
+    "episodes": 10
+   },
+   "later, driven 2 to 4 m": {
+    "queries": 18,
+    "ends": 6,
+    "episodes": 7
+   },
+   "later, driven 4 to 8 m": {
+    "queries": 2,
+    "ends": 1,
+    "episodes": 1
+   },
+   "later, driven 8 m and more": {
+    "queries": 0,
+    "ends": 0,
+    "episodes": 0
+   }
+  },
+  "off_route_m_at_last_query": {
+   "n": 10,
+   "min": 0.0498,
+   "q25": 0.1257,
+   "median": 0.3814,
+   "q75": 1.3446,
+   "max": 2.6281
+  },
+  "off_route_m_at_other_later_queries": {
+   "n": 25,
+   "min": 0.0389,
+   "q25": 0.1118,
+   "median": 0.2496,
+   "q75": 0.6681,
+   "max": 2.1867
+  }
+ },
+ "B2_S1": {
+  "split": {
+   "all": {
+    "queries": 42,
+    "ends": 10,
+    "episodes": 10
+   },
+   "first query": {
+    "queries": 10,
+    "ends": 0,
+    "episodes": 10
+   },
+   "later": {
+    "queries": 32,
+    "ends": 10,
+    "episodes": 10
+   },
+   "later, after a held-up block": {
+    "queries": 9,
+    "ends": 3,
+    "episodes": 5
+   },
+   "later, not after one": {
+    "queries": 23,
+    "ends": 7,
+    "episodes": 10
+   },
+   "later, within 0.5 m of the route": {
+    "queries": 23,
+    "ends": 5,
+    "episodes": 10
+   },
+   "later, 0.5 to 1.5 m off": {
+    "queries": 5,
+    "ends": 3,
+    "episodes": 5
+   },
+   "later, more than 1.5 m off": {
+    "queries": 4,
+    "ends": 2,
+    "episodes": 2
+   },
+   "later, source within 3 m": {
+    "queries": 5,
+    "ends": 1,
+    "episodes": 2
+   },
+   "later, source beyond 3 m": {
+    "queries": 27,
+    "ends": 9,
+    "episodes": 9
+   },
+   "later, source in sight": {
+    "queries": 3,
+    "ends": 1,
+    "episodes": 1
+   },
+   "later, driven under 2 m": {
+    "queries": 16,
+    "ends": 2,
+    "episodes": 10
+   },
+   "later, driven 2 to 4 m": {
+    "queries": 16,
+    "ends": 8,
+    "episodes": 8
+   },
+   "later, driven 4 to 8 m": {
+    "queries": 0,
+    "ends": 0,
+    "episodes": 0
+   },
+   "later, driven 8 m and more": {
+    "queries": 0,
+    "ends": 0,
+    "episodes": 0
+   }
+  },
+  "off_route_m_at_last_query": {
+   "n": 10,
+   "min": 0.0995,
+   "q25": 0.1783,
+   "median": 0.4486,
+   "q75": 0.8544,
+   "max": 2.3655
+  },
+  "off_route_m_at_other_later_queries": {
+   "n": 22,
+   "min": 0.0172,
+   "q25": 0.0995,
+   "median": 0.1166,
+   "q75": 0.3446,
+   "max": 2.3655
+  }
+ },
+ "released_no_audio_Z0": {
+  "split": {
+   "all": {
+    "queries": 104,
+    "ends": 7,
+    "episodes": 10
+   },
+   "first query": {
+    "queries": 10,
+    "ends": 0,
+    "episodes": 10
+   },
+   "later": {
+    "queries": 94,
+    "ends": 7,
+    "episodes": 10
+   },
+   "later, after a held-up block": {
+    "queries": 35,
+    "ends": 0,
+    "episodes": 5
+   },
+   "later, not after one": {
+    "queries": 59,
+    "ends": 7,
+    "episodes": 10
+   },
+   "later, within 0.5 m of the route": {
+    "queries": 68,
+    "ends": 4,
+    "episodes": 10
+   },
+   "later, 0.5 to 1.5 m off": {
+    "queries": 22,
+    "ends": 1,
+    "episodes": 5
+   },
+   "later, more than 1.5 m off": {
+    "queries": 4,
+    "ends": 2,
+    "episodes": 2
+   },
+   "later, source within 3 m": {
+    "queries": 15,
+    "ends": 5,
+    "episodes": 6
+   },
+   "later, source beyond 3 m": {
+    "queries": 79,
+    "ends": 2,
+    "episodes": 9
+   },
+   "later, source in sight": {
+    "queries": 4,
+    "ends": 1,
+    "episodes": 1
+   },
+   "later, driven under 2 m": {
+    "queries": 15,
+    "ends": 0,
+    "episodes": 10
+   },
+   "later, driven 2 to 4 m": {
+    "queries": 25,
+    "ends": 1,
+    "episodes": 10
+   },
+   "later, driven 4 to 8 m": {
+    "queries": 46,
+    "ends": 3,
+    "episodes": 9
+   },
+   "later, driven 8 m and more": {
+    "queries": 8,
+    "ends": 3,
+    "episodes": 3
+   }
+  },
+  "off_route_m_at_last_query": {
+   "n": 10,
+   "min": 0.0127,
+   "q25": 0.0745,
+   "median": 0.3325,
+   "q75": 0.6606,
+   "max": 3.4258
+  },
+  "off_route_m_at_other_later_queries": {
+   "n": 84,
+   "min": 0.0168,
+   "q25": 0.0672,
+   "median": 0.1467,
+   "q75": 0.4871,
+   "max": 2.3158
+  }
+ },
+ "open loop, decision set, intact": {
+  "S0": {
+   "blocks": 544,
+   "ends": 9,
+   "teacher_ends": 0,
+   "from_step_24": {
+    "blocks": 187,
+    "ends": 6
+   }
+  },
+  "S1": {
+   "blocks": 544,
+   "ends": 14,
+   "teacher_ends": 0,
+   "from_step_24": {
+    "blocks": 187,
+    "ends": 9
+   }
+  },
+  "S2": {
+   "blocks": 544,
+   "ends": 8,
+   "teacher_ends": 0,
+   "from_step_24": {
+    "blocks": 187,
+    "ends": 4
+   }
+  }
+ },
+ "eval-fs1-r2, wrong statistics": {
+  "zero_block_asked_m": 0.414,
+  "called_short_at_or_under_m": 0.5,
+  "intact": {
+   "episodes": 279,
+   "queries": 4301,
+   "ends": 1773,
+   "first_ending_block": {
+    "episodes": 267,
+    "driven_m": {
+     "n": 267,
+     "min": 0.0,
+     "q25": 2.1799,
+     "median": 3.0416,
+     "q75": 4.4677,
+     "max": 11.0657
+    },
+    "source_m": {
+     "n": 267,
+     "min": 0.6902,
+     "q25": 3.4807,
+     "median": 5.4078,
+     "q75": 7.6162,
+     "max": 20.4016
+    },
+    "source_in_sight": 23
+   },
+   "up_to_the_first_ending_block": {
+    "all": {
+     "queries": 1265,
+     "ends": 267,
+     "episodes": 279
+    },
+    "first query": {
+     "queries": 279,
+     "ends": 5,
+     "episodes": 279
+    },
+    "later": {
+     "queries": 986,
+     "ends": 262,
+     "episodes": 274
+    },
+    "later, after a held-up block": {
+     "queries": 512,
+     "ends": 112,
+     "episodes": 164
+    },
+    "later, not after one": {
+     "queries": 474,
+     "ends": 150,
+     "episodes": 248
+    },
+    "later, within 0.5 m of the route": {
+     "queries": 553,
+     "ends": 116,
+     "episodes": 201
+    },
+    "later, 0.5 to 1.5 m off": {
+     "queries": 300,
+     "ends": 96,
+     "episodes": 144
+    },
+    "later, more than 1.5 m off": {
+     "queries": 133,
+     "ends": 50,
+     "episodes": 52
+    },
+    "later, source within 3 m": {
+     "queries": 173,
+     "ends": 42,
+     "episodes": 57
+    },
+    "later, source beyond 3 m": {
+     "queries": 813,
+     "ends": 220,
+     "episodes": 247
+    },
+    "later, source in sight": {
+     "queries": 72,
+     "ends": 23,
+     "episodes": 27
+    },
+    "later, driven under 2 m": {
+     "queries": 297,
+     "ends": 55,
+     "episodes": 118
+    },
+    "later, driven 2 to 4 m": {
+     "queries": 442,
+     "ends": 115,
+     "episodes": 211
+    },
+    "later, driven 4 to 8 m": {
+     "queries": 226,
+     "ends": 82,
+     "episodes": 96
+    },
+    "later, driven 8 m and more": {
+     "queries": 21,
+     "ends": 10,
+     "episodes": 10
+    }
+   },
+   "auc_of_the_first_ending_block_among_later_queries": {
+    "nearer_source": 0.495,
+    "more_steps": 0.519,
+    "further_driven": 0.616,
+    "further_off_route": 0.601,
+    "held_up_just_before": 0.437
+   }
+  },
+  "swapped": {
+   "episodes": 279,
+   "queries": 4087,
+   "ends": 1689,
+   "first_ending_block": {
+    "episodes": 262,
+    "driven_m": {
+     "n": 262,
+     "min": 0.0,
+     "q25": 2.033,
+     "median": 2.9198,
+     "q75": 4.749,
+     "max": 15.1281
+    },
+    "source_m": {
+     "n": 262,
+     "min": 0.6856,
+     "q25": 3.6631,
+     "median": 5.3226,
+     "q75": 7.5497,
+     "max": 23.1137
+    },
+    "source_in_sight": 25
+   },
+   "up_to_the_first_ending_block": {
+    "all": {
+     "queries": 1286,
+     "ends": 262,
+     "episodes": 279
+    },
+    "first query": {
+     "queries": 279,
+     "ends": 9,
+     "episodes": 279
+    },
+    "later": {
+     "queries": 1007,
+     "ends": 253,
+     "episodes": 270
+    },
+    "later, after a held-up block": {
+     "queries": 529,
+     "ends": 103,
+     "episodes": 169
+    },
+    "later, not after one": {
+     "queries": 478,
+     "ends": 150,
+     "episodes": 244
+    },
+    "later, within 0.5 m of the route": {
+     "queries": 532,
+     "ends": 104,
+     "episodes": 184
+    },
+    "later, 0.5 to 1.5 m off": {
+     "queries": 346,
+     "ends": 102,
+     "episodes": 147
+    },
+    "later, more than 1.5 m off": {
+     "queries": 129,
+     "ends": 47,
+     "episodes": 51
+    },
+    "later, source within 3 m": {
+     "queries": 159,
+     "ends": 37,
+     "episodes": 50
+    },
+    "later, source beyond 3 m": {
+     "queries": 848,
+     "ends": 216,
+     "episodes": 246
+    },
+    "later, source in sight": {
+     "queries": 79,
+     "ends": 25,
+     "episodes": 28
+    },
+    "later, driven under 2 m": {
+     "queries": 308,
+     "ends": 55,
+     "episodes": 124
+    },
+    "later, driven 2 to 4 m": {
+     "queries": 428,
+     "ends": 106,
+     "episodes": 208
+    },
+    "later, driven 4 to 8 m": {
+     "queries": 244,
+     "ends": 82,
+     "episodes": 97
+    },
+    "later, driven 8 m and more": {
+     "queries": 27,
+     "ends": 10,
+     "episodes": 10
+    }
+   },
+   "auc_of_the_first_ending_block_among_later_queries": {
+    "nearer_source": 0.525,
+    "more_steps": 0.471,
+    "further_driven": 0.598,
+    "further_off_route": 0.61,
+    "held_up_just_before": 0.421
+   }
+  },
+  "off": {
+   "episodes": 279,
+   "queries": 3931,
+   "ends": 1776,
+   "first_ending_block": {
+    "episodes": 266,
+    "driven_m": {
+     "n": 266,
+     "min": 0.0,
+     "q25": 1.9196,
+     "median": 2.873,
+     "q75": 4.7077,
+     "max": 11.435
+    },
+    "source_m": {
+     "n": 266,
+     "min": 0.6692,
+     "q25": 3.703,
+     "median": 5.453,
+     "q75": 7.5936,
+     "max": 22.3
+    },
+    "source_in_sight": 23
+   },
+   "up_to_the_first_ending_block": {
+    "all": {
+     "queries": 1243,
+     "ends": 266,
+     "episodes": 279
+    },
+    "first query": {
+     "queries": 279,
+     "ends": 9,
+     "episodes": 279
+    },
+    "later": {
+     "queries": 964,
+     "ends": 257,
+     "episodes": 270
+    },
+    "later, after a held-up block": {
+     "queries": 496,
+     "ends": 100,
+     "episodes": 162
+    },
+    "later, not after one": {
+     "queries": 468,
+     "ends": 157,
+     "episodes": 248
+    },
+    "later, within 0.5 m of the route": {
+     "queries": 539,
+     "ends": 109,
+     "episodes": 190
+    },
+    "later, 0.5 to 1.5 m off": {
+     "queries": 304,
+     "ends": 99,
+     "episodes": 143
+    },
+    "later, more than 1.5 m off": {
+     "queries": 121,
+     "ends": 49,
+     "episodes": 52
+    },
+    "later, source within 3 m": {
+     "queries": 140,
+     "ends": 35,
+     "episodes": 45
+    },
+    "later, source beyond 3 m": {
+     "queries": 824,
+     "ends": 222,
+     "episodes": 244
+    },
+    "later, source in sight": {
+     "queries": 72,
+     "ends": 23,
+     "episodes": 29
+    },
+    "later, driven under 2 m": {
+     "queries": 312,
+     "ends": 62,
+     "episodes": 122
+    },
+    "later, driven 2 to 4 m": {
+     "queries": 418,
+     "ends": 108,
+     "episodes": 197
+    },
+    "later, driven 4 to 8 m": {
+     "queries": 217,
+     "ends": 80,
+     "episodes": 88
+    },
+    "later, driven 8 m and more": {
+     "queries": 17,
+     "ends": 7,
+     "episodes": 7
+    }
+   },
+   "auc_of_the_first_ending_block_among_later_queries": {
+    "nearer_source": 0.497,
+    "more_steps": 0.482,
+    "further_driven": 0.602,
+    "further_off_route": 0.626,
+    "held_up_just_before": 0.414
+   }
+  }
+ }
+}

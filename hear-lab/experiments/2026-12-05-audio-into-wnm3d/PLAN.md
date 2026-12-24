@@ -1504,3 +1504,124 @@ not by pushing the actions away from the negative text directly. The outcome sen
 5. **An arm that is not read chooses nothing:** S2 not read, or S2 broken with S1 not read, prints "SAMPLER none" with the reason and goes to the owner.
 
 Nothing else in the plan is changed by this amendment, and it approves no rental.
+
+### 2026-12-24: PROPOSED, not approved: one retraining that fixes train-fs1's early stop (hear-planning's direction on the owner's answer in the experiment window; the owner decides; no quote searched, nothing built, nothing rented)
+
+Append only: no line above is edited. The owner's choices behind it: no 279-id run on train-fs1's weights, one retraining, the stop fix alone, and the auxiliary output stays paused. If the owner says no, this amendment changes nothing.
+
+**In short.** train-fs1 stops early when it drives itself and rarely when it is shown the teacher's route. The proposed fix is DAgger: let train-fs1 drive on the training routes, let the route planner say what it should have done from each place it reached, and train again on the old data plus those corrections.
+It keeps a trained stop, so M1 and M2 can be read as written. It fits the credit only if the closed-loop run after it has two conditions instead of three (intact and ears exchanged, without audio off).
+
+**0. What was seen before this was written.** All of eval-fs1-r2 (mis-decoded), eval-fs1-r3's 10 gate episodes, sampler-diag-v1, `results/early-stop-look-v1/` and the look made for this amendment (`src/stop_signal_look.py`, `results/stop-signal-look-v1/`, LOG 2026-12-24 stop-signal look).
+**The bars below were chosen knowing them.** In particular the 10 gate ids suggested the measure in item 6. Counts are `verified` and post hoc; readings are `speculative`.
+
+**1. Does the loss count steps past a route's end? Yes** (`verified`, own read of WNM-3D 7fe2d5f, and the precedent note). Their label is exactly "do not move" and the target video repeats the last frame. Only unused action channels are masked.
+- 42 % of all action labels in our 377 routes are such steps, and 71 % of the starts have at least one (13 % of the labels in the first block, the part that is driven).
+- This alone probably does not explain the stops. The released model learned from the same padding, with nearly as large a share (36 % over all of train_seen, scaled by route length), and stops near the route's end.
+
+**2. What ends an episode, and what M2 can read** (`verified`, GN0 c927781, GN-Bench-Tools 0ce8367). Success needs a STOP within 3 m of the goal. The STOP comes from the model (a block under 0.15 m, or a zero action) or from the harness when the distance to the goal has not changed for more than 16 steps. At 500 steps the episode ends without one and counts as a failure.
+- So a model that no longer stops can succeed only by getting stuck near the goal. eval-fs1-r2's 40, 37 and 43 successes were all of that kind.
+- **A fix that removes the stop would make M2 as written unreadable.** It would need the oracle success (came within 3 m at any time) or another rule, and that change is the owner's. M1 reads the first block and is not affected.
+
+**3. What a stop could be tied to.**
+- The label is already tied to being there: at the end of the 377 routes the source is a median 0.72 m away and within 3 m in 376. It is in acoustic line of sight at the end in 175, and never along the way in 187.
+- The audio tells near from far, but only partly. Linear read-outs of the saved features on held-out scenes (area under the curve, 0.5 is guessing, 1 is perfect; 95 % interval over scenes):
+
+| Read out from | Source within 3 m | in sight | out of sight | Route ends within the next block |
+|---|---|---|---|---|
+| T1 (the encoder stream) | 0.74 [0.71, 0.77] | 0.82 | 0.68 | 0.76 [0.73, 0.78] |
+| level and phase differences | 0.60 [0.56, 0.63] | 0.56 | 0.56 | 0.61 [0.58, 0.63] |
+| both | 0.75 [0.72, 0.77] | 0.82 | 0.69 | 0.75 [0.73, 0.78] |
+| the window's loudness alone | 0.60 [0.56, 0.64] | 0.56 | 0.55 | 0.61 [0.58, 0.64] |
+| steps driven so far | 0.52 [0.48, 0.57] | 0.51 | 0.53 | 0.58 [0.55, 0.62] |
+| the true distance (for scale) | | | | 0.96 |
+
+- Flagging the 5 % of windows most like an end catches 14 % of the real ones, and about a third of the flags are wrong. One fixed gain is used for every window, so loudness is not normalised away before the encoder. The level and phase stream holds differences between the ears, so absolute loudness largely cancels there.
+- **So the features can support a stop near the source, but not a precise one from the sound alone.** No feature change is needed for the fix below, and no fix should be expected to make the sound the main stop signal. A linear read-out of pooled features is a floor for what a trained model could use, not a ceiling.
+
+**4. The four candidate causes, and what the saved files still separate** (10 ids per pass, so weak evidence):
+
+| Cause | What the saved files say |
+|---|---|
+| Drift off the teacher's route | Fits best, not proven. On the teacher's route (the 544 decision samples, turning steps, so not a random draw) 8 (S2) to 14 (S1) first blocks would end the episode, 1 to 3 %; driving itself, 10 of 35 later queries (B1, S2) and 10 of 32 (B2, S1), about 30 %. But it also stops within 0.5 m of the route (6 of 24, 5 of 23), so distance from the route is not the whole of it: what the camera and history look like after its own driving may differ too |
+| Held up, then stops | Little sign of it: 3 of 10 and 3 of 9 queries right after a held-up block end the episode, against 7 of 25 and 7 of 23 otherwise. The released model: 0 of 35 |
+| Short training routes | Not separated. Ours are shorter (median 4.4 m; all of train_seen 5.4 m; the 279 ids 8.9 m), yet on the teacher's route long depth does not bring stops (4 of 187 from step 24 on, S2) |
+| An instruction that names no goal | Not separated. The released model had a named goal, other weights and no audio, all at once |
+
+Counted here is every block that ends the episode by the client's rule: under 0.15 m in all, or holding one action that is zero to within 0.001. The LOG's earlier open-loop counts (1 and 4 of 544) used the first half of that rule only; 7 of B2's 10 stops are of the second kind. By the full rule S1 and S2 stay under sampler-diag-v1's bar of 28, so its reading does not change.
+
+2 of train-fs1's 20 stops came with the source within 3 m, against 5 of the released model's 7. eval-fs1-r2's files add only a hint, because its drive was mis-decoded: being near the source did not predict a stop there either.
+
+**Two GPU diagnostics were asked about; neither is recommended as a rental of its own.**
+- **An open-loop pass of train-fs1** on held-out route ends against mid-route starts: 510 blocks, about 1.2 h, about 1.5 USD on a machine that is already set up. It cannot separate the causes, because the stops appear when the model drives. It is kept only as the "before" half of check B in item 6.
+- **Rollouts with the stop rule disabled** (X-Fly's diagnostic): on the 10 gate ids about 0.3 h plus a setup of 2 h or more, about 3 to 4 USD alone. The collection in item 5 already does this on 377 routes: when train-fs1 asks to stop away from the goal, the teacher takes one step and the episode goes on.
+
+**5. Candidate fixes, each as one change from train-fs1.** Sources are in `../../literature/survey/2026-12-23-early-stop-precedent.md`. Costs are for the retraining alone (`speculative`, item 7).
+
+| Fix | From a paper, and ours | M1 / M2 | Rough cost | For and against |
+|---|---|---|---|---|
+| (a) No stop supervision: mask the padded steps, or leave padded starts out | Masking: ACT, LeRobot's pi0. Leaving out: GR00T, OpenVLA-OFT, DreamZero's default | M1 as is; **M2 needs the owner's new rule** | 26 to 33 USD | Cheapest. Leaving out keeps 3,773 of 13,168 starts, from 166 of 377 routes, and loses the approach to the source. Removes the stop instead of repairing it |
+| (b) Longer training routes, matched to the 279 ids | Ours; the note found no paper that tests it | both as written | 30 to 37 USD, new audio and pictures included | train_seen has enough long routes. Lowers the padding share only from 42 % to about 27 %. Changes scenes, routes and stop share at once |
+| (c) Keep the stop only where it can be perceived (for example, only ends with the source in sight) | Ours; loudness as a stop cue has weak support (ADAPT, AV-WaN) | both as written | 26 to 33 USD | The label is already tied to nearness (item 3), so little is left to gain, and it drops the stop on 202 of 377 routes |
+| **(d) DAgger: add teacher corrections from train-fs1's own driving** | WNM-3D's own Stage II and GN0's collector; with audio, query steps only, and mixed with the old data, ours | both as written | 36 to 46 USD | Addresses the best-fitting cause. On this backbone it raised success (seen 56.7 to 80.7, unseen 43.1 to 49.7) and path length, though unseen SPL fell (41.6 to 38.2). X-Fly's early stops did not fall with DAgger: about flat when it ran one step at a time, and up (3.9 to 21.2 % seen, 4.0 to 37.2 % unseen) when it ran 8, as our client does, where before it never stopped in about half of the seen episodes. They fell only with outcome-based RL after it |
+
+**Recommended: (d).** It is the only one that shows the model the states in which it stops wrongly, with the right action for them. The released model had this step (and a stop reward after it); our fine-tune then trained on teacher routes alone. **It may fail:** the one paper that counted early stops before and after DAgger saw no cut, though its model's main fault at 8 steps was never stopping (about half of the seen episodes), which is not ours.
+RL as in WNM-3D's Stage III has better support for early stops but is not built with audio and does not fit the credit.
+
+**What (d) changes, exactly:**
+1. **Collection.** train-fs1's final weights drive the 377 training episodes once, intact audio, the server's sampler (S2), in a seeded order, for at most 10 h. GN0's collector runs as in WNM-3D's Stage II recipe: 33 past and 33 planned frames per window, the teacher standing still from 1.5 m before the goal, `dagger_stop_override` on, stall recovery on (also Step 1's setting). **One change to it is ours:** it saves a window at every executed step; we keep only those at policy queries, because only there do the audio features the model was given exist. They are saved with the window. After an overridden stop the teacher moves one step and the model is asked again, so a model that keeps asking to stop costs one query (8 to 10 s) per 0.15 m. The 10 h may therefore run out before the 377 routes are done; the seeded order goes round the scenes so that each is reached early. None of the 85 held-out episodes (14 scenes) and no development episode is used.
+2. **Training set.** train-fs1's 13,168 starts plus the collected windows (about 3,000 to 3,600 in 10 h), all drawn with equal chance, so about a fifth of the draws are corrections. WNM-3D's Stage II trains on the corrections alone, from the Stage I weights; we mix instead, so the decision-step behaviour is not trained away.
+3. **Everything else is train-fs1's:** start weights (the release, zero-init audio branches), 2,200 steps at batch 12, learning rate, sentence, features, gain, audio-off share, action statistics, seed, held-out split. So the decision-step gate compares two models that differ only in their training examples.
+- Two mismatches are accepted. The old routes end at the goal, the corrections stop 1.5 m before it; both are inside the 3 m that count as success. And a stop between 1.5 and 3 m, a success for M2, is overridden and labelled "go on".
+- Keeping train-fs1's action statistics clips larger corrections (its limits: 11.75 degrees left, 12.43 right and 0.10 m backward per step; the release's are wider). The clipped share of the collected labels is reported before training.
+- Continuing from train-fs1's weights would be nearer to the release's recipe and cheaper, but adds training steps on top of the new data. Not recommended while the question is what the data does.
+
+**6. How we know it worked, before a closed-loop rental is asked for.** A stop is **premature** if the model stops itself before driving half the route's length and more than 3 m from the goal. On the 10 gate ids: train-fs1 9 of 10 in both passes, the released model 0 of 10.
+
+| Check, in order | Bar | A miss leads to |
+|---|---|---|
+| **A0, before collecting.** train-fs1, closed loop, intact, on the 30 longest held-out routes (10 scenes, 7.4 to 15.1 m) | at least 15 of 30 premature | the problem does not show in these rooms, so the corrections may not contain it: stop, copy off, back to planning (about 4 USD spent) |
+| **Collection** | at least 2,000 windows, from at least 50 of the 58 training scenes | no training; copy off, the lead decides |
+| **The decision-step gate,** as for train-fs1 (PLAN 2026-12-10, item 3), intact against ears exchanged | reading 5 again. It takes M0's place as the gate (S3-14), as it did for train-fs1; M0 is not run | no closed-loop run is asked for: "the use of the sound is not shown for the new model" |
+| **A1, after training.** The same 30 routes with the new weights | at most 9 of 30 premature, and at most half of A0's count | "the retraining did not fix the early stop"; no closed-loop run; back to the owner. The credit left, about 35 to 45 USD, would not pay for another retraining and a closed-loop run |
+| **A1, the other way round** | of the episodes that came within 3 m of the goal, at least half end as a success **by the model's own stop**, not the harness's (the 10 gate ids: released model 5 of 5) | "it is not shown to stop where it should"; same consequence. Fewer than 6 episodes that close counts as a miss too |
+| **B, open loop,** S2, before and after: all 170 held-out starts where the teacher's first block is under 0.15 m, and 340 seeded starts with at least 8 steps left | after: at most 17 of the 340 (5 %) would end the episode; and the share that would at the 170 no more than 10 points below train-fs1's | reported to the owner with A1; alone it stops nothing, because train-fs1 already looks fine open loop |
+
+Later, on the 279-id rental, **the plumbing gate gets a fourth rule:** at most 3 of the 10 episodes end in a premature stop (train-fs1 9, the released model 0). It is a coarse check: a model that stops prematurely in 30 % of its episodes passes about 65 % of the time, one at 50 % about 17 %. A1 with its 30 episodes is the main one. The median share of the route driven at the model's own stops is reported beside it (released 0.87, train-fs1 0.26 and 0.29). A miss has its own marker and sentence, "the early stop is back in the development rooms", apart from the decode rules: no 279-id pass, copy off, the lead reads.
+These checks use rooms the released model trained in. Passing them does not promise the same in the development rooms, which is why the fourth rule exists.
+
+**7. Time and cost, a rough size only** (`speculative`; not a quote).
+
+| Part | Hours | Basis |
+|---|---|---|
+| train-fs1's run again, create to `WORK_DONE` | 23.9 | LOG 2026-12-14 |
+| Second environment for the closed loop | 0.5 | sampler-diag-v1's setup |
+| A0 and A1, 30 episodes each | 1.7 | about 90 s per episode, as Z0 |
+| Check B, before and after | 2.4 | 8.5 s per block under S2 (1,088 in 2.6 h) |
+| Collection | 10 (its cap) | 7.6 to 9.8 s per query in the saved passes, plus the planned frames |
+| Converting the windows | 0.5 | guess |
+| Left out: M0, the sampled blocks on the decision set, and the gate's three conditions that are only reported | -4.5 | train-fs1's `steps.log` |
+| **Together** | **about 34.5** | **about 36 to 46 USD** at 1.04 to 1.29 USD/h with downloads |
+
+This is above the roughly 26 USD planned for a plain retraining. After it, with 81.43 USD of credit:
+- three conditions on the 279 ids (about 46 USD): 82 to 92 USD in all. **Does not fit.**
+- **intact and ears exchanged only: about 25 h, about 33 USD, so 69 to 79 USD in all.** Fits in the expected case, with 2 to 12 USD left, and no room for a failed rental. If every episode ran as long as a failed one (178 s), this part would be about 40 USD and the sum 76 to 86, which may not fit; the closed-loop quote then needs a stop time inside the credit.
+
+What goes with audio off: outcome reading 3 (the sound's presence or loudness against its direction) and M2's second contrast. M1's bar and M2's main bar compare intact with ears exchanged and stay as written. Better episodes may also last a different time than eval-fs1-r2's, in a direction not known.
+If that is too tight, the next thing to give is the size of the closed-loop set, which weakens M2 and is not recommended.
+
+**8. Before a rental (free, on the Mac, by a reviewed PR):** audio in GN0's collector (our audio hook expects the renderer to stay at the agent's pose, and the collector also renders the planned poses, so the two probably conflict: `inferred`, not run) and a store with one feature window per query; the loader's join for those windows; the two-source draw; the premature-stop reader with item 6's bars; the gate's fourth rule; a run sheet with a stop time and a dry run that walks every miss above. Rendered pictures and audio stay out of git. Then a quote, then the owner's own yes in the experiment window.
+
+**For the owner:** (1) yes or no to preparing (d), which is free; the rental is asked again with a price. (2) If yes, is it all right that the closed-loop run after it leaves out the audio-off condition? Recommended: yes to both.
+
+Nothing else in the plan is changed by this amendment, and it approves no rental.
+
+### 2026-12-24: the DAgger retraining is ACCEPTED for preparation, and its closed-loop run may leave out audio off (the owner's "Yeah, yes for both.", planning window, relayed by the planning lead, hear-planning, 2026-12-24; written before anything is built or run; no rental approved)
+
+Append only: no line above is edited. The owner answered the two questions of amendment "2026-12-24: PROPOSED ... one retraining that fixes train-fs1's early stop":
+1. **Yes to preparing fix (d), DAgger:** the free build of its item 8 on the Mac, by reviewed PRs. The amendment's collection, training set, checks, bars and what each miss leads to now hold as written.
+2. **Yes to leaving out audio off** in the closed-loop run after it: the 279 ids run intact and with the ears exchanged only. So S3-13's third condition, outcome reading 3, the half of outcome reading 5 that compares with audio off, and M2's contrast against audio off are not made for this model. M1's bar and M2's main bar stay as written. This holds for this model's run only.
+
+**The rental is not approved.** The retraining, and later the closed-loop run, each need a real quote and the owner's own yes in the experiment window.
+
+Nothing else in the plan is changed by this amendment.

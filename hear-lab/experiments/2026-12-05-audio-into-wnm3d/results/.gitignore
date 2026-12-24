@@ -70,3 +70,9 @@
 !sampler-diag-v1/B2/plumbing.json
 !early-stop-look-v1/
 !early-stop-look-v1/early_stop_look.json
+# what a stop could be tied to, and the counts behind the proposed retraining's bars (PLAN amendment 2026-12-24, proposed): no ids
+!stop-signal-look-v1/
+!stop-signal-look-v1/routes.json
+!stop-signal-look-v1/probe.json
+!stop-signal-look-v1/loops.json
+!stop-signal-look-v1/bars.json
