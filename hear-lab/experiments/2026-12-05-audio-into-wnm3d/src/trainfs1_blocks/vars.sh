@@ -1,7 +1,7 @@
 TGB=$X/src/targeted_blocks
 B=$X/src/trainfs1_blocks
 FS1PY=$B/instruction.py
-FS1_CFG_NAME=config-train-fs1.yaml
+FS1_CFG_NAME=${FS1_CFG_NAME:-config-train-fs1.yaml}
 OVR=$TR/fs1_overrides.txt
 TCFG_SHA=a8d8f765cb29329c674f877429bd8f3ffbcc7fc8099dc432a96c576faeffb0e5
 FS1_TDATA_BUDGET_MIN=15

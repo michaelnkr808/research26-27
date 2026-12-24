@@ -76,3 +76,5 @@
 !stop-signal-look-v1/probe.json
 !stop-signal-look-v1/loops.json
 !stop-signal-look-v1/bars.json
+!dagger-dryrun/
+!dagger-dryrun/dryrun-mac.txt
