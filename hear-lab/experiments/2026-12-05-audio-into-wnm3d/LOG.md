@@ -1179,3 +1179,21 @@ as a count unless marked, and **post hoc**: chosen after seeing the stops. Ten i
 **Next step:** hear-planning checks the draft PR and brings it to the owner. If yes: the free build in the amendment's item 8, then a quote. No instance exists.
 
 **Added 2026-12-24, after the owner's answer** ("Yeah, yes for both.", planning window, relayed by hear-planning): preparing the DAgger retraining is approved, and the closed-loop run after it may leave out audio off (PLAN amendment "2026-12-24: the DAgger retraining is ACCEPTED ..."). No rental is approved. Vast credit read 04:25Z: 81.37 USD, no instance (`verified`). **Next step:** the free build of the proposed amendment's item 8, by reviewed PRs, then a quote.
+
+## 2026-12-24 [agent, hear-experiment] (the free build for the DAgger retraining: collection, two-source training data, readers, run sheet and dry run; nothing rented, no quote)
+
+**Goal.** Item 8 of PLAN amendment "2026-12-24: PROPOSED ... one retraining that fixes train-fs1's early stop", accepted for preparation the same day. Three PRs: #254 (collection and training data, merged as 71690de1), #255 (the readers of item 6 and the plumbing gate's fourth rule, merged as f20bd89a), and this one (the machine's blocks, the run sheet `RUN-dagger.md`, the dry run). What each file does is in CODE.md's last three sections.
+
+**What was found on the way:**
+- The conflict the plan inferred is real: GN0's collector moves the renderer to the planned poses, and our audio hook then stops the client. The hook now puts the renderer's calls back (run against GN0's own code with a made-up simulator, `verified`).
+- **The release's loader repeats its first pass** (found by #254's reviewer): its workers stay alive between passes and keep epoch 0, so the second pass draws the same starts again. Shown with the release's own mixture class and two workers (`verified` by the reviewer, not rerun here).
+  train-fs1 saved that setting and ended at epoch 1.58, so its second pass very probably repeated too (`speculative`: inferred, not measured; train-v1 was not checked). No reading of theirs is changed by it. For this run it would leave about 4 in 10 collected windows unused (calculated, with an assumed 3,300 windows).
+  So the training blocks set the release's switch `DATALOADER_PERSISTENT_WORKERS=false`, a second difference from train-fs1, put to hear-planning.
+- The readers of #255 first accepted a reading made with other weights (reviewer). Each now needs the new weights' sha256 and refuses the rest.
+
+**Checks.** The readers give the amendment's counts on the saved passes (9, 9 and 0 of 10 premature). Unit tests before the merges: 490 OK for #254, 500 OK for #255, 2 skipped each. The dry run walks 19 ways the run can go, a refused second start after each early end, and three refusals before the start: `results/dagger-dryrun/dryrun-mac.txt`. Its episodes, windows and losses are made up.
+**Not reachable on the Mac:** the real renderer and planner in the collector, the time per window, the trainer on two sources. The run sheet asks for a look at the first windows after 20 minutes.
+
+**Time and money** (`speculative`): about 34 h, 35 to 44 USD at 1.04 to 1.29 USD/h, a stop at 39 h proposed. The stop time in `config-train-dagger.yaml` is `pending`, so nothing starts without the owner's decision.
+
+**Next step:** hear-planning confirms the choices listed in `RUN-dagger.md`; then a quote; then the owner's own yes in the experiment window. No instance exists from this build.

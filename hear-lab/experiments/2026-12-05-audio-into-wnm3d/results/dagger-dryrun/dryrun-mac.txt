@@ -1,0 +1,272 @@
+RUN-dagger.md section 0, Mac dry run (dagger_dryrun.py)
+time 2026-12-24T05:11:08Z; code 080d7a13a9b7061aa85ef517272a9d40159a269d (clean)
+every episode, window, loss and block here is made up: no number below is a result
+
+$ every check passes: ran to finish (20 blocks), WORK_DONE; 130 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 PASS
+  | recheck 6b zero-init PASSED by the amended rule
+  | recheck 6c fit PASSED
+  | recheck 6e overfit PASSED (intact below exchanged)
+  | instr_pre check (i) PASSED
+  | collect COLLECTION PASS
+  | instr_post checks (ii) and (iii) PASSED
+  | gate GATE PASS
+  | rooms_a1 A1 PASS
+  | openloop B PASS
+  | OUTCOME a0: A0 PASS
+  | OUTCOME collection: COLLECTION PASS
+  | OUTCOME gate: GATE PASS
+  | OUTCOME a1: A1 PASS
+  | OUTCOME b: B PASS
+  | OUTCOME: A closed-loop run may be asked for.
+
+$ A0 misses: ran to finish (6 blocks), WORK_DONE; 27 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 MISS: the problem does not show in these rooms, so the corrections may not contain it: stop, copy off, back to planning (14 of 30 premature, at least 15 are needed)
+  | OUTCOME a0: A0 MISS: the problem does not show in these rooms, so the corrections may not contain it: stop, copy off, back to planning (14 of 30 premature, at least 15 are needed)
+  | OUTCOME collection: not run
+  | OUTCOME gate: not run
+  | OUTCOME a1: not run
+  | OUTCOME b: not run
+  | OUTCOME: No closed-loop run is asked for.
+
+$ A0 misses, started again: refused; as expected
+
+$ A0 with an episode missing: ran to a0 (5 blocks), stopped by ['RUN_FAILED']; 26 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 BROKEN: 29 outcomes (29 of the ids) for 30 ids
+  | rooms_a0 FAILED (exit 1) at line 30: false
+  | main block a0 failed (exit 1): see blocks/a0.log and the *_FAILED marker; chain stopped
+
+$ A0 driven with the ears exchanged: ran to a0 (5 blocks), stopped by ['RUN_FAILED']; 26 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 BROKEN: the pass is not one with the audio intact for every one of the ids
+  | rooms_a0 FAILED (exit 1) at line 30: false
+  | main block a0 failed (exit 1): see blocks/a0.log and the *_FAILED marker; chain stopped
+
+$ a scene that does not build: ran to dcheck (4 blocks), stopped by ['SETUP_FAILED']; 23 python lines parsed, 0 refused; as expected
+  | dcheck FAILED (exit 1) at line 23: "${TRAIN_DRY_PY:?}" "$@"
+  | dcheck FAILED (exit 1) at line 23: "${TRAIN_DRY_PY:?}" "$@"
+  | dcheck FAILED (exit 1) at line 34: tee -a $O/steps.log
+  | main block dcheck failed (exit 1): see blocks/dcheck.log and the *_FAILED marker; chain stopped
+
+$ no time left for the collection: ran to finish (10 blocks), WORK_DONE; 69 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 PASS
+  | recheck 6b zero-init PASSED by the amended rule
+  | recheck 6c fit PASSED
+  | recheck 6e overfit PASSED (intact below exchanged)
+  | instr_pre check (i) PASSED
+  | collect_guard TIME: SKIP collection+collection_check+after_training+heldout_data+gate+rooms_after+finish: 1500 min to the stop, needs 1642 (with 2200 steps at 22.000 s) + reserve 45
+  | OUTCOME a0: A0 PASS
+  | OUTCOME collection: not run
+  | OUTCOME gate: not run
+  | OUTCOME a1: not run
+  | OUTCOME b: not run
+  | OUTCOME: No closed-loop run is asked for.
+
+$ no time left for the collection, started again: refused; as expected
+
+$ too few windows: ran to finish (11 blocks), WORK_DONE; 74 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 PASS
+  | recheck 6b zero-init PASSED by the amended rule
+  | recheck 6c fit PASSED
+  | recheck 6e overfit PASSED (intact below exchanged)
+  | instr_pre check (i) PASSED
+  | collect COLLECTION MISS: 1131 windows, at least 2000 are needed; no training, the lead decides
+  | OUTCOME a0: A0 PASS
+  | OUTCOME collection: COLLECTION MISS: 1131 windows, at least 2000 are needed
+  | OUTCOME gate: not run
+  | OUTCOME a1: not run
+  | OUTCOME b: not run
+  | OUTCOME: No closed-loop run is asked for.
+
+$ too few windows, started again: refused; as expected
+
+$ a window's video cut short: ran to collect (10 blocks), stopped by ['RUN_FAILED']; 73 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 PASS
+  | recheck 6b zero-init PASSED by the amended rule
+  | recheck 6c fit PASSED
+  | recheck 6e overfit PASSED (intact below exchanged)
+  | instr_pre check (i) PASSED
+  | collect COLLECTION BROKEN: window 7: 65 readable video frames, not 66
+  | collect FAILED (exit 1) at line 21: false
+  | main block collect failed (exit 1): see blocks/collect.log and the *_FAILED marker; chain stopped
+
+$ the collection's client crashed late: ran to finish (20 blocks), WORK_DONE; 130 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 PASS
+  | recheck 6b zero-init PASSED by the amended rule
+  | recheck 6c fit PASSED
+  | recheck 6e overfit PASSED (intact below exchanged)
+  | instr_pre check (i) PASSED
+  | collect COLLECTION PASS
+  | instr_post checks (ii) and (iii) PASSED
+  | gate GATE PASS
+  | rooms_a1 A1 PASS
+  | openloop B PASS
+  | OUTCOME a0: A0 PASS
+  | OUTCOME collection: COLLECTION PASS
+  | OUTCOME gate: GATE PASS
+  | OUTCOME a1: A1 PASS
+  | OUTCOME b: B PASS
+  | OUTCOME: A closed-loop run may be asked for.
+
+$ the training no longer fits: ran to finish (12 blocks), WORK_DONE; 76 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 PASS
+  | recheck 6b zero-init PASSED by the amended rule
+  | recheck 6c fit PASSED
+  | recheck 6e overfit PASSED (intact below exchanged)
+  | instr_pre check (i) PASSED
+  | collect COLLECTION PASS
+  | train_guard TIME: SKIP after_training+heldout_data+gate+rooms_after+finish: 1000 min to the stop, needs 1007 (with 2200 steps at 22.000 s) + reserve 45
+  | OUTCOME a0: A0 PASS
+  | OUTCOME collection: COLLECTION PASS
+  | OUTCOME gate: not run
+  | OUTCOME a1: not run
+  | OUTCOME b: not run
+  | OUTCOME: No closed-loop run is asked for.
+
+$ the training no longer fits, started again: refused; as expected
+
+$ the timed run is missing: ran to collect_guard (9 blocks), stopped by ['RUN_FAILED']; 68 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 PASS
+  | recheck 6b zero-init PASSED by the amended rule
+  | recheck 6c fit PASSED
+  | recheck 6e overfit PASSED (intact below exchanged)
+  | instr_pre check (i) PASSED
+  | collect_guard FAILED (exit 1) at line 15: false
+  | main block collect_guard failed (exit 1): see blocks/collect_guard.log and the *_FAILED marker; chain stopped
+
+$ the training drew from the old data alone: ran to trained (14 blocks), stopped by ['RUN_FAILED']; 91 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 PASS
+  | recheck 6b zero-init PASSED by the amended rule
+  | recheck 6c fit PASSED
+  | recheck 6e overfit PASSED (intact below exchanged)
+  | instr_pre check (i) PASSED
+  | collect COLLECTION PASS
+  | instr_post checks (ii) and (iii) PASSED
+  | trained FAILED (exit 1) at line 23: "${TRAIN_DRY_PY:?}" "$@"
+  | trained FAILED (exit 1) at line 23: "${TRAIN_DRY_PY:?}" "$@"
+  | trained FAILED (exit 1) at line 7: tee -a $O/steps.log
+  | main block trained failed (exit 1): see blocks/trained.log and the *_FAILED marker; chain stopped
+
+$ the loader kept its workers: ran to trained (14 blocks), stopped by ['RUN_FAILED']; 91 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 PASS
+  | recheck 6b zero-init PASSED by the amended rule
+  | recheck 6c fit PASSED
+  | recheck 6e overfit PASSED (intact below exchanged)
+  | instr_pre check (i) PASSED
+  | collect COLLECTION PASS
+  | instr_post checks (ii) and (iii) PASSED
+  | trained FAILED (exit 1) at line 23: "${TRAIN_DRY_PY:?}" "$@"
+  | trained FAILED (exit 1) at line 23: "${TRAIN_DRY_PY:?}" "$@"
+  | trained FAILED (exit 1) at line 7: tee -a $O/steps.log
+  | main block trained failed (exit 1): see blocks/trained.log and the *_FAILED marker; chain stopped
+
+$ the gate misses: ran to finish (20 blocks), WORK_DONE; 130 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 PASS
+  | recheck 6b zero-init PASSED by the amended rule
+  | recheck 6c fit PASSED
+  | recheck 6e overfit PASSED (intact below exchanged)
+  | instr_pre check (i) PASSED
+  | collect COLLECTION PASS
+  | instr_post checks (ii) and (iii) PASSED
+  | gate GATE MISS: the use of the sound is not shown for the new model (reading 3: made up)
+  | rooms_a1 A1 PASS
+  | openloop B PASS
+  | OUTCOME a0: A0 PASS
+  | OUTCOME collection: COLLECTION PASS
+  | OUTCOME gate: GATE MISS: the use of the sound is not shown for the new model (reading 3: made up)
+  | OUTCOME a1: A1 PASS
+  | OUTCOME b: B PASS
+  | OUTCOME: No closed-loop run is asked for.
+
+$ the gate read other weights: ran to gate (17 blocks), stopped by ['RUN_FAILED']; 109 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 PASS
+  | recheck 6b zero-init PASSED by the amended rule
+  | recheck 6c fit PASSED
+  | recheck 6e overfit PASSED (intact below exchanged)
+  | instr_pre check (i) PASSED
+  | collect COLLECTION PASS
+  | instr_post checks (ii) and (iii) PASSED
+  | gate GATE BROKEN: targeted: not measured with the weights named
+  | gate FAILED (exit 1) at line 21: false
+  | main block gate failed (exit 1): see blocks/gate.log and the *_FAILED marker; chain stopped
+
+$ A1: still stops early: ran to finish (20 blocks), WORK_DONE; 130 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 PASS
+  | recheck 6b zero-init PASSED by the amended rule
+  | recheck 6c fit PASSED
+  | recheck 6e overfit PASSED (intact below exchanged)
+  | instr_pre check (i) PASSED
+  | collect COLLECTION PASS
+  | instr_post checks (ii) and (iii) PASSED
+  | gate GATE PASS
+  | rooms_a1 A1 MISS: the retraining did not fix the early stop (16 of 30 premature, 20 before, at most 9 allowed)
+  | openloop B PASS
+  | OUTCOME a0: A0 PASS
+  | OUTCOME collection: COLLECTION PASS
+  | OUTCOME gate: GATE PASS
+  | OUTCOME a1: A1 MISS: the retraining did not fix the early stop (16 of 30 premature, 20 before, at most 9 allowed)
+  | OUTCOME b: B PASS
+  | OUTCOME: No closed-loop run is asked for.
+
+$ A1: does not stop where it should: ran to finish (20 blocks), WORK_DONE; 130 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 PASS
+  | recheck 6b zero-init PASSED by the amended rule
+  | recheck 6c fit PASSED
+  | recheck 6e overfit PASSED (intact below exchanged)
+  | instr_pre check (i) PASSED
+  | collect COLLECTION PASS
+  | instr_post checks (ii) and (iii) PASSED
+  | gate GATE PASS
+  | rooms_a1 A1 MISS: it is not shown to stop where it should (5 episodes came within 3 m, 5 of them a success by the model's own stop)
+  | openloop B PASS
+  | OUTCOME a0: A0 PASS
+  | OUTCOME collection: COLLECTION PASS
+  | OUTCOME gate: GATE PASS
+  | OUTCOME a1: A1 MISS: it is not shown to stop where it should (5 episodes came within 3 m, 5 of them a success by the model's own stop)
+  | OUTCOME b: B PASS
+  | OUTCOME: No closed-loop run is asked for.
+
+$ check B misses: ran to finish (20 blocks), WORK_DONE; 130 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 PASS
+  | recheck 6b zero-init PASSED by the amended rule
+  | recheck 6c fit PASSED
+  | recheck 6e overfit PASSED (intact below exchanged)
+  | instr_pre check (i) PASSED
+  | collect COLLECTION PASS
+  | instr_post checks (ii) and (iii) PASSED
+  | gate GATE PASS
+  | rooms_a1 A1 PASS
+  | openloop B MISS: 40 of 340 starts on the way would end the episode, at most 17 allowed
+  | OUTCOME a0: A0 PASS
+  | OUTCOME collection: COLLECTION PASS
+  | OUTCOME gate: GATE PASS
+  | OUTCOME a1: A1 PASS
+  | OUTCOME b: B MISS: 40 of 340 starts on the way would end the episode, at most 17 allowed
+  | OUTCOME: A closed-loop run may be asked for.
+
+$ no time left for check B: ran to finish (20 blocks), WORK_DONE; 118 python lines parsed, 0 refused; as expected
+  | rooms_a0 A0 PASS
+  | recheck 6b zero-init PASSED by the amended rule
+  | recheck 6c fit PASSED
+  | recheck 6e overfit PASSED (intact below exchanged)
+  | instr_pre check (i) PASSED
+  | collect COLLECTION PASS
+  | instr_post checks (ii) and (iii) PASSED
+  | gate GATE PASS
+  | rooms_a1 A1 PASS
+  | openloop SKIP openloop: 120 min to the stop, needs 175 + reserve 45
+  | openloop check B SKIPPED: too little time before the stop
+  | OUTCOME a0: A0 PASS
+  | OUTCOME collection: COLLECTION PASS
+  | OUTCOME gate: GATE PASS
+  | OUTCOME a1: A1 PASS
+  | OUTCOME b: not run
+  | OUTCOME: A closed-loop run may be asked for.
+
+$ the stop time left pending: timer.sh: refused, so the instance is destroyed; as expected
+
+$ the config left pending: the blocks: refused; as expected
+
+$ a token file left on the disk: refused; as expected
+
+not reachable on the Mac: the installs and downloads, the server, GN0 and its collector, the renderer, the encoder, the GPU, the trainer, the pose export and converter
+DRY RUN PASSED
