@@ -29,6 +29,29 @@ class Heading(unittest.TestCase):
     def test_a_short_walk_has_no_side(self):
         self.assertIsNone(H.toward_after(walk(10, 1.9), [1.0, 0, 0], 40.0))
 
+    def pair(self, intact, exchanged):
+        ids = [str(k) for k in range(len(intact))]
+        return H.contrast(dict(zip(ids, intact)), dict(zip(ids, exchanged)), {e: e for e in ids})
+
+    def test_the_outcomes_have_their_sentences(self):
+        r = self.pair([1] * 100 + [0] * 50, [0] * 60 + [1] * 40 + [0] * 50)
+        self.assertTrue(r["sentence"].startswith("passes"))
+        self.assertIn("no sign", self.pair([1, 0] * 75, [1, 0] * 75)["sentence"])
+        self.assertIn("goes away", self.pair([0] * 100 + [1] * 50, [1] * 150)["sentence"])
+        self.assertIn("below the bar", self.pair([1] * 80 + [0] * 70, [0] * 10 + [1] * 70 + [0] * 70)["sentence"])
+        self.assertIn("underpowered, 80", self.pair([1, 0] * 40, [1, 0] * 40)["sentence"])
+
+    def test_stops_alone_do_not_pass_as_a_heading(self):
+        r = self.pair([1, 0] * 75, [None, None, None] * 20 + [1, 0] * 45)
+        self.assertGreaterEqual(r["intact_minus_exchanged"]["mean"], 0.10)
+        self.assertEqual(r["on_pairs_that_reach"]["mean"], 0.0)
+        self.assertIn("heading not shown", r["sentence"])
+
+    def test_the_raster_route_side(self):
+        row = {"path_raster_world_x": [0, 0, -1, -2], "path_raster_world_y": [0, 1, 2, 3], "start_facing_heading_degrees": 90.0}
+        self.assertEqual(H.raster_toward(row, 30.0, 2.0), 1)
+        self.assertEqual(H.raster_toward(row, -30.0, 2.0), 0)
+
     def test_power_of_no_effect_is_small_and_grows_with_the_effect(self):
         p = [H.power(150, 0.35, d, draws=20000) for d in (0.0, 0.10, 0.20)]
         self.assertLess(p[0], 0.04)
