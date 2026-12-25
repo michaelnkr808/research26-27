@@ -123,6 +123,7 @@ def cmd_read(a) -> int:
                                                     and k["one_channel"]["balanced"]["mean"] <= KNOWN["one_channel_max"])}
         if res["known_answer"]["passes"]:
             res["source_side"], res["way_there"] = {}, {}
+            kept = {"way": way, "way_lat": way_lat, "tested": test, "hidden": hidden, "audible": audible}
             for frm in ("newest", "mean10"):
                 for name in cut:
                     p = fitted(name, frm, hidden & audible, az)
@@ -131,8 +132,10 @@ def cmd_read(a) -> int:
                     res["source_side"][f"{name}/{frm}"] = q
                     has = way_lat != 0
                     w = fitted(name, frm, hidden & audible & has, way)
+                    kept[f"side__{name}__{frm}"], kept[f"way__{name}__{frm}"] = p["two_ear"], w["two_ear"]
                     res["way_there"][f"{name}/{frm}"] = score(w, hidden & audible & (np.abs(way_lat) >= LEAST_DEG), way)
                     print(rays, name, frm, q["all"]["two_ear"]["balanced"], flush=True)
+            np.savez(a.out / f"pred-r{rays}.npz", **kept)
             res["stop_d_way"] = score(fitted("both", "newest", ~los, az), test, az)
             res["reading"] = decide(res["source_side"]["both/newest"]["all"]["two_ear"])
             res["reading_mean_form"] = decide(res["source_side"]["both/mean10"]["all"]["two_ear"])
