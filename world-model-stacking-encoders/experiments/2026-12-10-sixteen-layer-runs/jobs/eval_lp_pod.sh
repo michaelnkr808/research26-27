@@ -1,9 +1,9 @@
 set -euo pipefail
 SMI=""; DECLARED=0
 fail() { DECLARED=1; exit $1; }
-R=/mnt/proxy; TAG=$FAMILY-$KIND-$CELL-shard${SHARD}of${NSHARDS}-try$EVAL_TRY; D=$(date +%Y%m%d-%H%M%S)
+R=/mnt/proxy; TAG=$FAMILY-$KIND-$CELL-envs$ENVS-shard${SHARD}of${NSHARDS}-try$EVAL_TRY; D=$(date +%Y%m%d-%H%M%S)
 RUN=$RUN_DIR
-ROLL=$R/rollouts/$FAMILY/$KIND/$CELL
+ROLL=$R/rollouts/$FAMILY/$KIND/$CELL/envs$ENVS
 OUT=$ROLL/lp-shard${SHARD}of${NSHARDS}-try$EVAL_TRY.jsonl
 LOG=$R/logs/$TAG-$D.log; GPUCSV=$R/logs/$TAG-gpu-$D.csv
 mkdir -p $R/logs $ROLL

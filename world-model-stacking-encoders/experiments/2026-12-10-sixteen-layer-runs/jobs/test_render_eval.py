@@ -278,13 +278,16 @@ def test_pod_scripts():
         for card in ("NVIDIA L40S", "NVIDIA A100-PCIE-40GB", "NVIDIA A40"):
             rc, out = pod.go(f, None, 1, FAKE_CARD=card)
             assert rc == 15 and "is not the card of the l16-a100 Jobs" in out, (card, rc, out[-1500:])
+        f = rendered(t / "y8", "bridge", "none-j", more=("--envs", "8"), card="a100")
+        rc, out = pod.go(f, None, 0, FAKE_CARD="NVIDIA A100-SXM4-80GB")
+        assert rc == 0 and "MODE: fresh" in out and "COMPLETE:" not in out and "finished: 500 records" in out and "--envs 8" in out
 
         f = rendered(t / "y", "bridge", "none-j")
         rc, out = pod.go(f, None, 0)
         assert rc == 0 and "COMPLETE:" not in out and "MODE: fresh" in out
         rc, out = pod.go(f, None, 0)
         assert rc == 0 and "COMPLETE:" in out and "PHASE restore" not in out and "=== MODEL " in out and "=== FILE " in out
-        rec = next((t / "mnt/proxy/rollouts/l16/bridge/none-j").glob("*shard0of4*try1.jsonl"))
+        rec = next((t / "mnt/proxy/rollouts/l16/bridge/none-j/envs4").glob("*shard0of4*try1.jsonl"))
         rec.write_text("".join(rec.read_text().splitlines(keepends=True)[:499]))
         rc, out = pod.go(f, None, 0)
         assert rc == 0 and "COMPLETE:" not in out and "MODE: resume" in out and "finished: 1 records" in out, out[-1500:]
@@ -299,7 +302,7 @@ def test_pod_scripts():
             rc, out = pod.go(f, None, 1, **change)
             assert rc == code and words in out and '"success"' not in out, (change, rc, out[-1500:])
         print("4 ok: the four A100 bridge Jobs' pod scripts, run here with a stand-in rollout, give logs that depth_reading.py reads "
-              "as the planted rates, in their own folder; a finished shard ends before the restore; a wrong card, checkpoint, mask or depth stops")
+              "as the planted rates, in their own folder; another number of environments starts afresh; a finished shard ends before the restore; a wrong card, checkpoint, mask or depth stops")
 
         more = ("--model-sha", SHA["dinov3-f"], "--rate", "100")
         f = rendered(t / "y", "clean", "dinov3-f", "42", more)
@@ -316,7 +319,7 @@ def test_pod_scripts():
                 pin(errors_read={(d / "0.log").resolve()} if why == "raised once" else ())
                 raise AssertionError("accepted")
             except SystemExit as e:
-                rec = next((t / "mnt/proxy/rollouts/l16/clean/dinov3-f").glob("*shard0of4*try1.jsonl"))
+                rec = next((t / "mnt/proxy/rollouts/l16/clean/dinov3-f/envs4").glob("*shard0of4*try1.jsonl"))
                 (d / rec.name).write_bytes(rec.read_bytes())
                 assert why in str(e) or "is not there" in str(e), e
         rc, out = pod.go(f, d / "0.log", 0, RAISES=json.dumps([bad]))
@@ -328,23 +331,26 @@ def test_pod_scripts():
         print("5 ok: a rollout that raises fails its shard only, its log withholds the records and prints the errors file; read "
               "when named after a second raise, and complete after a rerun that succeeds")
 
-        f = rendered(t / "y", "lp", "none-f", "", ("--model-sha", SHA["none-f"], "--rate", "80"))
+        a100 = {"FAKE_CARD": "NVIDIA A100-SXM4-80GB"}
+        f = rendered(t / "y", "lp", "none-f", "", ("--model-sha", SHA["none-f"], "--rate", "80"), card="a100")
         d = t / "logs/lp"
         for s in range(16):
-            rc, out = pod.go(f, d / f"{s}.log", s, WINS="5000")
+            rc, out = pod.go(f, d / f"{s}.log", s, WINS="5000", **a100)
             assert rc == 0 and "--expect-layers 16" in out, out[-1500:]
         got = R.tally("none-f", d, "lp", 16, R.SEEDS, SHA["none-f"])
         assert [p["successes"] for p in got["passes"].values()] == [5000] * 3 and got["available"]
-        rc, out = pod.go(f, None, 0)
+        assert got["setups"] == [("A100 80 GB", 4)] and pod.go(f, None, 0)[0] == 15
+        rc, out = pod.go(f, None, 0, **a100)
         assert rc == 0 and "COMPLETE:" in out and "PHASE restore" not in out, out[-1500:]
         (pod.src / "full-subset.json").write_text("{}")
-        rc, out = pod.go(f, None, 1, EVAL_TRY="2")
+        rc, out = pod.go(f, None, 1, EVAL_TRY="2", **a100)
         assert rc == 21 and "differs from the committed episode list" in out
-        f = rendered(t / "y", "smoke", "none-j", "", ("--model-sha", SHA["none-j"]))
-        rc, out = pod.go(f, None)
+        f = rendered(t / "y", "smoke", "none-j", "", ("--model-sha", SHA["none-j"]), card="a100")
+        assert pod.go(f, None)[0] == 15
+        rc, out = pod.go(f, None, **a100)
         assert rc == 0 and out.count("=== FILE ") == 2 and '"success"' not in out and '"timing_only": true' in out, out[-2000:]
         assert "[cgroup] anon max" in out and "--lp-timing-shard" in out and "--expect-layers 16" in out
-        print("6 ok: the 16 LIBERO-Plus shards read back as the planted passes, another episode list stops (21); the smoke prints "
+        print("6 ok: on the A100, the 16 LIBERO-Plus shards read back as the planted passes, another episode list stops (21); the smoke prints "
               "timing records and no outcome")
 
 

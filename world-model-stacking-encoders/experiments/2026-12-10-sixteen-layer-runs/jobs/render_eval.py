@@ -9,7 +9,8 @@ templates and git objects, writes one file. It never contacts the cluster and su
   common: --card l40|a100 --script-commit S [--envs N] [--parallel P] [--try T] [--out-dir DIR]
 cells: none-j, dinov3-j, none-f, dinov3-f (j the joint mask, f the first-frame mask). --rate is the smoke's timing-only episodes
 per pod-hour; it sets the time caps only. --card l40 is a 48 GB L40 or L40S, --card a100 an 80 GB A100: the bridge and every
-16-layer Job use the same one (PLAN, amendment of 2026-12-25), and the A100 Jobs have their own names and folders. Without --script-commit the file is for the tests and cannot be submitted.
+16-layer Job use the same one (PLAN, amendment of 2026-12-25), and the A100 Jobs have their own names and folders. Records
+of different --envs go to different folders, so a Job never takes up records made with another number of environments. Without --script-commit the file is for the tests and cannot be submitted.
 
 Each Job is derived from the 8-layer evaluation's own template by exact replacements, each asserted, so the protocol (episodes,
 seeds, order, environments, CUDA graph, fp32 weights with bf16 autocast) stays that of every 8-layer evaluation. What differs:
@@ -147,14 +148,14 @@ def derive(kind):
                 "  parallelism: __PARALLEL__\n")
     if kind == "smoke":
         t = rep(t, "  activeDeadlineSeconds: 79200\n", f"  activeDeadlineSeconds: {QUEUE_S + 3 * SMOKE_POD_S}\n")
-        t = rep(t, "TAG=pairings-smoke-$CFGK-s$SEED-try$SMOKE_TRY", "TAG=$FAMILY-smoke-$CELL-try$SMOKE_TRY")
-        t = rep(t, "ROLL=$R/rollouts/pairings-smoke/$CFGK-s$SEED\n", "ROLL=$R/rollouts/$FAMILY/$KIND/$CELL\n")
+        t = rep(t, "TAG=pairings-smoke-$CFGK-s$SEED-try$SMOKE_TRY", "TAG=$FAMILY-smoke-$CELL-envs$ENVS-try$SMOKE_TRY")
+        t = rep(t, "ROLL=$R/rollouts/pairings-smoke/$CFGK-s$SEED\n", "ROLL=$R/rollouts/$FAMILY/$KIND/$CELL/envs$ENVS\n")
         t = rep(t, 'echo "=== STAGE 2 TIMING-ONLY SMOKE on L4: config $CONFIG seed $SEED; ',
                 'echo "=== SIXTEEN-LAYER RUNS, TIMING-ONLY SMOKE: cell $CELL, $LAYERS layers; ')
         t = rep(t, "--timing-only $GRAPH --monitor-s 600", "--timing-only $GRAPH --expect-layers $LAYERS --monitor-s 600")
     else:
-        t = rep(t, f"TAG=afm-{kind}-$CFGK-s$SEED-", "TAG=$FAMILY-$KIND-$CELL-")
-        t = rep(t, "ROLL=$R/rollouts/afm/$CFGK-s$SEED\n", "ROLL=$R/rollouts/$FAMILY/$KIND/$CELL\n")
+        t = rep(t, f"TAG=afm-{kind}-$CFGK-s$SEED-", "TAG=$FAMILY-$KIND-$CELL-envs$ENVS-")
+        t = rep(t, "ROLL=$R/rollouts/afm/$CFGK-s$SEED\n", "ROLL=$R/rollouts/$FAMILY/$KIND/$CELL/envs$ENVS\n")
         what = "LIBERO-PLUS" if lp else "CLEAN-LIBERO"
         t = rep(t, f'echo "=== ACTION FIRST-FRAME MASK {what} EVALUATION (test-set use): config $CONFIG seed $SEED, ',
                 f'echo "=== SIXTEEN-LAYER RUNS, {what} EVALUATION, $KIND (test-set use): cell $CELL, $LAYERS layers, ')

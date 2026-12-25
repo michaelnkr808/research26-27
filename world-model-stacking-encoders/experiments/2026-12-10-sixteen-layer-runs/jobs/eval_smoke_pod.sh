@@ -1,9 +1,9 @@
 set -euo pipefail
 SMI=""; MEM=""; DECLARED=0
 fail() { DECLARED=1; exit $1; }
-R=/mnt/proxy; TAG=$FAMILY-smoke-$CELL-try$SMOKE_TRY; D=$(date +%Y%m%d-%H%M%S)
+R=/mnt/proxy; TAG=$FAMILY-smoke-$CELL-envs$ENVS-try$SMOKE_TRY; D=$(date +%Y%m%d-%H%M%S)
 RUN=$RUN_DIR
-ROLL=$R/rollouts/$FAMILY/$KIND/$CELL
+ROLL=$R/rollouts/$FAMILY/$KIND/$CELL/envs$ENVS
 OUT_CLEAN=$ROLL/smoke-clean-try$SMOKE_TRY.jsonl; OUT_LP=$ROLL/smoke-lp-timing-try$SMOKE_TRY.jsonl
 OUTS=""; [ "$CLEAN_SMOKE" = 1 ] && OUTS="$OUTS $OUT_CLEAN $OUT_CLEAN.errors.jsonl"; [ "$LP_TIMING" = 1 ] && OUTS="$OUTS $OUT_LP $OUT_LP.errors.jsonl"
 LOG=$R/logs/$TAG-$D.log; GPUCSV=$R/logs/$TAG-gpu-$D.csv
