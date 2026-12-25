@@ -242,3 +242,12 @@
 - **Count:** before 12 GPUs and 8 unfinished Jobs, pending pods counted; after none-f 14 and 9; after the diagnosis's c-radiov4 e43, which fits beside it, 16 and 10. A100 quota 4 of 4; our evaluation pods 2 for 2 ended training runs.
 - **L40 bridge none-j:** shard 0 (`stacking-encoders-l16-bridge-none-j-s0-e41-0-9nxf2`) got an L40 on rci-tide-gpu-03.sdsu.edu at 2026-12-25T22:11:53Z after two days in line and ended at 22:46:35Z, exit 0, 500 of 500, 0 errors, GPU 65.2% over the rollouts. Its log is saved in `results/eval/bridge/none-j/` and its outcome is not opened: the A100 bridge is read first (PLAN amendment 2026-12-25). Shards 1 and 2 are Pending.
 - **Next step:** none-f's first minutes; `dinov3-f` when at most one of our evaluation pods is left and dinov3 J has ended, or when none is left. `depth_reading.py bridge` only when all four are complete.
+
+
+## 2026-12-25T23:11Z [agent] Training dinov3 J is finished; three of the four 16-layer runs are done
+- **End (verified, kubectl):** Job `stacking-encoders-l16-train-dinov3-j-s0` Complete at 2026-12-25T22:51:56Z; pod `...-l9l7t` exit 0 after 65.75 h in one piece, no restart, under the 80 h line.
+- **Model (verified, pod log):** `/mnt/runs/runs/l16-dinov3-j-s0/model.pt`, 13,137,833,086 bytes, sha256 a8b5dd779b20f1bbe6c0fece5416ca6bbf26525a73aeffac36ff8fca0527ca10. "steps 0-21695 done", `MODE: fresh`, `FIT: pass`, peak reserved 70,936,166,400 B. Not rolled out.
+- **GPU use over the whole pod:** 79.2%, mean of the 7890 `[gpu]` samples in its log. 72 checkpoint writes, 169.3 to 957.2 s.
+- **Saved:** `results/stacking-encoders-l16-train-dinov3-j-s0/l9l7t-pod-log.log` (sha256 3b58e53a86e2), `l9l7t-pod-final.json`, `job-final.json`; ledger row filled. TTL deletes the finished Job at 2027-01-01T22:51Z.
+- **Bridge:** none-f's two pods are Pending. 15 GPUs and 9 unfinished Jobs of ours; 2 evaluation pods for 3 ended runs. `dinov3-f` needs two places under both limits, so it goes in when at most one evaluation pod is left.
+- **Next step:** dinov3 F, still training; none-f's first minutes; then `dinov3-f`.
