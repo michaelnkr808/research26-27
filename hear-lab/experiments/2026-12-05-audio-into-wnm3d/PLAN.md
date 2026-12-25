@@ -1770,7 +1770,9 @@ Beside them, no bar: the share between -130 and -100 dBFS (a repair that only li
 
 Nothing else in the plan is changed by this amendment, and it approves no rental.
 
-### 2026-12-25: PROPOSED, not in force: heading after 2 m as the primary measure, read in a capped closed loop (hear-planning's direction, 2026-12-25; waits for the owner's answer; no new audio, training or closed loop exists; approves no rental)
+### 2026-12-25: heading after 2 m as the primary measure, read in a capped closed loop (IN FORCE from 2026-12-25; hear-planning's direction; written before any training or closed loop on the repaired audio exists; approves no rental)
+
+**The owner's answer.** hear-planning asked in the planning window "Do you want to go with short drives and the 2-metre check for the next run?"; the owner answered "but yes" (2026-12-25, relayed by hear-planning, who reads it as yes to this design: heading after 2 m as the primary measure, the loop capped at 2 m or 8 queries, no early-stop fix, no arrival result from this run). It covers the design only. The retraining and each later rental need their own yes on their own quote. The check render of the mesh amendment was running when this was put in force; none of its numbers had been looked at.
 
 **Why.** M1 reads the first action block, which turns the walker by a median of about 2 degrees. The teacher's own first 0.25 m is on the source's side in only 0.687 of its training routes, so M1 has little to see. M1 is still reported beside this measure, as written.
 
