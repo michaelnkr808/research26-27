@@ -2224,3 +2224,13 @@ The literature note is merged (PR #271, merge c973cfa7): nothing measures our lo
 - (c) A paper without a closed loop, on what simulated two-ear sound carries out of sight. The simulator is unvalidated there and the PI's question is not touched.
 
 Nothing is rented or approved. **Next step:** the lead's answer. On (a): the design as an amendment by reviewed PR, new starts and the probe on them where it is free, a novelty check of the new wording, then a quote; the training would still have to start by about 2027-01-04.
+
+**Fortieth addendum, 2026-12-25T20:54Z [agent, lead, planning].** PR #272 is merged (ea4931d8; recheck clean at 26b66f4b). The first review reran the probe and confirmed the NO; the decision is unchanged. Corrections to the thirty-ninth addendum, from the review and the specialist's fixes, not recounted by planning:
+
+- The first 10 ms of a ring point at the source in 0.606 [0.537, 0.677] at 500 rays against 0.482 for the same rings' full second (0.614 against 0.527 at 5,000), not 0.630 against 0.510: the rings had been placed 100 ms too early.
+- "Mild detours do not carry the side either" said too much. Under 1.5 the probe reads 0.576 [0.508, 0.649]; mild detours are not clearly better. That narrowing still has no support.
+- A weak cue is probably there: the reviewer's about 60 other classifiers (post hoc) read about 0.55 to 0.62 and none reaches 0.65. By the ceiling in the thirty-eighth addendum, 0.62 followed perfectly would show about 0.24 between intact and exchanged ears.
+- The way there in the ten-second form reads 0.632 [0.549, 0.725] at 500 rays, an unexplained lead that decides nothing; it lies on the source's side in 97 % of those windows.
+- The 5,000-ray render raised only the indirect rays; the direct rays stayed at 500.
+
+The choice put to the lead and planning's recommendation stand. No answer yet; nothing is built or rented for the next run.
