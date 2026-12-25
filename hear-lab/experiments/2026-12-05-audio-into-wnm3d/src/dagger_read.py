@@ -2,11 +2,13 @@
 """The readers of PLAN amendment 2026-12-24 item 6, by the bars written there before any run (config-dagger-checks.yaml). Ours.
 
   dagger_read.py starts --config C --results DIR --out F                         Mac: check B's list (episode ids, stays local)
-  dagger_read.py a0     --config C --run T --ids F --gn PARQUET --out F          before collecting
-  dagger_read.py a1     --config C --run T --ids F --gn PARQUET --a0 A0 --weights SHA --out F        after training
+  dagger_read.py a0     --config C --run T --ids F --gn PARQUET --out F          before collecting (2026-12-24's pass)
+  dagger_read.py drive  --config C --run T --out F                               the model's own steps in the collection, so far or whole
+  dagger_read.py a1     --config C --run T --ids F --gn PARQUET --weights SHA --out F                after training
   dagger_read.py gate   --config C --targeted READING --losses DIR --weights SHA --out F            the decision-step gate, from targeted_read.py's --out
   dagger_read.py b      --config C --before DIR --after DIR --starts F --weights SHA --out F         reported only: no bar here stops anything
 
+A1 is read against A0's saved reading, which the config names with its sha256 (PLAN amendment 2026-12-25).
 T is a pass's variant folder (runs/T), DIR a folder with the two files of stopa_measure.py losses (gate) or actions (b), SHA the
 new weights' sha256, one value for all three: each refuses a file measured with any other weights. Last line and exit:
 "<CHECK> PASS" 0; "<CHECK> MISS: <the plan's sentence>" 5; "<CHECK> BROKEN: <why>" 6 (a file, episode or number is missing or
@@ -39,6 +41,7 @@ SAYS = {"A0": "the problem does not show in these rooms, so the corrections may 
         "A1_STOPS": "it is not shown to stop where it should",
         "GATE": "the use of the sound is not shown for the new model"}
 KINDS = ("teacher_stop", "on_the_way")
+TEACHER_STEPS = "dagger_teacher_steps.jsonl"
 
 
 class Broken(Exception):
@@ -77,6 +80,7 @@ def count(eps: list) -> dict:
     near = [e for e in eps if e["near"] > 0]
     own = [e for e in eps if e["own"]]
     return {"episodes": len(eps), "own_stops": len(own), "premature": sum(e["premature"] for e in eps),
+            "own_stops_more_than_3_m_from_the_goal": sum(e["left_m"] > NEAR_M for e in own),
             "successes": sum(e["success"] > 0 for e in eps), "came_within_3_m": len(near),
             "came_within_3_m_and_own_stop_success": sum(e["own"] and e["success"] > 0 for e in near),
             "route_share_driven_at_own_stops_median": statistics.median(e["driven"] / e["route"] for e in own) if own else None}
@@ -88,23 +92,31 @@ def intact_only(run: Path, ids: list) -> None:
         raise Broken("the pass is not one with the audio intact for every one of the ids")
 
 
+def moves_of(run: Path) -> tuple:
+    """(the episodes with a frame, every executed step as (episode, the frame it starts at, metres, degrees to the left))"""
+    by = {}
+    for r in C.read_jsonl(Path(run) / "stope_client_frames.jsonl"):
+        by.setdefault(r["episode_id"], {})[r["frame"]] = r
+    moves = [(e, k - 1, math.dist(f[k]["eye"][:2], f[k - 1]["eye"][:2]), math.degrees(P.turn(f[k - 1]["forward"], f[k]["forward"])))
+             for e, f in by.items() for k in sorted(f) if k - 1 in f]
+    if not all(math.isfinite(s) and math.isfinite(t) for _, _, s, t in moves):
+        raise Broken("a step without a number")
+    return set(by), moves
+
+
 def decoded(run: Path, ids: list, share_max: float) -> dict:
     """How many executed steps are beyond the plumbing gate's step and turn limits (PLAN amendment 2026-12-23, new rule 2, items
     2 and 3). More than share_max of them means the actions were decoded with other statistics than the training's, so the
     pass is not read (PLAN note 2026-12-24 on the decode check); fewer are reported with their sizes."""
-    by = {}
-    for r in C.read_jsonl(Path(run) / "stope_client_frames.jsonl"):
-        by.setdefault(r["episode_id"], {})[r["frame"]] = r
-    if set(by) != set(ids):
+    seen, moves = moves_of(run)
+    if seen != set(ids):
         raise Broken("the frames are not those of the ids")
     left, right = P.TRAINED_LEFT_DEG + P.TURN_OVER_DEG, P.TRAINED_RIGHT_DEG + P.TURN_OVER_DEG
-    moves = [(e, math.dist(f[k]["eye"][:2], f[k - 1]["eye"][:2]), math.degrees(P.turn(f[k - 1]["forward"], f[k]["forward"])))
-             for e, f in by.items() for k in sorted(f) if k - 1 in f]
-    if len({e for e, _, _ in moves}) != len(by) or not all(math.isfinite(s) and math.isfinite(t) for _, s, t in moves):
-        raise Broken("an episode without an executed step, or a step without a number")
-    beyond = [(e, s, t) for e, s, t in moves if s > P.STEP_MAX_M or t > left or -t > right]
+    if {m[0] for m in moves} != seen:
+        raise Broken("an episode without an executed step")
+    beyond = [(e, s, t) for e, _, s, t in moves if s > P.STEP_MAX_M or t > left or -t > right]
     out = {"executed_steps": len(moves), "steps_beyond_a_limit": len(beyond), "episodes_with_a_step_beyond": len({e for e, _, _ in beyond}),
-           "largest_step_m": max(s for _, s, _ in moves), "largest_left_deg": max(t for _, _, t in moves), "largest_right_deg": -min(t for _, _, t in moves)}
+           "largest_step_m": max(m[2] for m in moves), "largest_left_deg": max(m[3] for m in moves), "largest_right_deg": -min(m[3] for m in moves)}
     if len(beyond) > share_max * len(moves):
         raise Broken(f"more than {share_max:.0%} of the steps are beyond the plumbing gate's limits, so the decode is not shown to be right ("
                      + ", ".join(f"{k} {v:.3f}" if isinstance(v, float) else f"{k} {v}" for k, v in out.items()) + ")")
@@ -148,20 +160,52 @@ def read_a0(cfg: dict, a) -> tuple:
         f"{SAYS['A0']} ({out['premature']} of {out['episodes']} premature, at least {c['premature_before_min']} are needed)"]
 
 
+def read_drive(cfg: dict, a) -> tuple:
+    """The collection drives with steps of the training's size (PLAN amendment 2026-12-25). The teacher's own steps, which
+    dagger_client.py lists, are left out."""
+    share_max, run = cfg["drive"]["long_steps_share_max"], Path(a.run)
+    _, moves = moves_of(run)
+    teacher = {(r["episode_id"], r["frame"]) for r in C.read_jsonl(run / TEACHER_STEPS)}
+    own = [s for e, k, s, _ in moves if (e, k) not in teacher]
+    if not own:
+        raise Broken("no step that the model drove")
+    n = sum(s > P.STEP_MAX_M for s in own)
+    says = f"{n} of the {len(own)} steps the model drove are above {P.STEP_MAX_M:g} m"
+    if n > share_max * len(own):
+        raise Broken(f"{says}, more than {share_max:.0%}, so the decode is not shown to be right")
+    return {"steps_the_model_drove": len(own), "steps_the_teacher_drove": len(moves) - len(own), "steps_above_the_limit": n, "largest_step_m": max(own),
+            "says": says}, []
+
+
+def saved_before(cfg: dict) -> dict:
+    c = cfg["rooms"]
+    p = C.exp_path(c["before_file"])
+    if C.sha256_file(p) != c["before_sha256"]:
+        raise Broken("A0's saved reading is not the one the config names")
+    before = json.loads(p.read_text(encoding="utf-8"))
+    if (before["weights_sha256"], before["ids_sha256"]) != (c["weights_before_sha256"], c["ids_sha256"]):
+        raise Broken("A0's saved reading is not train-fs1's on these ids")
+    return before
+
+
+def most_allowed(cfg: dict, before: dict) -> int:
+    c = cfg["rooms"]
+    return min(c["premature_after_max"], math.floor(c["premature_after_max_share_of_before"] * before["premature"]))
+
+
 def read_a1(cfg: dict, a) -> tuple:
-    c, out = cfg["rooms"], rooms(cfg, a)
-    before = json.loads(Path(a.a0).read_text(encoding="utf-8"))
-    if before.get("result") != "A0 PASS" or before.get("weights_sha256") != c["weights_before_sha256"]:
-        raise Broken("A0's reading is not a pass on train-fs1's weights")
+    c, before, out = cfg["rooms"], saved_before(cfg), rooms(cfg, a)
     if out["weights_sha256"] != new_weights(cfg, a.weights):
         raise Broken("the run did not serve the new weights")
-    most = min(c["premature_after_max"], c["premature_after_max_share_of_before"] * before["premature"])
+    most = most_allowed(cfg, before)
     near, good, miss = out["came_within_3_m"], out["came_within_3_m_and_own_stop_success"], []
     if out["premature"] > most:
-        miss.append(f"{SAYS['A1']} ({out['premature']} of {out['episodes']} premature, {before['premature']} before, at most {most:g} allowed)")
+        miss.append(f"{SAYS['A1']} ({out['premature']} of {out['episodes']} premature, {before['premature']} before, at most {most} allowed)")
     if near < c["came_near_min"] or good < c["own_success_min_share"] * near:
         miss.append(f"{SAYS['A1_STOPS']} ({near} episodes came within 3 m, {good} of them a success by the model's own stop)")
-    return dict(out, premature_before=before["premature"], premature_allowed=most), miss
+    far = "own_stops_more_than_3_m_from_the_goal"
+    return dict(out, premature_before=before["premature"], premature_allowed=most, own_stops_more_than_3_m_from_the_goal_before=before[far],
+                says=f"own stops more than 3 m from the goal: {out[far]} of {out['episodes']}, {before[far]} before"), miss
 
 
 def read_gate(cfg: dict, a) -> tuple:
@@ -239,7 +283,7 @@ def read_b(cfg: dict, a) -> tuple:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    more = {"starts": ("results",), "a0": ("run", "ids", "gn"), "a1": ("run", "ids", "gn", "a0", "weights"),
+    more = {"starts": ("results",), "a0": ("run", "ids", "gn"), "drive": ("run",), "a1": ("run", "ids", "gn", "weights"),
             "gate": ("targeted", "losses", "weights"), "b": ("before", "after", "starts", "weights")}
     for name, args in more.items():
         p = sub.add_parser(name)
@@ -255,7 +299,7 @@ def main(argv=None) -> int:
         return 0
     name = a.cmd.upper()
     try:
-        out, miss = {"a0": read_a0, "a1": read_a1, "gate": read_gate, "b": read_b}[a.cmd](cfg, a)
+        out, miss = {"a0": read_a0, "drive": read_drive, "a1": read_a1, "gate": read_gate, "b": read_b}[a.cmd](cfg, a)
         word = "MISS" if miss else "PASS"
         result = f"{name} {word}" + (": " + "; ".join(miss) if miss else "")
     except (Broken, OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
@@ -263,6 +307,8 @@ def main(argv=None) -> int:
         result = f"{name} BROKEN: {exc if isinstance(exc, Broken) else exc.__class__.__name__}"
     C.write_json(a.out, dict(out, result=result))
     print(json.dumps(out))
+    if "says" in out:
+        print(f"{name}, reported with no bar: {out['says']}" if a.cmd == "a1" else f"{name}: {out['says']}")
     print(result)
     return EXIT[word]
 

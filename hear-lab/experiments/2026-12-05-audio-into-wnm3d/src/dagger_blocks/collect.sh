@@ -12,6 +12,9 @@ rc=0; loop_pass --variant T --condition intact --config $ROOMS --run-root $O/col
   --dagger-root $WIN --cap-min $CAP $AUDIO_ARGS || rc=$?
 CLIENT=$rc
 step "the collection ended with exit $rc: $(cat $WIN/collection_end.json 2>/dev/null || echo 'before its cap')"
+rc=0; real dagger_read.py drive --config $CHK --run $O/collection/runs/T --out $O/drive.json > $O/collection/drive.log 2>&1 || rc=$?
+step "$(tail -n 1 $O/collection/drive.log); $(grep '^{' $O/collection/drive.log || true)"
+[ $rc -eq 0 ]
 cdeact
 cact $MF wnm_3d
 rc=0; real dagger_windows.py check --config $CFG --root $WIN --forbid $DEVIDS --client-exit $CLIENT --out $O/collection.json > $O/collection/check.log 2>&1 || rc=$?

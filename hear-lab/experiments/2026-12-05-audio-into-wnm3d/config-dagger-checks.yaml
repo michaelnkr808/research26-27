@@ -8,10 +8,16 @@ rooms:
   weights_before_sha256: 61378d677b2721abe67b9141a31cad33e9f43169f8776882cf2006d7405119da
   steps_beyond_limits_max_share: 0.01
   premature_before_min: 15
+  before_file: results/train-dagger/a0_saved.json
+  before_sha256: e9303e9475e5557f642c64e6d70fd93af705cb13157217b9aa0390b96fa75010
   premature_after_max: 9
   premature_after_max_share_of_before: 0.5
   came_near_min: 6
   own_success_min_share: 0.5
+
+drive:
+  long_steps_share_max: 0.01
+  early_read_after_min: 20
 
 gate:
   reading: 5

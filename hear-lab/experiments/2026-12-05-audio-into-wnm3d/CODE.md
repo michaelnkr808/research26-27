@@ -637,7 +637,7 @@ prediction only (1939 to 1949); the action's prediction is the conditional branc
 
 | File | What it does |
 |---|---|
-| `src/dagger_client.py` | armed after `stope_client.py` when `DAGGER_ROOT` is set: GN0's collector runs unchanged, but only at policy queries; the tokens and features of that query go to `audio/episode_<n>.npz` with a row in `meta/audio_windows.jsonl`; the 32 planned renders are taken out of the pose bookkeeping; the client ends cleanly at `DAGGER_CAP_MIN` |
+| `src/dagger_client.py` | armed after `stope_client.py` when `DAGGER_ROOT` is set: GN0's collector runs unchanged, but only at policy queries; the tokens and features of that query go to `audio/episode_<n>.npz` with a row in `meta/audio_windows.jsonl`; the 32 planned renders are taken out of the pose bookkeeping; the teacher's own steps are listed; after 20 min the client reads its own driving and ends if it is not right; the client ends cleanly at `DAGGER_CAP_MIN` |
 | `src/stope_run.sh` | new options `--exp-config`, `--dagger-root`, `--cap-min` (T only). Without them nothing changes |
 | `src/dagger_windows.py` | the seeded order round the scenes, the 30 longest held-out routes, GN-Bench's settings for train_seen without its shuffle, and the collection's check: `COLLECTION PASS`, `MISS` (under 2,000 windows or 50 scenes) or `BROKEN` (a window whose files, episode or audio do not agree), with the share of labels outside train-fs1's limits |
 | `src/dagger_data.py`, `src/stopa_runtime.py` | with `STOPA_WINDOWS_DIR` set, the release's dataset gets the windows folder as a second source; every start of both has the same chance; train-fs1's action statistics replace the computed ones, also in the saved `metadata.json`; the held-out guard covers the windows. Without it nothing changes |
@@ -646,7 +646,7 @@ prediction only (1939 to 1949); the action's prediction is the conditional branc
 
 **The conflict the plan inferred is real.** Without the restore in `dagger_client.py`, `stope_client.py` stops at the frame after the first window ("renderer calls since the previous frame differ in pose (33 calls)").
 **Checked against the release's own code** (scratch script, not committed because it needs the upstream files; 2026-12-24): GN0's `agents/remote.py` and `collection/dagger.py` (c927781) and WNM-3D's data package (7fe2d5f), with a made-up simulator, policy, sound and video writer.
-17 queries gave 15 windows (none at an episode's first query, as in GN0), each with its own query's audio, and every frame's pose was the agent's. The release's loader then read both sources: all 66 starts were drawn at 0.93 to 1.09 of an even rate in 40,000 draws, a window's labels equal `dagger_windows.py`'s, and the saved statistics are train-fs1's.
+17 queries gave 15 windows (none at an episode's first query, as in GN0), each with its own query's audio, and every frame's pose was the agent's; since 2026-12-25 it also shows that the teacher's steps, and only those, are listed. The release's loader then read both sources: all 66 starts were drawn at 0.93 to 1.09 of an even rate in 40,000 draws, a window's labels equal `dagger_windows.py`'s, and the saved statistics are train-fs1's.
 What this cannot show: the real renderer, planner, services and video encoder, and the time per window.
 **The release repeats its first pass (found in review of #254).** Its loader keeps its workers alive between passes and they keep epoch 0, so the second pass draws the same starts and the same audio-off choices again (the reviewer's test with the release's mixture class and two workers). train-fs1 saved that setting and ended at epoch 1.58, so its second pass very probably repeated too (inferred, not measured).
 With an assumed 3,300 windows about 57 % of all starts would be seen in 2,200 steps; with fresh draws about 80 % (calculated). The DAgger training is therefore started with the release's own switch `DATALOADER_PERSISTENT_WORKERS=false`, a second difference from train-fs1.
@@ -658,7 +658,7 @@ The two id lists are made in `src/` and stay local (`results/dagger-inputs-v1/`)
 | File | What it does |
 |---|---|
 | `config-dagger-checks.yaml` | item 6's bars, the two id lists' sha256, the sampler |
-| `src/dagger_read.py` | `a0`, `a1`, `gate`, `b`: each prints `PASS`, `MISS` with the plan's sentence, or `BROKEN` (a file, episode, number, weight file or input is missing or is not the one named, so nothing is read), exits 0, 5 or 6. `a0` and `a1` also refuse a pass with more than 1 % of its steps beyond the plumbing gate's step or turn limits, and list the sizes of the ones beyond when there are fewer (2026-12-24: eval-fs1-r2's mis-decoded passes are refused, sampler-diag-v1's two and eval-fs1-r3's gate pass are not). `starts` makes check B's list on the Mac |
+| `src/dagger_read.py` | `a0`, `drive`, `a1`, `gate`, `b`: each prints `PASS`, `MISS` with the plan's sentence, or `BROKEN` (a file, episode, number, weight file or input is missing or is not the one named, so nothing is read), exits 0, 5 or 6. `a0` and `a1` also refuse a pass with more than 1 % of its steps beyond the plumbing gate's step or turn limits, and list the sizes of the ones beyond when there are fewer (2026-12-24: eval-fs1-r2's mis-decoded passes are refused, sampler-diag-v1's two and eval-fs1-r3's gate pass are not). `drive` reads the collection's own driving and `a1` is read against A0's saved reading, `results/train-dagger/a0_saved.json` (PLAN amendment 2026-12-25). `starts` makes check B's list on the Mac |
 | `src/closedloop_plumbing.py` | with `--routes <test_unseen parquet>`, the fourth rule: at most 3 of the 10 premature, else `EARLY STOP: the early stop is back in the development rooms` and exit 7 (rules 1 to 3 missed: exit 5, as before). Without the option nothing changes but the json's `rule_4: not asked for` |
 | `src/test_dagger_read.py` | the tests |
 
@@ -671,9 +671,9 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 
 | File | What it does |
 |---|---|
-| `src/dagger_blocks/` | `main.sh` (the order, the early end, no second start), `loopenv`, `dcheck`, `rooms` (A0, A1), `guard`, `collect`, `train` (the two switches, then train-v1's block), `trained`, `aside`, `gate`, `openloop`, `finish` |
+| `src/dagger_blocks/` | `main.sh` (the order, the early end, no second start), `loopenv`, `dcheck`, `a1`, `guard`, `collect`, `train` (the two switches, then train-v1's block), `trained`, `aside`, `gate`, `openloop`, `finish` |
 | `src/dagger_machine.py` | the configs' differences and the lists, the upstream pins, the scenes, what the training drew and saved, A1's config with the new weights, the outcome |
-| `config-dagger-rooms.yaml` | config-eval-fs1.yaml with the training routes as its ids (377, or the 30 of A0 and A1); A1's copy with the new weights is written on the machine |
+| `config-dagger-rooms.yaml` | config-eval-fs1.yaml with the training routes as its ids (377, or A1's 30); A1's copy with the new weights is written on the machine |
 | `config-dagger-checks.yaml` "schedule" | the minutes the guards add up |
 | `src/dagger_dryrun.py` | the Mac dry run; `results/dagger-dryrun/dryrun-mac.txt` is its transcript |
 | `src/test_dagger_run.py` | the tests |

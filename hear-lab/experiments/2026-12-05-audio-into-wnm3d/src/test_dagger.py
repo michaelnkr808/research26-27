@@ -34,7 +34,8 @@ STATS = {"q01": [-0.41, -0.59, -0.87], "q99": [0.61, 0.6, 0.82]}
 
 
 class Session:
-    def __init__(self, condition="intact", features=True):
+    def __init__(self, condition="intact", features=True, out="."):
+        self.out, self.frame = Path(out), 0
         self.condition, self.features, self.calls, self.eid, self.k = condition, features, [], "0001_1_5", 0
         self.agent = None
 
@@ -61,7 +62,7 @@ def agent_module(session, audio=True):
     class RemoteNavAgent:
         def __init__(self, root):
             self.dagger_collector = Collector(root) if root else None
-            self.step_idx, self.pending = 0, 0
+            self.step_idx, self.pending, self.taught = 0, 0, 0
 
         def act(self, observations, info):
             if not self.pending:
@@ -72,6 +73,9 @@ def agent_module(session, audio=True):
                 self._collect_dagger_after_action(observations, info, None)
             self.pending -= 1
             self.step_idx += 1
+
+        def _pop_teacher_action(self, sim):
+            self.taught += 1
 
         def _query_new_actions(self, observations, sim):
             if audio:
@@ -93,7 +97,7 @@ class Tmp(unittest.TestCase):
 
 class Hook(Tmp):
     def start(self, root="w", cap=600, clock=lambda: 0.0, **k):
-        s = Session()
+        s = Session(out=self.d)
         (self.d / "w" / "meta").mkdir(parents=True, exist_ok=True)
         w = DC.Windows(s, self.d / "w", cap, clock)
         m = agent_module(s, **k)
@@ -126,6 +130,34 @@ class Hook(Tmp):
             a.act({}, {})
         self.assertEqual((cm.exception.code, a.step_idx), (0, 9))
         self.assertEqual(json.loads((self.d / "w" / DC.END_FILE).read_text())["windows"], 1)
+
+    def test_the_teachers_steps_are_listed(self):
+        s, w, a = self.start()
+        for s.frame in (3, 7):
+            a._pop_teacher_action(None)
+        self.assertEqual((a.taught, C.read_jsonl(self.d / "dagger_teacher_steps.jsonl")), (2, [{"episode_id": s.eid, "frame": 3}, {"episode_id": s.eid, "frame": 7}]))
+
+    def test_the_early_read(self):
+        def go(step, minutes=20, acts=9):
+            now = [0.0]
+            s, w, a = self.start(clock=lambda: now[0])
+            for _ in range(acts):
+                a.act({}, {})
+            (self.d / "stope_client_frames.jsonl").write_text("".join(json.dumps({"episode_id": s.eid, "frame": k, "eye": [step * k, 0, 1], "forward": [1, 0, 0]}) + "\n" for k in range(9)))
+            now[0] = 60.0 * minutes
+            with contextlib.redirect_stderr(io.StringIO()):
+                a.act({}, {})
+                a.act({}, {})
+
+        for ok in (dict(step=0.14), dict(step=0.35, minutes=19.9)):
+            go(**ok)
+            self.assertFalse((self.d / "w" / DC.END_FILE).exists())
+        for bad, says in ((dict(step=0.35), "above 0.25 m"), (dict(step=0.14, acts=8), "no window is written")):
+            with self.assertRaises(SystemExit) as cm:
+                go(**bad)
+            self.assertEqual(cm.exception.code, DC.EXIT_BROKEN)
+            self.assertIn("the early read: ", json.loads((self.d / "w" / DC.END_FILE).read_text())["ended_by"])
+            self.assertIn(says, (self.d / "w" / DC.END_FILE).read_text())
 
     def test_refusals(self):
         for s in (Session("swapped"), Session(features=False)):
@@ -310,7 +342,7 @@ class Inputs(Tmp):
     def test_the_config_is_train_fs1s_apart_from_the_windows(self):
         a, b = (yaml.safe_load(p.read_text()) for p in (EXP / "config-train-fs1.yaml", CONFIG))
         w = b.pop("windows")
-        self.assertEqual((a.pop("run_name"), b.pop("run_name")), ("train-fs1", "train-dagger"))
+        self.assertEqual((a.pop("run_name"), b.pop("run_name")), ("train-fs1", "train-dagger-r2"))
         for x in (a, b):
             x["machine"].pop("stop_hours")
         self.assertEqual(a, b)

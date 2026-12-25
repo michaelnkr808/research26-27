@@ -60,6 +60,14 @@ class Configs(Tmp):
         (self.d / "r.yaml").write_text(yaml.safe_dump(r), encoding="utf-8")
         self.assertIn("server.trained_weights.sha256", self.refused(*self.inputs(self.config(), self.d / "r.yaml")))
 
+    def test_a1s_bar_from_the_saved_pass(self):
+        checks = C.load_config(EXP / "config-dagger-checks.yaml")
+        before = M.DR.saved_before(checks)
+        self.assertEqual((before["premature"], before["own_stops_more_than_3_m_from_the_goal"], M.DR.most_allowed(checks, before)), (13, 19, 6))
+        first, saved = (json.loads((EXP / "results/train-dagger" / f).read_text(encoding="utf-8")) for f in ("a0.json", "a0_saved.json"))
+        saved.pop("own_stops_more_than_3_m_from_the_goal")
+        self.assertEqual(first, saved)
+
     def test_the_committed_differences_are_the_allowed_ones(self):
         got = M.changed(M.load(EXP / "config-train-dagger.yaml"), M.load(EXP / "config-train-fs1.yaml"))
         self.assertEqual({k for k in got if not k.startswith("windows")}, {"run_name", "machine.stop_hours"})
@@ -132,7 +140,7 @@ class Reports(Tmp):
         self.assertIn("may be asked for", self.call("outcome", "--out-dir", self.d))
         C.write_json(self.d / "b.json", {"result": "B MISS: x"})
         self.assertIn("OUTCOME: A closed-loop run may be asked for.", self.call("outcome", "--out-dir", self.d))
-        for f in ("a0.json", "collection.json", "gate.json", "a1.json"):
+        for f in ("collection.json", "gate.json", "a1.json"):
             kept = (self.d / f).read_text()
             C.write_json(self.d / f, {"result": "X MISS: y"})
             self.assertIn("No closed-loop run", self.call("outcome", "--out-dir", self.d))

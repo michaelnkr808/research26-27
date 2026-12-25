@@ -5,7 +5,7 @@
 # "ours" = not from a paper or the release. A value "pending" refuses every machine command until it is set.
 plan_confirmed: 2026-12-05            # PLAN.md status: confirmed 2026-12-05 (the owner's "yes to all 8", planning's reading)
 amendment_confirmed: 2026-12-07       # A2 = F2 with S2: the owner's "yes to all is fine" (planning window, relayed)
-run_name: train-dagger
+run_name: train-dagger-r2
 
 windows:
   base_starts: 13168

@@ -82,3 +82,4 @@
 !train-dagger/steps.log
 !train-dagger/outcome.json
 !train-dagger/a0.json
+!train-dagger/a0_saved.json

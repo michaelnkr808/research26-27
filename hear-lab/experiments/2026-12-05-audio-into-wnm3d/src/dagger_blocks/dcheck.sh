@@ -15,7 +15,7 @@ cdeact
 cact $MF bae
 python dagger_machine.py upstream --config $ROOMS --wnm-root $WNM --gn0-root $GN0 | tee -a $O/steps.log
 real dagger_windows.py exp-config --base $GN0/configs/gn_bench/interiorgs/test_unseen.yaml --out $EXPCFG
-python stope_ckpt.py compare --config $ROOMS --model-path $WNM/checkpoints/wnm_3d_stage3_release --out $O/env/checkpoint_compare_a0.json
+python stope_ckpt.py compare --config $ROOMS --model-path $WNM/checkpoints/wnm_3d_stage3_release --out $O/env/checkpoint_compare_collection.json
 ( python -m unittest test_stope test_dagger.Hook test_dagger.Inputs test_dagger_read ) > $O/env/unit-tests-dagger.txt 2>&1
 cdeact
 cact $MF wnm_3d

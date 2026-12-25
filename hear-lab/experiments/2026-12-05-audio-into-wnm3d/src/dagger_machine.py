@@ -18,12 +18,13 @@ from pathlib import Path
 
 import yaml
 
+import dagger_read as DR
 import stopa_common as C
 import stope_instruction as SI
 
 ALLOWED = ("run_name", "windows", "machine.stop_hours")
 ROOMS_ALLOWED = ("plan_confirmed", "episodes.", "rental.")
-READINGS = {"a0": "a0.json", "collection": "collection.json", "gate": "gate.json", "a1": "a1.json", "b": "b.json"}
+READINGS = {"collection": "collection.json", "gate": "gate.json", "a1": "a1.json", "b": "b.json"}
 
 
 def load(path) -> dict:
@@ -47,12 +48,19 @@ def cmd_inputs(a) -> str:
     for name, (f, sha) in lists.items():
         if C.sha256_file(C.exp_path(f)) != sha:
             raise SystemExit(f"REFUSED: the {name} list is not the one the config names")
+    try:
+        before = DR.saved_before(checks)
+    except DR.Broken as exc:
+        raise SystemExit(f"REFUSED: {exc}")
+    most = DR.most_allowed(checks, before)
     cfg = C.load_config(a.config)
     s = cfg["windows"]
     if C.sha256_file(C.exp_path(s["statistics_file"])) != s["statistics_sha256"]:
         raise SystemExit("REFUSED: train-fs1's action statistics are not the ones the config names")
-    C.write_json(a.out, {"lists": {k: v[1] for k, v in lists.items()}, "stop_hours": cfg["machine"]["stop_hours"]})
-    return f"inputs ok: {len(lists)} lists at their sha256; stop after {cfg['machine']['stop_hours']} h"
+    C.write_json(a.out, {"lists": {k: v[1] for k, v in lists.items()}, "stop_hours": cfg["machine"]["stop_hours"],
+                         "a0_saved": {"sha256": checks["rooms"]["before_sha256"], "premature": before["premature"], "a1_allows": most}})
+    return (f"inputs ok: {len(lists)} lists at their sha256; stop after {cfg['machine']['stop_hours']} h; A0's saved pass had {before['premature']} of "
+            f"{before['episodes']} premature, so A1 allows at most {most}")
 
 
 def cmd_upstream(a) -> str:
@@ -125,7 +133,7 @@ def cmd_outcome(a) -> str:
         p = a.out_dir / f
         out[k] = json.loads(p.read_text(encoding="utf-8")).get("result", "no result") if p.exists() else "not run"
     ended = a.out_dir / "ENDED"
-    ok = all(out[k].endswith("PASS") for k in ("a0", "collection", "gate", "a1")) and not ended.exists()
+    ok = all(out[k].endswith("PASS") for k in ("collection", "gate", "a1")) and not ended.exists()
     says = "A closed-loop run may be asked for." if ok else "No closed-loop run is asked for."
     C.write_json(a.out_dir / "outcome.json", {"readings": out, "ended_early": ended.read_text(encoding="utf-8").strip() if ended.exists() else None,
                                               "closed_loop_run_may_be_asked_for": ok})
