@@ -791,3 +791,7 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 - **State at 08:55Z (verified):** all ten pods Pending, no node assigned. The deadline counts the time in the queue.
 - **Not done, on purpose:** no count, no outcome read.
 - **Next step:** first pod: two "checked out" lines, env bundle key 9182f8131559. Save each finished pod's log and pod JSON into `results/clean/<cfgk>-td10-e<k>/`, ledger rows. The lead recounts when all six are complete.
+
+## 2026-12-25T11:43Z [agent] First pod of the clean t_d = 10 Jobs has started
+- **Pod (verified, kubectl and its log):** `stacking-encoders-fcd-clean-none-s0-td10-e43-1-hxc9t` on nautilus-it-gpu06.fullerton.edu (L4), created 2026-12-25T08:55:17Z, container started 11:27:32Z (2.54 h in line). Init container exit 0, commits 3d2a1cb5ba7b7c33ea3a84526ba980be4d37d178 and 8198afd9643226b0643916b19245bfad3e01b633 checked out; checkpoint sha256 b25e63e61d62 equals the pinned value; env bundle key 9182f8131559; t_d 10, evaluation seed 43, shard 1 of 0 to 3; `MODE: fresh`. It was still setting up at 11:43Z; no outcome was read.
+- **The other nine pods** are Pending. **Next step:** each pod's log and records check when it ends; c-radiov4 e43 after the A100 bridge Job of the 16-layer experiment.
