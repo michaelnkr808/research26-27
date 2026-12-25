@@ -1,6 +1,6 @@
 # train-dagger: train-fs1's data plus corrections from its own driving (PLAN amendments 2026-12-24)
 
-Built and dry-run on the Mac. **Nothing is rented and no rental is approved**: the quote comes first, then the owner's own yes in the experiment window. One rental does everything: check A0, the collection, the training, the decision-step gate, checks A1 and B.
+**Run once, 2026-12-24, and ended at A0** (13 of 30 premature, at least 15 needed; LOG 2026-12-24 train-dagger). No further rental is approved: another run needs a decision in the PLAN, a new quote and the owner's own yes in the experiment window. One rental does everything: check A0, the collection, the training, the decision-step gate, checks A1 and B.
 The rules and bars are in the PLAN (amendment 2026-12-24, items 5 to 7) and in `config-dagger-checks.yaml`; this sheet only says how they are run. Training values: `config-train-dagger.yaml` (train-fs1's plus the `windows` block). Blocks: `src/dagger_blocks/`, on top of train-fs1's.
 
 Below, `$X` = `hear-lab/experiments/2026-12-05-audio-into-wnm3d`, `$S1` = `hear-lab/experiments/2026-11-21-rung1-wnm3d-baseline`, `$S2` = `hear-lab/experiments/2026-11-26-step2-audio-check`, `<MAIN>` the main checkout, `<COMMIT>` the run commit, `$DB` = `/workspace/tr/repo/$X/src/dagger_blocks`, `$O` = `/workspace/tr/out/train-dagger`.
