@@ -88,3 +88,10 @@
 !near-silent-v1/why.json
 !m1-first-block-v1/
 !m1-first-block-v1/read.json
+# the repaired mesh, a way through the air per episode (PLAN amendment 2026-12-25): counts only
+!mesh-repair-v1/
+!mesh-repair-v1/air.json
+!mesh-check-v1/
+!mesh-check-v1/read.json
+!mesh-check-v1/env/
+!mesh-check-v1/env/*.txt

@@ -7,6 +7,7 @@ small test doubles that are named as such (FakeBackend, FakeRunner, the made-up 
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import subprocess
@@ -140,6 +141,19 @@ class EpisodeAudioTest(unittest.TestCase):
     def make(self):
         b = FakeBackend()
         return AS.EpisodeAudio(b, S2CFG, CFG, test_source(), log=None), b
+
+    def test_the_first_frame_line_names_the_mesh(self):
+        class Named(FakeBackend):
+            def open(self, *a):
+                return {**super().open(*a), "mesh_rule": "repair", "boxes_left_out": 3}
+        for backend, want in ((Named(), ("repair", 3)), (FakeBackend(), (None, None))):
+            log = io.StringIO()
+            ep = AS.EpisodeAudio(backend, S2CFG, CFG, test_source(), log=log)
+            ep.start("e", "s", "7", 0, [0.0, 0.0, 1.3], [1.0, 0.0, 0.0])
+            ep.add_frame(1, [0.1, 0.0, 1.3], [1.0, 0.0, 0.0])
+            first, second = map(json.loads, log.getvalue().splitlines())
+            self.assertEqual((first.get("mesh_rule"), first.get("boxes_left_out")), want)
+            self.assertNotIn("mesh_rule", second)
 
     def test_frames_and_windows(self):
         ep, b = self.make()

@@ -55,8 +55,11 @@ import step2lib as s2  # noqa: E402
 class RLRBackend:
     """The RLR side for one episode at a time (Linux only)."""
 
-    def __init__(self, s2cfg: dict, scenes_root: Path, rlr_root: Path, hrtf: Path):
+    def __init__(self, s2cfg: dict, scenes_root: Path, rlr_root: Path, hrtf: Path, mesh_rule=None):
         import render_audio as ra
+        if mesh_rule not in (None, "repair"):
+            raise ValueError(f"unknown mesh rule {mesh_rule!r}")
+        self.mesh_rule = mesh_rule
         self.cfg, self.scenes_root, self.rlr_root, self.hrtf = s2cfg, Path(scenes_root), Path(rlr_root), Path(hrtf)
         self.lib = ra._lib(self.rlr_root)
         self.ctx = None
@@ -65,7 +68,7 @@ class RLRBackend:
         import c3lib
         import geometry
         scene_dir = self.scenes_root / scene
-        _structure, labels = geometry.load_scene_files(scene_dir)
+        structure, labels = geometry.load_scene_files(scene_dir)
         entries = [e for e in labels if str(e.get("ins_id")) == str(target_ins_id)]
         corners = c3lib.box_corners(entries[0]) if entries else None
         if corners is None:
@@ -73,6 +76,9 @@ class RLRBackend:
         src = corners.mean(axis=0)
         mat = self.rlr_root / "RLRAudioPropagationPkg/data/mp3d_material_config.json"
         excl = [str(target_ins_id)] if self.cfg["source"]["exclude_target_box_from_mesh"] else []
+        if self.mesh_rule == "repair":
+            excl = geometry.repaired_excludes(structure, labels, target_ins_id, src)
+        self.boxes_left_out = len(excl)
         mesh = geometry.build_scene_mesh(scene_dir, mat, lambda q: np.asarray(q, dtype=np.float64), exclude_ins_ids=excl)
         return src, mesh, labels
 
@@ -95,6 +101,7 @@ class RLRBackend:
         ctx.set_listener_hrtf(self.li, self.hrtf)
         self.ctx, self.src = ctx, src
         return {"source_gs": src.tolist(), "t_mesh_s": t_mesh, "t_context_s": time.perf_counter() - t0,
+                "mesh_rule": self.mesh_rule or "old", "boxes_left_out": self.boxes_left_out,
                 "source_inside_other_boxes": geometry.boxes_containing(src, labels, [str(target_ins_id)])}
 
     def ir(self, eye, forward):
@@ -142,11 +149,12 @@ class EpisodeAudio:
             raise ValueError(f"{self.eid}: forward has no horizontal part")
         return eye, fwd
 
-    def _record(self, frame: int, eye, fwd, sims) -> dict:
+    def _record(self, frame: int, eye, fwd, sims, extra=None) -> dict:
         d = s2.source_direction(eye, fwd, self.b.src)
         rec = {"episode_id": self.eid, "frame": frame, "substeps": len(sims), "simulate_s": sims,
                "los": bool(self.b.los(eye)), "azimuth_deg": d["azimuth_deg"], "lateral_deg": d["lateral_deg"],
                "true_side": d["true_side"], "distance_m": d["distance_m"]}
+        rec.update(extra or {})
         if self.log is not None:
             self.log.write(json.dumps(rec) + "\n")
             self.log.flush()
@@ -164,7 +172,7 @@ class EpisodeAudio:
         ir0, t_sim = self.b.ir(eye, fwd)
         self.clip.start(ir0)
         self.frame = 0
-        rec = self._record(0, eye, fwd, [t_sim])
+        rec = self._record(0, eye, fwd, [t_sim], {k: info[k] for k in ("mesh_rule", "boxes_left_out") if k in info})
         info.update({"start_offset_samples": offset, "preroll_steps": self.P, "step_samples": self.N,
                      "t_first_frame_s": time.perf_counter() - t0, "frame0": rec})
         return info
@@ -228,7 +236,7 @@ def cmd_serve(a) -> int:
     if not pf["pass"]:
         raise SystemExit("REFUSED: Step 2's free-field preflight failed (side sign wrong)")
     log = open(a.log, "a", encoding="utf-8", buffering=1)
-    ep = EpisodeAudio(RLRBackend(s2cfg, a.scenes_root, a.rlr_root, a.hrtf), s2cfg, ecfg, source, log)
+    ep = EpisodeAudio(RLRBackend(s2cfg, a.scenes_root, a.rlr_root, a.hrtf, ecfg["audio"].get("mesh_rule")), s2cfg, ecfg, source, log)
 
     def handler(op, args):
         if op == "start":

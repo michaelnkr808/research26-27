@@ -1,0 +1,12 @@
+{
+ "what": "a way through the air to the source in the repaired mesh, on stop D's reference paths",
+ "cell_m": 0.05,
+ "scenes": 72,
+ "scenes_with_a_lining": 28,
+ "linings": 149,
+ "episodes": 590,
+ "episodes_with_other_boxes_out": 406,
+ "from_start": 521,
+ "from_end": 537,
+ "from_both": 514
+}
