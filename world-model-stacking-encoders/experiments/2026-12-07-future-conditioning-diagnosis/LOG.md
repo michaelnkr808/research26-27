@@ -776,3 +776,18 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 - **Last shard (verified):** none e41 shard 3, pod `stacking-encoders-fcd-clean-none-s0-td1-e41-3-x6dw4`, 500 rollouts, 03:44:51Z to 04:43:02Z on nautilus-it-gpu06 (L4), exit 0, GPU use 86.7% over the rollout phase. `chk_fcd_shard.py`: file hash as printed, 500 rows, t_d 1, evaluation seed 41, no repeated key, no error field. Log, `code` log, pod and Job JSON saved in `results/clean/none-td1-e41/`.
 - **Passes (verified, from the saved logs):** none, dinov3 and c-radiov4, evaluation seeds 41 to 43: 2,000 unique rollout keys in each. All six resubmitted Jobs Complete, none reached its deadline; the cluster deletes none e41 about 2027-01-01T04:43Z.
 - **Not done, on purpose:** no count, no outcome read. **Ledger:** one row. **Next step:** the lead recounts, none (the validity gate) first, then dinov3 and c-radiov4.
+
+## 2026-12-25T09:00Z [agent] Part A clean LIBERO at t_d = 10 (full inference), evaluation seeds 42 and 43: five of the six Jobs submitted, all pods waiting for an L4
+- **Go:** the owner's OK, typed to the lead in the planning window and passed on by the lead (2026-12-25T08:54Z), for six Jobs (PLAN Part A "Cells" item 2): five now, c-radiov4 e43 once it fits within 16 GPUs. It includes one delete and resubmit with `--try 1` per Job that reaches its deadline; a second one goes back to the lead.
+- **Test-set use:** clean LIBERO, 2,000 rollouts per pass, stage 2 joint-mask checkpoints of training seed 0 (none b25e63e61d62, dinov3 81356eb8c77e, c-radiov4 3a6ce690e34d), t_d = 10, evaluation seeds as in the names. Known when this is written: the lead's recount of the t_d = 1 passes (direction LOG 2026-12-25 04:45 UTC).
+- **Submitted (verified, kubectl),** rendered on main from code commit 3d2a1cb5ba7b7c33ea3a84526ba980be4d37d178 and script commit 8198afd9643226b0643916b19245bfad3e01b633, `--try 1`, `--parallel 2`, 4 shards each:
+  - `stacking-encoders-fcd-clean-none-s0-td10-e42`: created 08:55:16Z, uid 4e0fb9c5-2dd2-498f-b290-18862888e45d, file sha256 0369ea537648, deadline 2026-12-27T02:55Z
+  - `stacking-encoders-fcd-clean-none-s0-td10-e43`: created 08:55:17Z, uid 8a7d745c-b9df-4264-a6ba-ded82439713c, file sha256 e5188f144c3e, deadline 2026-12-27T02:55Z
+  - `stacking-encoders-fcd-clean-dinov3-s0-td10-e42`: created 08:55:18Z, uid 278715d6-d1e3-49ae-918d-39e5c87d3a8d, file sha256 1a3d97125f81, deadline 2026-12-27T10:55Z
+  - `stacking-encoders-fcd-clean-dinov3-s0-td10-e43`: created 08:55:18Z, uid 8d4066bb-cfde-43b1-9aa9-17915db9f8cd, file sha256 dd61fd73f3b0, deadline 2026-12-27T10:55Z
+  - `stacking-encoders-fcd-clean-c-radiov4-s0-td10-e42`: created 08:55:19Z, uid eeef2c30-f4fc-4e0d-8f8d-061f39b2ddf2, file sha256 c6174f2c6a23, deadline 2026-12-27T11:55Z
+- **Checks before the submit (verified):** `jobs/test_render.py` all ok; `compute/code_from_git.py check` ok, NRP preflight RESULT=ok and the server dry run passed on all six files. The rendered none e42 file differs from its t_d = 1 twin only in the name, the td label and the TD value.
+- **Limit (verified, counted live before the submit):** 4 training and 2 pending bridge pods, so 16 GPUs with these ten, and 10 unfinished Jobs. c-radiov4 e43 (file sha256 a641fe6c0c75) needs two GPUs to come free.
+- **State at 08:55Z (verified):** all ten pods Pending, no node assigned. The deadline counts the time in the queue.
+- **Not done, on purpose:** no count, no outcome read.
+- **Next step:** first pod: two "checked out" lines, env bundle key 9182f8131559. Save each finished pod's log and pod JSON into `results/clean/<cfgk>-td10-e<k>/`, ledger rows. The lead recounts when all six are complete.
