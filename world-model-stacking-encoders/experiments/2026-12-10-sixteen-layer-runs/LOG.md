@@ -215,3 +215,11 @@
 - **The rest:** shard 1 runs on node-1-3 since 2026-12-25T15:54:26Z; shard 2 Pending; shard 3 not made yet.
 - **Saved:** `results/eval-a100/bridge/none-j/` (log, `code` log, pod JSON); ledger row.
 - **Next step:** the other three shards. The other three A100 bridge Jobs wait for the owner's yes. `depth_reading.py bridge` only when all four Jobs are complete.
+
+## 2026-12-25T17:47Z [agent] The first A100 bridge Job (none-j) is complete; GPU use 64 to 66% in every shard; no outcome read
+- **Job (verified, kubectl):** `stacking-encoders-l16-a100-bridge-none-j-s0-e41` Complete at 2026-12-25T17:33:28Z, 4 of 4 shards, no failed pod; 2.45 A100 hours over the four pods, 0.58 to 0.65 h each. All four on A100-SXM4-80GB (node-2-2 and node-1-3), 4 environments.
+- **GPU use over the rollout phase (`[gpu-summary]`):** shard 0 66.4%, shard 1 64.6%, shard 2 63.7%, shard 3 66.1%. The line is 40%.
+- **Records (verified, structure only):** 500 of 500 in every shard, exit 0, no row with an error, no double key within a shard, evaluation seed 41, records equal to the printed sha256; same commits, env bundle key 9182f8131559, checkpoint b25e63e61d62 and `DEPTH 8 layers` line as shard 0.
+- **Saved:** logs and pod JSONs in `results/eval-a100/bridge/none-j/`, the `code` logs and the Job's JSON in `none-j-code/` beside it, because `depth_reading.py` reads every `*.log` of a cell's folder. TTL deletes the Job at 2027-01-01T17:33Z. Ledger rows added.
+- **Places:** 13 GPUs and 8 unfinished Jobs of ours now. c-radiov4 e43 is not submitted: with it we would be at 15 and no bridge Job would fit beside it within 16 (the lead's order: bridge first).
+- **Next step:** the other three A100 bridge Jobs wait for the owner's yes; nothing is read before all four are complete.
