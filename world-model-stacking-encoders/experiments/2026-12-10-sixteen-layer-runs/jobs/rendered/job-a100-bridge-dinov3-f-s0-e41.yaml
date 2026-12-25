@@ -69,7 +69,7 @@ spec:
         - {name: GIT_HTTP_LOW_SPEED_TIME, value: "60"}
         - {name: SRC_GIT_COMMIT, value: "6cd1ad341621962cb086755d82dcd8321f19e4f8"}
         - {name: SRC_FILES, value: "world-model-stacking-encoders/src/rollout.py world-model-stacking-encoders/src/lp_eval.py world-model-stacking-encoders/src/proxy_wam.py world-model-stacking-encoders/src/t5_cache.py world-model-stacking-encoders/src/diagnostics.py world-model-stacking-encoders/src/extract_fastwam.py world-model-stacking-encoders/src/extract_features.py world-model-stacking-encoders/src/fastwam_data.py world-model-stacking-encoders/src/setup_env.sh world-model-stacking-encoders/src/setup_sim.sh world-model-stacking-encoders/src/env_bundle.sh"}
-        - {name: SCRIPT_GIT_COMMIT, value: "08c390efa65d3cc8678a417eb970578084ea2193"}
+        - {name: SCRIPT_GIT_COMMIT, value: "33df9f79ad2f3ed495bf05d223c6deef5d096b70"}
         - {name: SCRIPT_FILES, value: "world-model-stacking-encoders/experiments/2026-12-10-sixteen-layer-runs/jobs/eval_clean_pod.sh"}
         resources:
           requests: {cpu: 500m, memory: 512Mi, ephemeral-storage: 1Gi}
@@ -86,8 +86,8 @@ spec:
           exec bash /src/eval_clean_pod.sh
         env:
         - {name: SRC_GIT_COMMIT, value: "6cd1ad341621962cb086755d82dcd8321f19e4f8"}
-        - {name: SCRIPT_GIT_COMMIT, value: "08c390efa65d3cc8678a417eb970578084ea2193"}
-        - {name: CODE_SHA256, value: "ccb473b1877de3e232cdf28bce065ad3477905e418cc8a84232cf31482b8891a"}
+        - {name: SCRIPT_GIT_COMMIT, value: "33df9f79ad2f3ed495bf05d223c6deef5d096b70"}
+        - {name: CODE_SHA256, value: "4e7c591b499560705a5707acb1e0ccf214a2be5c9ed90f3c245d8d9c7d33f344"}
         - {name: FAMILY, value: "l16-a100"}
         - {name: KIND, value: "bridge"}
         - {name: CELL, value: "dinov3-f"}
