@@ -10,7 +10,7 @@ Direction: hear-lab. Requested by the planning lead (hear-planning), 2026-12-24 
 
 ## Short answer
 
-- The broad form of the first half is **done in substance** by a world model with a planner (AVJ-WM). Audio-trained navigation policies acting on sound toward unseen sources are older still. We never claim to be first to act on sound direction out of sight.
+- The broad form of the first half is **done in substance, on offline planning,** by a world model with a planner (AVJ-WM). Audio-trained navigation policies acting on sound toward unseen sources are older still. We never claim to be first to act on sound direction out of sight.
 - The narrow form, exchanging the ears on a trained navigation **world action model**, was **not found**. The exchange test itself is not new.
 - The encoder half is **under check** (below). As a combination it was not found; each piece is published.
 
@@ -19,7 +19,7 @@ Direction: hear-lab. Requested by the planning lead (hear-planning), 2026-12-24 
 | Work | What it already shows | What is left |
 |---|---|---|
 | AVJ-WM / AVNav-Bench, 2611.37579v1 (27 Nov 2026, no venue printed) | A binaural world model plans to sound goals. Removing its two-ear changes by retraining lowers **offline** sound end-goal success (Table S24: 18.0 to 12.7 without the two-ear loss term, 6.2 without both sound changes). Its closed-loop column there is 2 s image goals and hardly moves. In closed loop with goals in other rooms, no world model reaches a medium or hard sound goal (Sec. J.9) | Exchanging ears at inference (it swaps them only in mirroring augmentation, Table S23); actions output directly; closed loop on sound direction |
-| RL audio-goal policies: AV-Nav (SoundSpaces, 1912.11474), SAVi (2012.11583) | Reach sounding targets in closed loop, including unseen ones; on AVNav-Bench's other-room tiers they are the ones that succeed on sound goals (AVJ-WM Table 4, Sec. J.9). SoundSpaces ablated spatial input: with only left/right intensity, SPL on Replica falls from 0.756 to 0.291 | A world action model; a within-model exchange test |
+| RL audio-goal policies: AV-Nav (SoundSpaces, 1912.11474), SAVi (2012.11583) | Reach sounding targets in closed loop, including unseen ones; on AVNav-Bench's other-room tiers they are the ones that succeed on sound goals (AVJ-WM Table 4, Sec. J.9). SoundSpaces' ablation that keeps only left and right loudness (SPL 0.756 to 0.291 on Replica) drops the spectrograms too, so it is not evidence about direction | A world action model; a within-model exchange test |
 | AV-CDiT, "Audio-Visual World Models", 2512.00883 | Used as lookahead on a pretrained RL AV-Nav policy in closed loop (Table 4: SPL 45.1 to at best 47.4) | No direction ablation in closed loop |
 | NaVLA2, AAAI 2026, doi:10.1609/aaai.v40i22.38886 | A vision-language-audio-action navigation policy; adding spatial audio raises success (Table 2: 0.206 without audio, 0.258 spatial only, 0.272 both) | Arms are separately trained models; no exchange test found |
 | Audio-Visual Rearrangement, 2611.30171 | A binaural agent given interaural phase; success 3.5% monaural, 7.5% spatial (Table 3), closed loop | Exchange test; world action model |
@@ -27,7 +27,7 @@ Direction: hear-lab. Requested by the planning lead (hear-planning), 2026-12-24 
 | ListenVLA, 2610.16313 | Replaces the audio at inference and measures the change in predicted actions (Sec. IV-D), one-channel manipulation | Direction |
 | BiSID-AVS, 2611.06074 | Ears exchanged without retraining: segmentation mIoU 0.895 to 0.174, with a mismatched-audio control | Actions |
 
-A planner over predicted futures with sound given as the goal (AVJ-WM) differs from our model, which outputs actions and hears the source as it moves. That is worth **a sentence, not a claim**: RL audio policies and NaVLA2 already output actions from sound.
+AVJ-WM also hears two-ear sound along its path and replans every second (Sec. J.5). What differs is that it is given the goal sound and scores candidate plans, while our model outputs actions directly. That is worth **a sentence, not a claim**: RL audio policies and NaVLA2 already output actions from sound.
 
 ## 1b. Spatial encoders without line of sight
 
@@ -38,8 +38,8 @@ A planner over predicted futures with sound given as the goal (AVJ-WM) differs f
 | Phase encoding in spatial audio foundation models, 2606.14820, Interspeech 2026 | General binaural encoders are weakly sensitive to interaural phase; a phase-input one (Spatial-AST) does better but stays under an analytic reference |
 | SARL, 2606.05544, Interspeech 2026 | Linear probes of 13 frozen encoders; binaural input alone does not guarantee good spatial features |
 | Hearing What You Cannot See, RA-L 2021, 2007.15739 | Hand-computed features tell which side a hidden vehicle is on (microphone array, real recordings) |
-| PhysHear, 2612.38003 | A learned localizer split by occlusion; recall depends on the acoustic simulator used to train it |
-| BCNav, 2609.37084, RO-MAN 2026 | A classical phase-based estimator also gets much worse without line of sight (Table I), which cuts against us |
+| PhysHear, 2612.38003 | A learned localizer split by occlusion; recall depends on the acoustic simulator used to train it (first-order ambisonics, not two ears) |
+| BCNav, 2609.37084, RO-MAN 2026 | A classical phase-based estimator also gets much worse without line of sight (Table I, 8 microphones), though many estimates stay far from random; this cuts against us |
 | MiDashengLM-Spatial, 2610.11156 | Its input is two-channel log-mel; its authors run their own ear-exchange test. No occluded test found |
 
 ## Wording
@@ -51,25 +51,27 @@ Accepted by planning as working wording:
 
 What a reviewer can attack (`speculative`): "uses where the sound comes from" (wrong-sided audio hurts, audio is not shown to help); exchanged ears contradict the image, so part of the effect may be mismatch; one seed; open loop is not navigation; "the encoder loses it" when it is never given phase.
 
-## 1c. Published training changes that made an agent lean on direction or sound more
+## 1c. Published changes that raised success on sound tasks
 
 None of these reports an ear-exchange result before and after, so each gain is in task success.
 
 | Change | Measured effect | Setting |
 |---|---|---|
 | Two-ear loss term: loss on the left-minus-right ear tokens, beside separately encoded ears (AVJ-WM, Sec. J.7) | Offline sound end goals 12.7 to 18.0 | World model, navigation |
-| Binding loss on pairs that differ in sound and action (ListenVLA) | Full method 66.25 against 38.25 for audio without it and without its modulation; 59.25 without modulation only | VLA, one channel |
-| Auxiliary head predicting source yaw and pitch (2304.10773, Table II) | Success 0.576 to 0.749, unheard sounds | RL navigation |
-| Sound direction map with auxiliary loss (2308.00219, Table VI) | AV-Nav success 0.503 to 0.610 | RL navigation |
-| Direction and distance head (2604.02391, Table II) | Plain loss 47.3 to 47.7; variance-aware loss 51.9 | RL navigation |
+| Binding loss on pairs that differ in sound and action (ListenVLA) | 66.25 full; 38.25 without the binding loss (modulation kept); 59.25 without modulation (binding kept); 31.25 with no audio | VLA, one channel |
+| Auxiliary head predicting source yaw and pitch (2304.10773, Table II) | AV-Nav, Replica, unheard sounds: success 0.576 to 0.749 (on AV-WaN only 0.424 to 0.432) | RL navigation |
+| Sound direction map with auxiliary loss (2308.00219, Table VI) | AV-Nav success 0.503 to 0.610, one goal | RL navigation |
+| Direction and distance head (2604.02391, Table II) | Replica, unheard: plain loss 47.3 to 47.7; variance-aware loss 51.9 | RL navigation |
+| Binaural difference attention, an architecture change (2604.05007, Table II) | Replica, unheard success: 47.3 without it or the action-prediction loss, 66.2 with the attention only, 68.6 with both | RL navigation |
 
 Details and caveats (single runs): `2026-12-19-three-extensions-audio-3d-frame-motion-memory-aux-gate.md`.
 
 ## 1d. Input level for the encoder
 
 - No stated input level, loudness normalisation or floor was found for MiDashengLM-Spatial (mispeech/midashenglm-spatial@bc0ee484) or Dasheng (XiaoMi/dasheng@a20f30c9). The release resamples to 16 kHz, takes a log-mel with `amin=1e-10` (each bin clamps at -100 dB) and `top_db=120`, then fixed BatchNorm; `do_normalize` is false.
+- Dasheng's training code has an optional random gain (about -6 to +10 dB, off by default); it is not a stated input level.
 - We apply one fixed gain to every window and add no floor. `speculative`: the constant output is the release's clamp followed by BatchNorm.
-- SoundSpaces 1.0 agents use `log1p` with no clamp (facebookresearch/sound-spaces@287184fd, `tasks/nav.py`). NaVLA2 and Spatial-AST normalise the dry source to -14 dBFS before the room, so a quiet received sound stays quiet. The closest per-window gain found, D2AVN (2612.30171), shares one gain across channels of first-order ambisonics.
+- SoundSpaces 1.0 agents use `log1p` with no clamp (facebookresearch/sound-spaces@287184fd, `tasks/nav.py`). NaVLA2 (felixfjg/NaVLA@436ad6b0, `audio_encoder/spatial_ast_encoder.py`) and Spatial-AST (zszheng147/Spatial-AST@a5638035, `data/dataset.py`) normalise the dry source to -14 dBFS before the room, so a quiet received sound stays quiet. The closest per-window gain found, D2AVN (2612.30171), shares one gain across channels of first-order ambisonics.
 
 ## 2. Interspeech
 
@@ -77,13 +79,13 @@ Details and caveats (single runs): `2026-12-19-three-extensions-audio-3d-frame-m
 
 Closest, all 2026: [SARL probing](https://www.isca-archive.org/interspeech_2026/chen26ba_interspeech.html), [interaural phase](https://www.isca-archive.org/interspeech_2026/chen26da_interspeech.html), [self-supervised spatial representations](https://www.isca-archive.org/interspeech_2026/silverman26_interspeech.html), [binaural front end](https://www.isca-archive.org/interspeech_2026/meng26c_interspeech.html), [HRTF-guided extraction](https://www.isca-archive.org/interspeech_2026/ellinson26_interspeech.html), [audio-visual robot action generation](https://www.isca-archive.org/interspeech_2026/hori26_interspeech.html).
 
-**Training runs reported:** 2 of the 20 state more than one seed (SARL: 3, probe runs; the self-supervised paper: 4). The rest state none (keyword search). One seed is common, though our open-loop gap is small (`speculative`: a second seed would help).
+**Training runs reported:** 2 of the 20 state more than one seed (SARL: 3, probe runs; the self-supervised paper: 4). The rest state none (keyword search; the phase paper's "100 seeds" are stimulus draws, not training runs). Interspeech 2026 ran several Spatial Audio sessions. The 2027 paper deadline is 2027-02-09. One seed is common, though our open-loop gap is small (`speculative`: a second seed would help).
 
 **Topic area** (`speculative`; the call lists names only): Speech and Audio Signal Analysis, runner-up Technologies and Systems for New Applications. No special session or challenge fits well. The call asks for speech science and technology, so a paper with no speech angle risks reading as off-scope (`speculative`). The call also desk-rejects papers "entirely developed or written by AI" and ones with non-existing references (https://interspeech2027.org/calls/call_for_papers/).
 
 ## 3. References
 
-BibTeX is in `../references.bib` under these keys. Entries that were already there (the SoundSpaces papers, SAVi, the waypoint paper, BAT among them) are still in their arXiv form, so take the venue from this table. "Preprint" means no peer-reviewed version found (DBLP refused scripted queries). "meta" means only metadata was read.
+BibTeX is in `../references.bib` under these keys. Entries that were already there (the SoundSpaces papers, SAVi, the waypoint paper, BAT, SARL among them) are still in their arXiv form, so take the venue from this table. "Preprint" means no peer-reviewed version found (DBLP refused scripted queries). "meta" means only metadata was read.
 
 | Key | Peer-reviewed version | arXiv | Read |
 |---|---|---|---|
@@ -118,6 +120,11 @@ BibTeX is in `../references.bib` under these keys. Entries that were already the
 | chen2021learning | ICLR 2021 | 2008.09622 | abstract only |
 | knapp1976generalized | IEEE TASSP 24(4), pp. 320-327, 1976, doi:10.1109/TASSP.1976.1162830 | none found | metadata only |
 | rayleigh1907perception | Phil. Mag. 13(74), pp. 214-232, 1907, doi:10.1080/14786440709463595 | none found | metadata only |
+| wang2023learning | IEEE RA-L 2023, doi:10.1109/LRA.2023.3272518 (arXiv metadata) | 2304.10773 | sections |
+| kondoh2023multigoal | IROS 2023 (arXiv comment only) | 2308.00219 | sections |
+| liu2026reliability | IJCNN 2026 (arXiv comment only) | 2604.02391 | sections |
+| li2026generalizable | IJCNN 2026 (arXiv comment only) | 2604.05007 | sections |
+| mao2026d2avn | preprint | 2612.30171 | sections |
 
 Cite InteriorGS for the scenes directly (the WNM-3D text was not found to mention it). Wan has no separate 2.2 paper; its README asks for 2503.20314. Do not print D2AVN's "accepted at ICLR 2027" note as published. HearVGo is not in the bib (OpenReview put up a browser check).
 
