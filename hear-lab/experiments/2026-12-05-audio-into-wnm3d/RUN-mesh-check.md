@@ -61,7 +61,7 @@ The destroy runs only after "manifest OK". `timer.log` may not exist yet; that i
 
 ## 5. What is committed
 
-`read.json` (no ids, holds the times) and `env/`, both named in `results/.gitignore`. `manifest.sha256` and `timing.json` hold episode ids and stay local, as do the windows, steps, clips and pose files.
+`read.json` (no ids, holds the times), `env/` and `manifest.sha256` (`../../STANDARDS.md`, "Results storage"). The windows, steps, clips, pose files and `timing.json` stay local.
 
 ## 6. Time (`speculative`, from measured seconds)
 

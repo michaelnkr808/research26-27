@@ -220,14 +220,14 @@ def boot(values, scenes, cfg) -> dict:
     return {"n": len(v), "n_scenes": S, "mean": float(v.mean()), "lo": float(lo), "hi": float(hi)}
 
 
-def above_noise(T: dict, level: dict, base: dict, scene: dict, groups: dict, cfg: dict) -> dict:
+def above_noise(T: dict, level: dict, newest: dict, base: dict, scene: dict, groups: dict, cfg: dict) -> dict:
     """Beside the bars: how much of the sound a microphone noise would cover, and the side on what it would not."""
     rd, out = cfg["reading"], {}
     for m in cfg["conditions"]["meshes"]:
         for r in cfg["conditions"]["rays"]:
             a, b = name_of(m, r, 1), name_of(m, r, 2)
             for g, keys in groups.items():
-                use = [k for k in keys if abs(base[k]["lateral_deg"]) >= rd["min_lateral_deg"] and min(level[a][k], level[b][k]) > rd["noise_dbfs"]]
+                use = [k for k in keys if abs(base[k]["lateral_deg"]) >= rd["min_lateral_deg"] and min(level[a][k], level[b][k], newest[a][k], newest[b][k]) > rd["noise_dbfs"]]
                 at = [scene[k] for k in use]
                 out.setdefault(f"{m}-r{r}", {})[g] = {
                     "share_below_dbfs": {f"{rd['noise_dbfs'] + x:.1f}": float(np.mean([level[a][k] < rd["noise_dbfs"] + x for k in keys]))
@@ -280,7 +280,7 @@ def read(T: dict, known: list, gain: float, cfg: dict) -> dict:
                             "largest_level_gap_db": float(max(abs(old_known[k]["level_dbfs"] - base[k]["level_dbfs"]) for k in los)) if los else None},
            "between_quiet_and_audible": {c: float(np.mean([rd["quiet_below_dbfs"] <= level[c][k] <= rd["audible_above_dbfs"] for k in occ])) for c in T},
            "quiet_out_of_sight": quiet, "line_of_sight_side_right": right, "two_draws": agree, "rays_5000_minus_500": more,
-           "beside_noise": above_noise(T, level, base, scene, {"line_of_sight": los, "out_of_sight": occ}, cfg)}
+           "beside_noise": above_noise(T, level, newest, base, scene, {"line_of_sight": los, "out_of_sight": occ}, cfg)}
     ka = out["known_answer"]
     ka["passes"] = bool(ka["same_line_of_sight"] and abs(ka["here"] - was) <= bars["known_quiet_share_tol"] and abs(right[c0]["mean"] - was_right) <= bars["known_los_side_tol"])
     if not ka["passes"]:

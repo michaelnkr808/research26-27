@@ -149,11 +149,12 @@ class EpisodeAudio:
             raise ValueError(f"{self.eid}: forward has no horizontal part")
         return eye, fwd
 
-    def _record(self, frame: int, eye, fwd, sims) -> dict:
+    def _record(self, frame: int, eye, fwd, sims, extra=None) -> dict:
         d = s2.source_direction(eye, fwd, self.b.src)
         rec = {"episode_id": self.eid, "frame": frame, "substeps": len(sims), "simulate_s": sims,
                "los": bool(self.b.los(eye)), "azimuth_deg": d["azimuth_deg"], "lateral_deg": d["lateral_deg"],
                "true_side": d["true_side"], "distance_m": d["distance_m"]}
+        rec.update(extra or {})
         if self.log is not None:
             self.log.write(json.dumps(rec) + "\n")
             self.log.flush()
@@ -171,7 +172,7 @@ class EpisodeAudio:
         ir0, t_sim = self.b.ir(eye, fwd)
         self.clip.start(ir0)
         self.frame = 0
-        rec = self._record(0, eye, fwd, [t_sim])
+        rec = self._record(0, eye, fwd, [t_sim], {k: info[k] for k in ("mesh_rule", "boxes_left_out") if k in info})
         info.update({"start_offset_samples": offset, "preroll_steps": self.P, "step_samples": self.N,
                      "t_first_frame_s": time.perf_counter() - t0, "frame0": rec})
         return info
