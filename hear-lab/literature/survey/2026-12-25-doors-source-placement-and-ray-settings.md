@@ -50,7 +50,7 @@ Asked by hear-planning: we may add noise, independent per ear, so that nothing c
 
 Labels: [V] read this session at the place named; [C] computed from saved project files; [I] inferred or assumed; [S] retailer listing or search snippet only.
 
-**Bottom line.** Put the noise at about 30 dB SPL per ear (hearing-aid mic self-noise 27-29 dBA, bedroom guideline 30 dB LAeq). With a source assumed at 60 dB SPL at 1 m this is **-44 dBFS RMS on raw renders, -57 dBFS after our -13.4 dB gain**. Line-of-sight windows then sit about 30 dB above it; about two thirds of occluded windows fall below it. The source SPL is the weak assumption.
+**Bottom line.** Put the noise at about 30 dB SPL per ear (hearing-aid mic self-noise 27-29 dBA, bedroom guideline 30 dB LAeq). With a source assumed at 60 dB SPL at 1 m this is **-44 dBFS RMS on raw renders, -57 dBFS after our -13.4 dB gain**. Line-of-sight windows then sit about 30 dB above it; in the unrepaired renders about two thirds of occluded windows fall below it, but mostly because of sources sealed inside another object's box (about 30% without them). Recount after the repair. The source SPL is the weak assumption.
 
 ### 4.1 Who adds noise, how much, why
 | Work | Noise and level | Stated reason |
@@ -60,7 +60,7 @@ Labels: [V] read this session at the place named; [C] computed from saved projec
 | May, van de Par, Kohlrausch 2011 (orbit.dtu.dk .../05406118.pdf) [V] | Training at 20, 10, 0 dB SNR, set before spatialization | Uncertainty of binaural features under noise |
 | Ma et al. Interspeech 2015 (eprints.whiterose.ac.uk/102628) and arXiv 1904.03006 [V] | 72 uncorrelated white Gaussian sources around the head, 20/10/0 dB SNR | Multi-conditional training for robustness |
 | TAU-NIGENS 2020, arXiv 2006.01919; DCASE2022 generator [V] | Recorded room ambience, SNR 30 to 6 dB (`metadata_synthesizer.py:38`, `audio_mixer.py:98`, danielkrause/DCASE2022-data-generator@01745f7) | Completes the synthetic scene recording |
-| SpatialScaper, arXiv 2401.12238 [V]; marl/SpatialScaper@dd130d1 | Ambience scaled to `ref_db` (default -60, `core.py:102`, L716), events at ref_db + 5..30 dB (L274, L667): fixed digital level | Sustained background such as AC or traffic |
+| SpatialScaper, arXiv 2401.12238 [V]; marl/SpatialScaper@dd130d1 | Ambience scaled to `ref_db` (default -60, `core.py:102`, L716), events at ref_db + 5..30 dB (L274, L667): fixed digital level (set on the mean absolute value, not RMS) | Sustained background such as AC or traffic |
 | SoundSpaces 1.0, AV-WaN, SAVN-CE | see section 3 above | |
 
 - [I] All of these set noise relative to the signal or to a digital reference. None found that states an absolute mic self-noise in dB SPL, except Francl's internal-noise check. Robot audition: one web search, nothing specific (snippets only); not surveyed properly.
@@ -78,19 +78,21 @@ Labels: [V] read this session at the place named; [C] computed from saved projec
 
 ### 4.3 Mapping dB SPL to our scale
 - Code and results (experiments/2026-12-05-audio-into-wnm3d; 2026-11-26-step2-audio-check) [V]: source RMS -14 dBFS; RLR `globalVolume` 1.0 (check1 run_record.json), `unitScale` 1; stop D gain -13.395 dB (`results/stopd-v1/gain.json`), applied after rendering. No SPL calibration anywhere: dBFS has no physical meaning until we assume one. The RLR header read at 4fd446b4 gives no pressure unit.
-- Direct path [C], saved free-field KEMAR impulse responses (route-a-checks, hrtf-followup2, SoundSpaces settings), frontal, 2 m: energy gain -5.6 dB per ear = 1/1.9, i.e. 1/r with the 0.1 m listener radius. So about **0 dB at 1 m** ([I], one distance; +0.9 dB if r = 0.9 holds). The ring through it: -22.7 dBFS per ear at 2 m, so about -16.7 at 1 m frontal; side angles swing it from about -31 to -13 at 2 m.
+- Direct path [C], saved free-field KEMAR impulse responses (route-a-checks, hrtf-followup2, SoundSpaces settings), frontal, 2 m: energy gain -5.6 dB per ear = 1/1.9, i.e. 1/r with the 0.1 m listener radius. So about **0 dB at 1 m** ([I], one distance; +0.9 dB if r = 0.9 holds). The ring through it: -22.7 dBFS per ear at 2 m, so about -16.7 at 1 m frontal; side angles swing it from about -32 to -13 at 2 m. The ring is weaker than the white-weighted energy gain suggests (8.7 dB down at 2 m frontal against 5.6) because of its spectrum through the KEMAR response.
 - Assumption: the dry signal is the source's free-field pressure at 1 m, level L_s. Then `SPL = dBFS_raw + C`, `C = L_s + 14`. Noise: `N_raw = L_n - C`, `N_stored = N_raw - 13.4`.
 - Worked, L_s = 60, L_n = 30: C = 74, **N_raw = -44 dBFS, N_stored = -57.4 dBFS**.
 - [C] Cross-check, 6,607 line-of-sight windows (`windows/main/windows.jsonl`): median raw level -14.1 dBFS (30 dB over the noise). Near 1 m it is -11.5, about 5 dB over the frontal direct estimate (side angles plus reverberation; plausible, not separated).
 - Share of the 25,228 windows (two-ear RMS) below the noise [C]:
 
-| N_raw | all | line of sight | occluded |
-|---|---|---|---|
-| -54 (10 dB quieter) | 42% | 0.1% | 57% |
-| -44 | 51% | 0.7% | 68% |
-| -34 (10 dB louder) | 55% | 2% | 74% |
+These shares are for the unrepaired renders.
 
-- Sensitivity: only L_s - L_n matters, dB for dB. A telephone ring could plausibly be 60-80 dB at 1 m ([I], no source), moving the floor down by up to 20 dB. Line-of-sight is insensitive; occluded is where the choice bites.
+| N_raw | all | line of sight | occluded, all | occluded, source sealed in a box (11,893) | occluded, not sealed (6,728) |
+|---|---|---|---|---|---|
+| -54 (10 dB quieter) | 42% | 0.1% | 57% | 73% | 29% |
+| -44 | 51% | 0.7% | 68% | 90% | 30% |
+| -34 (10 dB louder) | 55% | 2% | 74% | 95% | 36% |
+
+- Sensitivity: only L_s - L_n matters, dB for dB. A telephone ring could plausibly be 60-80 dB at 1 m ([I], no source), moving the floor down by up to 20 dB. Line-of-sight is insensitive, and so, mostly, are occluded windows whose source is not sealed in (about 7 points over 20 dB).
 - Cautions [I]: a window RMS below the noise does not mean direction is unreadable (10 s windows, onsets, narrow-band ring peaks above a broadband floor). dBA treated as flat broadband RMS, good to a few dB at best. White noise added at 44.1 kHz loses about 4 dB when resampled to 16 kHz: decide at which rate the level is defined. Add noise before the fixed gain (or use N_stored after it).
 
 Searched: web search on training noise in Francl & McDermott, May et al., SpatialScaper, DCASE synthetic data, mic datasheets, ANSI S3.5, WHO, robot audition. alphaXiv and ISCA Archive not searched this time. "Not found" is not "nobody did it".
