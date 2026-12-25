@@ -29,6 +29,8 @@ PRESENT = {"intact": 1.0, "swapped": 1.0, "off": 0.0}
 KNOWN = ("eval-fs1-r3/plumbing", "sampler-diag-v1/B1")
 GAP_DEG = 0.1
 AT_EDGE, AT_EDGE_SHARE = 1e-4, 0.01
+TEACHER = {"toward": 149, "of": 208, "from": "results/teacher-turns-v1, the teacher's first turn on the same ids"}
+AUDIO = "rendered in the acoustic mesh found faulty on 2026-12-25: door leaves in open doorways, boxes closed around the source"
 STOP_COMMANDED_M, STILL_RAD, STILL_M = 0.73, 0.001, 0.055
 BLOCK = ER.BLOCK
 LOGGED = re.compile(r"Reset Complete for Episode: (\S+)|\[RemoteNav\] step=0 .*?chunk_translation=([\d.]+)m")
@@ -103,6 +105,7 @@ def assumptions(ids: list, D: dict, release: dict) -> tuple:
         need(sorted(d["outcomes"]) == sorted(ids), f"{c}: not one outcome for each id")
         need(set(d["q0"]) == set(d["q1"]) == set(d["s0"]) == set(d["render0"]) == set(d["frames"]) == set(ids), f"{c}: not every id has its rows")
         need(d["weights"] == WEIGHTS_SHA256, f"{c}: other weights")
+        need(all(set(range(BLOCK + 1)) <= set(f) for f in d["frames"].values()), f"{c}: a frame of the first block is missing")
     need(len({json.dumps(d["served"]) for d in D.values()}) == 1 and len(D["intact"]["served"]) == 1, "the server's arguments or code differ")
     if bad:
         return bad, seen
@@ -114,7 +117,6 @@ def assumptions(ids: list, D: dict, release: dict) -> tuple:
         need(all(r["tokens_sha256"] == d["s0"][r["episode_id"]]["sha_received"] and r["feats_sha256"] == d["s0"][r["episode_id"]]["feats_sha_received"]
                  for r in q), f"{c}: tokens or features not received as sent")
         need(all(d["q1"][e]["frame_index"] == BLOCK for e in ids), f"{c}: a second query is not at frame {BLOCK}")
-        need(all(set(range(BLOCK + 1)) <= set(d["frames"][e]) for e in ids), f"{c}: a frame of the first block is missing")
         need(all(d["frames"][e][0]["eye"] == A["frames"][e][0]["eye"] and d["frames"][e][0]["forward"] == A["frames"][e][0]["forward"] for e in ids),
              f"{c}: a start pose differs")
         need(all(abs(d["render0"][e]["lateral_deg"] - A["render0"][e]["lateral_deg"]) <= 1e-6 and d["render0"][e]["los"] == A["render0"][e]["los"]
@@ -157,13 +159,18 @@ def m1_block(sub: list, toward: dict) -> dict:
     return r
 
 
-def sentence(all_: dict, live: dict) -> str:
+def shown(block: dict) -> str:
+    d = block["intact_minus_swapped"]
+    return f"{d['mean']:.3f} [{d['lo']:.3f}, {d['hi']:.3f}] of {block['n']}"
+
+
+def sentence(all_: dict, live: dict, constant: dict) -> str:
     d, v = all_["intact_minus_swapped"], live["intact_minus_swapped"]
     not_live = "" if v["lo"] > 0 else ", and this is not shown where the sound is loud enough for the encoder"
     wide = "; an effect of the bar's size is not excluded" if d["hi"] >= ER.M1_BAR else ""
     if d["mean"] >= ER.M1_BAR and d["lo"] > 0:
         return ("passes: at the first turn, in rooms it never saw, train-fs1 turns toward the source's side more often with the ears "
-                "as they are than exchanged" + not_live)
+                f"as they are than exchanged (encoder live: {shown(live)}; encoder constant: {shown(constant)})" + not_live)
     if d["hi"] < 0:
         return ("does not pass: at the first turn the model turns away from the source's side more often with the ears as they are; "
                 "not a use of the sound as meant")
@@ -187,8 +194,8 @@ def read(ids: list, D: dict, release: dict, trained: dict) -> dict:
             stop[c][e] = bool(d["commanded"][e] <= STOP_COMMANDED_M or np.any((np.abs(s) <= STILL_RAD) & (moves(d["frames"][e]) <= STILL_M)))
     toward = {c: {e: int(net[c][e] != 0 and (net[c][e] > 0) == (lat[e] > 0)) for e in ids} for c in D}
     kept = {c: {e: 0 if stop[c][e] else toward[c][e] for e in ids} for c in D}
-    all_, live = m1_block(elig, toward), m1_block([e for e in elig if not dead[e]], toward)
-    return {"m1": all_, "sentence": sentence(all_, live), "live": live, "constant": m1_block([e for e in elig if dead[e]], toward),
+    all_, live, still = (m1_block(x, toward) for x in (elig, [e for e in elig if not dead[e]], [e for e in elig if dead[e]]))
+    return {"m1": all_, "sentence": sentence(all_, live, still), "audio": AUDIO, "teacher_toward": TEACHER, "live": live, "constant": still,
             "line_of_sight": m1_block([e for e in elig if A["render0"][e]["los"]], toward),
             "no_line_of_sight": m1_block([e for e in elig if not A["render0"][e]["los"]], toward),
             "possible_stops": {c: {"all": sum(stop[c].values()), "eligible": sum(stop[c][e] for e in elig)} for c in D},

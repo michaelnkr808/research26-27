@@ -82,7 +82,7 @@ class TestChecks(unittest.TestCase):
             "present mark": lambda D: D["off"]["s0"][e].update(present=1.0),
             "not received as sent": lambda D: D["intact"]["s0"][e].update(sha_received="x"),
             "second query is not at frame": lambda D: D["off"]["q1"][e].update(frame_index=5),
-            "first block is missing": lambda D: D["off"]["frames"][e].pop(4),
+            "first block is missing": lambda D: D["off"]["frames"][e].pop(0),
             "start pose differs": lambda D: D["off"]["frames"][e][0].update(eye=[9, 9, 1.3]),
             "source angle or line of sight": lambda D: D["off"]["render0"][e].update(lateral_deg=1.0),
             "audio window differs": lambda D: D["off"]["q0"][e].update(window_sha256="x"),
@@ -137,7 +137,8 @@ class TestRead(unittest.TestCase):
         self.assertEqual(r["m1_possible_stops_not_toward"]["intact"]["toward"], 38)
 
     def test_every_result_has_one_sentence(self):
-        s = lambda m, lo, hi: {"intact_minus_swapped": {"mean": m, "lo": lo, "hi": hi}}
+        s = lambda m, lo, hi: {"n": 5, "intact_minus_swapped": {"mean": m, "lo": lo, "hi": hi}}
+        self.assertIn("(encoder live: 0.200 [0.100, 0.300] of 5; encoder constant: 0.300 [0.200, 0.400] of 5)", M.sentence(s(0.2, 0.1, 0.3), s(0.2, 0.1, 0.3), s(0.3, 0.2, 0.4)))
         live, not_live = s(0.2, 0.1, 0.3), s(-0.2, -0.3, -0.1)
         for a, v, start, has, lacks in (
                 (s(0.2, 0.1, 0.3), live, "passes", "", "loud enough"), (s(0.2, 0.1, 0.3), not_live, "passes", "loud enough", "not excluded"),
@@ -146,7 +147,7 @@ class TestRead(unittest.TestCase):
                 (s(0.16, -0.01, 0.3), live, "does not pass: no sign", "not excluded", "loud enough"),
                 (s(0.0, -0.1, 0.1), live, "does not pass: no sign", "", "not excluded"),
                 (s(-0.1, -0.2, -0.01), live, "does not pass: at the first turn the model turns away", "", "not excluded")):
-            t = M.sentence(a, v)
+            t = M.sentence(a, v, live)
             self.assertTrue(t.startswith(start), t)
             self.assertIn(has, t)
             self.assertNotIn(lacks, t)
