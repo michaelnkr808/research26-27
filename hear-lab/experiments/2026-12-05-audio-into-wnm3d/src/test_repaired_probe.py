@@ -36,6 +36,17 @@ class Ring(unittest.TestCase):
         self.assertGreater(r["first_10_ms"], 10)
         self.assertLess(r["second"], -10)
 
+    def test_onset_in_a_pre_rolled_clip(self):
+        import step2lib as s2
+        n, step, pre = D.SR, D.SR // 10, D.lib.preroll_steps(D.WINDOW_S, D.FPS)
+        dry = np.zeros(n, dtype=np.float32)
+        dry[25000:40000] = 0.5
+        ir = np.zeros((2, 64), dtype=np.float32)
+        ir[:, 0] = 1
+        clip = s2.synthesize(dry, [ir] * (pre + 5), step, D.lib.preroll_offset(2729, pre, step), 64)
+        at = D.first_onset(25000, 2729, step, n)
+        self.assertEqual(int(np.flatnonzero(np.abs(clip[0]) > 0.25)[0]) % n, at)
+
     def test_no_rise_is_none(self):
         self.assertEqual(D.ring(np.full((2, D.SR * 2), 0.1, dtype=np.float32), D.SR // 2, D.SR * 2), {})
 

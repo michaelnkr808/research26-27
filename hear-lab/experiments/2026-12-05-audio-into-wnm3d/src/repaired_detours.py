@@ -26,6 +26,7 @@ import stopd_lib as lib  # noqa: E402
 GROUPS = ("under 1.5", "1.5 to 2", "over 2")
 SEED, RESAMPLES, SR = 20261206, 10000, 44100
 CHECK = "mesh-check-v1"
+WINDOW_S, FPS = 10.08, 10.0
 
 
 def load(p):
@@ -67,6 +68,11 @@ def ring(clip, onset: int, end: int) -> dict:
     return {k: float(10 * np.log10((v[0] + 1e-30) / (v[1] + 1e-30))) for k, v in zip(("first_10_ms", "second"), p)}
 
 
+def first_onset(begin: int, start_offset: int, step_samples: int, length: int) -> int:
+    """Clip sample of the first dry onset: the saved clips begin with stop D's pre-roll, which shifts the source."""
+    return (begin - lib.preroll_offset(start_offset, lib.preroll_steps(WINDOW_S, FPS), step_samples)) % length
+
+
 def cmd_windows(a) -> int:
     run, inp = a.results / CHECK, a.results / "mesh-check-inputs"
     dry = np.abs(np.load(run / "windows" / "repaired-r500-d1" / "source.npy")).ravel()
@@ -86,7 +92,7 @@ def cmd_windows(a) -> int:
             G.append(group(detour([f["gs_eye"] for f in frames[e][r["frame"]:]], local[e]["source_gs"])))
             p = np.square(clips[e][:, max(end - SR, 0):end].astype(np.float64)).sum(1)
             new.append(float(10 * np.log10((p[0] + 1e-30) / (p[1] + 1e-30))))
-            first = (begin - int(local[e]["start_offset_samples"])) % len(dry)
+            first = first_onset(begin, int(local[e]["start_offset_samples"]), int(local[e]["step_samples"]), len(dry))
             k = (end - SR - 150 * SR // 1000 - first) // len(dry)
             rings.append(ring(clips[e], first + k * len(dry), end) if k >= 0 and first + k * len(dry) >= 50 * SR // 1000 else {})
         G, new = np.array(G), np.array(new)
