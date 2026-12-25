@@ -1855,3 +1855,35 @@ Against 78.06 USD: the first run and the test pass fit. The first run and a seco
 - **(b) The mesh amendment's bars.** Bar 3 missed: nothing is trained. Bar 4 missed: the retraining is not asked for until hear-planning has decided, because no claim about direction out of sight could rest on such sound.
 - **(c) The gate before the capped loop** is the decision-step gate, as for train-fs1 (amendment 2026-12-10, item 3, reading 5), read on **the frozen 544 decision steps, minus those in sight on the repaired mesh, minus those whose window is not audible on it** (item 2's rule); boxes are only taken out of the mesh, so a new selection by the same rule gives the same steps. M0 is not run. Before training, the audible held-out decision steps and scenes are counted from the repaired renders, and the number below which the gate is **unreadable** is written down with its power; the frozen set lies in only 9 scenes, on the old mesh 146 of its steps in 6 scenes are audible, and reading 5 needs every leave-one-scene-out mean below 0. If the count on the machine makes it unreadable, **the training still starts**, provided the retraining's quote said so before the owner answered it (hear-planning, 2026-12-25). That quote states in plain words the forecast of audible held-out steps and scenes from the check render against the number below which the gate is unreadable, and that below it the training goes on and the driving test needs the owner's own word. If the forecast itself says "probably unreadable", hear-planning gets it before the quote goes out. Unreadable or missed: no loop is asked for by default; the owner gets the result the same day and may still ask for it (F5's clause).
 - **(d) The test set, "touched once" (S3-12, O7).** The confirming pass is that one use. Its starts are closed to any tuning. A second seed, if bought, is driven on the same starts; that is declared now, and how two seeds are read together is written before it is quoted. A later arrival result uses only test **scenes** not driven here; scenes only rendered to see whether a start is audible stay open, because no model output is seen there (hear-planning's clarification of what the owner was asked, "rooms we haven't driven in"). If 150 starts are driven out of the first 240 to 570 ids, about 120 to 125 scenes are used and about 290 remain, with about 890 filtered episodes, 540 of them not visible at the start (`verified` counts of the lists, drawing the 150 at random because the audible ones are not known yet).
+
+### 2026-12-25: a probe on the repaired sound: can the source's side be read out of sight at all? (hear-planning's direction, 2026-12-25; the rule, written and pushed before any feature or probe on the repaired clips is computed; Mac only, nothing rented)
+
+**Why.** mesh-check-v1 missed bar 4, and post hoc the louder ear is on the source's side out of sight no more often than by guessing. The heading measure needs sound that says where the source is. If a probe cannot read the side either, there is no evidence worth paying for a retraining on it. **No quote for the retraining goes out before hear-planning has read this result.**
+
+**Known when this was written:** the reading of mesh-check-v1 and its post hoc sides (LOG 2026-12-25), stop D's probe scores on the old mesh (level and phase, newest second, probe (b): 0.738 out of sight, 0.923 in sight with probe (a)), and that stop D's score out of sight rested partly on near-silent windows.
+
+**1. Data.** mesh-check-v1's saved two-ear clips, repaired mesh, draw 1, at 500 and at 5,000 rays, each read apart. 200 episodes, 70 scenes. Stop D's gain and features unchanged: per one-second bin and mel band the level difference between the ears, and the cosine and sine of their phase difference.
+
+**2. The probe** is stop D's, settings unchanged (linear, 36 azimuth classes, 4,800 updates, seeds 0 to 2, two folds over scenes; the folds are stop D's own, `split.json`). Score: balanced left/right accuracy with a 95 % interval over scenes. The newest second is the headline form, as in stop D; the mean over the 10 bins is reported beside.
+
+**3. Windows.** Tested: out of sight in both meshes, audible (above -100 dBFS after the gain, the window and its newest second), the source at least 20 degrees off the median plane. Trained (probe (b)): the same windows of the other fold's scenes, in any direction. **One departure from stop D, on purpose:** it trained on near-silent windows too; those carry a phase nobody could hear and would teach the probe something else. Stop D's way is reported beside.
+
+**4. Known answer first.** Probe (a), trained on all windows, tested on the windows in sight on the repaired mesh at least 20 degrees off, level and phase together, newest second: two ears **at least 0.85**, ears exchanged at most 0.20, one channel in both ears at most 0.60. Stop D had 0.92, 0.08 and 0.49 with three times the episodes. A miss at a ray count: nothing is read at that ray count.
+
+**5. Features and targets.** Level only, phase only, both. The target that decides is the source's side. Beside it, a probe trained and tested on the way there, the point 2 m ahead on the teacher's walk, tested where that point is at least 20 degrees off.
+
+**6. The decision, on both features, the source's side, newest second, 500 rays** (bar 2 of the mesh amendment stays as read):
+
+| balanced accuracy | what follows |
+|---|---|
+| at least 0.65, lower bound at least 0.55 | **GO**: hear-planning takes the retraining up again |
+| under 0.60 | **NO**: no evidence worth paying for |
+| anything else | goes to hear-planning |
+
+Why these levels: a model that followed a cue of accuracy p perfectly would show at most about 2p - 1 between intact and exchanged ears. p = 0.55 is the ceiling at the heading measure's bar of 0.10; 0.60 is a ceiling of 0.20, and no model follows perfectly. **A NO does not mean "no information":** it is one window, a simple probe and 200 episodes. The mean form reaching GO where the newest second does not goes to hear-planning too. If only 5,000 rays reach GO, that goes to hear-planning as a proposal for a post hoc amendment with its cost; nothing is switched.
+
+**7. Beside, no bar:** the score on exchanged ears and on one channel; the first windows of the episodes apart (the heading measure begins there; post hoc lead of hear-planning: the louder ear, mean of the two 5,000-ray draws, is right there in 0.64 [0.52, 0.76] of 87); by whether the source sat inside another box.
+
+**8. Also reported, for a possible other question, which would be the owner's choice:** the engine's diffraction and transmission settings as rendered, and how many starts have the source outside the camera's view but in acoustic line of sight on the repaired mesh, among the 279 development ids and, as far as the files on the Mac allow, the 967 test ids.
+
+**Not covered:** the encoder's own tokens (T1) on the repaired sound; its weights are not on the Mac. Code: `src/repaired_probe.py`.
