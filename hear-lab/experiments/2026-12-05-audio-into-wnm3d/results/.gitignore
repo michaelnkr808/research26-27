@@ -98,3 +98,7 @@
 !heading-2m-v1/
 !heading-2m-v1/evidence.json
 !mesh-check-v1/sides.json
+!repaired-probe-v1/
+!repaired-probe-v1/read.json
+!repaired-probe-v1/detours.json
+!repaired-probe-v1/starts.json
