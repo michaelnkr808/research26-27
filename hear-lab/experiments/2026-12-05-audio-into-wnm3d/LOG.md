@@ -1265,3 +1265,15 @@ as a count unless marked, and **post hoc**: chosen after seeing the stops. Ten i
 **Review of #264:** the counts reproduce with the reviewer's own scripts; four wordings were too strong and are changed here.
 
 **Next step:** the mesh repair by its own reviewed PR; a small check render of old against repaired mesh, its bars written first, its quote to the owner in the experiment window; before any new training, a first-turn measure less blunt than M1 (the recovered first turns are small, a median of about 2 degrees in hear-planning's recount). Nothing is approved to rent.
+
+## 2026-12-25 [agent, hear-experiment] (the acoustic mesh repaired in code, and a check render prepared; nothing rendered or rented)
+
+**Goal.** hear-planning's direction after the near-silent windows: repair the mesh, then a small render that decides the mesh and the ray count, its bars written first (PLAN amendment "2026-12-25: the acoustic mesh repaired, and a check render").
+
+**The repair.** The target's box, every box that contains the source and every box that fills a door opening stay out of the acoustic mesh; the same function serves the reference paths and the closed loop, and a test holds the two meshes equal. On stop D's 590 episodes with scene files here (72 scenes): 149 boxes fill a door opening, in 28 scenes. A way through the air exists in 88 % of the near-silent windows after the repair (11 % before), and from both ends of the walk in 514 of 590 episodes (`results/mesh-repair-v1/air.json`) (`verified`, geometry only). Of the 76 others, most that were looked at have the source in a small gap between objects, on a shelf or at a wall (`verified` by what lies within 0.4 m; not yet looked at in pictures).
+
+**What the boxes in door openings look like** (313 scenes with files here, `verified`): in the typical case exactly as wide and as high as the opening and about as thick as the wall, whether or not the teacher walks through it.
+
+**Checks.** 8 new tests and the older 137 of stops C, D, E and eval-fs1 pass. Dry run on the Mac of all eight conditions and the reading, with stop D's step records and made-up responses in place of the renderer: it runs through and, as it should on made-up sound, prints "not read". The dry run found one fault, fixed: the ray count and the ear height were changed twice when two conditions ran in one process. **Not reachable on the Mac:** the renderer itself (Linux only), the machine's setup.
+
+**Next step:** a reviewer; then the owner's yes or no on the quote in the experiment window. Nothing is approved to rent.

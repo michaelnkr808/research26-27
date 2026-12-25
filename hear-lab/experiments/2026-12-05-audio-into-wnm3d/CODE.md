@@ -687,3 +687,13 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 | `src/m1_first_block.py` | M1 from eval-fs1-r2's first blocks: checks, known answer, reading; `--checks-only` shows no share; writes `results/m1-first-block-v1/read.json` |
 | `src/posthoc_stopd_mlp.py --predictions` | also keeps the MLP's predictions (ids, local) |
 | `src/test_near_silent_read.py`, `test_near_silent_why.py`, `test_m1_first_block.py` | the tests |
+
+## The repaired mesh and its check render (PLAN amendment 2026-12-25; `RUN-mesh-check.md`)
+
+| File | What it does |
+|---|---|
+| `../../src/geometry.py` `opening_linings`, `repaired_excludes` | which boxes the repaired mesh leaves out |
+| `src/stopc_paths.py` variant `mesh_rule: repair`; `src/stope_audio_service.py` `audio.mesh_rule: repair` | the same rule for reference paths and for the closed loop; without the key both build the old mesh |
+| `src/mesh_check.py` | `air` (a way through the air per episode), `inputs`, `render` (one of the eight conditions), `read` (the bars) |
+| `src/mesh_check_blocks/` | the machine's timer, setup and run |
+| `src/test_mesh_check.py` | the tests |

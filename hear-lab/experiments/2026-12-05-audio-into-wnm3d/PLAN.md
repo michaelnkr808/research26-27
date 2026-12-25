@@ -1719,3 +1719,51 @@ Append only: no line above is edited.
 **Consequence of B.** If the cue points at the way there, "toward the source's side" is the wrong yardstick out of sight for M1, for the probes and for the gate, and hear-planning takes that up before anything is trained. Nothing is changed by this amendment itself: M1 keeps its rule.
 
 **C** (options for the quiet windows, their cost, what the papers do) follows A and B as a proposal without a choice. No rental is approved.
+
+### 2026-12-25: the acoustic mesh repaired, and a check render (hear-planning's direction, 2026-12-25; bars written before anything is rendered; the rental needs the owner's own yes on its quote)
+
+Append only: no line above is edited.
+
+**Why.** Many windows are near-silent, most likely at least in part because our mesh closes open doorways and boxes the source in (LOG 2026-12-25). Nothing more is trained on that audio before this is checked.
+
+**1. The repair** (`../../src/geometry.py`, `repaired_excludes`). Three kinds of labelled boxes stay out of the acoustic mesh:
+- the target's own box, as before;
+- **every other box that contains the source** (S3-9's rule, built for stop C, never used for training);
+- **every box that fills a door opening:** it covers at least 90 % of a DOOR or OPENING hole's width and height, reaches at most 0.10 m past its sides, is at most 0.35 m thick and lies in its plane. The label is not asked. By eye these are open doorways with a frame round them (6 crossings in 3 scenes; more are looked at when a machine is up). Ours: no paper was found that says how it treats door frames or leaves (hear-literature, PR #263).
+
+It uses the scene and the source, never the teacher's path, so the reference-path renders and the closed loop build the same mesh; a test holds them equal. The old mesh stays the default, so earlier runs can be repeated.
+
+**The source stays at the centre of the target's box** (NaVLA2). The precedented alternative, the goal point at 1.5 m height (SoundSpaces 2.0, SAVN-CE, ENMuS), leaves more windows open, but it moves the sound off the object: by a median of 0.8 m, by more than 1.4 m in a quarter of the episodes, and in 64 of 590 it lies inside a box itself. The picture, the instruction and our labels are about the object. The top of the target's box is worse than either (inside another box or at the ceiling in 291 of 590).
+
+Geometry only, on stop D's paths, 0.05 m cells (`verified`; nothing rendered):
+
+| Windows with a way through the air | quiet | audible | line of sight |
+|---|---|---|---|
+| frames out, source as it was | 24 % | 47 % | 95 % |
+| boxes round the source out only | 65 % | 87 % | 95 % |
+| **the repair: both** | **88 %** | **88 %** | **95 %** |
+| frames out, source at the goal, 1.5 m high | 85 % | 97 % | 99 % |
+
+**The check asked for** (`mesh_check.py air`, `results/mesh-repair-v1/air.json`): in 514 of 590 episodes both ends of the walk have a way through the air to the source; the other 76 are the ones to look at once the sound is rendered. habitat-sim issue 2632 (wrong source coordinates in its audio sensor) does not touch us: we call the engine directly (`rlr_binding.py`), without habitat-sim.
+
+**2. The check render** (`config-mesh-check.yaml`, `RUN-mesh-check.md`). The first 200 episodes of Step 2's order that stop D rendered and whose scene files are on the Mac (70 scenes, 7,565 windows). Old and repaired mesh, 500 and 5,000 rays (the library's default), two draws each (the second with the ears 1 mm higher, as noise-v1): eight renders on one CPU machine. Gain: stop D's.
+
+**Known before the bars were set:** on these windows stop D has 37 % near-silent out of sight and Step 2's time cue on the true side in 0.889 of the line-of-sight windows; on 8 twice-rendered episodes the louder ear was the same in 0.64 of the audible out-of-sight windows; noise-v1 found no clear help from more rays on the old mesh.
+
+**Words.** Out of sight: in neither mesh. Near-silent, audible: as in the amendment above. Louder ear: the sign of the left-right level difference over the window's newest second (T1 is given levels, not phase, so this is the cue it could use). Sides are read at 20 degrees or more off the median plane. Intervals: 95 %, bootstrap over scenes.
+
+**Bars, read in this order:**
+1. **Known answer.** The old mesh at 500 rays, draw 1, against stop D on the same windows: line of sight equal in every window, the near-silent share and the line-of-sight cue each within 0.02. A miss: nothing is read.
+2. **Rays.** 5,000 are taken if, in the repaired mesh, the share of windows with the same louder ear in both draws rises by at least 0.10 with its interval above 0. Else 500.
+3. **The mesh.** At that ray count the repaired mesh is used if at most 10 % of the out-of-sight windows are near-silent, and Step 2's cue in line of sight falls by at most 0.02 against the old mesh.
+4. **The side out of sight.** If the louder ear is the same in both draws in at least 80 % of the audible windows, a claim about direction out of sight may be tested on this audio. If not, no such claim may rest on it, whatever a model scores.
+
+Beside them, no bar: seconds per window, the time cue in both draws, how often the louder ear is on the source's side, how many windows came into sight.
+
+**What follows.** 3 passes: the repaired audio is what a retraining would use. 3 fails on the near-silent share: the windows left are looked at before anything else, and no training is asked for. 4 fails: hear-planning hears it the same day, because it decides which claim the paper can make.
+
+**3. Kept for the gain question.** The two-ear clips of the repaired mesh, draw 1, at both ray counts, as 32-bit floats before any gain. From these the share of the encoder's cells at the floor can be computed on the Mac at any gain, without another rental.
+
+**4. The full renders** need no rental of their own: at 500 rays stop D's 648 episodes took under 5 minutes on 31 cores, so they can be made on the training machine.
+
+Nothing else in the plan is changed by this amendment, and it approves no rental.
