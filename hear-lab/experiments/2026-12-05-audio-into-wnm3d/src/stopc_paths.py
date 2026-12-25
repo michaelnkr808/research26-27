@@ -110,29 +110,36 @@ def variant_cfg(s2cfg: dict, variant: dict) -> dict:
 _MESH_RULE_LAST: dict = {}
 
 
-def install_mesh_rule(geometry_mod, c3lib_mod) -> None:
+def install_mesh_rule(geometry_mod, c3lib_mod, rule=True) -> None:
     """Wrap geometry_mod.build_scene_mesh (once per process): the target's box (the one id render_episode passes) and
     every box containing the target box's centre are left out. The centre is computed as render_episode computes the
-    source (mean of the 8 corners of the first labels.json entry with the target's ins_id)."""
+    source (mean of the 8 corners of the first labels.json entry with the target's ins_id). rule "repair" also leaves
+    out the boxes that fill door openings (geometry.repaired_excludes); True is S3-9's rule as stop C ran it."""
+    if rule not in (True, "repair"):
+        raise ValueError(f"unknown mesh rule {rule!r}")
     orig = geometry_mod.build_scene_mesh
     if getattr(orig, "_stopc_mesh_rule", False):
+        if orig._stopc_mesh_rule != rule:
+            raise RuntimeError("another mesh rule is already installed in this process")
         return
 
     def build(scene_dir, material_config, gs_to_world, exclude_ins_ids=()):
         excl = [str(x) for x in exclude_ins_ids]
         if len(excl) != 1:
             raise RuntimeError(f"mesh rule: expected the target's id only, got {excl}")
-        _structure, labels = geometry_mod.load_scene_files(Path(scene_dir))
+        structure, labels = geometry_mod.load_scene_files(Path(scene_dir))
         entries = [e for e in labels if str(e.get("ins_id")) == excl[0]]
         corners = c3lib_mod.box_corners(entries[0]) if entries else None
         if corners is None:
             raise RuntimeError("mesh rule: target box not found")
-        extra = [str(x) for x in geometry_mod.boxes_containing(corners.mean(axis=0), labels, excl)]
+        src = corners.mean(axis=0)
+        extra = (geometry_mod.repaired_excludes(structure, labels, excl[0], src)[1:] if rule == "repair"
+                 else [str(x) for x in geometry_mod.boxes_containing(src, labels, excl)])
         _MESH_RULE_LAST.clear()
         _MESH_RULE_LAST.update({"scene_dir": str(scene_dir), "extra_excluded": extra})
         return orig(scene_dir, material_config, gs_to_world, exclude_ins_ids=excl + extra)
 
-    build._stopc_mesh_rule = True
+    build._stopc_mesh_rule = rule
     geometry_mod.build_scene_mesh = build
 
 
@@ -143,7 +150,7 @@ def render_job(job: dict) -> dict:
     import render_audio as ra
     st = job["stopc"]
     if st["mesh_rule"]:
-        install_mesh_rule(geometry, c3lib)
+        install_mesh_rule(geometry, c3lib, st["mesh_rule"])
     _MESH_RULE_LAST.clear()
     rec = ra.render_episode(job)
     edir = Path(job["out"]) / "episodes" / job["episode_id"]
@@ -308,7 +315,7 @@ def cmd_render(a, cfg) -> int:
     if not pf["pass"]:
         say("[preflight] FAIL: the side sign is wrong in free field; no episode rendered. Stop and tell the lead.")
         return 3
-    st = {"variant": a.variant, "mesh_rule": bool(v.get("mesh_rule")), "keep_brirs": bool(cfg["renders"]["keep_brirs"]),
+    st = {"variant": a.variant, "mesh_rule": v.get("mesh_rule") or False, "keep_brirs": bool(cfg["renders"]["keep_brirs"]),
           "keep_clips_first_n": int(cfg["renders"]["keep_clips_first_n"])}
     jobs = [{"cfg": vcfg, "episode_id": eid, "order_position": pos[eid], "out": str(a.out),
              "poses_file": str(a.poses_dir / "poses" / f"{eid}.json"), "scenes_root": str(a.scenes_root),

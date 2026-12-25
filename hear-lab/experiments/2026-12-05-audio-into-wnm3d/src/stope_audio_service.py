@@ -55,8 +55,11 @@ import step2lib as s2  # noqa: E402
 class RLRBackend:
     """The RLR side for one episode at a time (Linux only)."""
 
-    def __init__(self, s2cfg: dict, scenes_root: Path, rlr_root: Path, hrtf: Path):
+    def __init__(self, s2cfg: dict, scenes_root: Path, rlr_root: Path, hrtf: Path, mesh_rule=None):
         import render_audio as ra
+        if mesh_rule not in (None, "repair"):
+            raise ValueError(f"unknown mesh rule {mesh_rule!r}")
+        self.mesh_rule = mesh_rule
         self.cfg, self.scenes_root, self.rlr_root, self.hrtf = s2cfg, Path(scenes_root), Path(rlr_root), Path(hrtf)
         self.lib = ra._lib(self.rlr_root)
         self.ctx = None
@@ -65,7 +68,7 @@ class RLRBackend:
         import c3lib
         import geometry
         scene_dir = self.scenes_root / scene
-        _structure, labels = geometry.load_scene_files(scene_dir)
+        structure, labels = geometry.load_scene_files(scene_dir)
         entries = [e for e in labels if str(e.get("ins_id")) == str(target_ins_id)]
         corners = c3lib.box_corners(entries[0]) if entries else None
         if corners is None:
@@ -73,6 +76,8 @@ class RLRBackend:
         src = corners.mean(axis=0)
         mat = self.rlr_root / "RLRAudioPropagationPkg/data/mp3d_material_config.json"
         excl = [str(target_ins_id)] if self.cfg["source"]["exclude_target_box_from_mesh"] else []
+        if self.mesh_rule == "repair":
+            excl = geometry.repaired_excludes(structure, labels, target_ins_id, src)
         mesh = geometry.build_scene_mesh(scene_dir, mat, lambda q: np.asarray(q, dtype=np.float64), exclude_ins_ids=excl)
         return src, mesh, labels
 
@@ -228,7 +233,7 @@ def cmd_serve(a) -> int:
     if not pf["pass"]:
         raise SystemExit("REFUSED: Step 2's free-field preflight failed (side sign wrong)")
     log = open(a.log, "a", encoding="utf-8", buffering=1)
-    ep = EpisodeAudio(RLRBackend(s2cfg, a.scenes_root, a.rlr_root, a.hrtf), s2cfg, ecfg, source, log)
+    ep = EpisodeAudio(RLRBackend(s2cfg, a.scenes_root, a.rlr_root, a.hrtf, ecfg["audio"].get("mesh_rule")), s2cfg, ecfg, source, log)
 
     def handler(op, args):
         if op == "start":

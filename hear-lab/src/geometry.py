@@ -39,6 +39,8 @@ CEILING_CATEGORY = "ceiling"
 # Boxes thinner than this along any edge are skipped and counted (degenerate triangles).
 MIN_BOX_EDGE_M = 1e-4
 EPS = 1e-9
+LINING_HOLES = ("DOOR", "OPENING")
+LINING_COVER, LINING_OVERHANG_M, LINING_THICK_M, LINING_OFF_PLANE_M = 0.9, 0.10, 0.35, 0.15
 
 
 # ----------------------------------------------------------------------------- materials
@@ -521,6 +523,48 @@ def boxes_containing(point_gs, labels: list, skip_ins_ids=()) -> List[str]:
         if inside:
             hits.append(str(e.get("ins_id")))
     return hits
+
+
+def opening_linings(structure: dict, labels: list) -> List[str]:
+    """ins_ids of labels.json boxes that fill a door opening of structure.json (type DOOR or OPENING): the box runs along
+    the opening, covers at least LINING_COVER of its width and height, reaches at most LINING_OVERHANG_M past either
+    side, is at most LINING_THICK_M thick and lies in the opening's plane. InteriorGS lists such a box, mostly labelled
+    "other", where its pictures show an open doorway with a frame round it, so the box is the frame's bounding box."""
+    openings = []
+    for h in structure.get("holes", []):
+        if str(h.get("type", "")).upper() not in LINING_HOLES or len(h.get("profile") or []) < 3:
+            continue
+        p = np.asarray(h["profile"], dtype=np.float64)
+        i, j = max(((i, j) for i in range(len(p)) for j in range(i)), key=lambda t: np.linalg.norm(p[t[0], :2] - p[t[1], :2]))
+        width = float(np.linalg.norm(p[i, :2] - p[j, :2]))
+        if width > MIN_BOX_EDGE_M:
+            openings.append((p[j, :2], (p[i, :2] - p[j, :2]) / width, width, float(p[:, 2].min()), float(p[:, 2].max())))
+    out = []
+    for e in labels:
+        if "bounding_box" not in e or str(e.get("label", "")).strip().lower() in STRUCTURAL_LABELS:
+            continue
+        c = box_corners(e)
+        if _box_faces_from_corners(c) is None:
+            continue
+        for p0, u, width, z0, z1 in openings:
+            s, n = (c[:, :2] - p0) @ u, (c[:, :2] - p0) @ np.array([-u[1], u[0]])
+            covered = min(s.max(), width) - max(s.min(), 0.0)
+            high = min(c[:, 2].max(), z1) - max(c[:, 2].min(), z0)
+            if (covered >= LINING_COVER * width and high >= LINING_COVER * (z1 - z0) and np.ptp(n) <= LINING_THICK_M
+                    and s.min() >= -LINING_OVERHANG_M and s.max() <= width + LINING_OVERHANG_M
+                    and abs(0.5 * (n.min() + n.max())) <= LINING_OFF_PLANE_M):
+                out.append(str(e.get("ins_id")))
+                break
+    return out
+
+
+def repaired_excludes(structure: dict, labels: list, target_ins_id: str, source_gs) -> List[str]:
+    """The boxes left out of the repaired acoustic mesh: the target's own, every other box that contains the source, and
+    the linings of door openings. Uses the scene and the source only, never a path, so it is the same for a rendered
+    reference path and for an agent driving in closed loop."""
+    t = str(target_ins_id)
+    more = [str(x) for x in boxes_containing(source_gs, labels, [t])] + opening_linings(structure, labels)
+    return [t] + sorted(set(more) - {t})
 
 
 def write_material_map_csv(mesh: SceneMesh, path: Path) -> None:

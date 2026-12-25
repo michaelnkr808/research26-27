@@ -1,0 +1,52 @@
+# The check render: the old acoustic mesh against the repaired one, at 500 and 5,000 rays, two draws each (PLAN amendment
+# "2026-12-25: the acoustic mesh repaired, and a check render"). Read by src/mesh_check.py; how to run: RUN-mesh-check.md.
+# Fixed before anything is rendered. "ours" = no paper sets it. Paths are relative to this experiment folder.
+
+step2:                                   # Step 2's pipeline through stop C's cmd_render, as stop D
+  config: ../2026-11-26-step2-audio-check/config.yaml
+  config_sha256: 83aff221ae4652a06428ef5235f0167e34b3e404c9d7b32c1f91683519c5bc71
+  order_file: ../2026-11-26-step2-audio-check/episode_order.txt
+  order_sha256: 953eb06c4e0585f1ba10e3ce6d0c2d221c4855c2dda566e80fa85f3fe9727bbf
+
+episodes:
+  first_n: 200                           # ours: the first 200 of Step 2's order that stop D rendered and whose scene files
+                                         # are on the Mac, so the machine needs no gated download
+
+renders:
+  old: {indirect: null, mesh_rule: false}        # stop D's mesh
+  repaired: {indirect: null, mesh_rule: repair}  # geometry.repaired_excludes
+  keep_brirs: true                       # needed for the pre-roll; deleted once the clip is made
+  keep_clips_first_n: 0
+
+conditions:
+  meshes: [old, repaired]
+  rays: [500, 5000]                      # SoundSpaces 2.0's and the library's default; nothing else changes
+  draws: {1: 0.0, 2: 1.0}                # draw: listener lift in mm (the noise test's second draw)
+  keep_clips: [[repaired, 500, 1], [repaired, 5000, 1]]   # float32, before any gain: enough to settle the gain question later
+
+audio:                                   # stop D's windows
+  video_fps: 10.0
+  source_frame_stride: 3
+  window_s: 10.08
+  window_end: frame_step_end
+  clip_check_rel_tol: 1.0e-6
+
+reading:
+  gain_db: null                          # taken from stop D's frozen gain.json, whose value inputs writes into inputs.json
+  quiet_below_dbfs: -130.0               # after the gain: every window with constant tokens lay below it
+  audible_above_dbfs: -100.0
+  min_lateral_deg: 20.0
+  boot: {resamples: 10000, level: 0.95, seed: 20261225}
+  bars:                                  # ours, written before the render
+    known_quiet_share_tol: 0.02          # old mesh, 500 rays, draw 1 against stop D on the same windows
+    known_los_side_tol: 0.02             # the same condition, line of sight, Step 2's cue on the true side (stop D: 0.889 here)
+    repaired_quiet_max: 0.10             # out of sight, near-silent share
+    los_drop_max: 0.02                   # repaired, line of sight: Step 2's cue on the true side, against the old mesh
+    draws_agree_min: 0.80                # out of sight and audible: the louder ear is the same in both draws
+    rays_gain_min: 0.10                  # 5,000 rays are taken when they add at least this, its lower bound above 0
+
+rental:
+  stop_after_create_h: 3.0
+  end_grace_min: 20
+  vastai_cli: "1.11.0"
+  run_name: mesh-check-v1
