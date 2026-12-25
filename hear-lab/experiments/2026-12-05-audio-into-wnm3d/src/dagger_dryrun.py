@@ -22,12 +22,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import dagger_read as DR
 import sampler_dryrun as SD
 import stopa_common as C
 
 UPLOADS = [u for u in SD.UPLOADS if u != "train-fs1/actions/actions.jsonl"] + ["evalfs1-inputs", "dagger-inputs-v1", "stopd-v1/export/poses"]
-RUN, HOURS = "train-dagger", 39
-ALL = ["setup", "setup_check", "loopenv", "dcheck", "a0", "data", "recheck", "instr_pre", "collect_guard", "collect", "train_guard", "train",
+RUN, HOURS = "train-dagger-r2", 39
+ALL = ["setup", "setup_check", "loopenv", "dcheck", "data", "recheck", "instr_pre", "collect_guard", "collect", "train_guard", "train",
        "instr_post", "trained", "aside", "tdata", "gate", "a1", "openloop", "finish"]
 
 
@@ -37,13 +38,11 @@ def upto(block: str, ended: bool = False) -> list:
 
 MAY, NOT = "OUTCOME: A closed-loop run may be asked for.", "OUTCOME: No closed-loop run is asked for."
 SCENARIOS = {
-    "every check passes": ("", ALL, [MAY, "OUTCOME b: B PASS"]),
-    "A0 misses": ("a0_miss", upto("a0", True), [NOT, "A0 MISS: the problem does not show in these rooms"]),
-    "A0 with an episode missing": ("a0_broken", upto("a0"), ["A0 BROKEN: the pass or its audio is not whole ([T] finished 29 of 30; queries 30, audio problems 0)"]),
-    "A0 driven with the ears exchanged": ("a0_swapped", upto("a0"), ["A0 BROKEN: the pass is not one with the audio intact"]),
-    "A0 decoded with other statistics": ("a0_decode", upto("a0"), ["A0 BROKEN: more than 1% of the steps are beyond the plumbing gate's limits"]),
+    "every check passes": ("", ALL, [MAY, "OUTCOME b: B PASS", "so A1 allows at most 6", "DRIVE PASS", "A1, reported with no bar: own stops more than 3 m from the goal: 11 of 30, 19 before"]),
+    "A0's saved reading is another file": ("a0_other", upto("dcheck"), ["REFUSED: A0's saved reading is not the one the config names"]),
     "a scene that does not build": ("scene", upto("dcheck"), []),
     "no time left for the collection": ("late_collect", upto("collect_guard", True), [NOT, "TIME: SKIP collection"]),
+    "the collection driven with other statistics": ("drive", upto("collect"), ["DRIVE BROKEN: 16 of the 16 steps the model drove are above 0.25 m, more than 1%"]),
     "too few windows": ("few", upto("collect", True), [NOT, "COLLECTION MISS"]),
     "a window's video cut short": ("video", upto("collect"), ["COLLECTION BROKEN: window 7: 65 readable video frames"]),
     "the collection's client crashed late": ("crash", ALL, [MAY, '"ended_by": "neither the cap nor the last route: the pass exited 1"']),
@@ -54,8 +53,11 @@ SCENARIOS = {
     "check B's measurement crashes": ("b_crash", ALL, [MAY, "check B NOT READ", "OUTCOME b: not run"]),
     "the gate misses": ("gate", ALL, [NOT, "GATE MISS: the use of the sound is not shown"]),
     "the gate read other weights": ("gate_old", upto("gate"), ["GATE BROKEN: targeted: not measured with the weights named"]),
-    "A1: still stops early": ("a1_early", ALL, [NOT, "A1 MISS: the retraining did not fix the early stop"]),
+    "A1: still stops early": ("a1_early", ALL, [NOT, "A1 MISS: the retraining did not fix the early stop (7 of 30 premature, 13 before, at most 6 allowed)"]),
     "A1: does not stop where it should": ("a1_stops", ALL, [NOT, "A1 MISS: it is not shown to stop where it should"]),
+    "A1 with an episode missing": ("a1_broken", upto("a1"), ["A1 BROKEN: the pass or its audio is not whole ([T] finished 29 of 30; queries 30, audio problems 0)"]),
+    "A1 driven with the ears exchanged": ("a1_swapped", upto("a1"), ["A1 BROKEN: the pass is not one with the audio intact"]),
+    "A1 decoded with other statistics": ("a1_decode", upto("a1"), ["A1 BROKEN: more than 1% of the steps are beyond the plumbing gate's limits"]),
     "check B misses": ("b", ALL, [MAY, "B MISS"]),
     "no time left for check B": ("late_b", ALL, [MAY, "check B SKIPPED", "OUTCOME b: not run"]),
 }
@@ -69,6 +71,11 @@ def put_stop(minutes: float) -> None:
     (Path(os.environ["TRAIN_DRY_ROOT"]) / "tr/stop_at").write_text(f"{int(time.time() + 60 * minutes)}\n", encoding="utf-8")
 
 
+def frames(d: Path, ids: list, step: float, n: int) -> None:
+    (d / "stope_client_frames.jsonl").write_text("".join(json.dumps({"episode_id": e, "frame": k, "eye": [step * k, 0.0, 1.3], "forward": [1.0, 0.0, 0.0]}) + "\n"
+                                                         for e in ids for k in range(n)), encoding="utf-8")
+
+
 def fake_pass(argv, scene: str) -> int:
     import teacher_turns as TT
     import yaml
@@ -80,16 +87,18 @@ def fake_pass(argv, scene: str) -> int:
     if subprocess.run([sys.executable, str(HERE / "stope_analyze.py"), "--config", str(config), "check-config", "--ids", str(ids_file)]).returncode:
         return 9
     cfg = yaml.safe_load(config.read_text(encoding="utf-8"))
-    ids, name, windows = ids_file.read_text(encoding="utf-8").split(), root.name, opt(argv, "--dagger-root")
+    ids, windows = ids_file.read_text(encoding="utf-8").split(), opt(argv, "--dagger-root")
     d = root / "runs/T"
     d.mkdir(parents=True)
     w = cfg["server"]["trained_weights"]
     if C.sha256_file(C.exp_path(w["file"])) != w["sha256"]:
         print("DRY FAILED: the served weights are not at the config's sha256")
         return 9
-    if scene == ("late_train" if windows else "late_collect"):
-        put_stop(1000 if windows else 1500)
     if windows:
+        if scene == "late_train":
+            put_stop(1000)
+        frames(d, ids[:1], 0.35 if scene == "drive" else 0.14, 17)
+        (d / DR.TEACHER_STEPS).write_text("", encoding="utf-8")
         cache = Path(os.environ["DAGGER_DRY_CACHE"])
         if scene == "few":
             from test_dagger import write_windows
@@ -101,13 +110,7 @@ def fake_pass(argv, scene: str) -> int:
         else:
             Path(windows).symlink_to(cache)
         return 1 if scene == "crash" else 0
-    early, good, late = {"a0": (20, 5, 5), "a1": (5, 20, 5)}[name]
-    if scene == "a0_miss" and name == "a0":
-        early, late = 14, 11
-    if scene == "a1_early" and name == "a1":
-        early, good = 16, 9
-    if scene == "a1_stops" and name == "a1":
-        good, late = 5, 20
+    early, good, late = {"a1_early": (7, 18, 5), "a1_stops": (6, 5, 19)}.get(scene, (6, 19, 5))
     gn = TT.gn_matrix_rows(Path(os.environ["DAGGER_DRY_PARQUET"]))
     rows = []
     for i, e in enumerate(ids):
@@ -115,12 +118,10 @@ def fake_pass(argv, scene: str) -> int:
         kind = "early" if i < early else "good" if i < early + good else "late"
         rows.append({"id": e, "stop": "chunk_low_translation", "path_length": route * (0.2 if kind == "early" else 0.9),
                      "distance_to_goal": 1.0 if kind == "good" else 6.0, "success": float(kind == "good"), "oracle_success": float(kind == "good"), "wall_s": 1.0})
-    if scene == "a0_broken" and name == "a0":
+    if scene == "a1_broken":
         rows.pop()
-    step = 0.35 if scene == "a0_decode" else 0.14
-    (d / "stope_client_frames.jsonl").write_text("".join(json.dumps({"episode_id": e, "frame": k, "eye": [step * k, 0.0, 1.3], "forward": [1.0, 0.0, 0.0]}) + "\n"
-                                                         for e in ids for k in range(3)), encoding="utf-8")
-    condition = "swapped" if scene == "a0_swapped" else "intact"
+    frames(d, ids, 0.35 if scene == "a1_decode" else 0.14, 3)
+    condition = "swapped" if scene == "a1_swapped" else "intact"
     (d / "rung1_episodes.jsonl").write_text("".join(json.dumps(x) + "\n" for x in rows), encoding="utf-8")
     at = {"query_index": 0, "frame_index": 0}
     client = [dict(at, episode_id=e, condition=condition, tokens_sha256=e, feats_sha256=e, frame_is_step=True, frames_match=True,
@@ -129,7 +130,7 @@ def fake_pass(argv, scene: str) -> int:
     for f, r in (("stope_client_queries.jsonl", client), ("stope_server_queries.jsonl", server)):
         (d / f).write_text("".join(json.dumps(x) + "\n" for x in r), encoding="utf-8")
     (d / "stope_server_install.json").write_text(json.dumps({"install": {"trained_weights": {"sha256": w["sha256"]}}}), encoding="utf-8")
-    if scene == "late_b" and name == "a1":
+    if scene == "late_b":
         put_stop(120)
     return 0
 
@@ -181,6 +182,8 @@ def fake_blocks(argv, scene: str) -> int:
 
 
 def fake_scenes(argv, scene: str) -> int:
+    if scene == "late_collect":
+        put_stop(1500)
     ids = Path(opt(argv, "--ids")).read_text(encoding="utf-8").split()
     C.write_json(opt(argv, "--out"), [{"episode_id": e, "ok": not (scene == "scene" and i == 3), "error": "made up" if scene == "scene" and i == 3 else None}
                                       for i, e in enumerate(ids)])
@@ -292,6 +295,8 @@ def main_run(a) -> int:
 
     def walk(label):
         ws, out, t = start(label, SCENARIOS[label][0])
+        if SCENARIOS[label][0] == "a0_other":
+            shutil.copy(HERE.parent / "results/train-dagger/a0.json", ws / "tr/repo/hear-lab/experiments" / SD.NAME / "results/train-dagger/a0_saved.json")
         return ws, out, t, shell(ws, ["dagger_blocks/main.sh"], SCENARIOS[label][0], parquet, cache)
 
     chosen = [x for x in SCENARIOS if a.only in (None, x)]
@@ -301,11 +306,12 @@ def main_run(a) -> int:
         (scene, want, texts), (ws, out, t, m) = SCENARIOS[label], walked[label]
         steps = (out / "steps.log").read_text(encoding="utf-8")
         ran = re.findall(r"main block (\w+)$", steps, re.M)
+        said = steps + "".join(p.read_text(encoding="utf-8") for p in sorted((out / "blocks").glob("*.log")))
         done = want[-1] == "finish"
         failed = [p.name for p in out.glob("*_FAILED")]
         n, bad = python_lines(ws)
         ok = (t.returncode == 0 and ran == want and (m.returncode == 0) == done == (out / "WORK_DONE").exists() == (not failed) and not bad
-              and all(x in steps for x in texts) and not list((ws / "tr").glob("dry_hf*")))
+              and all(x in said for x in texts) and not list((ws / "tr").glob("dry_hf*")))
         report(label, ok, f"ran to {ran[-1] if ran else 'nothing'} ({len(ran)} blocks), {'WORK_DONE' if done else 'stopped by ' + str(failed)}; {n} python lines parsed, {len(bad)} refused",
                out, "\n".join(bad) + "\n" + m.stdout)
         for x in steps.splitlines():

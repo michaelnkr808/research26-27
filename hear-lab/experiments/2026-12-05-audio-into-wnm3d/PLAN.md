@@ -1644,3 +1644,37 @@ Append only: no line above is edited. The owner answered three questions put in 
 3. **A price search: yes.** The quote is in `RUN-dagger.md`, section "Time".
 
 **The rental is not approved.** It needs the owner's own yes on that quote.
+
+### 2026-12-25: POST HOC, the A0 rule of the DAgger retraining is changed after its result was seen, and the retraining goes on to the collection (the owner's "Okay, I can fund it if it's under like $10. I can fund it myself.", planning window, relayed and read as a yes to this by the planning lead, hear-planning; no rental approved)
+
+Append only: no line above is edited. **This changes a rule because of a result it gave.** The rule as written was applied and the run ended by it (LOG 2026-12-24 train-dagger). What follows is a new decision, not a new reading of that check: A0 stays a miss.
+
+**1. The rule and what it gave.** Item 6 of amendment "2026-12-24: PROPOSED ... one retraining that fixes train-fs1's early stop" let the collection start only if at least 15 of the 30 longest held-out routes ended in a premature stop. train-fs1 gave 13 (`verified`, `results/train-dagger/a0.json`).
+
+**2. The change.** A0's count no longer decides whether the collection starts. No new bar takes its place.
+
+**3. Why.**
+- What the rule guarded was money, not a claim: it was there so that a collection would not be paid for in rooms where the fault does not appear.
+- The fault does appear there. 24 of the 30 episodes ended by the model's own stop, and 19 of those stops were more than 3 m from the goal: 13 before half the route (the premature ones) and 6 after it (`verified`, counted after the result). DAgger's corrections are made wherever the model asks to stop more than 1.5 m from the goal, before or after half the route, so all 19 are places that would give one.
+- The bar of 15 had no source beyond our own choice, and 13 of 30 cannot be told from 15 of 30 with this many episodes.
+- **What speaks against it:** the bar was missed, the reasons were written knowing by how much, and train-fs1 stops early less often here than in the development rooms (9 of 10 there). So the corrections may hold fewer early stops than the plan assumed.
+
+**4. The saved A0 pass stands in; it is not paid for again.** A1 is compared with the pass of 2026-12-24. It is the same comparison only because the machine that runs A1 must serve through the same code, the same action statistics and the same upstream files (sha256), drive the same 30 ids and reproduce the reference render of the host check, or it stops before anything else runs. The pass was re-read with today's reader, which adds one count and changes no other (`results/train-dagger/a0_saved.json`; its sha256 is in `config-dagger-checks.yaml`).
+
+**5. Every later bar stays as written.** For A1's first bar this gives a number: at most 9 of 30, and at most half of 13, so **at most 6 of 30 premature**. The collection's, the decision-step gate's, A1's second and check B's bars, and what each miss leads to, are unchanged.
+
+**6. Reported beside A1, with no bar:** own stops more than 3 m from the goal, against A0's 19 of 30. It was chosen after seeing the 19 and decides nothing.
+
+**7. A new check on the collection's driving.** A0 also showed, on the machine itself, that the actions were decoded right before ten hours were driven with them. The server still refuses any other statistics than the named ones, but nothing would show it in the driving. So:
+- **Bar (ours, from no paper, post hoc):** the collection is `BROKEN`, and there is no training, if more than 1 % of the steps the model drove itself are above 0.25 m (the plumbing gate's step limit). The teacher's own steps are listed by the collector and left out.
+- **Chosen knowing these counts** (`verified`, counted 2026-12-25): eval-fs1-r2, decoded with the wrong statistics, 3,726 of 35,193 steps (intact), 3,408 of 33,468 (swapped) and 3,317 of 32,204 (off), so 10.2 to 10.6 %. Decoded right: 0 of 1,932 (A0), 0 of 290 (eval-fs1-r3's gate pass), 0 of 290 and 0 of 286 (sampler-diag-v1's B1 and B2).
+- **Read twice, by the run itself:** 20 min after the collection's client starts, on what was driven until then, and again on the whole before training. The first read also ends the run if no window has been written by then.
+- It guards the decode and says nothing about the model.
+
+**8. What dropping A0 costs.** The first point where the run can end by a reading is now later: that early read, about 3.4 to 4.2 h after create, at a cost of about 6 to 7 USD with downloads (`speculative`; the run that ended at A0 took 1.48 h and 3.30 USD). In exchange a run that goes through is about 0.9 h shorter.
+
+**9. Repeats.** The windows and every file the collection's check reads are copied off as soon as that check passes and kept, so that a second and a third training seed need no new collection. No such run is planned or approved here.
+
+**The rental is not approved.** The owner's yes of 2026-12-24, to the rental and to its 39 h stop, was for the run that ended at A0. This one needs a new quote, the stop stated again, and the owner's own yes in the experiment window.
+
+Nothing else in the plan is changed by this amendment.

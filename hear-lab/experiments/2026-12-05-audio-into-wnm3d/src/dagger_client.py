@@ -1,5 +1,5 @@
 """The DAgger collection, GN0 side (PLAN amendment 2026-12-24, fix (d), item 5): GN0's collector (gn0/collection/dagger.py,
-c927781) runs unchanged, and this hook, armed after stope_client.py's, adds two things and removes one. Ours.
+c927781) runs unchanged, and this hook, armed after stope_client.py's, adds three things and removes one. Ours.
 
 - A window is written only at a policy query. GN0's agent also calls its collector at every step in between and at the
   teacher's steps; there the model was given no audio, so those calls are skipped.
@@ -7,8 +7,12 @@ c927781) runs unchanged, and this hook, armed after stope_client.py's, adds two 
   <root>/audio/episode_<index>.npz and one row in <root>/meta/audio_windows.jsonl.
 - The collector renders the 32 planned poses through the same renderer whose calls stope_client.py reads as the agent's
   pose. Those calls are taken out of the session again, so the next frame's pose is the agent's.
+- The steps the teacher takes itself (after an overridden stop, or when the agent is stuck) are listed in the run folder's
+  dagger_teacher_steps.jsonl, by the frame they start at.
 
-Collection ends at DAGGER_CAP_MIN minutes after the hook was armed, at the start of a step, with a clean exit; every
+Once, early_read_after_min after the start (config-dagger-checks.yaml), the collection is read while it runs: if the
+model's own steps are too long (dagger_read.py drive) or no window is written, it ends there with exit 6.
+Else collection ends at DAGGER_CAP_MIN minutes after the hook was armed, at the start of a step, with a clean exit; every
 window written before that is whole. Environment: DAGGER_ROOT (the client's --dagger-output-root), DAGGER_CAP_MIN.
 """
 from __future__ import annotations
@@ -19,6 +23,7 @@ import re
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -28,6 +33,8 @@ _TAG = "dagger client"
 AUDIO_DIR = "audio"
 AUDIO_ROWS = "meta/audio_windows.jsonl"
 END_FILE = "collection_end.json"
+CHECKS = Path(__file__).resolve().parent.parent / "config-dagger-checks.yaml"
+EXIT_BROKEN = 6
 
 
 def _say(msg: str) -> None:
@@ -43,9 +50,15 @@ class Windows:
             raise RuntimeError(f"collection runs with intact audio, the session has {session.condition!r}")
         if not session.features:
             raise RuntimeError("collection needs the second audio stream (the config's features block)")
+        import dagger_read
+        import stopa_common
+        self.reader, self.checks = dagger_read, stopa_common.load_config(CHECKS)
         self.session, self.root, self.clock = session, Path(root), clock
         self.stop_at = clock() + 60.0 * float(cap_min)
         self.cap_min = float(cap_min)
+        self.read_at = clock() + 60.0 * float(self.checks["drive"]["early_read_after_min"])
+        self.teacher_steps = Path(session.out) / dagger_read.TEACHER_STEPS
+        self.teacher_steps.touch()
         self.query = None
         self.written = 0
         self.given = session.audio_for_query
@@ -58,12 +71,28 @@ class Windows:
     def past_cap(self) -> bool:
         return self.clock() >= self.stop_at
 
-    def end(self) -> None:
+    def teacher_step(self) -> None:
+        with open(self.teacher_steps, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"episode_id": self.session.eid, "frame": self.session.frame}) + "\n")
+
+    def early_read(self) -> None:
+        if self.read_at is None or self.clock() < self.read_at:
+            return
+        self.read_at = None
+        try:
+            says = self.reader.read_drive(self.checks, SimpleNamespace(run=self.session.out))[0]["says"]
+            if not self.written:
+                raise self.reader.Broken("no window is written")
+        except self.reader.Broken as exc:
+            self.end(f"the early read: {exc}", EXIT_BROKEN)
+        _say(f"the early read passes: {says}, {self.written} windows")
+
+    def end(self, why: str = "cap", code: int = 0) -> None:
         self.root.mkdir(parents=True, exist_ok=True)
-        rep = {"ended_by": "cap", "cap_min": self.cap_min, "windows": self.written, "episode_open": self.session.eid is not None}
+        rep = {"ended_by": why, "cap_min": self.cap_min, "windows": self.written, "episode_open": self.session.eid is not None}
         (self.root / END_FILE).write_text(json.dumps(rep) + "\n", encoding="utf-8")
-        _say(f"the cap of {self.cap_min:g} min is reached: {self.written} windows written")
-        raise SystemExit(0)
+        _say(f"the collection ends ({why}; its cap is {self.cap_min:g} min): {self.written} windows written")
+        raise SystemExit(code)
 
     def at_step(self, agent, collect) -> None:
         """One call of the agent's _collect_dagger_after_action; collect() is the released call."""
@@ -110,11 +139,12 @@ class Windows:
 
 def wrap_agent(module, windows: Windows) -> None:
     A = module.RemoteNavAgent
-    o_act, o_query, o_collect = A.act, A._query_new_actions, A._collect_dagger_after_action
+    o_act, o_query, o_collect, o_teacher = A.act, A._query_new_actions, A._collect_dagger_after_action, A._pop_teacher_action
 
     def act(self, observations, info):
         if windows.past_cap():
             windows.end()
+        windows.early_read()
         return o_act(self, observations, info)
 
     def _query_new_actions(self, observations, sim):
@@ -126,8 +156,13 @@ def wrap_agent(module, windows: Windows) -> None:
     def _collect_dagger_after_action(self, observations, info, sim):
         windows.at_step(self, lambda: o_collect(self, observations, info, sim))
 
+    def _pop_teacher_action(self, sim):
+        windows.teacher_step()
+        return o_teacher(self, sim)
+
     A.act, A._query_new_actions, A._collect_dagger_after_action = act, _query_new_actions, _collect_dagger_after_action
-    _say("RemoteNavAgent.act, _query_new_actions, _collect_dagger_after_action wrapped")
+    A._pop_teacher_action = _pop_teacher_action
+    _say("RemoteNavAgent.act, _query_new_actions, _collect_dagger_after_action, _pop_teacher_action wrapped")
 
 
 def install(session):

@@ -1227,3 +1227,22 @@ as a count unless marked, and **post hoc**: chosen after seeing the stops. Ten i
 **Departures from the sheet:** none in the run. The copy-off was started by a script on the Mac when `WORK_DONE` appeared.
 
 **Next step:** hear-planning decides with the owner: a new amendment with its own reasons, another fix, or no retraining. Nothing is approved to rent.
+
+## 2026-12-25 [agent, hear-experiment] (the DAgger retraining goes on after the A0 miss: rule changed post hoc, second run prepared; Mac only, nothing rented)
+
+**Goal.** hear-planning's direction on the owner's answer in the planning window (2026-12-25): a post hoc amendment that lets the collection go ahead, and the config, blocks and run sheet that follow from it. Free part only.
+
+**What changed.** PLAN amendment 2026-12-25 (append only): A0's count no longer decides whether the collection starts; A0 stays a miss. Every later bar stays as written. The second run is `train-dagger-r2`.
+- **A0 is not run again.** A1 is read against the saved pass, by sha256. At most 6 of 30 premature after training (half of 13).
+- **Beside A1, no bar:** own stops more than 3 m from the goal, 19 of 30 before.
+- **The collection now reads its own driving**, because A0's pass had also shown that the actions were decoded right: `BROKEN` if more than 1 % of the model's own steps are above 0.25 m. After 20 min by the client itself, and again before training. hear-planning asked for two things here: that the teacher's steps are left out, and that the early read needs nobody awake.
+- **The windows are copied off as soon as the collection passes** and kept for further seeds (hear-planning, for the Interspeech plan). Starting a training from kept windows is not built.
+
+**Numbers** (`verified`, from saved passes, 2026-12-25). Re-reading A0's pass gives the same reading plus the new count, 19 (`results/train-dagger/a0_saved.json`). Steps above 0.25 m: eval-fs1-r2 (wrong statistics) 3,726 of 35,193, 3,408 of 33,468 and 3,317 of 32,204; A0 0 of 1,932; eval-fs1-r3's gate pass 0 of 290; sampler-diag-v1's B1 and B2 0 of 290 and 0 of 286.
+
+**Checks.** Unit tests of the whole folder and the full dry run (22 ways the run can go, with every reader run for real on made-up passes) are in the pull request's Checks comment and in `results/dagger-dryrun/dryrun-mac.txt`.
+
+**Against GN0's own client and collector code** (c927781; scratch script, made-up simulator, policy and sound; `verified`): the 3 steps the teacher took are the 3 listed, all 0.15 m, and the other 103 are the model's. The early read passes there, and ends the client with exit 6 when the same steps are made three times longer. The loader's checks of 2026-12-24 give the same numbers as before.
+**Not reachable on the Mac:** the real renderer and planner, the time per window, the early read on a machine.
+
+**Next step:** hear-planning holds the quote until one free check on saved files is read (M1 of train-fs1 from eval-fs1-r2's first blocks, by its own amendment). Then a price and the quote to the owner in the experiment window, with the 39 h stop stated again. The rental waits for the owner's own yes there. No instance exists.

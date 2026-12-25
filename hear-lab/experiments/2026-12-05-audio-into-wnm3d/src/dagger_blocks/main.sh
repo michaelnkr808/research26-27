@@ -2,7 +2,7 @@
 export TRAIN_CFG_NAME=config-train-dagger.yaml FS1_CFG_NAME=config-train-dagger.yaml
 BLOCK=main KIND=RUN; source "$(dirname "${BASH_SOURCE[0]}")/../train_blocks/common.sh"; source "$(dirname "${BASH_SOURCE[0]}")/../targeted_blocks/vars.sh"; source "$(dirname "${BASH_SOURCE[0]}")/../trainfs1_blocks/vars.sh"; source "$(dirname "${BASH_SOURCE[0]}")/vars.sh"
 export WNM_OVERRIDES_FILE=$OVR
-BLOCKS="setup setup_check loopenv dcheck a0 data recheck instr_pre collect_guard collect train_guard train instr_post trained aside tdata gate a1 openloop finish"
+BLOCKS="setup setup_check loopenv dcheck data recheck instr_pre collect_guard collect train_guard train instr_post trained aside tdata gate a1 openloop finish"
 START=${1:-setup}
 case " $BLOCKS " in *" $START "*) ;; *) step "unknown start block '$START' (one of: $BLOCKS)"; exit 2 ;; esac
 if ls $O/*_FAILED >/dev/null 2>&1; then
@@ -13,7 +13,7 @@ unset STOPA_WINDOWS_DIR DATALOADER_PERSISTENT_WORKERS
 done_marker() {
   case $1 in
     setup) echo SETUP_ENVS_DONE ;; setup_check) echo SETUP_DONE ;; loopenv) echo LOOPENV_DONE ;; dcheck) echo DCHECK_DONE ;;
-    a0) echo A0_DONE ;; data|tdata) echo DATA_DONE ;; recheck) echo RECHECK_DONE ;; instr_pre) echo INSTR_PRE_PASSED ;;
+    data|tdata) echo DATA_DONE ;; recheck) echo RECHECK_DONE ;; instr_pre) echo INSTR_PRE_PASSED ;;
     collect_guard) echo COLLECT_GUARD_DONE ;; collect) echo COLLECT_DONE ;; train_guard) echo TRAIN_GUARD_DONE ;; train) echo TRAIN_DONE ;;
     instr_post) echo INSTR_POST_PASSED ;; trained) echo TRAINED_OK ;; aside) echo ASIDE_DONE ;; gate) echo GATE_DONE ;; a1) echo A1_DONE ;;
     openloop) echo OPENLOOP_DONE ;; finish) echo WORK_DONE ;;
@@ -24,7 +24,6 @@ script_of() {
     setup|setup_check|data|recheck) echo $TB/$1.sh ;;
     instr_pre|instr_post) echo $X/src/trainfs1_blocks/$1.sh ;;
     tdata) echo $TGB/data.sh ;;
-    a0|a1) echo $B/rooms.sh $1 ;;
     collect_guard|train_guard) echo $B/guard.sh $1 ;;
     *) echo $B/$1.sh ;;
   esac

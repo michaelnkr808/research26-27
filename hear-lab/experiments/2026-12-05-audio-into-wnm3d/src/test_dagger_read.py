@@ -84,21 +84,27 @@ class Rooms(Base):
         self.assertEqual(self.rooms("a0", [(EARLY, 15), (LATE, 15)]), "A0 PASS")
         self.assertIn("A0 MISS: the problem does not show in these rooms", self.rooms("a0", [(EARLY, 14), (FAR, 16)]))
 
-    def after(self, kinds, before=20, sha=NEW, result="A0 PASS", weights=NEW, **k):
-        (self.d / "a0r.json").write_text(json.dumps({"result": result, "premature": before, "weights_sha256": OLD}))
-        return self.rooms("a1", kinds, sha, a0=self.d / "a0r.json", weights=weights, **k)
+    def after(self, kinds, before=20, sha=NEW, weights=NEW, measured=OLD, changed="", **k):
+        p, c = self.d / "a0r.json", self.cfg["rooms"]
+        p.write_text(json.dumps({"premature": before, "weights_sha256": measured, "ids_sha256": c["ids_sha256"], "own_stops_more_than_3_m_from_the_goal": 19}))
+        c.update(before_file=str(p), before_sha256=C.sha256_file(p))
+        p.write_text(p.read_text() + changed)
+        return self.rooms("a1", kinds, sha, weights=weights, **k)
 
     def test_a1_bars(self):
         fixed, stops = D.SAYS["A1"], D.SAYS["A1_STOPS"]
         self.assertEqual(self.after([(EARLY, 9), (GOOD, 6), (LATE, 15)]), "A1 PASS")
         self.assertEqual(self.after([(EARLY, 7), (GOOD, 3), (HARNESS, 3), (LATE, 17)], before=15), "A1 PASS")
-        for kinds, before, says, quiet in (([(EARLY, 10), (GOOD, 20)], 30, fixed, stops), ([(EARLY, 8), (GOOD, 22)], 15, fixed, stops),
+        for kinds, before, says, quiet in (([(EARLY, 10), (GOOD, 20)], 30, fixed, stops), ([(EARLY, 8), (GOOD, 22)], 15, fixed, stops), ([(EARLY, 7), (GOOD, 23)], 13, fixed, stops),
                                            ([(EARLY, 5), (GOOD, 5), (LATE, 20)], 20, stops, fixed),
                                            ([(GOOD, 9), (HARNESS, 10), (LATE, 11)], 20, stops, fixed)):
             r = self.after(kinds, before)
             self.assertTrue(r.startswith("A1 MISS"), r)
             self.assertIn(says, r)
             self.assertNotIn(quiet, r)
+        self.assertEqual(self.after([(EARLY, 6), (GOOD, 24)], before=13), "A1 PASS")
+        rep = json.loads((self.d / "a1.json").read_text())
+        self.assertEqual((rep["premature_allowed"], rep["says"]), (6, "own stops more than 3 m from the goal: 6 of 30, 19 before"))
         both = self.after([(EARLY, 30)])
         self.assertTrue(fixed in both and stops in both)
 
@@ -107,7 +113,7 @@ class Rooms(Base):
         self.assertEqual(self.after(good), "A1 PASS")
         for r in (self.after(good, sha=OLD), self.after(good, sha="c" * 64), self.after(good, sha=OLD, weights=OLD), self.after(good, weights=""),
                   self.after(good, folder=dict(condition="off")), self.after(good, folder=dict(asked=29)), self.rooms("a0", [(EARLY, 30)], folder=dict(condition="swapped")),
-                  self.after(good, result="A0 MISS: x"), self.after([(EARLY, 5), (GOOD, 24)]),
+                  self.after(good, changed=" "), self.after(good, measured=NEW), self.after([(EARLY, 5), (GOOD, 24)]),
                   self.after([(EARLY, 29), (dict(EARLY, distance_to_goal=float("nan")), 1)]), self.rooms("a0", [(EARLY, 30)], NEW)):
             self.assertIn(" BROKEN: ", r)
         (self.d / "ids.txt").write_text("\n".join(self.ids[::-1]) + "\n")
@@ -132,6 +138,30 @@ class Rooms(Base):
                 self.assertEqual((rep["executed_steps"], rep["steps_beyond_a_limit"], rep["episodes_with_a_step_beyond"]), (300, 3, 3))
                 self.assertEqual([x["step_m"] for x in rep["sizes_beyond"]], [0.84] * 3)
                 self.assertAlmostEqual(rep["largest_step_m"], 0.84)
+
+
+class Drive(Base):
+    def drive(self, steps, teacher=(), log=True):
+        d = self.d / "T"
+        d.mkdir(exist_ok=True)
+        x = [0.0]
+        for s in steps:
+            x.append(x[-1] + s)
+        jsonl(d / "stope_client_frames.jsonl", [{"episode_id": "0001_1_1", "frame": k, "eye": [v, 0.0, 1.3], "forward": [1.0, 0.0, 0.0]} for k, v in enumerate(x)])
+        (d / D.TEACHER_STEPS).unlink(missing_ok=True)
+        if log:
+            jsonl(d / D.TEACHER_STEPS, [{"episode_id": "0001_1_1", "frame": k} for k in teacher])
+        return self.call("drive", run=d)
+
+    def test_the_bar_counts_the_models_own_steps(self):
+        self.assertEqual(self.drive([0.14] * 99 + [0.3]), "DRIVE PASS")
+        self.assertIn("DRIVE BROKEN: 2 of the 100 steps the model drove are above 0.25 m", self.drive([0.14] * 98 + [0.3] * 2))
+        self.assertEqual(self.drive([0.14] * 98 + [0.3] * 2, teacher=[98, 99]), "DRIVE PASS")
+        self.assertIn("2 of the 50 steps", self.drive([0.14] * 98 + [0.3] * 2, teacher=range(50)))
+
+    def test_nothing_to_read_is_broken(self):
+        for k in (dict(steps=[]), dict(steps=[0.14] * 9, teacher=range(9)), dict(steps=[0.14] * 9, log=False), dict(steps=[0.14, float("nan")])):
+            self.assertIn("DRIVE BROKEN", self.drive(**k))
 
 
 class Gate(Base):
