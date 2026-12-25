@@ -1788,7 +1788,7 @@ Nothing else in the plan is changed by this amendment, and it approves no rental
 
 Out of sight at 2 m: 0.834 [0.788, 0.879] of 302. 2 m and not 4 m, because fewer routes and fewer of the model's walks are that long. Not checked: the teacher's routes on the 279 evaluation episodes (their file is not on the Mac).
 
-**The contrast and the bar.** Intact minus ears exchanged, paired by episode. Passes when the difference is **at least 0.10 and the lower bound of its scene-clustered 95 % interval is above 0**. M1's bar was 0.15. 0.10 is proposed because a true effect of 0.15 would miss a bar of 0.15 half the time. Whether 0.15 is reached is reported too. A pass says the side of the sound moves the heading; it does not say the model arrives.
+**The contrast and the bar.** Intact minus ears exchanged, paired by episode. Passes when the difference is **at least 0.10 and the lower bound of its scene-clustered 95 % interval is above 0**. M1's bar was 0.15. 0.10 is proposed because a true effect of 0.15 would miss a bar of 0.15 half the time. Whether 0.15 is reached is reported too. A pass says the side of the sound moves the heading; it does not say the model arrives. **What the size means:** the teacher is toward in 0.83, so a model that followed the sound as well as the teacher would show a difference of several tenths. A pass near 0.10 is a weak influence and is worded so.
 
 **Power** (`speculative`: independent episodes, normal interval, 40,000 draws; s = the share of pairs that differ, unknown for this measure). Chance to pass:
 
@@ -1815,9 +1815,18 @@ Out of sight at 2 m: 0.834 [0.788, 0.879] of 302. 2 m and not 4 m, because fewer
 | retraining, one seed, with the renders | about 22 to 24 | 24 to 32 |
 | capped loop, 279 ids, three conditions (off is a third of it), with 2 h setup | about 10.5 | 11 to 14 |
 | **together** | about 34 | **35 to 46** |
-| later: 300 test starts, three conditions | about 11 | 12 to 15 |
-| later: a second seed with its own capped loop | about 34 | 35 to 46 |
+| then: the test pass, 150 usable starts, three conditions (loop 4.5 h; setup, scene check and start renders about 3 h) | about 7.5 | 8 to 10 |
+| only if more money comes: a second seed with its own capped loop | about 34 | 35 to 46 |
 
 Against 78.06 USD: the first run and the test pass fit. The first run and a second seed fit only at the low end. All three do not.
 
-**6. The test scenes.** The 279 ids have been looked at, so a number from them is a development number. S3-12 leaves 1,432 filtered test episodes in 416 scenes, 967 of them not visible at the start. One capped pass over 300 of those, drawn by S3-12's frozen order, after the development reading and once only. **Whether their meshes build is not known:** those scene files are not on the Mac; of the 300 development ids 279 built. The scene check runs first on the machine, looks at no model output, and ids that fail are replaced by the next in the order.
+**6. The test pass is the confirming reading.** The 279 ids have been looked at, so their number is the **development reading**. The same measure, contrast and bar are then read once on untouched test scenes. S3-12 leaves 1,432 filtered test episodes in 416 scenes, 967 of them not visible at the start.
+
+- **Sized by usable starts, not by ids.** In S3-12's frozen order, scenes that build are kept, the audio of each start is rendered, and starts that are eligible, out of sight and audible (item 2) are kept until there are **150**. Only those are driven, in the three conditions. If the money allows fewer, the lower number is fixed in the retraining's quote, before any output of the new model is seen.
+- **Enough ids?** 70 % of the 279 are eligible and out of sight. If 37 % of those are audible (the old mesh) 150 usable starts take about 570 ids; at 88 % (the open-air share, an upper guess) about 240 (`speculative`). Whether the test meshes build is not known: their files are not on the Mac; of the 300 development ids 279 built.
+- **When it is run.** The development reading passes: yes. It misses with fewer than 120 usable starts: yes, because that miss is underpowered. It misses with 120 or more: no, and the miss is the result.
+- **If the two disagree,** the test reading is the result, and both are reported.
+
+**The development reading may well be underpowered.** With 73 usable starts, the old mesh's number, a true 0.15 passes 0.76, 0.61 and 0.51 of the time at s = 0.25, 0.35 and 0.45; with 150 it passes 0.92, 0.87 and 0.80. With no true effect the bar is passed in at most about 3 % (100,000 draws; hear-planning's own simulation agrees).
+
+**Order if money is short:** the first run, then the test pass, then a second seed only if more money comes.
