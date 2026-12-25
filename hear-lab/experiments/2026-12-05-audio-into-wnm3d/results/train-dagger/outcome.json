@@ -1,0 +1,11 @@
+{
+  "readings": {
+    "a0": "A0 MISS: the problem does not show in these rooms, so the corrections may not contain it: stop, copy off, back to planning (13 of 30 premature, at least 15 are needed)",
+    "collection": "not run",
+    "gate": "not run",
+    "a1": "not run",
+    "b": "not run"
+  },
+  "ended_early": "A0 MISS: the problem does not show in these rooms, so the corrections may not contain it: stop, copy off, back to planning (13 of 30 premature, at least 15 are needed)",
+  "closed_loop_run_may_be_asked_for": false
+}

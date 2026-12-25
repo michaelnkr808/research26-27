@@ -1204,3 +1204,26 @@ as a count unless marked, and **post hoc**: chosen after seeing the stops. Ten i
 **Next step:** hear-planning confirms the choices listed in `RUN-dagger.md`; then a quote; then the owner's own yes in the experiment window. No instance exists from this build.
 
 **Added 2026-12-24, after the merge of #256** (a0d0ab67): hear-planning confirmed the choices, and the owner said "yes to all" in the experiment window to three questions: fresh samples on every training pass, the stop at 39 h, and a price search (PLAN note of the same day). The stop is set in `config-train-dagger.yaml`. Quote: a Poland machine used before, about 48 USD expected, at most about 53 (`RUN-dagger.md`, "Time"). **Next step:** the owner's yes or no on that quote. No instance exists.
+
+## 2026-12-24 [agent, hear-experiment] (train-dagger: check A0 missed by two episodes, so the run ended before collecting; no training, no new model)
+
+**Goal.** The DAgger retraining of PLAN amendment "2026-12-24: PROPOSED ... one retraining that fixes train-fs1's early stop" (accepted the same day), by `RUN-dagger.md` at run commit 49b4ec87. The owner's "sure go for it" in the experiment window on the quote (about 48 USD expected, at most about 53).
+
+**What ran.** One Vast.ai A100 SXM4 80 GB, Poland, instance 67821388, 2026-12-24T22:31:34Z to 2026-12-25T00:00:34Z, 1.48 h. Setup, the host check, the scene check (407 routes) and check A0. Copied off: all 153 files equal, by sha256, to a fresh listing taken on the machine just before the destroy (that listing is not in the results folder). Against `manifest.sha256`, 148 of its 151 lines are equal and 3 differ, `steps.log`, `blocks/main.log` and `blocks/finish.log`: `finish.sh` and `main.sh` write their last lines after the manifest is made. Then destroyed. No instance exists.
+
+**Result, by the rule written before the run** (`verified`; `results/train-dagger/a0.json`, `outcome.json`):
+- **A0 MISS: 13 of 30 premature stops, at least 15 were needed.** train-fs1's weights, closed loop, audio intact, the 30 longest held-out routes in training rooms (10 scenes).
+- Consequence, as written: no collection, no training; back to planning. The bar is not moved after the fact.
+- The pass itself is sound: 30 of 30 finished, 0 audio problems, 0 of 1,932 steps beyond a decode limit, largest step 0.150 m.
+
+**Beside it** (`verified`): 24 of the 30 ended by the model's own stop, 6 by the harness. 5 came within 3 m, and those 5 were the only successes, all by the model's own stop. Median share of the route driven at its own stops: 0.46.
+
+**Post hoc, no bar** (counted after the result, `verified`; hear-planning's recount agrees): the other 19 own stops were all more than 3 m from the goal. 13 of them count as premature; 6 had driven at least half the route's length, so they do not. In the 10 development-room episodes of the sampler diagnostic the same reader gives 9 of 10 premature. So the early stop does occur on these 30 long routes in training rooms, less often than there; the plan's sentence "the problem does not show in these rooms" says more than 13 of 30 supports. The two sets differ in rooms and in how the routes were chosen, so the difference has no single cause we can name.
+
+**What this does not say:** nothing about whether DAgger would fix the stop, and nothing new about the use of the sound (one condition only).
+
+**Cost** (`verified`): 3.30 USD (invoice and credit agree: 81.37 to 78.06). A second try would pay setup and A0 again.
+
+**Departures from the sheet:** none in the run. The copy-off was started by a script on the Mac when `WORK_DONE` appeared.
+
+**Next step:** hear-planning decides with the owner: a new amendment with its own reasons, another fix, or no retraining. Nothing is approved to rent.

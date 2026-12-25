@@ -1,0 +1,19 @@
+{
+  "episodes": 30,
+  "own_stops": 24,
+  "premature": 13,
+  "successes": 5,
+  "came_within_3_m": 5,
+  "came_within_3_m_and_own_stop_success": 5,
+  "route_share_driven_at_own_stops_median": 0.46412330034459237,
+  "executed_steps": 1932,
+  "steps_beyond_a_limit": 0,
+  "episodes_with_a_step_beyond": 0,
+  "largest_step_m": 0.14968818590323488,
+  "largest_left_deg": 12.127384758183902,
+  "largest_right_deg": 13.237131984025115,
+  "sizes_beyond": [],
+  "weights_sha256": "61378d677b2721abe67b9141a31cad33e9f43169f8776882cf2006d7405119da",
+  "ids_sha256": "67955ad7a1b20ef9e3bb79bc56b8f5c342b7569c897896930e74316e09749a13",
+  "result": "A0 MISS: the problem does not show in these rooms, so the corrections may not contain it: stop, copy off, back to planning (13 of 30 premature, at least 15 are needed)"
+}

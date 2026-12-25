@@ -1,0 +1,47 @@
+2026-12-24T22:32:28Z timer 2 hard stop: created 1798151494 + 39 h = 1798291894 (epoch); grace 2700 s
+2026-12-24T22:32:28Z timer 2a ids, key and CLI
+2026-12-24T22:32:59Z timer 2b the timer
+2026-12-24T22:33:01Z timer timer armed: stop at epoch 1798291894, grace 2700 s
+2026-12-24T22:34:17Z main block setup
+2026-12-24T22:34:17Z setup 4 setup: env_wnm and env_gn0 side by side
+2026-12-24T22:34:29Z env_wnm 4a WNM-3D environment
+2026-12-24T22:34:29Z env_gn0 4e Miniconda (pinned), GN0, bae
+2026-12-24T22:41:08Z dl_gn0 4f the parquet and the scenes of the 462 ids
+2026-12-24T22:41:11Z dl_wnm 4b downloads (route A check 2 step 4)
+2026-12-24T22:49:49Z dl_gn0 dl_gn0 done
+2026-12-24T22:49:49Z env_gn0 env_gn0 done
+2026-12-24T22:51:41Z dl_wnm dl_wnm done
+2026-12-24T22:51:41Z env_wnm env_wnm done
+2026-12-24T22:51:41Z setup 4a environments done
+2026-12-24T22:51:41Z main block setup_check
+2026-12-24T22:51:43Z setup_check 4b the resolved split: train.split h20, held-out share 0.2; train ids 8566951b8d836af1675213a664747d49bbc9c0f2f87709903855871e3cc21581; held-out ids b23448e15552e964334f03d85d8c7e2c8fa1c763db346413d48af9be98308c70; overfit ids 7a8a2d34d6eeeb5a93cde1484dc0a88508d8d28a68cc2f5264b4941b8685c4b7; S2 stats f97eee69b0acf8b4607dbbf1c1bc41caddfdb23558998504e6f07673864cb46b; M0 frames per id 4
+2026-12-24T22:51:43Z setup_check 4c the uploaded inputs (section 3b) against the committed manifests
+2026-12-24T22:53:49Z setup_check 4d tests on the machine (real torch)
+2026-12-24T22:53:57Z setup_check setup done
+2026-12-24T22:53:57Z main block loopenv
+2026-12-24T22:53:57Z loopenv 4e the closed loop on the training machine's WNM-3D and GN0: a link gives the bae environment its second name
+2026-12-24T22:53:57Z loopenv 4f the host check's scene files (needs the token; deleted after)
+2026-12-24T22:54:00Z loopenv 4g the audio renderer (Step 2's environment and library; RUN-stope.md section 4)
+2026-12-24T22:54:27Z loopenv 4h the audio encoder (stop E's environment and model)
+2026-12-24T23:11:23Z loopenv the closed loop's environments done
+2026-12-24T23:11:23Z main block dcheck
+2026-12-24T23:11:24Z dcheck 4i the configs and lists on record
+inputs ok: 3 lists at their sha256; stop after 39 h
+upstream files at their pins: 10
+2026-12-24T23:11:37Z dcheck H host check: Step 2 episode 0710_841546_440 with the run's settings (stop D's command). RULE: the reference render's sha256, else this host is not used
+2026-12-24T23:11:43Z dcheck S the scene check. RULE: every one of the 377 training and 30 held-out routes' scenes must build Step 2's mesh
+scene check ok: 407 routes
+2026-12-24T23:12:01Z dcheck the DAgger run's checks done
+2026-12-24T23:12:01Z main block a0
+2026-12-24T23:12:02Z rooms_a0 A0. RULE (PLAN amendment 2026-12-24, item 6): train-fs1, closed loop, intact, the 30 longest held-out routes: at least 15 of 30 premature, else the run ends here
+2026-12-24T23:57:39Z rooms_a0 A0: the pass ended with exit 0
+2026-12-24T23:57:40Z rooms_a0 A0 MISS: the problem does not show in these rooms, so the corrections may not contain it: stop, copy off, back to planning (13 of 30 premature, at least 15 are needed)
+2026-12-24T23:57:40Z main block finish
+OUTCOME a0: A0 MISS: the problem does not show in these rooms, so the corrections may not contain it: stop, copy off, back to planning (13 of 30 premature, at least 15 are needed)
+OUTCOME collection: not run
+OUTCOME gate: not run
+OUTCOME a1: not run
+OUTCOME b: not run
+OUTCOME: No closed-loop run is asked for.
+2026-12-24T23:57:41Z finish work done (the timer stops the machine after the grace unless the Mac holds COPYING)
+2026-12-24T23:57:41Z main chain done
