@@ -762,3 +762,12 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 - **Still to run:** none e41 shard 3; dinov3 e42 shards 2 and 3, e43 shard 3; c-radiov4 e42 shards 1 to 3, e43 shard 3. Eight more reprint pods stand in the same queue. No configuration has its three passes in this resubmit yet.
 - **Deadlines:** 2026-12-25T11:38Z (none), 19:38Z (dinov3), 20:38Z (c-radiov4). dinov3 e41 is deleted by the cluster with its logs about 2026-12-31T01:56Z.
 - **Not done, on purpose:** no count, no outcome read. **Ledger:** eight rows. **Next step:** the same check at the next status; tell the lead when a configuration has its three passes.
+
+## 2026-12-25T04:19Z [agent] Part A clean LIBERO at t_d = 1: DINOv3 and C-RADIOv4 have all three passes; none lacks one shard, which is running
+- **State (verified, kubectl 04:18Z):** dinov3 e41, e42, e43 and c-radiov4 e42, e43 Complete, 4 of 4 each (c-radiov4 e41 was done before the resubmit). none e41 at 3 of 4: shard 3 Running since 03:44:51Z, 163 of 500 records at 04:18:50Z; about 05:05Z to the end at that pace (speculative), deadline 11:38Z. No clean pod Pending or failed.
+- **Missing shards:** 8 of the 9 finished. New rollouts since the last entry: dinov3 e42 shards 2 and 3 (500 each) and e43 shard 3 (311); c-radiov4 e42 shard 1 (328), shards 2 and 3 (500 each) and e43 shard 3 (328). GPU use over the rollout phase 86 to 91% on L4s. The other seven new pods reprinted finished records.
+- **Saved (verified):** log, `code` log and pod JSON of 14 pods in `results/clean/` (gitignored). `chk_fcd_shard.py` on each: exit 0, file hash as printed, 500 rows, t_d 1, one evaluation seed, no repeated key, no error field.
+- **Passes (verified, from the saved logs):** 2,000 unique rollout keys in each pass of dinov3 and c-radiov4 (e41 to e43) and of none e42 and e43; where a shard was printed twice the keys are the same.
+- **Not done, on purpose:** no count, no outcome read; the lead recounts first. **Ledger:** 14 rows.
+- **Cluster deletes the Jobs and logs 7 days after each end:** dinov3 e41 2026-12-31T01:56Z, e43 17:48Z, e42 18:09Z, c-radiov4 e42 23:11Z, e43 2027-01-01T00:26Z.
+- **Next step:** save and check none e41 shard 3 when it ends, then tell the lead that none is complete.

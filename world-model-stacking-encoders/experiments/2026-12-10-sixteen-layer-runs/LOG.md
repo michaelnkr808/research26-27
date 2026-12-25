@@ -158,3 +158,11 @@
 - **Risk:** the cause of the 06:47Z fault on node-1-3 is still unknown to us, and this pod is on that node. A second stop goes to the lead and the owner.
 - **The others at 08:21Z (verified):** none J (step 11,800), dinov3 J (9,600), dinov3 F (7,900) Running, 0 restarts. Bridge none-j Pending, never started.
 - **Next step:** a kubectl read every 20 min; first minutes of the bridge when it starts; each training run's end. Compute: the four A100s on Nautilus (free); nothing submitted.
+
+## 2026-12-25T04:19Z [agent] Four training runs going on; checkpoint writes have become slow, so the ends move back by hours
+- **State (verified, kubectl and pod logs, 04:18Z):** all four Running, 0 restarts. none J step 19,400; none F 18,100; dinov3 J 16,100; dinov3 F 14,000.
+- **Slow writes (verified):** the last six checkpoint writes took 441 to 581 s (none J), 436 to 577 s (none F), 638 to 849 s (dinov3 J), 461 to 622 s (dinov3 F), against 61 to 200 s on 2026-12-23. Step time is about unchanged (8.4, 8.5, 9.4 and 10.7 s). Cause not known; the runs wait during a write, nothing is lost.
+- **GPU use, mean of the last 120 samples (about an hour):** 84.5, 81.7, 66.1 and 65.0%. The lead's line is 60% over an hour: not crossed.
+- **Expected ends (arithmetic from the wall time of the last 600 steps, writes included; speculative):** none J 2026-12-25T10:40Z, none F 14:25Z, dinov3 J 23:00Z, dinov3 F 2026-12-26T07:15Z. All under the 80 h line.
+- **Bridge none-j:** both pods Pending since 2026-12-23T18:17Z, never started.
+- **Next step:** unchanged; a kubectl read every 20 min. Nothing submitted or changed.
