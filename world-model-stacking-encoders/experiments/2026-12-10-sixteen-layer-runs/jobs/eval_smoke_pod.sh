@@ -1,9 +1,9 @@
 set -euo pipefail
 SMI=""; MEM=""; DECLARED=0
 fail() { DECLARED=1; exit $1; }
-R=/mnt/proxy; TAG=l16-smoke-$CELL-try$SMOKE_TRY; D=$(date +%Y%m%d-%H%M%S)
+R=/mnt/proxy; TAG=$FAMILY-smoke-$CELL-try$SMOKE_TRY; D=$(date +%Y%m%d-%H%M%S)
 RUN=$RUN_DIR
-ROLL=$R/rollouts/l16/$KIND/$CELL
+ROLL=$R/rollouts/$FAMILY/$KIND/$CELL
 OUT_CLEAN=$ROLL/smoke-clean-try$SMOKE_TRY.jsonl; OUT_LP=$ROLL/smoke-lp-timing-try$SMOKE_TRY.jsonl
 OUTS=""; [ "$CLEAN_SMOKE" = 1 ] && OUTS="$OUTS $OUT_CLEAN $OUT_CLEAN.errors.jsonl"; [ "$LP_TIMING" = 1 ] && OUTS="$OUTS $OUT_LP $OUT_LP.errors.jsonl"
 LOG=$R/logs/$TAG-$D.log; GPUCSV=$R/logs/$TAG-gpu-$D.csv
@@ -53,7 +53,7 @@ echo "checkpoint config.json: action mask $HAS$([ -f $RUN/config.json ] || echo 
 for f in $OUT_CLEAN $OUT_LP; do if [ -e $f ]; then echo "MODE: resume $(basename $f) ($(wc -l < $f) lines already)"; fi; done
 nvidia-smi || { echo "ABORT: nvidia-smi failed (a faulty GPU node; retryable)"; exit 1; }
 CARD=$(nvidia-smi --query-gpu=name --format=csv,noheader); echo "CARD $CARD"
-case "$CARD" in *L40*) ;; *) echo "ABORT: not an L40 or L40S"; fail 15 ;; esac
+case "$FAMILY:$CARD" in l16:*L40*|l16-a100:*A100*80GB*) ;; *) echo "ABORT: $CARD is not the card of the $FAMILY Jobs"; fail 15 ;; esac
 nproc; df -h $R /work
 phase model-sha
 MSHA=$(timeout --kill-after=60 900 sha256sum $RUN/model.pt) || { echo "ABORT: model.pt sha256 failed or timed out (900 s)"; exit 16; }

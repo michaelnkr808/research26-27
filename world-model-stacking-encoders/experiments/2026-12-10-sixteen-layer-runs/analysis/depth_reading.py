@@ -52,6 +52,9 @@ Readings the PLAN does not spell out, pinned here:
      volume next to the log, whose sha256 must be the one the log printed. The log must show that the shard ran to its end,
      and every raised rollout without a record must stand in the errors file at least twice (the coverage rule's rerun
      raised again). Such rollouts count as missing under the limits of R4, and their number and keys are printed.
+ R12 The bridge and every 16-layer pass come from one card type (L40 or L40S, or the 80 GB A100) and one number of
+     environments per card (PLAN, amendment of 2026-12-25). Both are read from each pod log; two of either in one reading
+     stop it. The card is named in the bridge's line and in the JSON.
 The PLAN's "Also reported" (per suite, per category, training losses) is also_reported.py.
 """
 import argparse
@@ -80,6 +83,7 @@ PINS8 = {"none-j": "b25e63e61d6297d523eb75f9e334f179e5faac58c06aaa81da92d4ca3fcd
          "none-f": "921a640297d3661c5577492f91d7f4b0d7bcf9fd6e326819932a7686bcb3824a",
          "dinov3-f": "dc682eb3b36fdb0c6e73da05c6a3975d06af7006c7ed067596ac7af60c3f0474"}
 BENCH = {"clean": "libero", "lp": "libero_plus"}
+CARDS = {"L40 or L40S": r"L40S?$", "A100 80 GB": r"A100.*80GB"}
 SIZE = {"clean": 2000, "lp": 10030}
 NA_AT = {"clean": 21, "lp": 101}
 LP8 = {"none-j": (5038, 4828, 5429), "dinov3-j": (5012, 3464, 4084),
@@ -197,6 +201,17 @@ def expected_keys(bench):
     return keys
 
 
+def setup_of(path):
+    """(card type, environments per card) of an evaluation pod log."""
+    text = path.read_text(encoding="utf-8").split("\n")
+    cards = {x[5:].strip() for x in text if x.startswith("CARD ")}
+    types = {name for c in cards for name, pattern in CARDS.items() if re.search(pattern, c)}
+    envs = {m[1] for x in text if x.startswith("SRC_GIT_COMMIT=") and (m := re.search(r" ENVS=(\d+)", x))}
+    if len(cards) != 1 or len(types) != 1 or len(envs) != 1:
+        stop(f"{path}: cards {sorted(cards)}, environments {sorted(envs)}; expected one L40, L40S or 80 GB A100 and one number")
+    return types.pop(), int(envs.pop())
+
+
 def log_rows(path, pin, errors_read=()):
     """The records lines of one finished pod log, and how often each rollout key raised in its errors file."""
     text = path.read_text(encoding="utf-8").split("\n")
@@ -296,7 +311,8 @@ def tally(cell, folder, bench, depth, seeds, pin, errors_read=(), fields=True, l
     if not ok:
         passes = {k: {"evaluated": p["evaluated"], "missing": p["missing"]} for k, p in passes.items()}
     return {"available": ok, "passes": passes, "why": None if ok else "coverage", "raised_again": sorted(raised),
-            "errors_read": [f.name for f in files if f.resolve() in errors_read]}
+            "errors_read": [f.name for f in files if f.resolve() in errors_read],
+            "setups": sorted({setup_of(f) for f in files}) if fields else []}
 
 
 def pass_rates(t):
@@ -309,10 +325,18 @@ def f3(x):
 
 class Report:
     def __init__(self):
-        self.lines, self.data = [], {"tag": TAG}
+        self.lines, self.data, self.setups = [], {"tag": TAG}, set()
 
     def say(self, text):
         self.lines.append(text)
+
+    def one_setup(self, cells):
+        """The one (card type, environments) of every bridge and 16-layer cell read so far (R12)."""
+        self.setups |= {s for t in cells.values() for s in t.get("setups", ())}
+        if len(self.setups) > 1:
+            stop("the bridge and the 16-layer passes must share one card type and one number of environments, got "
+                 + "; ".join(f"{card} with {envs}" for card, envs in sorted(self.setups)))
+        self.data["setup"] = [f"{card}, {envs} environments" for card, envs in self.setups]
 
     def cell(self, title, t):
         if t["passes"] is None:
@@ -368,10 +392,11 @@ def read_pins(path, cells):
 
 
 def read_bridge(rep, items, errors_read):
-    ts, diffs = {}, {}
-    for c, folder in folders(items, "bridge").items():
-        t = ts[c] = tally(c, folder, "clean", 8, (41,), PINS8[c], errors_read)
-        rep.cell(f"bridge, 8 layers on the 48 GB card, {c}", t)
+    diffs = {}
+    ts = {c: tally(c, f, "clean", 8, (41,), PINS8[c], errors_read) for c, f in folders(items, "bridge").items()}
+    rep.one_setup(ts)
+    for c, t in ts.items():
+        rep.cell(f"bridge, 8 layers on {', '.join(rep.data['setup']) or 'no card'}, {c}", t)
         if t["available"]:
             old = rates(CLEAN8[c], 2000)[41]
             diffs[c] = pass_rates(t)[41] - old
@@ -385,6 +410,7 @@ def read_bridge(rep, items, errors_read):
 
 def read_clean(rep, items, items8, pins, errors_read):
     ts = {c: tally(c, f, "clean", 16, SEEDS, pins.get(c), errors_read) for c, f in items.items()}
+    rep.one_setup(ts)
     for c, t in ts.items():
         rep.cell(f"clean, 16 layers, {c}", t)
     j8 = {c: rates(CLEAN8[c], 2000) for c in CLEAN8}
@@ -429,6 +455,7 @@ def read_clean(rep, items, items8, pins, errors_read):
 
 def read_lp(rep, items, pins, errors_read):
     ts = {c: tally(c, f, "lp", 16, SEEDS, pins.get(c), errors_read) for c, f in items.items()}
+    rep.one_setup(ts)
     for c, t in ts.items():
         rep.cell(f"LIBERO-Plus, 16 layers, {c}", t)
     rep.data["lp"] = {"cells": ts}

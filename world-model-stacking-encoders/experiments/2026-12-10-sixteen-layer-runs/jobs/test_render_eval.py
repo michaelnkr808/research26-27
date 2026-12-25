@@ -7,6 +7,7 @@ Run (Mac): /opt/homebrew/bin/python3.11 jobs/test_render_eval.py   (from the exp
 import contextlib
 import hashlib
 import io
+import itertools
 import json
 import os
 import subprocess
@@ -38,11 +39,11 @@ def run(args, out):
         return 1 if e.code not in (0, None) else 0
 
 
-def rendered(out, kind, cell, seed="", more=(), commit=None):
-    args = [kind, cell, *([seed] if seed else []), *more, *(["--script-commit", commit] if commit else [])]
+def rendered(out, kind, cell, seed="", more=(), commit=None, card="l40"):
+    args = [kind, cell, *([seed] if seed else []), "--card", card, *more, *(["--script-commit", commit] if commit else [])]
     assert run(args, out) == 0, args
     seed = seed or ("41" if kind == "bridge" else "")
-    return Path(out) / f"job-{kind}-{cell}-s0{'-e' + seed if seed else ''}.yaml"
+    return Path(out) / f"job-{'a100-' if card == 'a100' else ''}{kind}-{cell}-s0{'-e' + seed if seed else ''}.yaml"
 
 
 def script_commit():
@@ -57,8 +58,13 @@ def env_of(doc):
 def test_what_it_renders():
     with tempfile.TemporaryDirectory() as t:
         names = set()
-        for kind, cell, seed, more in JOBS:
-            doc = yaml.safe_load(rendered(t, kind, cell, seed, more).read_text())
+        for (kind, cell, seed, more), card in itertools.product(JOBS, E.CARDS):
+            doc = yaml.safe_load(rendered(t, kind, cell, seed, more, card=card).read_text())
+            other = yaml.safe_load(rendered(t, kind, cell, seed, more).read_text())
+            family, gpu, products = {
+                "l40": ("l16", "nvidia.com/gpu", ["NVIDIA-L40", "NVIDIA-L40S"]),
+                "a100": ("l16-a100", "nvidia.com/a100", ["NVIDIA-A100-SXM4-80GB", "NVIDIA-A100-80GB-PCIe"])}[card]
+            assert doc["metadata"]["name"].startswith(f"stacking-encoders-{family}-{kind}-") and env_of(doc)["FAMILY"] == family
             env, config, mask = env_of(doc), *E.CELLS[cell]
             names.add(doc["metadata"]["name"])
             layers = "8" if kind == "bridge" else "16"
@@ -68,13 +74,19 @@ def test_what_it_renders():
             assert env["EXPECT_MODEL_SHA"] == (R.PINS8 if kind == "bridge" else SHA)[cell]
             spec = doc["spec"]["template"]["spec"]
             terms = spec["affinity"]["nodeAffinity"]["requiredDuringSchedulingIgnoredDuringExecution"]["nodeSelectorTerms"]
-            assert terms[0]["matchExpressions"][0]["values"] == ["NVIDIA-L40", "NVIDIA-L40S"] and len(terms) == 1
+            assert terms[0]["matchExpressions"][0]["values"] == products and len(terms) == 1
             assert env["ENVS"] == "4" and env["CUDA_GRAPH"] == "1"
             if kind == "bridge":
                 assert (env["ROLLOUT_CAP_S"], spec["activeDeadlineSeconds"]) == {"none": ("16800", 19200), "dinov3": ("24900", 27000)}[config]
             assert doc["spec"]["activeDeadlineSeconds"] >= 604800 + 3 * spec["activeDeadlineSeconds"]
             res = spec["containers"][0]["resources"]
-            assert res["requests"]["nvidia.com/gpu"] == res["limits"]["nvidia.com/gpu"] == "1"
+            for part in res.values():
+                assert {k: v for k, v in part.items() if "nvidia" in k} == {gpu: "1"}
+            text = yaml.safe_dump(other).replace("nvidia.com/gpu: '1'", f"{gpu}: '1'").replace("stacking-encoders-l16-", f"stacking-encoders-{family}-")
+            text = text.replace("name: FAMILY\n          value: l16\n", f"name: FAMILY\n          value: {family}\n")
+            for a, b in zip(["NVIDIA-L40\n", "NVIDIA-L40S\n"], products):
+                text = text.replace(f"- {a}", f"- {b}\n")
+            assert yaml.safe_load(text) == doc, (kind, cell, seed)
             assert res["requests"]["memory"] == ("28Gi" if kind == "bridge" else "36Gi")
             assert res["limits"]["memory"] == ("33Gi" if kind == "bridge" else "43Gi")
             assert "priorityClassName" not in spec and "tolerations" not in spec
@@ -83,7 +95,8 @@ def test_what_it_renders():
             assert has_token == (config == "dinov3")
             if kind != "smoke":
                 assert int(env["NSHARDS"]) == doc["spec"]["completions"] == doc["spec"]["maxFailedIndexes"]
-        assert len(names) == len(JOBS) == 24 and all(len(n) <= 57 for n in names)
+        assert len(names) == 2 * len(JOBS) == 48 and all(len(n) <= 57 for n in names)
+        assert run(["bridge", "none-j"], t) != 0 and run(["bridge", "none-j", "--card", "l4"], t) != 0
         for bad in (["bridge", "none"], ["bridge", "none-j", "42"], ["bridge", "none-j", "--model-sha", SHA["none-j"]],
                     ["clean", "none-j", "41"], ["clean", "none-j", "44", "--model-sha", SHA["none-j"], "--rate", "100"],
                     ["clean", "none-j", "41", "--model-sha", SHA["none-j"]], ["lp", "none-j", "--rate", "100"],
@@ -91,10 +104,10 @@ def test_what_it_renders():
                     ["smoke", "none-j"], ["smoke", "none-j", "--model-sha", SHA["none-j"], "--rate", "100"],
                     ["bridge", "none-j", "--parallel", "5"], ["bridge", "none-j", "--script-commit", "0" * 40],
                     ["bridge", "none-j", "--script-commit", E.EVAL_COMMIT]):
-            assert run(bad, t) != 0, bad
+            assert run([*bad, "--card", "l40"], t) != 0 and run([*bad, "--card", "a100"], t) != 0, bad
     assert E.times(500, 215, 4, 2)[:2] == (16800, 19200) and E.times(1881, 140, 16, 4)[0] == 96800
-    print("1 ok: 24 Jobs (4 bridge, 4 smoke, 12 clean, 4 LIBERO-Plus): cell, checkpoint, pin, mask and depth as depth_reading.py "
-          "expects them, on L40 or L40S; anything else is refused")
+    print("1 ok: 24 Jobs (4 bridge, 4 smoke, 12 clean, 4 LIBERO-Plus) for each card: cell, checkpoint, pin, mask and depth as "
+          "depth_reading.py expects them; the A100 Jobs differ from the L40 ones in card, name and FAMILY only; anything else is refused")
 
 
 def test_protocol_unchanged():
@@ -108,7 +121,7 @@ def test_protocol_unchanged():
         assert run_lines(old) == run_lines(new)
         want = {e["name"]: e.get("value") for e in yaml.safe_load(E.body(old))["spec"]["template"]["spec"]["containers"][0]["env"]}
         have = {e["name"]: e.get("value") for e in yaml.safe_load(E.derive(kind)[0])["spec"]["template"]["spec"]["containers"][0]["env"]}
-        added = {"SCRIPT_GIT_COMMIT", "CODE_SHA256", "KIND", "CELL", "LAYERS", "ACTION_MASK"}
+        added = {"SCRIPT_GIT_COMMIT", "CODE_SHA256", "FAMILY", "KIND", "CELL", "LAYERS", "ACTION_MASK"}
         assert set(have) - set(want) == added and all(have[k] == v for k, v in want.items() if k != "SRC_GIT_COMMIT")
     three = ["lp_eval.py", "proxy_wam.py", "rollout.py"]
     for commit, want in (("3d2a1cb", ["rollout.py"]), ("92edabcb", three), ("2a9c0583", three),
@@ -126,8 +139,8 @@ def test_checkout():
         "*/skills/nrp/scripts/nrp_preflight.py"))
     assert found, "NRP's preflight is not installed: claude plugin install nrp-nautilus@sdsc-marketplace"
     with tempfile.TemporaryDirectory() as t:
-        for kind, cell, seed, more in JOBS:
-            p = rendered(t, kind, cell, seed, more, commit)
+        for (kind, cell, seed, more), card in itertools.product(JOBS, E.CARDS):
+            p = rendered(t, kind, cell, seed, more, commit, card)
             assert E.G.problems(p.read_text()) == [] and "FILL_" not in p.read_text(), p.name
             r = subprocess.run([sys.executable, str(found[-1]), str(p)], capture_output=True, text=True)
             assert r.returncode == 0 and r.stdout.splitlines()[-1] == "RESULT=ok", (r.stdout, r.stderr)
@@ -138,7 +151,7 @@ def test_checkout():
             files = E.G.read_files(E.sources(template, commit))
             assert ("full-subset.json" in files) == (kind == "lp") and len(files) == (13 if kind == "lp" else 12)
             TG.exercise(doc, E.SCRIPTS[template], files)
-    print(f"3 ok: all 24 Jobs pass compute/code_from_git.py's check and NRP preflight {found[-1].parents[3].name} (RESULT=ok); the "
+    print(f"3 ok: all 24 Jobs of each card pass compute/code_from_git.py's check and NRP preflight {found[-1].parents[3].name} (RESULT=ok); the "
           "init container brings exactly the pinned files, a changed one exits 19 before the pod script")
 
 
@@ -252,16 +265,23 @@ def test_pod_scripts():
         pod = Pod(t)
         args = []
         for c in E.CELLS:
-            f = rendered(t / "y", "bridge", c)
+            f = rendered(t / "y", "bridge", c, card="a100")
             for s in range(4):
-                rc, out = pod.go(f, t / "logs/bridge" / c / f"{s}.log", s, WINS=str(R.CLEAN8[c][0]))
-                assert rc == 0 and "CARD NVIDIA L40S" in out and "--expect-layers 8" in out, out[-2000:]
+                rc, out = pod.go(f, t / "logs/bridge" / c / f"{s}.log", s, WINS=str(R.CLEAN8[c][0]), FAKE_CARD="NVIDIA A100 80GB PCIe")
+                assert rc == 0 and "CARD NVIDIA A100 80GB PCIe" in out and "/mnt/proxy/rollouts/l16-a100/bridge/" in out and "--expect-layers 8" in out, out[-2000:]
             args += ["--bridge", f"{c}={t / 'logs/bridge' / c}"]
         with contextlib.redirect_stdout(io.StringIO()):
             data = R.main(["bridge", *args])
         assert data["bridge"]["matches"] is True and all(v == 0 for v in data["bridge"]["difference"].values())
+        assert data["setup"] == ["A100 80 GB, 4 environments"] and not (t / "mnt/proxy/rollouts/l16").exists()
+        f = rendered(t / "y", "bridge", "none-j", card="a100")
+        for card in ("NVIDIA L40S", "NVIDIA A100-PCIE-40GB", "NVIDIA A40"):
+            rc, out = pod.go(f, None, 1, FAKE_CARD=card)
+            assert rc == 15 and "is not the card of the l16-a100 Jobs" in out, (card, rc, out[-1500:])
 
         f = rendered(t / "y", "bridge", "none-j")
+        rc, out = pod.go(f, None, 0)
+        assert rc == 0 and "COMPLETE:" not in out and "MODE: fresh" in out
         rc, out = pod.go(f, None, 0)
         assert rc == 0 and "COMPLETE:" in out and "PHASE restore" not in out and "=== MODEL " in out and "=== FILE " in out
         rec = next((t / "mnt/proxy/rollouts/l16/bridge/none-j").glob("*shard0of4*try1.jsonl"))
@@ -273,13 +293,13 @@ def test_pod_scripts():
         rc, out = pod.go(f, None, 0)
         assert rc == 0 and "COMPLETE:" not in out and "PHASE restore" in out, out[-1500:]
         errors.unlink()
-        for change, code, words in (({"FAKE_CARD": "NVIDIA A40"}, 15, "not an L40"), ({"FAKE_CARD": "NVIDIA L4"}, 15, "not an L40"), ({"FAKE_SHA": "0" * 64}, 13, "differs from the pinned"),
+        for change, code, words in (({"FAKE_CARD": "NVIDIA A100-SXM4-80GB"}, 15, "not the card"), ({"FAKE_CARD": "NVIDIA L4"}, 15, "not the card"), ({"FAKE_SHA": "0" * 64}, 13, "differs from the pinned"),
                                     ({"ACTION_MASK": "first_frame"}, 13, "carries action mask all"),
                                     ({"LAYERS": "16"}, 10, "with LAYERS 16"), ({"RUN_DIR": "/mnt/runs/none"}, 15, "is missing")):
             rc, out = pod.go(f, None, 1, **change)
             assert rc == code and words in out and '"success"' not in out, (change, rc, out[-1500:])
-        print("4 ok: the four bridge Jobs' pod scripts, run here with a stand-in rollout, give logs that depth_reading.py reads as "
-              "the planted rates; a finished shard ends before the restore; a wrong card, checkpoint, mask or depth stops")
+        print("4 ok: the four A100 bridge Jobs' pod scripts, run here with a stand-in rollout, give logs that depth_reading.py reads "
+              "as the planted rates, in their own folder; a finished shard ends before the restore; a wrong card, checkpoint, mask or depth stops")
 
         more = ("--model-sha", SHA["dinov3-f"], "--rate", "100")
         f = rendered(t / "y", "clean", "dinov3-f", "42", more)

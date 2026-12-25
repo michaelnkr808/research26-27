@@ -1,4 +1,4 @@
-"""Render the evaluation Jobs of the sixteen-layer runs (PLAN "Evaluations", option E1; RUN-eval.md). Runs on the Mac, reads
+"""Render the evaluation Jobs of the sixteen-layer runs (PLAN "Evaluations", option E1 and its amendment of 2026-12-25; RUN-eval.md). Runs on the Mac, reads
 templates and git objects, writes one file. It never contacts the cluster and submits nothing: every Job needs the owner's go.
 
   render_eval.py script                          write the three pod scripts, derived from the templates
@@ -6,13 +6,14 @@ templates and git objects, writes one file. It never contacts the cluster and su
   render_eval.py smoke  <cell> --model-sha SHA   a 16-layer checkpoint, timing-only: 40 clean and 28 LIBERO-Plus episodes
   render_eval.py clean  <cell> <seed> --model-sha SHA --rate R    one clean pass (2,000 rollouts, 4 shards)
   render_eval.py lp     <cell> --model-sha SHA --rate R           the three LIBERO-Plus passes (30,090 rollouts, 16 shards)
-  common: --script-commit S [--envs N] [--parallel P] [--try T] [--out-dir DIR]
+  common: --card l40|a100 --script-commit S [--envs N] [--parallel P] [--try T] [--out-dir DIR]
 cells: none-j, dinov3-j, none-f, dinov3-f (j the joint mask, f the first-frame mask). --rate is the smoke's timing-only episodes
-per pod-hour; it sets the time caps only. Without --script-commit the file is for the tests and cannot be submitted.
+per pod-hour; it sets the time caps only. --card l40 is a 48 GB L40 or L40S, --card a100 an 80 GB A100: the bridge and every
+16-layer Job use the same one (PLAN, amendment of 2026-12-25), and the A100 Jobs have their own names and folders. Without --script-commit the file is for the tests and cannot be submitted.
 
 Each Job is derived from the 8-layer evaluation's own template by exact replacements, each asserted, so the protocol (episodes,
 seeds, order, environments, CUDA graph, fp32 weights with bf16 autocast) stays that of every 8-layer evaluation. What differs:
-the card (L40 or L40S), --expect-layers, the folders and names, the code's way into the pod (a pinned git checkout, no ConfigMap
+the card, --expect-layers, the folders and names, the code's way into the pod (a pinned git checkout, no ConfigMap
 and no script in the Job object), a finished shard that ends before the restore, clean shards that no longer end each other.
 """
 import argparse
@@ -45,6 +46,8 @@ RUN8 = {"none-j": ("/mnt/proxy/runs/baseline-none-s0", "b25e63e61d6297d523eb75f9
         "none-f": ("/mnt/runs/runs/afm-none-s0", "921a640297d3661c5577492f91d7f4b0d7bcf9fd6e326819932a7686bcb3824a"),
         "dinov3-f": ("/mnt/runs/runs/afm-dinov3-s0", "dc682eb3b36fdb0c6e73da05c6a3975d06af7006c7ed067596ac7af60c3f0474")}
 RATE8 = {"none": 215, "dinov3": 145}
+CARDS = {"l40": ("l16", "nvidia.com/gpu", "NVIDIA-L40, NVIDIA-L40S"),
+         "a100": ("l16-a100", "nvidia.com/a100", "NVIDIA-A100-SXM4-80GB, NVIDIA-A100-80GB-PCIe")}
 MEMORY = {8: ("28Gi", "33Gi"), 16: ("36Gi", "43Gi")}
 QUEUE_S = 604800
 TTL_S = 604800
@@ -93,7 +96,8 @@ CELL_CHECK = (I10 + 'case "$KIND:$LAYERS" in bridge:8|smoke:16|clean:16|lp:16) ;
                     'fail 10 ;; esac\n')
 SMI_OLD = (I10 + 'nvidia-smi || { echo "ABORT: nvidia-smi failed (a faulty GPU node; retryable)"; exit 1; }\n')
 SMI_NEW = SMI_OLD + (I10 + 'CARD=$(nvidia-smi --query-gpu=name --format=csv,noheader); echo "CARD $CARD"\n'
-                     + I10 + 'case "$CARD" in *L40*) ;; *) echo "ABORT: not an L40 or L40S"; fail 15 ;; esac\n')
+                     + I10 + 'case "$FAMILY:$CARD" in l16:*L40*|l16-a100:*A100*80GB*) ;; *) echo "ABORT: $CARD is not the card of the $FAMILY '
+                       'Jobs"; fail 15 ;; esac\n')
 ANON_ON = (I10 + '( m=0; while sleep 5; do a=$(awk "/^anon /{print \\$2}" /sys/fs/cgroup/memory.stat) || a=0; '
                  'if [ "${a:-0}" -gt "$m" ]; then m=$a; echo $m > /work/anon-max; fi; done ) > /dev/null 2>&1 &\n'
            + I10 + 'MEM=$!\n')
@@ -126,11 +130,12 @@ def derive(kind):
     exp = "stacking-pairings" if kind == "smoke" else "stacking-afm"
     seed = "-e__EVAL_SEED__" if kind == "clean" else ""
     t = rep(t, f"name: stacking-encoders-{old}-__CFGK__-s__SEED__{seed}\n",
-            f"name: stacking-encoders-l16-__KIND__-__CELL__-s0{seed}\n")
+            f"name: stacking-encoders-__FAMILY__-__KIND__-__CELL__-s0{seed}\n")
     label = "smoke" if kind == "smoke" else f"{kind}-eval"
     t = rep(t, f"{{experiment: {exp}, kind: {label}, config: __CFGK__,",
             '{experiment: stacking-l16-eval, kind: __KIND__, config: __CFGK__, cell: __CELL__,', 2)
-    t = rep(t, "values: [NVIDIA-L4]", "values: [NVIDIA-L40, NVIDIA-L40S]")
+    t = rep(t, "values: [NVIDIA-L4]", "values: [__PRODUCTS__]")
+    t = rep(t, "nvidia.com/gpu: \"1\"", "__GPU__: \"1\"", 2)
     t = rep(t, "  ttlSecondsAfterFinished: 86400\n", f"  ttlSecondsAfterFinished: {TTL_S}\n")
     t = rep(t, "requests: {cpu: \"4\", memory: 28Gi,", "requests: {cpu: \"4\", memory: __MEM_REQ__,")
     t = rep(t, "limits:   {cpu: \"4800m\", memory: 33Gi,", "limits:   {cpu: \"4800m\", memory: __MEM_LIM__,")
@@ -142,14 +147,14 @@ def derive(kind):
                 "  parallelism: __PARALLEL__\n")
     if kind == "smoke":
         t = rep(t, "  activeDeadlineSeconds: 79200\n", f"  activeDeadlineSeconds: {QUEUE_S + 3 * SMOKE_POD_S}\n")
-        t = rep(t, "TAG=pairings-smoke-$CFGK-s$SEED-try$SMOKE_TRY", "TAG=l16-smoke-$CELL-try$SMOKE_TRY")
-        t = rep(t, "ROLL=$R/rollouts/pairings-smoke/$CFGK-s$SEED\n", "ROLL=$R/rollouts/l16/$KIND/$CELL\n")
+        t = rep(t, "TAG=pairings-smoke-$CFGK-s$SEED-try$SMOKE_TRY", "TAG=$FAMILY-smoke-$CELL-try$SMOKE_TRY")
+        t = rep(t, "ROLL=$R/rollouts/pairings-smoke/$CFGK-s$SEED\n", "ROLL=$R/rollouts/$FAMILY/$KIND/$CELL\n")
         t = rep(t, 'echo "=== STAGE 2 TIMING-ONLY SMOKE on L4: config $CONFIG seed $SEED; ',
                 'echo "=== SIXTEEN-LAYER RUNS, TIMING-ONLY SMOKE: cell $CELL, $LAYERS layers; ')
         t = rep(t, "--timing-only $GRAPH --monitor-s 600", "--timing-only $GRAPH --expect-layers $LAYERS --monitor-s 600")
     else:
-        t = rep(t, f"TAG=afm-{kind}-$CFGK-s$SEED-", "TAG=l16-$KIND-$CELL-")
-        t = rep(t, "ROLL=$R/rollouts/afm/$CFGK-s$SEED\n", "ROLL=$R/rollouts/l16/$KIND/$CELL\n")
+        t = rep(t, f"TAG=afm-{kind}-$CFGK-s$SEED-", "TAG=$FAMILY-$KIND-$CELL-")
+        t = rep(t, "ROLL=$R/rollouts/afm/$CFGK-s$SEED\n", "ROLL=$R/rollouts/$FAMILY/$KIND/$CELL\n")
         what = "LIBERO-PLUS" if lp else "CLEAN-LIBERO"
         t = rep(t, f'echo "=== ACTION FIRST-FRAME MASK {what} EVALUATION (test-set use): config $CONFIG seed $SEED, ',
                 f'echo "=== SIXTEEN-LAYER RUNS, {what} EVALUATION, $KIND (test-set use): cell $CELL, $LAYERS layers, ')
@@ -190,7 +195,7 @@ def derive(kind):
             f'        - {{name: SRC_GIT_COMMIT, value: "{EVAL_COMMIT}"}}\n'
             '        - {name: SCRIPT_GIT_COMMIT, value: "FILL_SCRIPT_COMMIT"}\n'
             '        - {name: CODE_SHA256, value: "FILL_CODE_SHA256"}\n'
-            '        - {name: KIND, value: "__KIND__"}\n        - {name: CELL, value: "__CELL__"}\n'
+            '        - {name: FAMILY, value: "__FAMILY__"}\n        - {name: KIND, value: "__KIND__"}\n        - {name: CELL, value: "__CELL__"}\n'
             '        - {name: LAYERS, value: "__LAYERS__"}\n        - {name: ACTION_MASK, value: "__ACTION_MASK__"}\n')
     t = rep(t, "        - {name: src, mountPath: /src, readOnly: true}\n", G.MOUNT)
     t, _ = cut(t, "- name: src", "configMap: {name: ")
@@ -250,6 +255,7 @@ def render(argv=None):
     ap.add_argument("--model-sha")
     ap.add_argument("--rate", type=int)
     ap.add_argument("--script-commit")
+    ap.add_argument("--card", choices=tuple(CARDS))
     ap.add_argument("--envs", type=int, default=4)
     ap.add_argument("--parallel", type=int)
     ap.add_argument("--try", dest="try_", type=int, default=1)
@@ -262,6 +268,9 @@ def render(argv=None):
         return 0
     if len(a.rest) != (2 if a.kind == "clean" else 1) or a.rest[0] not in CELLS:
         die(f"{a.kind} needs a cell of {', '.join(CELLS)}" + (" and an evaluation seed" if a.kind == "clean" else ""))
+    if a.card is None:
+        die("--card l40 or --card a100: the bridge and every 16-layer Job use the same card (PLAN, amendment of 2026-12-25)")
+    family, gpu, products = CARDS[a.card]
     cell = a.rest[0]
     config, mask = CELLS[cell]
     if a.envs < 1 or a.try_ < 1:
@@ -285,12 +294,12 @@ def render(argv=None):
     par = a.parallel or {"clean": 2, "lp": 4, "smoke": 1}[template]
     if not 1 <= par <= shards:
         die(f"--parallel must be 1..{shards}")
-    subs = {"__KIND__": a.kind, "__CELL__": cell, "__CFGK__": config, "__CFG__": config, "__SEED__": 0, "__LAYERS__": layers,
+    subs = {"__FAMILY__": family, "__GPU__": gpu, "__PRODUCTS__": products, "__KIND__": a.kind, "__CELL__": cell, "__CFGK__": config, "__CFG__": config, "__SEED__": 0, "__LAYERS__": layers,
             "__ACTION_MASK__": mask, "__EVAL_SEED__": seed, "__MODEL_SHA__": sha, "__RUN_DIR__": run_dir, "__TRY__": a.try_,
             "__ENVS__": a.envs, "__RUNS_PVC__": "stacking-encoders-runs", "__MEM_REQ__": MEMORY[layers][0],
             "__MEM_LIM__": MEMORY[layers][1], "__CLEAN_SMOKE__": 1, "__LP_TIMING__": 1, "__PARALLEL__": par,
             "__NSHARDS__": shards}
-    what = f"{a.kind} {cell}, {layers} layers, try {a.try_}, envs {a.envs}, {run_dir} ({sha[:12]})"
+    what = f"{a.kind} {cell} on {a.card}, {layers} layers, try {a.try_}, envs {a.envs}, {run_dir} ({sha[:12]})"
     if template != "smoke":
         cap, pod, job = times(500 if template == "clean" else 1881, rate, shards, par)
         subs.update({"__ROLLOUT_CAP_S__": cap, "__POD_DEADLINE_S__": pod, "__JOB_DEADLINE_S__": job})
@@ -307,7 +316,7 @@ def render(argv=None):
     t = with_code(t, script, template, a.script_commit)
     out = Path(a.out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    p = out / f"job-{a.kind}-{cell}-s0{'-e' + seed if seed else ''}.yaml"
+    p = out / f"job-{'a100-' if a.card == 'a100' else ''}{a.kind}-{cell}-s0{'-e' + seed if seed else ''}.yaml"
     p.write_text(f"# RENDERED by jobs/render_eval.py: {what}\n# Submitted only on the owner's go for this Job (RUN-eval.md).\n" + t)
     print(f"wrote {p}\n  {what}\n  remaining FILL_ placeholders: {' '.join(sorted(set(re.findall('FILL_[A-Z0-9_]+', t)))) or 'none'}")
     return 0
