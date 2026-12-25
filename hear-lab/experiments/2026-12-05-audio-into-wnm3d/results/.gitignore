@@ -97,3 +97,4 @@
 !mesh-check-v1/env/*.txt
 !heading-2m-v1/
 !heading-2m-v1/evidence.json
+!mesh-check-v1/sides.json

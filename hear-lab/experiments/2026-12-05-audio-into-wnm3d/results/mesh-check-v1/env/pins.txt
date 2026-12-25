@@ -1,0 +1,4 @@
+rlr-audio-propagation/RLRAudioPropagationPkg/libs/linux/x64/libRLRAudioPropagation.so: OK
+rlr-audio-propagation/RLRAudioPropagationPkg/data/mp3d_material_config.json: OK
+hrtf/mit_kemar_normal_pinna.sofa: OK
+inputs/telephone.wav: OK
