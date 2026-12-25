@@ -1644,3 +1644,35 @@ Append only: no line above is edited. The owner answered three questions put in 
 3. **A price search: yes.** The quote is in `RUN-dagger.md`, section "Time".
 
 **The rental is not approved.** It needs the owner's own yes on that quote.
+
+### 2026-12-25: POST HOC, the near-silent windows: why they exist, and what the audible cue points at out of sight (hear-planning's direction, 2026-12-25; items A and B written before anything in them is computed; Mac only, nothing rented)
+
+Append only: no line above is edited.
+
+**What was found before this was written** (numbers in `results/near-silent-v1/read.json`, reader `src/near_silent_read.py`; post hoc, no rule was fixed beforehand). T1 is one constant array in a quarter of stop D's windows. Those windows are not made quiet by our gain: they lie more than 100 dB below the median line-of-sight window. Step 2's cue still has the source's side in nearly all of them, and in about a fifth to a quarter of the audible out-of-sight ones. The level-and-phase features read the side almost perfectly in the constant windows and weakly in the rest; there T1 reads it about as well. The decision-step gate of train-v1 and train-fs1 passes on the constant windows and shows nothing on the live ones.
+**So three earlier sentences do not stand as written:** that level and phase carry the side out of sight (stop D), that a stronger read-out leaves the gap between them and T1 (PR #200), and that at decision steps the model uses the sound's direction (the gate), as far as "the sound" is meant to be one that could be heard.
+
+**Words.** Level: the window's level after stop D's gain. **Quiet:** below -130 dBFS. **Audible:** above -100 dBFS (a name, not a claim about hearing; between the two there are few windows, counted and left out). Out of sight: `los` false. All windows are stop D's main draw. Intervals: 95 %, bootstrap over scenes, 10,000 resamples, seed 20261206.
+
+**A. Why the quiet group exists.**
+1. Quiet share of the out-of-sight windows by the `enclosed` field and by distance, and how many episodes are quiet throughout, in part, never.
+2. **Is there a way through the air in our acoustic mesh?** The mesh is rebuilt with the render's own code from the pinned scene files, the target's box left out as in the render. Space is cut into cells of 0.05 m; a cell the surface passes through is closed; cells that touch by a face are joined. Three places: the listener, the end of the teacher's walk (at the listener's height), the source. Each out-of-sight window gets one name:
+   - **open:** the listener is joined to the source;
+   - **boxed in:** the listener is joined to the end of the walk, the source is not;
+   - **walk cut:** the listener is not joined to the end of the walk. The teacher walked it, so an opening is missing in the mesh, or a box stands in the way;
+   A place whose own cell is closed takes the nearest open cell within 0.15 m; if there is none the window is "not placed" and counted. Repeated with 0.10 m cells; if a name's share moves by more than 0.10 the shares are not read.
+   Known answer first: of the line-of-sight windows, at least 95 % must come out open, or the test is not read.
+3. **Reading.** The quiet group is "sound through walls only" if at least 80 % of its windows are boxed in or walk cut and at least 80 % of the audible ones are open. Then the larger of the two names says which: boxed in is our source placement (the centre of a box inside other furniture), walk cut is our mesh. If fewer than 80 % of the quiet windows are closed off, an air path exists that the engine did not find or return, and the settings are the suspect.
+4. For "walk cut": what the walk crosses first, a wall (and whether `structure.json` has a door or opening within 1 m of the crossing, and whether the mesh report lists it as not cut) or a furniture box (its label).
+5. The settings against SoundSpaces 2.0's own, by line. A render is not made: it needs a machine.
+
+**B. What the cue points at in audible out-of-sight windows.** Unit: audible, out of sight, the source at least 20 degrees off the median plane. The cue is Step 2's (`cue_side`), taken at the window's last step.
+1. The shares with no cue, the source's side, the other side; and among those with a side, the share on the source's side against 0.5.
+2. **The way there:** the point on the teacher's walk 2 m ahead (its end if closer), its azimuth from the listener. Beside it: 1 m and 4 m ahead, and the side of the teacher's net turn over the next 8 and 32 frames of its labels (at least 5 and 15 degrees).
+3. **The test:** windows with a cue where the source and the way there lie on opposite sides, each at least 20 degrees off the median plane. Measure: the share in which the cue is on the way's side. Interval above 0.5: "the audible cue points at the way there, not at the source". Below 0.5: "at the source". Holding 0.5: "at neither, as far as shown". Fewer than 100 windows or 10 scenes: not read. The same split by `enclosed`, no bar.
+4. **Is it noise?** On stop D's 12 twice-rendered episodes: the share of audible out-of-sight windows with a cue in both draws whose side is the same. No bar.
+5. The same test 3 for the sides the saved stop D probes predict (T1 and level and phase, newest second, probe (b)), no bar. They were trained to name the source's side, so they can only lean towards it.
+
+**Consequence of B.** If the cue points at the way there, "toward the source's side" is the wrong yardstick out of sight for M1, for the probes and for the gate, and hear-planning takes that up before anything is trained. Nothing is changed by this amendment itself: M1 keeps its rule.
+
+**C** (options for the quiet windows, their cost, what the papers do) follows A and B as a proposal without a choice. No rental is approved.
