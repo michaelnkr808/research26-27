@@ -771,3 +771,8 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 - **Not done, on purpose:** no count, no outcome read; the lead recounts first. **Ledger:** 14 rows.
 - **Cluster deletes the Jobs and logs 7 days after each end:** dinov3 e41 2026-12-31T01:56Z, e43 17:48Z, e42 18:09Z, c-radiov4 e42 23:11Z, e43 2027-01-01T00:26Z.
 - **Next step:** save and check none e41 shard 3 when it ends, then tell the lead that none is complete.
+
+## 2026-12-25T04:43Z [agent] Part A clean LIBERO at t_d = 1: all nine passes complete, ready for the lead's recount
+- **Last shard (verified):** none e41 shard 3, pod `stacking-encoders-fcd-clean-none-s0-td1-e41-3-x6dw4`, 500 rollouts, 03:44:51Z to 04:43:02Z on nautilus-it-gpu06 (L4), exit 0, GPU use 86.7% over the rollout phase. `chk_fcd_shard.py`: file hash as printed, 500 rows, t_d 1, evaluation seed 41, no repeated key, no error field. Log, `code` log, pod and Job JSON saved in `results/clean/none-td1-e41/`.
+- **Passes (verified, from the saved logs):** none, dinov3 and c-radiov4, evaluation seeds 41 to 43: 2,000 unique rollout keys in each. All six resubmitted Jobs Complete, none reached its deadline; the cluster deletes none e41 about 2027-01-01T04:43Z.
+- **Not done, on purpose:** no count, no outcome read. **Ledger:** one row. **Next step:** the lead recounts, none (the validity gate) first, then dinov3 and c-radiov4.
