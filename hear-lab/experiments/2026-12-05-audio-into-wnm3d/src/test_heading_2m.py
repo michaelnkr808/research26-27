@@ -47,6 +47,14 @@ class Heading(unittest.TestCase):
         self.assertEqual(r["on_pairs_that_reach"]["mean"], 0.0)
         self.assertIn("heading not shown", r["sentence"])
 
+    def test_audio_off_needs_the_pairs_too(self):
+        ids = [str(k) for k in range(150)]
+        d = lambda v: dict(zip(ids, v))   # noqa: E731
+        read = lambda a, b: H.contrast(d(a), d(b), {e: e for e in ids}, H.sentence_off)["sentence"]   # noqa: E731
+        self.assertIn("not shown", read([1, 0] * 75, [None] * 60 + [1, 0] * 45))
+        self.assertIn("heads to", read([1] * 100 + [0] * 50, [0] * 60 + [1] * 40 + [0] * 50))
+        self.assertIn("no gain", read([1, 0] * 75, [1, 0] * 75))
+
     def test_the_raster_route_side(self):
         row = {"path_raster_world_x": [0, 0, -1, -2], "path_raster_world_y": [0, 1, 2, 3], "start_facing_heading_degrees": 90.0}
         self.assertEqual(H.raster_toward(row, 30.0, 2.0), 1)

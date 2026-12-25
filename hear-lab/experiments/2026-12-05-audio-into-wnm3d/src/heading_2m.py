@@ -52,8 +52,10 @@ def toward_after(eyes, forward, source_lateral_deg: float, distance_m: float = D
     return TT.toward(lateral, source_lateral_deg)
 
 
-def contrast(intact: dict, exchanged: dict, scene: dict) -> dict:
-    """The primary reading. Values per episode: 1 toward, 0 not, None for a walk that never covered the distance."""
+def contrast(intact: dict, exchanged: dict, scene: dict, wording=None) -> dict:
+    """The primary reading; with wording=sentence_off, intact against audio off in the second place.
+
+    Values per episode: 1 toward, 0 not, None for a walk that never covered the distance."""
     ids = sorted(intact)
     if ids != sorted(exchanged):
         raise ValueError("the two conditions hold different episodes")
@@ -62,7 +64,7 @@ def contrast(intact: dict, exchanged: dict, scene: dict) -> dict:
     pair = ER.scene_boot([intact[e] - exchanged[e] for e in both], [scene[e] for e in both]) if both else None
     return {"n": len(ids), "reached": {"intact": sum(v is not None for v in intact.values()),
                                        "exchanged": sum(v is not None for v in exchanged.values()), "both": len(both)},
-            "intact_minus_exchanged": main, "on_pairs_that_reach": pair, "sentence": sentence(main, pair, len(ids))}
+            "intact_minus_exchanged": main, "on_pairs_that_reach": pair, "sentence": (wording or sentence)(main, pair, len(ids))}
 
 
 def sentence(main: dict, pair, n: int) -> str:
@@ -77,6 +79,14 @@ def sentence(main: dict, pair, n: int) -> str:
     if main["lo"] > 0:
         return "does not pass: a difference below the bar" + wide + few
     return "does not pass: no sign after 2 m that the model uses the sound's direction" + wide + few
+
+
+def sentence_off(main: dict, pair, n: int) -> str:
+    if main["lo"] <= 0:
+        return "no gain from sound shown"
+    if pair is not None and pair["lo"] > 0:
+        return "with sound the walk heads to the source's side more often than without"
+    return "with sound the walk reaches 2 m on the source's side more often; a change of heading is not shown"
 
 
 def power(n: int, share: float, effect: float, draws: int = 100000, seed: int = 0) -> float:
