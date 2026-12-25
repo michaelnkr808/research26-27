@@ -1645,6 +1645,49 @@ Append only: no line above is edited. The owner answered three questions put in 
 
 **The rental is not approved.** It needs the owner's own yes on that quote.
 
+### 2026-12-25: POST HOC, M1 for train-fs1 is recovered from eval-fs1-r2's first blocks (hear-planning's direction, planning window, 2026-12-25; written before any recovered M1 number or contrast is computed; Mac only, nothing rented)
+
+Append only: no line above is edited.
+
+**What had been seen when this was written.** eval-fs1-r2's void M1: toward the source's side 113 (intact), 106 (ears exchanged) and 107 (audio off) of 208, intact minus ears exchanged 0.034 [0.005, 0.066], and that the mis-decoded model's first block turned left in about 85 % of the episodes. The teacher's first block on the same ids: toward in 149 of 208. The known-answer check in item 3 (hear-planning, and again by hear-experiment). The counts in items 2 and 3, over all 279 ids and three conditions.
+**Not computed by anyone:** the share or any contrast of the recovered first blocks. Of single signs, only those of the 10 gate ids in the intact condition are known, because those ids were driven with the right decode.
+
+**1. What is recovered, and why it can be.** eval-fs1-r2 decoded train-fs1's actions with the released model's q01 and q99. Everything after the first executed block is lost with that, because the model then stood where it would not have stood. The first block is not: when it was asked for, nothing had been executed, the model's own inputs were right (`CODE.md`, the audit of 2026-12-20: of everything read from the checkpoint only the action statistics differed), and the decode is one straight line per channel. So each first-block turn is taken back through the release's line and out through train-fs1's: a = 2 (4 d - q01_r) / (q99_r - q01_r) - 1, then d' = ((a + 1) / 2 (q99_t - q01_t) + q01_t) / 4, with d the frame-to-frame yaw in radians.
+Everything else of eval-fs1-r2 stays void: M2, the per-query check of 2026-12-16, the model side of the teacher-turn check of 2026-12-20, the comparison with the released model.
+
+**2. What must hold on all 279 ids in all three conditions** (checked by the reader; one failure and nothing is read):
+- The ids are the frozen 279, each with one outcome per condition.
+- The first query is at frame 0 and step 0, and its tokens and features reached the server as sent (sha256). Intact and exchanged are marked present, audio off absent. Start pose, source angle, line of sight and audio window are the same in the three conditions. The features differ between intact and exchanged.
+- The served weights are train-fs1's, the server's arguments and code are the same in the three conditions. **The inference seed was not logged;** that the three conditions share it rests on the same code and arguments, and on item 3 for the intact condition.
+- Query 1 is at frame 8, so all 8 actions of the block were executed, and frames 0 to 8 are there.
+- **Turns were executed as commanded.** A blocked agent does not move, so a blocked frame could also have lost its turn. The rule: no first-block frame whose heading is exactly the one before (the logged direction, bit for bit). Seen (`verified`): 0 such frames in 3 x 2,232, among them 393, 396 and 402 in which the agent did not move.
+- **Clipping.** The release's inverse does not clip (`verified`, read in the release's code). Values beyond +-1 are taken as they are: seen in 9, 5 and 5 frames, the furthest -1.06. If more than 1 % of the frames lay within 0.0001 of +-1 the values would have been cut somewhere we do not know of, and nothing is read.
+
+**3. The entry gate: a known answer.** On the 10 ids that were also driven with the right decode and the same sampler (eval-fs1-r3's gate pass and sampler-diag-v1's B1, intact), the recovered per-frame turns must be within **0.1 degrees** of the driven ones in every one of the 80 frames, and all 10 net turns must have the same sign, in both passes. Ours, post hoc: seen before the bar was set (`verified`), the largest gap is 0.005 degrees over the 67 frames in which eval-fs1-r2 moved and 0.020 over the 13 in which it was blocked. A miss: nothing is read and M1 stays void. No such check exists for the exchanged condition; the decode does not depend on the condition.
+
+**4. The reading, as S3-14 wrote it.** Eligible: the 208 ids whose source is at least 20 degrees off the median plane at frame 0. Toward: the net yaw of the first returned block has the source's side's sign; a net of exactly 0 is not toward. **Bar: intact minus ears exchanged at least 0.15, with the 95 % lower bound above 0**, by the paired bootstrap over scenes as in `src/evalfs1_read.py` (same code, seed and resamples). Reported split by line of sight at the start (12 with, 196 without). Audio off and intact minus audio off are reported, not read.
+
+**5. Reported beside it, with no bar:**
+- **Blocks that would have ended the episode.** Decoded right, a first block under 0.15 m, or one with an action near zero, is a stop, and a rerun would have recorded no turn for it or a shorter one. S3-14 says "returned block", so the reading uses the block. Reported: an upper count of the blocks that may have been stops, and M1 again with those counted as not toward. Counted is a block whose commanded length, logged by the client, is at most 0.73 m under the release's decode (every block under 0.15 m would show that), or that holds a frame that turned at most 0.001 rad after recovery and moved at most 0.055 m (an action of zero shows as 0.052 m). The first part misses no block under 0.15 m; the second is a cut of ours, so a block with one near-zero action just above it would be missed.
+- The share of left turns per condition, and the teacher's 149 of 208 for scale.
+- **M1 split by whether the encoder's tokens are live or constant at the first query** (85 and 123 of the 208 eligible), with the same interval and no bar (hear-planning's addition, before any contrast). At the first query T1's tokens are one and the same constant array in 172 of the 279 episodes (none of the 12 with line of sight), so there only the level-and-phase features tell the two conditions apart (`verified`, hashes counted 2026-12-25).
+  **What the constant group is** (found 2026-12-25, before any contrast; `verified` on stop D's saved clips, by `speculative` extension here, since the closed loop saved no audio): in stop D's 25,228 windows the constant ones are the near-silent ones. All 6,289 lie below -130 dBFS after the gain, next to some 200 nearly constant ones; the median line-of-sight window lies at -27.5. The ring is still in them, and Step 2's cue has the true side in about 96 % of the out-of-sight windows down there. Above -100 dBFS it has the true side in about a fifth, the wrong one in somewhat fewer, and none in the rest. The level-and-phase features have no floor for the phase, so they carry a side that, by our estimate, no listener or microphone would get (`speculative`: the renders have no calibrated level). If the constant group of the 279 episodes is the same kind of window, M1 on it is not evidence that the model uses a sound that can be heard. The live group may still hold a few near-silent windows.
+
+**6. What each outcome leads to.** One seed, one model; a go or no-go, not a finding. In every case M2 stays void and no cell of the M1 by M2 grid, nor S3-14's outcome 4, is read.
+- **M1 passes:** "at the first turn, in rooms it never saw, train-fs1 turns toward the source's side more often with the ears as they are than exchanged", and the split is given in the same sentence. If the live group's interval does not lie wholly above 0, the sentence adds "and this is not shown where the sound is loud enough for the encoder". Not said: that it arrives more often, or that a retrained model will do the same.
+- **M1 does not pass.** One of three sentences, by the interval of intact minus exchanged:
+  - it contains 0: "no sign at the first turn that the model uses the sound's direction";
+  - it lies above 0 (the mean is under the bar): "a small difference, below the bar", with the live group's sentence as above;
+  - it lies below 0: "at the first turn the model turns away from the source's side more often with the ears as they are; not a use of the sound as meant".
+  In the first two, if the interval's upper end is 0.15 or more, also "an effect of the bar's size is not excluded".
+  It is not read as "the model cannot use the sound".
+- **A check of item 2 or the gate of item 3 fails:** nothing is read, M1 stays void, and hear-planning decides.
+- **In every case no quote for a retraining is put to the owner on M1 alone.** The near-silent windows are in the training data too; what to do about them comes first, and hear-planning takes that to the owner.
+
+**7. How.** A reader with tests by its own reviewed PR; the reading only after this amendment is merged; a fresh reviewer recounts from the raw files, and hear-planning does too. The report keeps the void M1 beside the recovered one and says which is which.
+
+Nothing else in the plan is changed by this amendment, and it approves no rental.
+
 ### 2026-12-25: POST HOC, the near-silent windows: why they exist, and what the audible cue points at out of sight (hear-planning's direction, 2026-12-25; items A and B written before anything in them is computed; Mac only, nothing rented)
 
 Append only: no line above is edited.

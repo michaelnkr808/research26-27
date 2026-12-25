@@ -82,3 +82,9 @@
 !train-dagger/steps.log
 !train-dagger/outcome.json
 !train-dagger/a0.json
+# the near-silent windows and M1 from the first blocks (PLAN amendments 2026-12-25): no ids
+!near-silent-v1/
+!near-silent-v1/read.json
+!near-silent-v1/why.json
+!m1-first-block-v1/
+!m1-first-block-v1/read.json

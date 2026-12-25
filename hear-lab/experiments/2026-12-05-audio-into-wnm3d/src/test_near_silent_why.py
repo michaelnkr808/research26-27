@@ -56,16 +56,16 @@ class TestWhy(unittest.TestCase):
         self.assertEqual(b["ahead_2"]["opposite_probe_t1_on_the_way"]["share"], 0.0)
         self.assertEqual(W.reading_b({"n": 99, "n_scenes": 20, "lo": 0.9, "hi": 1.0}), "not read: too few windows or scenes")
 
-    def test_a_door_leaf_is_thin_tall_and_at_a_door(self):
+    def test_a_door_box_is_thin_tall_and_at_a_door(self):
         hole = [np.array([[0.0, 0.0], [0.9, 0.0]])]
         a = 0.6
         turn = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
-        leaf = box([0, -0.05, 0], [0.9, 0.05, 2.1]).reshape(-1, 3)
-        self.assertTrue(W.is_door_leaf(leaf, hole))
-        self.assertTrue(W.is_door_leaf(leaf @ turn.T, [hole[0] @ turn[:2, :2].T]))
-        self.assertFalse(W.is_door_leaf(leaf + [3, 0, 0], hole))
-        self.assertFalse(W.is_door_leaf(leaf * [1, 1, 0.5], hole))
-        self.assertFalse(W.is_door_leaf(leaf * [1, 6, 1], hole))
+        panel = box([0, -0.05, 0], [0.9, 0.05, 2.1]).reshape(-1, 3)
+        self.assertTrue(W.is_door_box(panel, hole))
+        self.assertTrue(W.is_door_box(panel @ turn.T, [hole[0] @ turn[:2, :2].T]))
+        self.assertFalse(W.is_door_box(panel + [3, 0, 0], hole))
+        self.assertFalse(W.is_door_box(panel * [1, 1, 0.5], hole))
+        self.assertFalse(W.is_door_box(panel * [1, 6, 1], hole))
 
     def test_reading_a(self):
         s = lambda **k: {**{n: 0.0 for n in W.NAMES}, "n": 10, **k}

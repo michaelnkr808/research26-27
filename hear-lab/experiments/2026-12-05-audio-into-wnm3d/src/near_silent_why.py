@@ -33,7 +33,7 @@ AHEAD_M = (2.0, 1.0, 4.0)
 TURNS = ((8, 5.0), (32, 15.0))
 MIN_N, MIN_SCENES = 100, 10
 DOOR_MIN_HEIGHT_M, DOOR_MAX_THICK_M, DOOR_AT_HOLE_M = 1.7, 0.35, 0.3
-REPAIRS = ("door_leaves_out", "boxes_around_the_source_out", "both_out", "both_and_walked_through_out")
+REPAIRS = ("door_boxes_out", "boxes_around_the_source_out", "both_out", "both_and_walked_through_out")
 NAMES = ("open", "boxed_in", "walk_cut", "not_placed")
 
 
@@ -114,7 +114,7 @@ def crossings(eyes: np.ndarray, tri: np.ndarray) -> list:
     return out
 
 
-def is_door_leaf(corners: np.ndarray, doors: list) -> bool:
+def is_door_box(corners: np.ndarray, doors: list) -> bool:
     lo, hi = corners.min(0), corners.max(0)
     a = np.radians(np.arange(0, 180))
     p = corners[:, :2] @ np.stack([np.cos(a), np.sin(a)])
@@ -137,9 +137,9 @@ def scene_job(job) -> list:
     kinds = [str(h.get("type", "")) for h in structure.get("holes", []) if h.get("profile")]
     doors = [h for h, k in zip(holes, kinds) if k.upper() in ("DOOR", "OPENING")]
     byid = {str(x.get("ins_id")): x for x in labels if "bounding_box" in x}
-    leaves = {i for i, p in enumerate(parts) if p[0] == "box" and is_door_leaf(geometry.box_corners(byid[p[1]]), doors)}
+    door_boxes = {i for i, p in enumerate(parts) if p[0] == "box" and is_door_box(geometry.box_corners(byid[p[1]]), doors)}
     filled = sum(any(np.linalg.norm(np.clip(c, h.min(0), h.max(0)) - c) <= DOOR_AT_HOLE_M for c in
-                     (geometry.box_corners(byid[parts[i][1]])[:, :2].mean(0) for i in leaves)) for h in doors)
+                     (geometry.box_corners(byid[parts[i][1]])[:, :2].mean(0) for i in door_boxes)) for h in doors)
     grids = []
     for c in CELLS:
         g = Grid(V.min(0), V.max(0), c)
@@ -159,8 +159,8 @@ def scene_job(job) -> list:
         inside = {i for i in keep if parts[i][0] == "box" and parts[i][1] in ep["containers"]}
         walked = {int(owner[faces[k]]) for _, k, _ in cr if parts[owner[faces[k]]][0] == "box"}
         (g, cells), rec["repairs"] = grids[0], {}
-        for r, drop in (("door_leaves_out", leaves), ("boxes_around_the_source_out", inside), ("both_out", leaves | inside),
-                        ("both_and_walked_through_out", leaves | inside | walked)):
+        for r, drop in (("door_boxes_out", door_boxes), ("boxes_around_the_source_out", inside), ("both_out", door_boxes | inside),
+                        ("both_and_walked_through_out", door_boxes | inside | walked)):
             reg = g.regions(np.unique(np.concatenate([cells[i] for i in keep if i not in drop])))
             s, e = g.place(reg, src), g.place(reg, eyes[-1])
             rec["repairs"][r] = {f: name_of(g.place(reg, eyes[f]), e, s) for f in ep["frames"]}
@@ -311,7 +311,7 @@ def main(argv=None) -> int:
                  "episodes_with_a_crossing": sum(bool(r["crossings"]) for r in good.values())}
     per_scene = {r["scene"]: r for r in got}.values()
     out["beyond_the_amendment"] = {
-        "openings": sum(r["openings"] for r in per_scene), "openings_filled_by_a_door_leaf": sum(r["openings_filled"] for r in per_scene),
+        "openings": sum(r["openings"] for r in per_scene), "openings_filled_by_a_door_box": sum(r["openings_filled"] for r in per_scene),
         "scenes_with_a_filled_opening": sum(r["openings_filled"] > 0 for r in per_scene),
         "shares_after_repair": {x: {g: shares([good[k[0]]["repairs"][x][rows[k]["frame"]] for k in names["0.05"] if f(rows[k])])
                                     for g, f in pick.items()} for x in REPAIRS}}

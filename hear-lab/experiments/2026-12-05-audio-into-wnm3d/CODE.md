@@ -677,3 +677,13 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 | `config-dagger-checks.yaml` "schedule" | the minutes the guards add up |
 | `src/dagger_dryrun.py` | the Mac dry run; `results/dagger-dryrun/dryrun-mac.txt` is its transcript |
 | `src/test_dagger_run.py` | the tests |
+
+## The near-silent windows, and M1 from the first blocks (PLAN amendments 2026-12-25; Mac only)
+
+| File | What it does |
+|---|---|
+| `src/near_silent_read.py` | which windows have constant tokens, their level, and the earlier readings split by them; `--floor` counts the encoder's cells at the floor (about 2 minutes on 6 workers); writes `results/near-silent-v1/read.json` |
+| `src/near_silent_why.py` | items A and B: the way through the air in the rebuilt mesh, what closes it, what the cue points at; needs the scene files; writes `results/near-silent-v1/why.json`, and with `--local-out` a file with ids that stays local |
+| `src/m1_first_block.py` | M1 from eval-fs1-r2's first blocks: checks, known answer, reading; `--checks-only` shows no share; writes `results/m1-first-block-v1/read.json` |
+| `src/posthoc_stopd_mlp.py --predictions` | also keeps the MLP's predictions (ids, local) |
+| `src/test_near_silent_read.py`, `test_near_silent_why.py`, `test_m1_first_block.py` | the tests |
