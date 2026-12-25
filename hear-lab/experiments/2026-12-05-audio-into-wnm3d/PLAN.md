@@ -1769,3 +1769,89 @@ Beside them, no bar: the share between -130 and -100 dBFS (a repair that only li
 **4. The full renders** need no rental of their own: at 500 rays stop D's 648 episodes took under 5 minutes on 31 cores, so they can be made on the training machine.
 
 Nothing else in the plan is changed by this amendment, and it approves no rental.
+
+### 2026-12-25: heading after 2 m as the primary measure, read in a capped closed loop (IN FORCE from 2026-12-25; hear-planning's direction; written before any training or closed loop on the repaired audio exists; approves no rental)
+
+**The owner's answer.** hear-planning asked in the planning window "Do you want to go with short drives and the 2-metre check for the next run?"; the owner answered "but yes" (2026-12-25, relayed by hear-planning, who reads it as yes to this design: heading after 2 m as the primary measure, the loop capped at 2 m or 8 queries, no early-stop fix, no arrival result from this run). It covers the design only. The retraining and each later rental need their own yes on their own quote. The check render of the mesh amendment was running when this was put in force; none of its numbers had been looked at.
+
+**Why.** M1 reads the first action block, which turned train-fs1 by a median of only about 2 degrees. That block covers about 1.1 m; over it even the teacher turns toward the source in about 0.71 of its routes, and after 2 m it is on the source's side in 0.83. So 2 m gives a direction more room to show. M1 is still reported beside this measure, as written.
+
+**1. The measure.** The straight line from the start to where the walker is once it has walked 2 m; it counts as toward when that point lies on the source's side of the starting heading. Eligible: the source at least 20 degrees off the median plane at the start (M1's rule). **An episode that never reaches 2 m counts as not toward, in every condition**, whatever the cause: a predicted stop, a blocked path, or the query cap. The three causes, and the share that reaches 2 m by the side walked, are reported per condition. Beside it, no bar: the same side at the end of the walk for episodes that stopped after at least 0.5 m.
+
+**It sees the teacher's turning** (stop D's 648 training routes, `verified`; scene-clustered 95 % intervals):
+
+| walked | toward | of |
+|---|---|---|
+| 0.25 m | 0.687 [0.640, 0.732] | 406 |
+| 1 m | 0.758 [0.712, 0.801] | 405 |
+| **2 m** | **0.831 [0.786, 0.873]** | 349 |
+| 3 m | 0.856 [0.809, 0.901] | 305 |
+| 4 m | 0.903 [0.859, 0.944] | 258 |
+
+Out of sight at 2 m: 0.834 [0.788, 0.879] of 302. 2 m and not 4 m, because fewer routes and fewer of the model's walks are that long. The routes behind the 279 development ids agree: at 2 m toward in 0.837 [0.783, 0.887] of the 208 eligible starts, and in 0.837 [0.780, 0.889] of the 196 out of sight (`verified`). The table leaves out routes shorter than 2 m; the measure would count them as not toward, but no eligible development route is that short.
+
+**The contrast and the bar.** Intact minus ears exchanged, paired by episode. Passes when the difference is **at least 0.10 and the lower bound of its scene-clustered 95 % interval is above 0**. M1's bar was 0.15. 0.10 is proposed because a true effect of 0.15 would miss a bar of 0.15 half the time. Whether 0.15 is reached is reported too. A pass says the side of the sound moves the heading; it does not say the model arrives. **What the size means:** the teacher is toward in 0.83, so a model that followed the sound as well as the teacher would show a difference of several tenths. A pass near 0.10 is a weak influence and is worded so.
+
+**The sentences, fixed now** (`src/heading_2m.py`, `sentence`; "underpowered, n usable starts" is added below 120):
+
+| intact minus exchanged | what is said |
+|---|---|
+| at least 0.10, lower bound above 0 | passes: the side of the sound moves the heading (item 7a adds a condition) |
+| lower bound above 0, mean below 0.10 | does not pass: a difference below the bar |
+| the interval holds 0 | does not pass: no sign after 2 m that the model uses the sound's direction |
+| the whole interval below 0 | does not pass: the walk goes away from the source's side more often with the ears as they are; not a use of the sound as meant |
+
+A miss whose upper bound is 0.10 or more also says that an effect of the bar's size is not excluded. **Intact minus off** has no bar, and stops could earn it as well (item 7a). So "with sound the walk heads to the source's side more often than without" is said only if the lower bound is above 0 over all starts and on the pairs that reach 2 m in both conditions; if only the first holds: "with sound the walk reaches 2 m on the source's side more often; a change of heading is not shown"; otherwise "no gain from sound shown". It says nothing about direction by itself. **M1 beside it:** if M1 passes and this measure does not, it is reported as "a first turn toward the sound that is not carried into the heading after 2 m", and no claim rests on it.
+
+**Power** (`speculative`: independent episodes, normal interval, 100,000 draws; s = the share of pairs that differ, unknown for this measure). Chance to **reach the bar**; to pass, item 7a's condition must hold too, which costs some of it (at 150 starts and 80 % reaching 2 m, a true heading effect of 0.20 reaches the bar in 0.82 and passes in 0.74):
+
+| usable starts | s | no effect | true 0.10 | true 0.15 | true 0.20 |
+|---|---|---|---|---|---|
+| 73 | 0.25 | 0.03 | 0.41 | 0.76 | 0.97 |
+| 73 | 0.45 | 0.03 | 0.26 | 0.51 | 0.76 |
+| 120 | 0.25 | 0.02 | 0.53 | 0.89 | 0.99 |
+| 120 | 0.45 | 0.03 | 0.39 | 0.71 | 0.93 |
+| 150 | 0.25 | 0.01 | 0.53 | 0.92 | 1.00 |
+| 150 | 0.45 | 0.03 | 0.46 | 0.80 | 0.97 |
+
+Evidence and code: `src/heading_2m.py`, `results/heading-2m-v1/evidence.json`.
+
+**2. Which starts.** Primary on starts that are out of sight and audible, both on the repaired audio, fixed from the renders before any model is run. Audible: the first query's window above the noise level if a noise is added, else above -100 dBFS after the gain; whether a noise is added, and its level, comes as an amendment after the check render and before any model is run. All other starts are reported apart. Expected: 196 of the 279 are eligible and out of sight on the old mesh, and only 73 of them had live encoder tokens at the start (`verified`; by level the count may differ a little). The check render, on training rooms, gives a first rate; the count itself comes from the repaired renders of these 279 starts, before any model is run. **Below 120, the bar is kept and the reading is called underpowered.**
+
+**3. The capped loop.** An episode ends once 2 m are walked, or when the actions of its 8th query are carried out. Not 4: of train-fs1's 40 correctly decoded walks (30 on A0's training routes, 10 development ids in sampler-diag B1) 32 reach 2 m, and 7 of those need 5 to 7 queries (`verified`). No driving is forced. The paper says the episodes were cut there.
+
+**Three conditions:** intact, ears exchanged, audio off. Off is secondary, without a bar (its sentences: item 1).
+
+**4. Arrivals.** This run gives no success rate, SPL or arrival result, and none may be quoted from it. The early stops remain.
+
+**5. Costs** (`speculative`; 1.07 to 1.33 USD/h; 9.2 s per query and 3.7 s per episode fitted on eval-fs1-r2, 3.5 queries per episode from A0's walks):
+
+| item | hours | USD |
+|---|---|---|
+| retraining, one seed, with the renders | about 24 | 26 to 32 |
+| capped loop, 279 ids, three conditions (off is a third of it), with 2 h setup | about 10.5 | 11 to 14 |
+| **together** | about 34.5 | **37 to 46** |
+| then: the test pass, 150 usable starts, three conditions (loop 4.5 h; setup, scene check and start renders about 3 h) | about 7.5 | 8 to 10 |
+| only if more money comes: a second seed with its own capped loop | about 34.5 | 37 to 46, without a test pass of its own (8 to 10 more) |
+
+**What the 24 h hold:** train-fs1's run took 23.9 h from creation to its end, with M0 and the decision-step gate and its data block inside. M0 (1.3 h) now falls away; the repaired renders (minutes at 500 rays), their encoder features (75 minutes for stop D's 648 episodes) and the count of audible decision steps come in. The two about cancel. So the gate is inside, and nothing is added for it.
+
+Against 78.06 USD: the first run and the test pass fit. The first run and a second seed fit only at the low end. All three do not.
+
+**6. The test pass is the confirming reading.** The 279 ids have been looked at, so their number is the **development reading**. The same measure, contrast and bar are then read once on test scenes no model of ours has been run on (the released model has been, on 126 of the 1,432 episodes, in Step 1). S3-12 leaves 1,432 filtered test episodes in 416 scenes, 967 of them not visible at the start.
+
+- **Sized by usable starts, not by ids.** From the 967 not-visible ids, in Step 1's frozen order of the 5,000 (seed 20261121), scenes that build are kept, the audio of each start is rendered, and starts that are eligible, out of sight and audible (item 2) are kept until there are **150**, or the ids run out; the number reached is then reported with its power. Only those are driven, in the three conditions. If the money allows fewer, the lower number is fixed in the retraining's quote, before any output of the new model is seen.
+- **Enough ids?** 70 % of the 279 are eligible and out of sight. If 37 % of those are audible (the old mesh) 150 usable starts take about 570 ids; at 88 % (the open-air share, an upper guess) about 240 (`speculative`). These are old-mesh shares: if starts come into sight on the repaired mesh as windows do (about 22 %), it is about 310 to 735 ids. Whether the test meshes build is not known: their files are not on the Mac; of the 300 development ids 279 built.
+- **When it is run.** The development reading passes: yes. It misses with fewer than 120 usable starts: yes, because that miss is underpowered; but "bar reached, heading not shown" goes to the owner first at any size (item 7a). It misses with 120 or more: no, and the miss is the result.
+- **If the two disagree,** the test reading is the result, and both are reported.
+
+**The development reading may well be underpowered.** With 73 usable starts, the old mesh's number, a true 0.15 reaches the bar 0.76, 0.61 and 0.51 of the time at s = 0.25, 0.35 and 0.45; with 150, 0.92, 0.87 and 0.80. With no true effect the bar is reached in at most about 3 % (100,000 draws; hear-planning's own simulation agrees).
+
+**Order if money is short:** the first run, then the test pass, then a second seed only if more money comes.
+
+**7. Four rules the review of this amendment asked for** (in force from 2026-12-25). hear-planning asked in the planning window: "Do you want to add the four rules to the plan for the next run, knowing rule 1 costs a bit more than I first said? This doesn't approve any spending." The owner: "sure as long as we have enough  money for it" (relayed by hear-planning, who reads it as yes to (a) to (d)). **The condition:** the first run plus the test pass fit the credit. The credit is read again after the check render and stands in the retraining's quote; if the two no longer fit at the high end, hear-planning is told before that quote goes out. No rental is approved.
+
+- **(a) The bar must not be passed by stops alone.** If exchanged ears only made the model stop more often, the bar could be reached with no change of heading: in 0.42 of simulated readings when 2 m is reached in all intact walks and in 80 % of the exchanged ones and the headings are drawn independently (0.54 when they are the same in both; the first reviewer's simulation). So "the side of the sound moves the heading" is said only if **the same contrast on the pairs that reach 2 m in both conditions also has its lower bound above 0**. That lets such a case through in 0.03. The price: a true heading effect of 0.20 passes in 0.74 instead of 0.82 (`speculative`: 150 starts, independent, 80 % reaching; `guard` in `src/heading_2m.py`). Bar reached but this missed is called "bar reached, heading not shown". It applies to the test reading too. If the development reading ends so, the test pass is not started and it goes to the owner first.
+- **(b) The mesh amendment's bars.** Bar 3 missed: nothing is trained. Bar 4 missed: the retraining is not asked for until hear-planning has decided, because no claim about direction out of sight could rest on such sound.
+- **(c) The gate before the capped loop** is the decision-step gate, as for train-fs1 (amendment 2026-12-10, item 3, reading 5), read on **the frozen 544 decision steps, minus those in sight on the repaired mesh, minus those whose window is not audible on it** (item 2's rule); boxes are only taken out of the mesh, so a new selection by the same rule gives the same steps. M0 is not run. Before training, the audible held-out decision steps and scenes are counted from the repaired renders, and the number below which the gate is **unreadable** is written down with its power; the frozen set lies in only 9 scenes, on the old mesh 146 of its steps in 6 scenes are audible, and reading 5 needs every leave-one-scene-out mean below 0. If the count on the machine makes it unreadable, **the training still starts**, provided the retraining's quote said so before the owner answered it (hear-planning, 2026-12-25). That quote states in plain words the forecast of audible held-out steps and scenes from the check render against the number below which the gate is unreadable, and that below it the training goes on and the driving test needs the owner's own word. If the forecast itself says "probably unreadable", hear-planning gets it before the quote goes out. Unreadable or missed: no loop is asked for by default; the owner gets the result the same day and may still ask for it (F5's clause).
+- **(d) The test set, "touched once" (S3-12, O7).** The confirming pass is that one use. Its starts are closed to any tuning. A second seed, if bought, is driven on the same starts; that is declared now, and how two seeds are read together is written before it is quoted. A later arrival result uses only test **scenes** not driven here; scenes only rendered to see whether a start is audible stay open, because no model output is seen there (hear-planning's clarification of what the owner was asked, "rooms we haven't driven in"). If 150 starts are driven out of the first 240 to 570 ids, about 120 to 125 scenes are used and about 290 remain, with about 890 filtered episodes, 540 of them not visible at the start (`verified` counts of the lists, drawing the 150 at random because the audible ones are not known yet).

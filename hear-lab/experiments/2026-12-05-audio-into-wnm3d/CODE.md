@@ -697,3 +697,12 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 | `src/mesh_check.py` | `air` (a way through the air per episode), `inputs`, `render` (one of the eight conditions), `read` (the bars) |
 | `src/mesh_check_blocks/` | the machine's timer, setup and run |
 | `src/test_mesh_check.py` | the tests |
+
+## Heading after 2 m (PLAN amendment 2026-12-25; Mac only)
+
+| File | What it does |
+|---|---|
+| `src/heading_2m.py` | the primary measure's side after 2 m, and its evidence on saved files: the teacher at several distances, train-fs1's walks and queries, the power; writes `results/heading-2m-v1/evidence.json` (no ids) |
+| `src/test_heading_2m.py` | the tests |
+
+The capped loop itself (ending an episode at 2 m or after 8 queries) and the reader of its runs are not built yet.
