@@ -801,3 +801,13 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 - **Saved:** logs, `code` logs and pod JSONs in `results/clean/none-td10-e43/` and `results/clean/dinov3-td10-e42/`; five ledger rows.
 - **Still to run:** none e43 shard 0, dinov3 e42 shards 2 and 3, all of none e42, dinov3 e43 and c-radiov4 e42; nine pods Pending. c-radiov4 e43 is not submitted: it needs two places and we count 15 of 16 GPUs.
 - **Next step:** submit c-radiov4 e43 when the count leaves room for its two pods. The lead recounts when all six are complete.
+
+
+## 2026-12-25T22:50Z [agent] c-radiov4 e43 at t_d = 10 submitted, the sixth Job; ten shards done; no outcome read
+- **Go:** the owner's OK for the six Jobs (2026-12-25T08:54Z, passed on by the lead); this one waited for two places.
+- **Test-set use, logged before any outcome is read:** clean LIBERO, 2,000 rollouts, evaluation seed 43, t_d = 10, checkpoint c-radiov4 joint mask, training seed 0 (3a6ce690e34d).
+- **Submitted (verified, kubectl):** `stacking-encoders-fcd-clean-c-radiov4-s0-td10-e43`, uid dc95f61d-c25c-40c6-ba44-774e94ccb6da, created 2026-12-25T22:49:14Z, file sha256 a641fe6c0c75, deadline 183,600 s after creation (2026-12-28T01:49Z). Code check ok, preflight RESULT=ok, server dry run passed; it differs from the e42 file only in the name, the seed label and EVAL_SEED. Count after: 16 GPUs, 10 unfinished Jobs.
+- **Done since 15:05Z (verified, pod logs):** dinov3 e43 shards 0 and 1, dinov3 e42 shard 2, c-radiov4 e42 shards 0 and 2: exit 0, 500 of 500 each, no records from before, records equal to the printed sha256, t_d 10 and the right evaluation seed in every row, no double key, no row with an error. GPU use over the rollout phase 88 to 91%. Run time 1.34 to 1.55 h per shard. That makes 10 of 24 shards.
+- **Saved:** `results/clean/dinov3-td10-e43/`, `dinov3-td10-e42/`, `c-radiov4-td10-e42/`; ledger rows.
+- **Still to run:** none e42 (all), none e43 shard 0, dinov3 e42 shard 3, dinov3 e43 shards 2 and 3, c-radiov4 e42 shards 1 and 3, c-radiov4 e43 (all).
+- **Next step:** save each shard as it ends; the lead recounts when all six are complete.
