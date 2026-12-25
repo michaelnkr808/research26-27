@@ -2188,4 +2188,8 @@ The next run's design is drafted as PROPOSED in PR #267 (draft, not in force, no
 
 Cost by the specialist (`speculative`, against 78.06 USD): 35 to 46 for the retraining with the capped loop, 12 to 15 for 300 test starts, 35 to 46 for a second seed with its loop. The first two fit together; all three do not.
 
-**Next step:** no instance exists. The lead: the check render's quote in the experiment window, and yes or no in the planning window on the 2 m measure with the capped loop. Then the check render, read by 2026-12-29. Later dates as in the thirty-third addendum.
+**Thirty-seventh addendum, 2026-12-25T19:22Z [agent, lead, planning].** Two answers from the lead. In the planning window, "but yes", read by planning as yes to the next run's design as put to him: heading after 2 m, a closed loop that ends at 2 m or after 8 queries, no early-stop fix, no arrival or success result from that run. It was passed on to the specialist as a yes to the design only, not to any rental. PR #267 now puts the design in force and is in review at 9a1dba51, not merged.
+
+In the experiment window, "yes sure go for it" to the check render's quote (reported by the specialist, not seen by planning). By its report the render has been running since 19:00Z on Vast instance 67978892 (EPYC 7402, 32 cores, 0.21 USD/h, stop on the machine at 22:00Z, about 0.65 USD plus traffic at most against about 1.50 quoted). The machine quoted, in Norway, was gone, so this is a different one below the quoted price. The 500-ray conditions finished with no failed episode; the 5,000-ray ones are under way. No reading yet.
+
+**Next step:** the specialist reads the check render against the bars written beforehand, saves the output and destroys the instance; planning recounts from the raw files. Then the gain and noise decision and a quote for the retraining, which needs the lead's own yes. PR #267 merges after a clean review. Later dates as in the thirty-third addendum.
