@@ -1,0 +1,155 @@
+{
+ "what": "starts by view, acoustic line of sight and detour ratio",
+ "known_answer_sight_as_the_engine_had_it": {
+  "old": [
+   1957,
+   1957
+  ],
+  "repaired": [
+   1957,
+   1957
+  ]
+ },
+ "known_answer_old_mesh_on_the_development_starts": [
+  279,
+  279
+ ],
+ "development": {
+  "in_acoustic_sight": {
+   "old": {
+    "starts": 14,
+    "scenes": 14
+   },
+   "repaired": {
+    "starts": 23,
+    "scenes": 22
+   }
+  },
+  "source_out_of_the_picture": {
+   "starts": 148,
+   "scenes": 130
+  },
+  "out_of_the_picture_in_acoustic_sight_repaired": {
+   "starts": 19,
+   "scenes": 19
+  },
+  "the_same_and_20_deg_to_a_side": {
+   "starts": 19,
+   "scenes": 19
+  },
+  "out_of_acoustic_sight_and_20_deg_repaired": {
+   "all": {
+    "starts": 188,
+    "scenes": 157
+   },
+   "under 1.5": {
+    "starts": 111,
+    "scenes": 97
+   },
+   "1.5 to 2": {
+    "starts": 43,
+    "scenes": 41
+   },
+   "over 2": {
+    "starts": 34,
+    "scenes": 32
+   }
+  },
+  "all_starts": {
+   "all": {
+    "starts": 279,
+    "scenes": 224
+   },
+   "under 1.5": {
+    "starts": 177,
+    "scenes": 149
+   },
+   "1.5 to 2": {
+    "starts": 61,
+    "scenes": 57
+   },
+   "over 2": {
+    "starts": 41,
+    "scenes": 39
+   }
+  },
+  "all_starts_rough_ratio": {
+   "all": {
+    "starts": 279,
+    "scenes": 224
+   },
+   "under 1.5": {
+    "starts": 180,
+    "scenes": 151
+   },
+   "1.5 to 2": {
+    "starts": 61,
+    "scenes": 58
+   },
+   "over 2": {
+    "starts": 38,
+    "scenes": 36
+   }
+  },
+  "same_group_by_both_ratios": [
+   273,
+   279
+  ]
+ },
+ "test_no_scene_files_on_the_mac": {
+  "all_starts_rough_ratio": {
+   "all": {
+    "starts": 1432,
+    "scenes": 416
+   },
+   "under 1.5": {
+    "starts": 1033,
+    "scenes": 377
+   },
+   "1.5 to 2": {
+    "starts": 263,
+    "scenes": 187
+   },
+   "over 2": {
+    "starts": 136,
+    "scenes": 101
+   }
+  },
+  "source_not_visible": {
+   "all": {
+    "starts": 967,
+    "scenes": 350
+   },
+   "under 1.5": {
+    "starts": 632,
+    "scenes": 297
+   },
+   "1.5 to 2": {
+    "starts": 216,
+    "scenes": 158
+   },
+   "over 2": {
+    "starts": 119,
+    "scenes": 90
+   }
+  },
+  "source_out_of_the_picture_acoustic_sight_unknown": {
+   "all": {
+    "starts": 486,
+    "scenes": 258
+   },
+   "under 1.5": {
+    "starts": 262,
+    "scenes": 173
+   },
+   "1.5 to 2": {
+    "starts": 134,
+    "scenes": 110
+   },
+   "over 2": {
+    "starts": 90,
+    "scenes": 73
+   }
+  }
+ }
+}

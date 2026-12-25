@@ -698,6 +698,9 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 | `src/mesh_check_blocks/` | the machine's timer, setup and run |
 | `src/test_mesh_check.py` | the tests |
 | `src/mesh_check_sides.py` | post hoc on mesh-check-v1: which side the repeating sound points at, the gate's and the starts' forecast; writes `sides.json` (no ids) |
+| `src/repaired_probe.py` | stop D's probe on mesh-check-v1's repaired clips (level, phase, both; the source's side, the way there), with the known answer and the go / no levels of PLAN amendment 2026-12-25; writes `read.json` (no ids) |
+| `src/repaired_detours.py` | beside it: detour groups, the louder ear of a ring's first 10 ms, and the starts by view, acoustic sight and detour; writes `detours.json` and `starts.json` (counts only) |
+| `src/test_repaired_probe.py` | tests of both |
 
 ## Heading after 2 m (PLAN amendment 2026-12-25; Mac only)
 
