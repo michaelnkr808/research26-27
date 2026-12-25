@@ -114,8 +114,9 @@ def test_cases():
 
 
 def write_logs(folder, cell, bench, depth, wins, seeds=R.SEEDS, drop=0, shards=2, edit=None, pin=None, plain=False,
-               raised=None, code=0):
-    """raised: the rollout keys (pass, suite, id) in shard 0's errors file, one line each; code: shard 0's exit code."""
+               raised=None, code=0, card="NVIDIA A100-SXM4-80GB", envs=4):
+    """raised: the rollout keys (pass, suite, id) in shard 0's errors file, one line each; code: shard 0's exit code.
+    card and envs: a CARD and an ENVS line, which the plain logs of the older evaluations do not all have."""
     folder.mkdir(parents=True)
     config, mask = R.CELLS[cell]
     run = (R.RUN16 if depth == 16 else R.RUN8)[cell]
@@ -142,7 +143,8 @@ def write_logs(folder, cell, bench, depth, wins, seeds=R.SEEDS, drop=0, shards=2
             if code:
                 shown = [f"(records body not printed: pod exit 1; the file is on the PVC at /mnt/r{s}.jsonl)"]
         (folder / f"shard{s}.log").write_text("\n".join(
-            [f"=== MODEL {pin}  /mnt/runs/runs/{run}/model.pt", f"[rollout] finished: {len(body)} records, 1 errors in 9s", f"=== FILE r{s}.jsonl sha256 {sha} "
+            [*([] if plain else [f"SRC_GIT_COMMIT=x SHARD={s} NSHARDS={shards} EVAL_TRY=1 ENVS={envs} CUDA_GRAPH=1", f"CARD {card}"]),
+             f"=== MODEL {pin}  /mnt/runs/runs/{run}/model.pt", f"[rollout] finished: {len(body)} records, 1 errors in 9s", f"=== FILE r{s}.jsonl sha256 {sha} "
              f"bytes 0 lines {len(body)}", *shown, f"=== END r{s}.jsonl", *tail]))
         if shown is not body:
             (folder / f"r{s}.jsonl").write_text("\n".join(body) + "\n")
@@ -296,7 +298,7 @@ def test_files():
         b21 = write_logs(d / "b21", "none-j", "clean", 8, same["none-j"], seeds=(41,), drop=21)
         unread = flags("clean", [f"{c}={d / 'does-not-exist'}" for c in R.CELLS])
         data, out = run(b=swap(b21), c=unread, p=nowhere)
-        assert data["case"]["case"] == "M" and set(data) == {"tag", "pins16", "bridge", "case"} and "16-layer records not opened" in out
+        assert data["case"]["case"] == "M" and set(data) == {"tag", "pins16", "setup", "bridge", "case"} and "16-layer records not opened" in out
         three = {c: v for c, v in PINS.items() if c != "none-f"}
         (d / "three.json").write_text(json.dumps(three))
         no_f = [other(cl, "clean", "none-f=MISSING"), other(l, "lp", "none-f=MISSING")]
@@ -408,8 +410,26 @@ def test_files():
             f = Path(it.split("=", 1)[1]) / "shard0.log"
             f.write_text(f.read_text().replace(old, put, 1))
             refused(words, "clean", *bridge, *pins, *new, *other(cl, "clean", it))
-        print("10 ok: refused with nothing printed: a later stage's records, another model, depth, mask, run, config, t_d or "
-              "seed, a key twice, timing rows, an unfinished or altered log")
+        for name, kw, words in (("l40", {"card": "NVIDIA L40S"}, "A100 80 GB with 4; L40 or L40S with 4"),
+                                ("envs8", {"envs": 8}, "A100 80 GB with 4; A100 80 GB with 8"),
+                                ("l4", {"card": "NVIDIA L4"}, "expected one L40, L40S or 80 GB A100"),
+                                ("small", {"card": "NVIDIA A100-PCIE-40GB"}, "expected one L40, L40S or 80 GB A100")):
+            fresh()
+            odd = write_logs(d / "setup" / name, "none-j", "clean", 16, good["none-j"], **kw)
+            refused(words, "clean", *bridge, *pins, *new, *other(cl, "clean", odd))
+            odd = write_logs(d / "setup8" / name, "none-j", "clean", 8, same["none-j"], seeds=(41,), **kw)
+            refused(words, "bridge", *swap(odd))
+            if name == "l40":
+                stage(bridge, clean)
+                odd = write_logs(d / "setup-lp", "none-j", "lp", 16, gone["none-j"], **kw)
+                refused(words, "full", *bridge, *pins, *clean, *new, *other(l, "lp", odd))
+        l40 = make("bridge-l40", "clean", 8, same, seeds=(41,), card="NVIDIA L40")
+        l40s = write_logs(d / "bridge-l40s", "none-j", "clean", 8, same["none-j"], seeds=(41,), card="NVIDIA L40S")
+        data, out = call("bridge", *other(l40, "bridge", l40s))
+        assert data["bridge"]["matches"] and data["setup"] == ["L40 or L40S, 4 environments"] and "on L40 or L40S, 4 env" in out
+        assert call("bridge", *bridge)[0]["setup"] == ["A100 80 GB, 4 environments"]
+        print("10 ok: refused with nothing printed: two card types or two numbers of environments, another card, a later "
+              "stage's records, another model, depth, mask, run, config, t_d or seed, a key twice, timing rows, an unfinished or altered log")
 
 
 if __name__ == "__main__":
