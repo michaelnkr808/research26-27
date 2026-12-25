@@ -36,6 +36,7 @@ def table(units: list) -> dict:
     out = {"windows": len(units),
            "same_in_both_draws": W.boot_share([u["a"] == u["b"] for u in units], sc),
            "on_the_source_side": W.boot_share([u["a"] == u["source"] for u in units], sc)}
+    out["second_draw_on_the_source_side"] = W.boot_share([u["b"] == u["source"] for u in units], sc)
     rep = [u for u in units if u["a"] == u["b"]]
     out["repeating_on_the_source_side"] = W.boot_share([u["a"] == u["source"] for u in rep], [u["scene"] for u in rep])
     for m in W.AHEAD_M:
@@ -70,11 +71,13 @@ def main(argv=None) -> int:
                 poses[e] = json.loads((a.inputs / "poses" / "poses" / f"{e}.json").read_text(encoding="utf-8"))["frames"]
             eyes = np.array([f["gs_eye"] for f in poses[e]], dtype=float)
             u = {"scene": r["scene"], "source": int(r["true_side"]), "db": min(abs(r["ear_db"]), abs(s["ear_db"])),
+                 "start": k[1] == 0,
                  **{f"ahead_{m:g}": W.sided(W.ahead(eyes, poses[e][r["frame"]]["gs_forward"], r["frame"], m), W.MIN_LAT) for m in W.AHEAD_M}}
             ears.append({**u, "a": side(r["ear_db"]), "b": side(s["ear_db"])})
             if r["cue_side"] and s["cue_side"]:
                 cues.append({**u, "a": int(r["cue_side"]), "b": int(s["cue_side"])})
-        out[c] = {"louder_ear": table(ears), "time_cue_where_both_have_one": table(cues),
+        out[c] = {"louder_ear": table(ears), "louder_ear_at_the_starts": table([u for u in ears if u["start"]]),
+                  "louder_ear_later": table([u for u in ears if not u["start"]]), "time_cue_where_both_have_one": table(cues),
                   "louder_ear_by_least_difference_db": {str(q): {k: v for k, v in table([u for u in ears if u["db"] >= q]).items() if not k.startswith("ahead")}
                                                        for q in AT_LEAST_DB}}
         heard[c] = x
