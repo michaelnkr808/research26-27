@@ -1769,3 +1769,55 @@ Beside them, no bar: the share between -130 and -100 dBFS (a repair that only li
 **4. The full renders** need no rental of their own: at 500 rays stop D's 648 episodes took under 5 minutes on 31 cores, so they can be made on the training machine.
 
 Nothing else in the plan is changed by this amendment, and it approves no rental.
+
+### 2026-12-25: PROPOSED, not in force: heading after 2 m as the primary measure, read in a capped closed loop (hear-planning's direction, 2026-12-25; waits for the owner's answer; no new audio, training or closed loop exists; approves no rental)
+
+**Why.** M1 reads the first action block, which turns the walker by a median of about 2 degrees. The teacher's own first 0.25 m is on the source's side in only 0.687 of its training routes, so M1 has little to see. M1 is still reported beside this measure, as written.
+
+**1. The measure.** The straight line from the start to where the walker is once it has walked 2 m; it counts as toward when that point lies on the source's side of the starting heading. Eligible: the source at least 20 degrees off the median plane at the start (M1's rule). **An episode that never reaches 2 m counts as not toward, in every condition**, whatever the cause: a predicted stop, a blocked path, or the query cap. The three causes are counted per condition. Beside it, no bar: the same side at the end of the walk for episodes that stopped after at least 0.5 m.
+
+**It sees the teacher's turning** (stop D's 648 training routes, `verified`; scene-clustered 95 % intervals):
+
+| walked | toward | of |
+|---|---|---|
+| 0.25 m | 0.687 [0.640, 0.732] | 406 |
+| 1 m | 0.758 [0.712, 0.801] | 405 |
+| **2 m** | **0.831 [0.786, 0.873]** | 349 |
+| 3 m | 0.856 [0.809, 0.901] | 305 |
+| 4 m | 0.903 [0.859, 0.944] | 258 |
+
+Out of sight at 2 m: 0.834 [0.788, 0.879] of 302. 2 m and not 4 m, because fewer routes and fewer of the model's walks are that long. Not checked: the teacher's routes on the 279 evaluation episodes (their file is not on the Mac).
+
+**The contrast and the bar.** Intact minus ears exchanged, paired by episode. Passes when the difference is **at least 0.10 and the lower bound of its scene-clustered 95 % interval is above 0**. M1's bar was 0.15. 0.10 is proposed because a true effect of 0.15 would miss a bar of 0.15 half the time. Whether 0.15 is reached is reported too. A pass says the side of the sound moves the heading; it does not say the model arrives.
+
+**Power** (`speculative`: independent episodes, normal interval, 40,000 draws; s = the share of pairs that differ, unknown for this measure). Chance to pass:
+
+| episodes | s | true 0.10 | true 0.15 | true 0.20 |
+|---|---|---|---|---|
+| 120 | 0.3 | 0.52 | 0.87 | 0.99 |
+| 120 | 0.4 | 0.43 | 0.77 | 0.95 |
+| 150 | 0.3 | 0.53 | 0.89 | 0.99 |
+| 150 | 0.4 | 0.50 | 0.85 | 0.98 |
+| 180 | 0.4 | 0.53 | 0.88 | 0.99 |
+
+**2. Which starts.** Primary on starts that are out of sight and audible, both on the repaired audio, fixed from the renders before any model is run. Audible: the first query's window above the noise level if a noise is added, else above -100 dBFS after the gain; which of the two is settled after the check render. All other starts are reported apart. Expected: 196 of the 279 are eligible and out of sight on the old mesh, and only 73 of them had audible sound at the start (`verified`). The number after the repair is filled in once the check render is read. **Below 120, the bar is kept and the reading is called underpowered.**
+
+**3. The capped loop.** An episode ends once 2 m are walked, or after 8 queries. Not 4: of train-fs1's 40 correctly decoded walks (A0 and sampler-diag B1) 32 reach 2 m, and 7 of those need 5 to 7 queries or 4 at the edge (`verified`). No driving is forced. The paper says the episodes were cut there.
+
+**Three conditions:** intact, ears exchanged, audio off. Off is secondary, without a bar: intact minus off says whether sound helps heading at all.
+
+**4. Arrivals.** This run gives no success rate, SPL or arrival result, and none may be quoted from it. The early stops remain.
+
+**5. Costs** (`speculative`; 1.07 to 1.33 USD/h; 9.2 s per query and 3.7 s per episode fitted on eval-fs1-r2, 3.5 queries per episode from A0's walks):
+
+| item | hours | USD |
+|---|---|---|
+| retraining, one seed, with the renders | about 22 to 24 | 24 to 32 |
+| capped loop, 279 ids, three conditions (off is a third of it), with 2 h setup | about 10.5 | 11 to 14 |
+| **together** | about 34 | **35 to 46** |
+| later: 300 test starts, three conditions | about 11 | 12 to 15 |
+| later: a second seed with its own capped loop | about 34 | 35 to 46 |
+
+Against 78.06 USD: the first run and the test pass fit. The first run and a second seed fit only at the low end. All three do not.
+
+**6. The test scenes.** The 279 ids have been looked at, so a number from them is a development number. S3-12 leaves 1,432 filtered test episodes in 416 scenes, 967 of them not visible at the start. One capped pass over 300 of those, drawn by S3-12's frozen order, after the development reading and once only. **Whether their meshes build is not known:** those scene files are not on the Mac; of the 300 development ids 279 built. The scene check runs first on the machine, looks at no model output, and ids that fail are replaced by the next in the order.
