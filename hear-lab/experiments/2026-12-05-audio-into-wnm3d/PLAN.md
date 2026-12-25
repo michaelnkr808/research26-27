@@ -1792,15 +1792,18 @@ Out of sight at 2 m: 0.834 [0.788, 0.879] of 302. 2 m and not 4 m, because fewer
 
 **The contrast and the bar.** Intact minus ears exchanged, paired by episode. Passes when the difference is **at least 0.10 and the lower bound of its scene-clustered 95 % interval is above 0**. M1's bar was 0.15. 0.10 is proposed because a true effect of 0.15 would miss a bar of 0.15 half the time. Whether 0.15 is reached is reported too. A pass says the side of the sound moves the heading; it does not say the model arrives. **What the size means:** the teacher is toward in 0.83, so a model that followed the sound as well as the teacher would show a difference of several tenths. A pass near 0.10 is a weak influence and is worded so.
 
-**Power** (`speculative`: independent episodes, normal interval, 40,000 draws; s = the share of pairs that differ, unknown for this measure). Chance to pass:
+**Power** (`speculative`: independent episodes, normal interval, 100,000 draws; s = the share of pairs that differ, unknown for this measure). Chance to pass:
 
-| episodes | s | true 0.10 | true 0.15 | true 0.20 |
-|---|---|---|---|---|
-| 120 | 0.3 | 0.52 | 0.87 | 0.99 |
-| 120 | 0.4 | 0.43 | 0.77 | 0.95 |
-| 150 | 0.3 | 0.53 | 0.89 | 0.99 |
-| 150 | 0.4 | 0.50 | 0.85 | 0.98 |
-| 180 | 0.4 | 0.53 | 0.88 | 0.99 |
+| usable starts | s | no effect | true 0.10 | true 0.15 | true 0.20 |
+|---|---|---|---|---|---|
+| 73 | 0.25 | 0.03 | 0.41 | 0.76 | 0.97 |
+| 73 | 0.45 | 0.03 | 0.26 | 0.51 | 0.76 |
+| 120 | 0.25 | 0.02 | 0.53 | 0.89 | 0.99 |
+| 120 | 0.45 | 0.03 | 0.39 | 0.71 | 0.93 |
+| 150 | 0.25 | 0.01 | 0.53 | 0.92 | 1.00 |
+| 150 | 0.45 | 0.03 | 0.46 | 0.80 | 0.97 |
+
+Evidence and code: `src/heading_2m.py`, `results/heading-2m-v1/evidence.json`.
 
 **2. Which starts.** Primary on starts that are out of sight and audible, both on the repaired audio, fixed from the renders before any model is run. Audible: the first query's window above the noise level if a noise is added, else above -100 dBFS after the gain; which of the two is settled after the check render. All other starts are reported apart. Expected: 196 of the 279 are eligible and out of sight on the old mesh, and only 73 of them had audible sound at the start (`verified`). The check render, on training rooms, gives a first rate; the count itself comes from the repaired renders of these 279 starts, before any model is run. **Below 120, the bar is kept and the reading is called underpowered.**
 

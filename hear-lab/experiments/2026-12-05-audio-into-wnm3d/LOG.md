@@ -1279,3 +1279,10 @@ as a count unless marked, and **post hoc**: chosen after seeing the stops. Ten i
 **Checks.** 10 new tests and the older 137 of stops C, D, E and eval-fs1 pass. Dry run on the Mac of all eight conditions and the reading, with stop D's step records and made-up responses in place of the renderer: it runs through and, as it should on made-up sound, prints "not read". The dry run found one fault, fixed: the ray count and the ear height were changed twice when two conditions ran in one process. **Not reachable on the Mac:** the renderer itself (Linux only), the machine's setup.
 
 **Next step:** a reviewer; then the owner's yes or no on the quote in the experiment window. Nothing is approved to rent.
+
+## 2026-12-25 [agent, hear-experiment] (the next run's primary measure: heading after 2 m, in a loop that ends there; in force on the owner's answer; nothing trained)
+**Why.** M1 reads the first action block. Even the teacher is on the source's side after its first 0.25 m in only 0.687 of its routes, so that block has little to show. After 2 m the teacher is there in 0.831 [0.786, 0.873] of 349 routes (`verified`, `src/heading_2m.py`, `results/heading-2m-v1/evidence.json`).
+**What was fixed** (PLAN amendment 2026-12-25, "heading after 2 m"): the bar (intact minus exchanged at least 0.10, lower bound above 0) with its power, that a walk shorter than 2 m counts as not toward, the cap of 8 queries, three conditions, a confirming pass on 150 usable starts in untouched test scenes, and that no arrival result comes from this run.
+**The owner:** "but yes", in the planning window, relayed by hear-planning. The design only; no rental.
+**Not built yet:** the capped loop and the reader of its runs. **Not checked:** the teacher's routes on the 279 development episodes, whose file is not on the Mac.
+**Next step:** read the check render of the mesh amendment; then build the capped loop and quote the retraining.
