@@ -206,3 +206,12 @@
 - **State:** both pods Pending; the scheduler finds no free A100 it may use.
 - **Training at 15:05Z (verified, pod logs):** dinov3 J step 19,300, dinov3 F 17,100, Running, 0 restarts; GPU use over the last hour 66.8 and 70.5%, over 3 h 68.9 and 70.3%. Expected ends (speculative): 2026-12-25T23:00Z and 2026-12-26T06:45Z.
 - **Next step:** first minutes of the first bridge pod (RUN-eval.md step 5); GPU use over the rollout phase after about an hour; under 40% goes to the lead. The other three A100 bridge Jobs need a new yes from the owner. Compute: A100s on Nautilus (free).
+
+## 2026-12-25T16:07Z [agent] A100 bridge none-j: first shard done, its GPU use is above the line; no outcome read
+- **First pod (verified, kubectl and its log):** `stacking-encoders-l16-a100-bridge-none-j-s0-e41-0-lm4lk` on node-2-2.sdsc.optiputer.net (A100-SXM4-80GB), 0.30 h in line, started 2026-12-25T15:23:14Z, exit 0 at 16:00:05Z (0.61 h). Commits 6cd1ad341621962cb086755d82dcd8321f19e4f8 and 33df9f79ad2f3ed495bf05d223c6deef5d096b70 checked out, env bundle key 9182f8131559, checkpoint sha256 b25e63e61d62 equals the pinned value, `DEPTH 8 layers in both experts, fp32 weights, action mask all`, 4 environments, `MODE: fresh`. LIBERO draws on this card.
+- **GPU use over the rollout phase (15:29 to 16:00Z): 66.4%**, mean of 62 samples (`[gpu-summary]`). The line is 40%. The shard ended after half an hour of rollouts, so this is its whole rollout phase, not an hour.
+- **Records (verified, structure only):** 500 of 500 rollouts, 0 errors, no double key, evaluation seed 41 in every row, records equal to the printed sha256.
+- **Memory:** the cgroup peak reads the 33 GiB limit, but that is page cache; Prometheus gives 9.9 GiB resident at 15:46Z. No restart.
+- **The rest:** shard 1 runs on node-1-3 since 2026-12-25T15:54:26Z; shard 2 Pending; shard 3 not made yet.
+- **Saved:** `results/eval-a100/bridge/none-j/` (log, `code` log, pod JSON); ledger row.
+- **Next step:** the other three shards. The other three A100 bridge Jobs wait for the owner's yes. `depth_reading.py bridge` only when all four Jobs are complete.
