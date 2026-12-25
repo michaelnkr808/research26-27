@@ -107,6 +107,7 @@ def main(argv=None) -> int:
     ap.add_argument("--run", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--device", default="cpu")
+    ap.add_argument("--predictions", default=None, help="also write the newest, probe (b) predictions on the occluded steps (npz, holds ids)")
     a = ap.parse_args(argv)
     run, out = Path(a.run), Path(a.out)
     if out.exists() and any(out.iterdir()):
@@ -196,6 +197,10 @@ def main(argv=None) -> int:
                       f"label {rd['label']}; one-channel {blk['one_channel']['balanced']['mean']:.4f}; "
                       f"{time.time() - t0:.0f} s", flush=True)
     two = lambda k: preds[k]["two_ear"][:, occ]
+    if a.predictions:
+        np.savez(a.predictions, episode_id=np.array([rows[i]["episode_id"] for i in occ]),
+                 k=np.array([rows[i]["k"] for i in occ]), azimuth_deg=az[occ],
+                 **{"_".join(x): two(x) for x in preds if x[2:] == ("newest", "b")})
     C = {"C1 mlp t1 - linear t1": (("mlp", "t1", "newest", "b"), ("linear", "t1", "newest", "b")),
          "C2 mlp ild_ipd - mlp t1": (("mlp", "ild_ipd", "newest", "b"), ("mlp", "t1", "newest", "b")),
          "C3 mlp ild - mlp t1": (("mlp", "ild", "newest", "b"), ("mlp", "t1", "newest", "b"))}

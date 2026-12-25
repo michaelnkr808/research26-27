@@ -1,0 +1,512 @@
+{
+ "what": "PLAN amendment 2026-12-25, near-silent windows, items A and B",
+ "windows": 25228,
+ "out_of_sight": {
+  "audible": 11646,
+  "quiet": 6487,
+  "between": 488
+ },
+ "A1": {
+  "quiet_by_enclosed": {
+   "True": {
+    "n": 11893,
+    "quiet": 0.41797696123770284
+   },
+   "False": {
+    "n": 6728,
+    "quiet": 0.2253269916765755
+   }
+  },
+  "quiet_by_distance_m": {
+   "0-2": {
+    "n": 3327,
+    "quiet": 0.2287345957318906
+   },
+   "2-4": {
+    "n": 6166,
+    "quiet": 0.30149205319494
+   },
+   "4-8": {
+    "n": 7012,
+    "quiet": 0.376782658300057
+   },
+   "8-99": {
+    "n": 2116,
+    "quiet": 0.5789224952741021
+   }
+  },
+  "episodes": {
+   "none": 251,
+   "part": 217,
+   "all": 74
+  }
+ },
+ "A2": {
+  "scenes_in_stopd": 87,
+  "scenes_with_files": 72,
+  "episodes_read": 590,
+  "episodes_whose_mesh_differs_from_the_render": 0,
+  "shares": {
+   "0.05": {
+    "line_of_sight": {
+     "n": 5839,
+     "open": 0.9517040589141976,
+     "boxed_in": 0.044699434834731974,
+     "walk_cut": 0.0035965062510703886,
+     "not_placed": 0.0
+    },
+    "quiet": {
+     "n": 5472,
+     "open": 0.10983187134502924,
+     "boxed_in": 0.4923245614035088,
+     "walk_cut": 0.39784356725146197,
+     "not_placed": 0.0
+    },
+    "between": {
+     "n": 375,
+     "open": 0.021333333333333333,
+     "boxed_in": 0.8453333333333334,
+     "walk_cut": 0.13333333333333333,
+     "not_placed": 0.0
+    },
+    "audible": {
+     "n": 10193,
+     "open": 0.45599921514765035,
+     "boxed_in": 0.49857745511625623,
+     "walk_cut": 0.0454233297360934,
+     "not_placed": 0.0
+    }
+   },
+   "0.1": {
+    "line_of_sight": {
+     "n": 5839,
+     "open": 0.9253296797396815,
+     "boxed_in": 0.06884740537763316,
+     "walk_cut": 0.0035965062510703886,
+     "not_placed": 0.0022264086316150025
+    },
+    "quiet": {
+     "n": 5472,
+     "open": 0.09576023391812866,
+     "boxed_in": 0.27613304093567254,
+     "walk_cut": 0.3821271929824561,
+     "not_placed": 0.2459795321637427
+    },
+    "between": {
+     "n": 375,
+     "open": 0.024,
+     "boxed_in": 0.52,
+     "walk_cut": 0.13333333333333333,
+     "not_placed": 0.32266666666666666
+    },
+    "audible": {
+     "n": 10193,
+     "open": 0.4356911606004121,
+     "boxed_in": 0.3629942117139213,
+     "walk_cut": 0.04248013342489944,
+     "not_placed": 0.1588344942607672
+    }
+   }
+  },
+  "quiet_enclosed": {
+   "n": 4190,
+   "open": 0.03484486873508353,
+   "boxed_in": 0.6028639618138425,
+   "walk_cut": 0.362291169451074,
+   "not_placed": 0.0
+  },
+  "quiet_not_enclosed": {
+   "n": 1282,
+   "open": 0.3549141965678627,
+   "boxed_in": 0.1310452418096724,
+   "walk_cut": 0.5140405616224649,
+   "not_placed": 0.0
+  },
+  "episodes_with_a_crossing": 162
+ },
+ "beyond_the_amendment": {
+  "openings": 537,
+  "openings_filled_by_a_door_box": 189,
+  "scenes_with_a_filled_opening": 43,
+  "shares_after_repair": {
+   "door_boxes_out": {
+    "line_of_sight": {
+     "n": 5839,
+     "open": 0.9518753211166295,
+     "boxed_in": 0.04692584346634698,
+     "walk_cut": 0.001198835417023463,
+     "not_placed": 0.0
+    },
+    "quiet": {
+     "n": 5472,
+     "open": 0.24360380116959066,
+     "boxed_in": 0.6019736842105263,
+     "walk_cut": 0.15442251461988304,
+     "not_placed": 0.0
+    },
+    "between": {
+     "n": 375,
+     "open": 0.08266666666666667,
+     "boxed_in": 0.856,
+     "walk_cut": 0.06133333333333333,
+     "not_placed": 0.0
+    },
+    "audible": {
+     "n": 10193,
+     "open": 0.4685568527420779,
+     "boxed_in": 0.49808692239772395,
+     "walk_cut": 0.03335622486019817,
+     "not_placed": 0.0
+    }
+   },
+   "boxes_around_the_source_out": {
+    "line_of_sight": {
+     "n": 5839,
+     "open": 0.9525603699263573,
+     "boxed_in": 0.044699434834731974,
+     "walk_cut": 0.002740195238910772,
+     "not_placed": 0.0
+    },
+    "quiet": {
+     "n": 5472,
+     "open": 0.6518640350877193,
+     "boxed_in": 0.0712719298245614,
+     "walk_cut": 0.2768640350877193,
+     "not_placed": 0.0
+    },
+    "between": {
+     "n": 375,
+     "open": 0.8106666666666666,
+     "boxed_in": 0.09333333333333334,
+     "walk_cut": 0.096,
+     "not_placed": 0.0
+    },
+    "audible": {
+     "n": 10193,
+     "open": 0.8679485921710978,
+     "boxed_in": 0.10919258314529579,
+     "walk_cut": 0.022858824683606397,
+     "not_placed": 0.0
+    }
+   },
+   "both_out": {
+    "line_of_sight": {
+     "n": 5839,
+     "open": 0.9527316321287892,
+     "boxed_in": 0.04692584346634698,
+     "walk_cut": 0.0003425244048638465,
+     "not_placed": 0.0
+    },
+    "quiet": {
+     "n": 5472,
+     "open": 0.8852339181286549,
+     "boxed_in": 0.07035818713450293,
+     "walk_cut": 0.044407894736842105,
+     "not_placed": 0.0
+    },
+    "between": {
+     "n": 375,
+     "open": 0.8853333333333333,
+     "boxed_in": 0.09333333333333334,
+     "walk_cut": 0.021333333333333333,
+     "not_placed": 0.0
+    },
+    "audible": {
+     "n": 10193,
+     "open": 0.8841361718826646,
+     "boxed_in": 0.10517021485333072,
+     "walk_cut": 0.01069361326400471,
+     "not_placed": 0.0
+    }
+   },
+   "both_and_walked_through_out": {
+    "line_of_sight": {
+     "n": 5839,
+     "open": 0.953074156533653,
+     "boxed_in": 0.04692584346634698,
+     "walk_cut": 0.0,
+     "not_placed": 0.0
+    },
+    "quiet": {
+     "n": 5472,
+     "open": 0.9066154970760234,
+     "boxed_in": 0.09247076023391813,
+     "walk_cut": 0.0009137426900584795,
+     "not_placed": 0.0
+    },
+    "between": {
+     "n": 375,
+     "open": 0.904,
+     "boxed_in": 0.09333333333333334,
+     "walk_cut": 0.0026666666666666666,
+     "not_placed": 0.0
+    },
+    "audible": {
+     "n": 10193,
+     "open": 0.8977729814578632,
+     "boxed_in": 0.1021289119984303,
+     "walk_cut": 9.810654370646523e-05,
+     "not_placed": 0.0
+    }
+   }
+  }
+ },
+ "A3": "not read: the shares move with the cell size",
+ "A4_first_crossing_of_quiet_walk_cut_windows": {
+  "box: other": 1620,
+  "box: wardrobe": 213,
+  "box: cabinet": 184,
+  "box: Landscape Plants": 135,
+  "box: shower head": 9,
+  "box: wall cabinet": 5,
+  "wall: wall (opening within 1 m: DOOR)": 4,
+  "no surface crossed": 3,
+  "box: cupboard": 2,
+  "box: curtain": 2
+ },
+ "B": {
+  "windows": 7688,
+  "cue_none": 0.5727107180020812,
+  "cue_source_side": 0.2596253902185224,
+  "cue_other_side": 0.16766389177939647,
+  "source_side_among_cues": {
+   "n": 3285,
+   "n_scenes": 77,
+   "share": 0.6076103500761035,
+   "lo": 0.5557376820795124,
+   "hi": 0.654936527960398
+  },
+  "ahead_2": {
+   "way_side_among_cues": {
+    "n": 677,
+    "n_scenes": 54,
+    "share": 0.5361890694239291,
+    "lo": 0.4644791727437139,
+    "hi": 0.6043571180740899
+   },
+   "opposite_sides_cue_on_the_way": {
+    "n": 57,
+    "n_scenes": 13,
+    "share": 0.49122807017543857,
+    "lo": 0.17777777777777778,
+    "hi": 0.7564102564102564
+   },
+   "opposite_enclosed": {
+    "n": 23,
+    "n_scenes": 6,
+    "share": 0.5652173913043478,
+    "lo": 0.0,
+    "hi": 0.9
+   },
+   "opposite_not_enclosed": {
+    "n": 34,
+    "n_scenes": 9,
+    "share": 0.4411764705882353,
+    "lo": 0.21212121212121213,
+    "hi": 0.6905219780219773
+   },
+   "source_and_way_on_the_same_side": 0.9390316796174537,
+   "opposite_probe_t1_on_the_way": {
+    "n": 102,
+    "n_scenes": 21,
+    "share": 0.39215686274509803,
+    "lo": 0.18352059925093636,
+    "hi": 0.6204677364288151
+   },
+   "opposite_probe_ild_ipd_on_the_way": {
+    "n": 102,
+    "n_scenes": 21,
+    "share": 0.4183006535947712,
+    "lo": 0.2424162679425837,
+    "hi": 0.624651714990632
+   }
+  },
+  "ahead_1": {
+   "way_side_among_cues": {
+    "n": 161,
+    "n_scenes": 37,
+    "share": 0.5590062111801242,
+    "lo": 0.46153846153846156,
+    "hi": 0.6549758015728977
+   },
+   "opposite_sides_cue_on_the_way": {
+    "n": 16,
+    "n_scenes": 7,
+    "share": 0.625,
+    "lo": 0.07692307692307693,
+    "hi": 0.9230769230769231
+   },
+   "opposite_enclosed": {
+    "n": 7,
+    "n_scenes": 4,
+    "share": 0.5714285714285714,
+    "lo": 0.0,
+    "hi": 0.9230769230769231
+   },
+   "opposite_not_enclosed": {
+    "n": 9,
+    "n_scenes": 4,
+    "share": 0.6666666666666666,
+    "lo": 0.18181818181818182,
+    "hi": 1.0
+   },
+   "source_and_way_on_the_same_side": 0.9359267734553776,
+   "opposite_probe_t1_on_the_way": {
+    "n": 28,
+    "n_scenes": 12,
+    "share": 0.4642857142857143,
+    "lo": 0.11594202898550723,
+    "hi": 0.747978984506826
+   },
+   "opposite_probe_ild_ipd_on_the_way": {
+    "n": 28,
+    "n_scenes": 12,
+    "share": 0.4761904761904762,
+    "lo": 0.13043478260869568,
+    "hi": 0.7398373983739837
+   }
+  },
+  "ahead_4": {
+   "way_side_among_cues": {
+    "n": 1093,
+    "n_scenes": 55,
+    "share": 0.5388838060384263,
+    "lo": 0.4672892948173322,
+    "hi": 0.6083917791193182
+   },
+   "opposite_sides_cue_on_the_way": {
+    "n": 80,
+    "n_scenes": 13,
+    "share": 0.525,
+    "lo": 0.24442307692307694,
+    "hi": 0.7440170212765955
+   },
+   "opposite_enclosed": {
+    "n": 27,
+    "n_scenes": 7,
+    "share": 0.5925925925925926,
+    "lo": 0.045454545454545456,
+    "hi": 0.896551724137931
+   },
+   "opposite_not_enclosed": {
+    "n": 53,
+    "n_scenes": 8,
+    "share": 0.49056603773584906,
+    "lo": 0.21875,
+    "hi": 0.6944444444444444
+   },
+   "source_and_way_on_the_same_side": 0.9469057665260197,
+   "opposite_probe_t1_on_the_way": {
+    "n": 151,
+    "n_scenes": 20,
+    "share": 0.3421633554083885,
+    "lo": 0.21780239898989898,
+    "hi": 0.49567238317238316
+   },
+   "opposite_probe_ild_ipd_on_the_way": {
+    "n": 151,
+    "n_scenes": 20,
+    "share": 0.4194260485651214,
+    "lo": 0.2902802945440169,
+    "hi": 0.5764457840002305
+   }
+  },
+  "turn_8": {
+   "way_side_among_cues": {
+    "n": 1541,
+    "n_scenes": 73,
+    "share": 0.5425048669695003,
+    "lo": 0.4799770819910688,
+    "hi": 0.6012617507647566
+   },
+   "opposite_sides_cue_on_the_way": {
+    "n": 271,
+    "n_scenes": 38,
+    "share": 0.42066420664206644,
+    "lo": 0.3050834132821661,
+    "hi": 0.5306140867899506
+   },
+   "opposite_enclosed": {
+    "n": 136,
+    "n_scenes": 26,
+    "share": 0.5220588235294118,
+    "lo": 0.34558823529411764,
+    "hi": 0.6714311783107403
+   },
+   "opposite_not_enclosed": {
+    "n": 135,
+    "n_scenes": 21,
+    "share": 0.31851851851851853,
+    "lo": 0.19387755102040816,
+    "hi": 0.43165565907929393
+   },
+   "source_and_way_on_the_same_side": 0.8557457212713936,
+   "opposite_probe_t1_on_the_way": {
+    "n": 531,
+    "n_scenes": 50,
+    "share": 0.36220966729441306,
+    "lo": 0.2915335392293771,
+    "hi": 0.43832045899385913
+   },
+   "opposite_probe_ild_ipd_on_the_way": {
+    "n": 531,
+    "n_scenes": 50,
+    "share": 0.4519774011299435,
+    "lo": 0.372950055491286,
+    "hi": 0.5349008612530759
+   }
+  },
+  "turn_32": {
+   "way_side_among_cues": {
+    "n": 1737,
+    "n_scenes": 65,
+    "share": 0.5595854922279793,
+    "lo": 0.49504911677785657,
+    "hi": 0.6200285973184079
+   },
+   "opposite_sides_cue_on_the_way": {
+    "n": 187,
+    "n_scenes": 21,
+    "share": 0.40641711229946526,
+    "lo": 0.26288494581020355,
+    "hi": 0.5396847943722943
+   },
+   "opposite_enclosed": {
+    "n": 87,
+    "n_scenes": 13,
+    "share": 0.4482758620689655,
+    "lo": 0.20584893048128344,
+    "hi": 0.6750081168831168
+   },
+   "opposite_not_enclosed": {
+    "n": 100,
+    "n_scenes": 11,
+    "share": 0.37,
+    "lo": 0.14893617021276595,
+    "hi": 0.5147095224228304
+   },
+   "source_and_way_on_the_same_side": 0.8994109651110104,
+   "opposite_probe_t1_on_the_way": {
+    "n": 444,
+    "n_scenes": 27,
+    "share": 0.3168168168168168,
+    "lo": 0.23529411764705882,
+    "hi": 0.4441235175988493
+   },
+   "opposite_probe_ild_ipd_on_the_way": {
+    "n": 444,
+    "n_scenes": 27,
+    "share": 0.4399399399399399,
+    "lo": 0.30853066770186327,
+    "hi": 0.5993285975481821
+   }
+  },
+  "reading": "not read: too few windows or scenes",
+  "two_draws": {
+   "windows": 295,
+   "cue_in_both": 84,
+   "episodes": 7,
+   "same_side": 0.5119047619047619
+  }
+ }
+}

@@ -1227,3 +1227,41 @@ as a count unless marked, and **post hoc**: chosen after seeing the stops. Ten i
 **Departures from the sheet:** none in the run. The copy-off was started by a script on the Mac when `WORK_DONE` appeared.
 
 **Next step:** hear-planning decides with the owner: a new amendment with its own reasons, another fix, or no retraining. Nothing is approved to rent.
+
+## 2026-12-25 [agent, hear-experiment] (M1 read from eval-fs1-r2's first blocks: does not pass; and a quarter of the training sound is near-silent, most likely at least in part because of our acoustic mesh)
+
+**Goal.** Two free pieces of hear-planning's direction: recover M1 for train-fs1 without a rental (PLAN amendment "2026-12-25 ... M1 for train-fs1 is recovered", PR #260; reader PR #262), and find out why the encoder's tokens are one constant array in many windows (PLAN amendment "2026-12-25 ... the near-silent windows"). Mac only; nothing rented, no instance exists. All counts `verified` this session unless said.
+
+**1. M1, by the rule fixed before the reading** (`results/m1-first-block-v1/read.json`; hear-planning's separate recount agrees on the shares, the difference and the split):
+- The checks on all 279 ids in three conditions and the known answer (10 ids, largest gap 0.020 degrees) pass.
+- **Does not pass: no sign at the first turn that the model uses the sound's direction.** Toward the source's side in 120 (ears as they are), 113 (exchanged) and 116 (audio off) of 208; intact minus exchanged 0.034 [-0.010, 0.081], bar 0.15.
+- Encoder live: -0.047 [-0.115, 0.012] of 85. Encoder constant: 0.089 [0.033, 0.151] of 123.
+- Beside it, no bar: 61, 63 and 64 of 279 first blocks may have been stops; with those counted as not toward the difference is 0.067 [0.015, 0.121]. The block turns left in about 70 % of the episodes in every condition. The teacher's first turn is toward the source in 149 of 208.
+- Limit: the audio came from the faulty mesh of point 3. This does not say that the model could not use sound.
+- The void M1 of 2026-12-16 was 113, 106 and 107 of 208, difference 0.034 [0.005, 0.066]; it stays void.
+
+**2. What the constant windows are** (`results/near-silent-v1/read.json`; post hoc, no rule fixed beforehand):
+- 6,289 of stop D's 25,228 windows. All lie below -130 dBFS after the gain; the median line-of-sight window lies at -27.5. In every one, every cell of our numpy copy of the encoder's log-mel input is at its floor (1e-10). The gain (-13.4 dB) is not the cause.
+- 34 % of the out-of-sight windows, none in line of sight; 22 % of train-fs1's training windows; 69 % of the decision set (376 of 544).
+- Out of sight the share rises with distance, from 23 % under 2 m to 58 % beyond 8 m, and is 42 % where the source lies inside another box against 23 % elsewhere.
+- The ring is still in them, and Step 2's cue has the source's side in 96 % of the out-of-sight windows below -130 dBFS. Probably the engine's straight path through walls (`speculative`).
+- **Earlier readings split by it** (balanced accuracy out of sight, newest second, probe (b)): level and phase 0.738 = 0.999 on constant and 0.599 [0.563, 0.637] on live windows; T1 0.579 = 0.500 and 0.619 [0.583, 0.654]. PR #200's gap (rerun, equal but for its run time) 0.155 = 0.498 and -0.025 [-0.070, 0.020]. The decision-step gate of train-v1 and of train-fs1 prints step 5 on the 376 constant samples and step 1, "no effect shown", on the 168 live ones (a smaller set, so not a proof of none).
+- **So these do not stand for a sound that could be heard:** "level and phase carry the side out of sight", "a stronger read-out leaves the gap", "at decision steps the model uses the sound's direction". On the audible windows level and phase stays a little above guessing and no better than T1; the gap and the gate's effect are not shown there.
+- Also: out of sight and above -100 dBFS, 38 % of the encoder's cells are at the floor. Whether another gain helps is open.
+
+**3. Why they are near-silent** (`results/near-silent-v1/why.json`; measures pushed before computing, commit 88e7f711; 590 episodes in the 72 of 87 scenes whose files are on the Mac):
+- **Item A is NOT READ by its own rule, on two counts:** the shares move by more than 0.10 between 0.05 and 0.10 m cells, mostly because the larger cells cannot place the source; and only 45.6 % of the audible windows come out open, where 80 % were asked for.
+- Described at 0.05 m, where 95.2 % of the line-of-sight windows come out open (bar 95 %): of 5,472 quiet windows a way through the air exists in at least 11 % (cells the surface touches count as closed; the reviewer's own test finds 18 %). In 40 % the teacher's walk is cut, against 4.5 % of the audible ones, so this separates the two groups. In 49 % the source is boxed in, and in 50 % of the audible ones too, so this alone does not; what makes some boxed-in sources quiet is not known.
+- **The walk is mostly cut by boxes in door openings.** Our mesh cuts the openings, then adds any InteriorGS box that is not labelled as part of the building: 189 of 537 openings are filled this way, in 43 of 72 scenes, 146 of them by a box labelled "other", 43 only by another label (26 curtains, 7 partitions). Looked at by eye in saved video at 6 crossings in 3 scenes: an open doorway with a frame round it each time. So the "other" boxes are most likely door frames, taken as solid.
+- With those boxes and the boxes around the source left out, a way exists in 89 % of the quiet windows. This count was added after the first result; it is geometry only, nothing was rendered. So the mesh is the most likely cause, at least in part; the check render decides.
+- The engine's settings are SoundSpaces 2.0's: `../2026-11-26-step2-audio-check/config.yaml` lines 74 to 79 (transmission on, 500 indirect rays, temporal coherence on, one thread, 44.1 kHz) against its `continuous_simulator.py` lines 115 to 126, as read in stop C. Whether they do this in its own scenes needs a render.
+
+**4. What the audible cue points at out of sight.** Item B is NOT READ: the source and the way there lie on opposite sides, with a cue, in 57 windows (100 were needed), because on the teacher's walks the way 2 m ahead is on the source's side 94 % of the time. Beside it: no side in 57 % of the 7,688 windows, the source's side in 26 %, the other in 17 %. Among those with a side, 0.608 [0.556, 0.655] name the source's (3,285 windows, 77 scenes). In the twice-rendered episodes the two draws name the same side in 43 of 84 windows (7 episodes, 65 of the windows from two of them). So mostly noise with a weak lean to the source's side (`speculative`).
+
+**Departures.** The amendment speaks of all out-of-sight windows; A2 to A4 cover the scenes whose files are here. Shown to hear-planning before review.
+
+**Open.** PR #259 (the DAgger retraining goes on after A0) is reviewed and stays open and unmerged: nothing is trained on this audio.
+
+**Review of #264:** the counts reproduce with the reviewer's own scripts; four wordings were too strong and are changed here.
+
+**Next step:** the mesh repair by its own reviewed PR; a small check render of old against repaired mesh, its bars written first, its quote to the owner in the experiment window; before any new training, a first-turn measure less blunt than M1 (the recovered first turns are small, a median of about 2 degrees in hear-planning's recount). Nothing is approved to rent.

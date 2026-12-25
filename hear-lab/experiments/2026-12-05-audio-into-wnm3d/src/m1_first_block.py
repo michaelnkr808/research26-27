@@ -30,7 +30,7 @@ KNOWN = ("eval-fs1-r3/plumbing", "sampler-diag-v1/B1")
 GAP_DEG = 0.1
 AT_EDGE, AT_EDGE_SHARE = 1e-4, 0.01
 TEACHER = {"toward": 149, "of": 208, "from": "results/teacher-turns-v1, the teacher's first turn on the same ids"}
-AUDIO = "rendered in the acoustic mesh found faulty on 2026-12-25: door leaves in open doorways, boxes closed around the source"
+AUDIO = "rendered in the acoustic mesh found faulty on 2026-12-25: boxes filling open doorways, boxes closed around the source"
 STOP_COMMANDED_M, STILL_RAD, STILL_M = 0.73, 0.001, 0.055
 BLOCK = ER.BLOCK
 LOGGED = re.compile(r"Reset Complete for Episode: (\S+)|\[RemoteNav\] step=0 .*?chunk_translation=([\d.]+)m")
