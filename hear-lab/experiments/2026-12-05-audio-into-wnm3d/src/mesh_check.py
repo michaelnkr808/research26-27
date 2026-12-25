@@ -220,6 +220,23 @@ def boot(values, scenes, cfg) -> dict:
     return {"n": len(v), "n_scenes": S, "mean": float(v.mean()), "lo": float(lo), "hi": float(hi)}
 
 
+def above_noise(T: dict, level: dict, base: dict, scene: dict, groups: dict, cfg: dict) -> dict:
+    """Beside the bars: how much of the sound a microphone noise would cover, and the side on what it would not."""
+    rd, out = cfg["reading"], {}
+    for m in cfg["conditions"]["meshes"]:
+        for r in cfg["conditions"]["rays"]:
+            a, b = name_of(m, r, 1), name_of(m, r, 2)
+            for g, keys in groups.items():
+                use = [k for k in keys if abs(base[k]["lateral_deg"]) >= rd["min_lateral_deg"] and min(level[a][k], level[b][k]) > rd["noise_dbfs"]]
+                at = [scene[k] for k in use]
+                out.setdefault(f"{m}-r{r}", {})[g] = {
+                    "share_below_dbfs": {f"{rd['noise_dbfs'] + x:.1f}": float(np.mean([level[a][k] < rd["noise_dbfs"] + x for k in keys]))
+                                         if keys else None for x in rd["noise_beside_db"]},
+                    "louder_ear_same_in_both_draws": boot([(T[a][k]["ear_db"] > 0) == (T[b][k]["ear_db"] > 0) for k in use], at, cfg),
+                    "time_cue_on_the_true_side": boot([T[a][k]["cue_side"] == base[k]["true_side"] for k in use], at, cfg)}
+    return out
+
+
 def read(T: dict, known: list, gain: float, cfg: dict) -> dict:
     """T: condition name -> {(episode, k): row}. Line of sight: in the old mesh. Out of sight: in neither mesh (500 rays, draw 1)."""
     rd, bars = cfg["reading"], cfg["reading"]["bars"]
@@ -231,6 +248,7 @@ def read(T: dict, known: list, gain: float, cfg: dict) -> dict:
     new = T[name_of("repaired", 500, 1)]
     occ, los = [k for k in keys if not base[k]["los"] and not new[k]["los"]], [k for k in keys if base[k]["los"]]
     level = {c: {k: t[k]["level_dbfs"] + gain for k in keys} for c, t in T.items()}
+    newest = {c: {k: t[k]["newest_dbfs"] + gain for k in keys} for c, t in T.items()}
     side = lambda k: abs(base[k]["lateral_deg"]) >= rd["min_lateral_deg"]
     pair = lambda m, r: (name_of(m, r, 1), name_of(m, r, 2))
     quiet = {c: boot([level[c][k] < rd["quiet_below_dbfs"] for k in occ], [scene[k] for k in occ], cfg) for c in T}
@@ -240,7 +258,7 @@ def read(T: dict, known: list, gain: float, cfg: dict) -> dict:
     for m in cfg["conditions"]["meshes"]:
         for r in cfg["conditions"]["rays"]:
             a, b = pair(m, r)
-            use = [k for k in occ if side(k) and min(level[a][k], level[b][k]) > rd["audible_above_dbfs"]]
+            use = [k for k in occ if side(k) and min(level[a][k], level[b][k], newest[a][k], newest[b][k]) > rd["audible_above_dbfs"]]
             per[m, r] = {k: float((T[a][k]["ear_db"] > 0) == (T[b][k]["ear_db"] > 0)) for k in use}
             cue = [k for k in use if T[a][k]["cue_side"] and T[b][k]["cue_side"]]
             agree[f"{m}-r{r}"] = {
@@ -260,7 +278,9 @@ def read(T: dict, known: list, gain: float, cfg: dict) -> dict:
                             "line_of_sight_side": right[c0]["mean"],
                             "same_line_of_sight": all(old_known[k]["los"] == base[k]["los"] for k in keys),
                             "largest_level_gap_db": float(max(abs(old_known[k]["level_dbfs"] - base[k]["level_dbfs"]) for k in los)) if los else None},
-           "quiet_out_of_sight": quiet, "line_of_sight_side_right": right, "two_draws": agree, "rays_5000_minus_500": more}
+           "between_quiet_and_audible": {c: float(np.mean([rd["quiet_below_dbfs"] <= level[c][k] <= rd["audible_above_dbfs"] for k in occ])) for c in T},
+           "quiet_out_of_sight": quiet, "line_of_sight_side_right": right, "two_draws": agree, "rays_5000_minus_500": more,
+           "beside_noise": above_noise(T, level, base, scene, {"line_of_sight": los, "out_of_sight": occ}, cfg)}
     ka = out["known_answer"]
     ka["passes"] = bool(ka["same_line_of_sight"] and abs(ka["here"] - was) <= bars["known_quiet_share_tol"] and abs(right[c0]["mean"] - was_right) <= bars["known_los_side_tol"])
     if not ka["passes"]:

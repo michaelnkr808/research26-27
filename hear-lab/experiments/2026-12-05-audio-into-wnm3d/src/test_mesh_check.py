@@ -46,6 +46,11 @@ def scene(turn=0.0):
 
 
 class Repair(unittest.TestCase):
+    def test_a_walk_through_hole_counts_and_a_hatch_does_not(self):
+        structure, labels = scene()
+        structure["holes"][0]["type"] = structure["holes"][1]["type"] = "HOLE"
+        self.assertEqual(G.opening_linings(structure, labels), ["1"])
+
     def test_only_the_box_that_fills_the_door_is_a_lining(self):
         for turn in (0.0, 0.4, 1.57):
             self.assertEqual(G.opening_linings(*scene(turn)), ["1"])
@@ -73,6 +78,7 @@ class Repair(unittest.TestCase):
             old = b.scene_mesh("s", "7")[1]
             b.mesh_rule = "repair"
             live = b.scene_mesh("s", "7")[1]
+            self.assertEqual(b.boxes_left_out, 3)
             geo = types.SimpleNamespace(**vars(G))
             sp.install_mesh_rule(geo, c3lib, "repair")
             path = geo.build_scene_mesh(sc, mat, lambda q: np.asarray(q, dtype=np.float64), exclude_ins_ids=["7"])
@@ -102,6 +108,7 @@ def tables(cfg, quiet_repaired=0.0, agree_500=0.5, agree_5000=0.9, los_right=1.0
                     "episode_id": k[0], "k": k[1], "scene": k[0].split("_")[0], "los": los[k], "lateral_deg": 40.0 * true[k],
                     "true_side": true[k], "cue_side": true[k] if not (m == "repaired" and w[k] > los_right) else -true[k],
                     "level_dbfs": -20.0 if los[k] else -200.0 if u[k] < q else -50.0,
+                    "newest_dbfs": -20.0 if los[k] else -200.0 if u[k] < q else -50.0,
                     "ear_db": first[k] if d == 1 or v[k] < a else -first[k]} for k in keys}
     known = [{x: r[x] for x in ("episode_id", "k", "level_dbfs", "los", "cue_side")} for r in T["old-r500-d1"].values()]
     return T, known
@@ -127,6 +134,13 @@ class Read(unittest.TestCase):
     def test_the_repair_can_fail(self):
         self.assertIn("not enough", self.go(quiet_repaired=0.3)["reading"])
         self.assertIn("harms the line-of-sight", self.go(los_right=0.9)["reading"])
+
+    def test_the_noise_figures_sit_beside_the_bars(self):
+        n = self.go()["beside_noise"]["repaired-r5000"]
+        self.assertEqual(n["line_of_sight"]["share_below_dbfs"], {"-67.4": 0.0, "-57.4": 0.0, "-47.4": 0.0})
+        self.assertEqual(n["out_of_sight"]["share_below_dbfs"], {"-67.4": 0.0, "-57.4": 0.0, "-47.4": 1.0})
+        self.assertEqual(n["line_of_sight"]["time_cue_on_the_true_side"]["mean"], 1.0)
+        self.assertAlmostEqual(n["out_of_sight"]["louder_ear_same_in_both_draws"]["mean"], 0.9, delta=0.05)
 
     def test_a_wrong_known_answer_stops_the_reading(self):
         T, known = tables(self.cfg)

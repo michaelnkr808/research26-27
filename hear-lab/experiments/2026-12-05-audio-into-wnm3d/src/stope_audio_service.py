@@ -78,6 +78,7 @@ class RLRBackend:
         excl = [str(target_ins_id)] if self.cfg["source"]["exclude_target_box_from_mesh"] else []
         if self.mesh_rule == "repair":
             excl = geometry.repaired_excludes(structure, labels, target_ins_id, src)
+        self.boxes_left_out = len(excl)
         mesh = geometry.build_scene_mesh(scene_dir, mat, lambda q: np.asarray(q, dtype=np.float64), exclude_ins_ids=excl)
         return src, mesh, labels
 
@@ -100,6 +101,7 @@ class RLRBackend:
         ctx.set_listener_hrtf(self.li, self.hrtf)
         self.ctx, self.src = ctx, src
         return {"source_gs": src.tolist(), "t_mesh_s": t_mesh, "t_context_s": time.perf_counter() - t0,
+                "mesh_rule": self.mesh_rule or "old", "boxes_left_out": self.boxes_left_out,
                 "source_inside_other_boxes": geometry.boxes_containing(src, labels, [str(target_ins_id)])}
 
     def ir(self, eye, forward):

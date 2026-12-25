@@ -36,6 +36,9 @@ reading:
   quiet_below_dbfs: -130.0               # after the gain: every window with constant tokens lay below it
   audible_above_dbfs: -100.0
   min_lateral_deg: 20.0
+  noise_dbfs: -57.4                      # after the gain: a microphone noise of 30 dB SPL per ear with the source assumed at
+                                         # 60 dB SPL at 1 m (hear-literature, PR #266); beside the bars, not one of them
+  noise_beside_db: [-10.0, 0.0, 10.0]
   boot: {resamples: 10000, level: 0.95, seed: 20261225}
   bars:                                  # ours, written before the render
     known_quiet_share_tol: 0.02          # old mesh, 500 rays, draw 1 against stop D on the same windows

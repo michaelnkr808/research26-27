@@ -55,14 +55,13 @@ A few minutes in, `uptime` must show the cores busy. The first condition repeats
     ssh -p <port> root@<host> 'touch /workspace/mesh/out/COPYING'
     rsync -a -e "ssh -p <port>" root@<host>:/workspace/mesh/out/mesh-check-v1/ <MAIN>/$E/results/mesh-check-v1/
     rsync -a -e "ssh -p <port>" root@<host>:/workspace/mesh/setup.log root@<host>:/workspace/mesh/run.log root@<host>:/workspace/mesh/timer.log <MAIN>/$E/results/mesh-check-v1-logs/
-    <PY> <CODE>/$S2/src/make_manifest.py <MAIN>/$E/results/mesh-check-v1 --check
-    echo y | vastai destroy instance <ID>
+    <PY> <CODE>/$S2/src/make_manifest.py <MAIN>/$E/results/mesh-check-v1 --check && echo y | vastai destroy instance <ID>
 
-Destroy only after "manifest OK". `timer.log` may not exist yet; that is no error. Then `vastai show instances` must be empty, and the rental gets its row in `../../compute/vastai-rentals.csv`.
+The destroy runs only after "manifest OK". `timer.log` may not exist yet; that is no error. Then `vastai show instances` must be empty, and the rental gets its row in `../../compute/vastai-rentals.csv`.
 
 ## 5. What is committed
 
-`read.json` (no ids), `manifest.sha256`, `env/`, each condition's `timing.json`. The windows, steps, clips and pose files stay local.
+`read.json` (no ids, holds the times) and `env/`, both named in `results/.gitignore`. `manifest.sha256` and `timing.json` hold episode ids and stay local, as do the windows, steps, clips and pose files.
 
 ## 6. Time (`speculative`, from measured seconds)
 

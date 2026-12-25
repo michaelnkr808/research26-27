@@ -40,6 +40,7 @@ CEILING_CATEGORY = "ceiling"
 MIN_BOX_EDGE_M = 1e-4
 EPS = 1e-9
 LINING_HOLES = ("DOOR", "OPENING")
+WALK_THROUGH_FROM_M, WALK_THROUGH_TO_M = 0.1, 1.7
 LINING_COVER, LINING_OVERHANG_M, LINING_THICK_M, LINING_OFF_PLANE_M = 0.9, 0.10, 0.35, 0.15
 
 
@@ -526,15 +527,18 @@ def boxes_containing(point_gs, labels: list, skip_ins_ids=()) -> List[str]:
 
 
 def opening_linings(structure: dict, labels: list) -> List[str]:
-    """ins_ids of labels.json boxes that fill a door opening of structure.json (type DOOR or OPENING): the box runs along
+    """ins_ids of labels.json boxes that fill a door opening of structure.json (type DOOR or OPENING, or HOLE from the floor to at least head height): the box runs along
     the opening, covers at least LINING_COVER of its width and height, reaches at most LINING_OVERHANG_M past either
     side, is at most LINING_THICK_M thick and lies in the opening's plane. InteriorGS lists such a box, mostly labelled
     "other", where its pictures show an open doorway with a frame round it, so the box is the frame's bounding box."""
     openings = []
     for h in structure.get("holes", []):
-        if str(h.get("type", "")).upper() not in LINING_HOLES or len(h.get("profile") or []) < 3:
+        kind = str(h.get("type", "")).upper()
+        if kind not in LINING_HOLES + ("HOLE",) or len(h.get("profile") or []) < 3:
             continue
         p = np.asarray(h["profile"], dtype=np.float64)
+        if kind == "HOLE" and (p[:, 2].min() > WALK_THROUGH_FROM_M or p[:, 2].max() < WALK_THROUGH_TO_M):
+            continue
         i, j = max(((i, j) for i in range(len(p)) for j in range(i)), key=lambda t: np.linalg.norm(p[t[0], :2] - p[t[1], :2]))
         width = float(np.linalg.norm(p[i, :2] - p[j, :2]))
         if width > MIN_BOX_EDGE_M:
