@@ -12,7 +12,7 @@ Direction: hear-lab. Requested by the planning lead (hear-planning), 2026-12-24 
 
 - The broad form of the first half is **done in substance, on offline planning,** by a world model with a planner (AVJ-WM). Audio-trained navigation policies acting on sound toward unseen sources are older still. We never claim to be first to act on sound direction out of sight.
 - The narrow form, exchanging the ears on a trained navigation **world action model**, was **not found**. The exchange test itself is not new.
-- The encoder half is **under check** (below). As a combination it was not found; each piece is published.
+- Our encoder half is **withdrawn** (below). As a combination it was not found; each piece is published.
 
 ## 1a. Navigation and policies
 
@@ -31,7 +31,7 @@ AVJ-WM also hears two-ear sound along its path and replans every second (Sec. J.
 
 ## 1b. Spatial encoders without line of sight
 
-**Under check, do not quote.** hear-experiment found that in many quiet out-of-sight windows our encoder input falls under a floor and its output is one constant array (planning recounted 172 of 279 first queries on the evaluation set; not rechecked here). Part of "the encoder loses the side" may come from our level setting.
+**Our own result here is withdrawn: it does not hold as stated, see LOG thirty-second addendum.** hear-experiment found, and planning recounted (not rechecked here), that about a third of our out-of-sight windows are near-silent (about -130 dBFS) yet carry a clean left/right cue, probably a straight path through walls in the simulator (cause not shown). Phase features have no floor and read it. On audible out-of-sight windows the encoder and the phase features are about equal and weak. The published work below stands on its own.
 
 | Work | What it already shows |
 |---|---|
@@ -47,8 +47,7 @@ AVJ-WM also hears two-ear sound along its path and replans every second (Sec. J.
 Accepted by planning as working wording:
 
 - With a closed-loop answer: "Exchanging the ears of a trained navigation world action model [does/does not] change which way it heads toward an out-of-sight source in closed loop."
-- Without one: "In open loop (one seed), exchanging the ears slightly worsens a navigation world action model's predicted actions; without line of sight, source side is barely decodable from its log-mel spatial encoder and partly from level and phase." **The part after the semicolon is under check.** State beside it that audio off is not measurably worse.
-
+- Without one (**both halves: does not hold as stated, see LOG thirty-second addendum**): "In open loop (one seed), exchanging the ears slightly worsens a navigation world action model's predicted actions; without line of sight, source side is barely decodable from its log-mel spatial encoder and partly from level and phase."
 What a reviewer can attack (`speculative`): "uses where the sound comes from" (wrong-sided audio hurts, audio is not shown to help); exchanged ears contradict the image, so part of the effect may be mismatch; one seed; open loop is not navigation; "the encoder loses it" when it is never given phase.
 
 ## 1c. Published changes that raised success on sound tasks
