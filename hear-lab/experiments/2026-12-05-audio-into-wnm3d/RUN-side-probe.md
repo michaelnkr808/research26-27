@@ -41,7 +41,7 @@ If a line fails, destroy the instance. Then from the Mac:
     rsync -a -e "ssh -p <port>" <MAIN>/$E/results/side-probe-inputs/ root@<host>:/workspace/mesh/inputs/
     ssh -p <port> root@<host> 'umask 077; cat > /dev/shm/hft' < ~/.cache/huggingface/token
 
-The Hugging Face token lies in memory only, for the six scenes' files (gated), and is deleted once GN0's downloads end, whether they succeed or not.
+The Hugging Face token lies in memory only, for the six scenes' files (gated), and is deleted once GN0's downloads end, whether they succeed or not. WNM-3D's converter needs pandas, which GN0's environment lacks; `video.sh` adds pandas 2.3.3 after the videos are rendered.
 
 ## 3. Set-up and run, on the machine
 
@@ -52,7 +52,7 @@ The Hugging Face token lies in memory only, for the six scenes' files (gated), a
 
 A few minutes in, `uptime` must show the cores busy. The order: GN0's environment builds in the background while the sound is rendered; then the host check (`out/SOUND_DONE`); then the video check, whose failure does not touch the sound.
 
-- **The host check fails** (`RUN_FAILED` after `host.json`): the sound is not read. Copy off, destroy, back to hear-planning.
+- **`RUN_FAILED`** can only come from the sound or its host check (`host.json` says "passes": false) or from a broken start of the script: the sound is not read. Copy off, destroy, back to hear-planning. Every ending of `run.sh` leaves `WORK_DONE` or `RUN_FAILED` and deletes the token; the timer stops the machine 20 minutes after either.
 - **The video check fails or does not run** (`steps.log` says which): the sound stays valid. Copy off, destroy, back to hear-planning. No second try on this rental, no switch to (ii).
 
 ## 4. Copy off, check, destroy
@@ -73,4 +73,4 @@ Committed: `read.json`, `host.json`, `video_check.json` (no ids), `env/`, `manif
 
 ## 6. Time and cost (`speculative`, from measured seconds)
 
-The sound: 73,583 steps of the walks and about 2,000 of the 20 old episodes. A step with its part of the loading took 0.118 core-seconds in mesh-check-v1, so about 2.5 core-hours: 10 to 20 minutes on 16 cores, as much again for the clips. GN0's environment took 37 minutes on train-fs1's machine and runs beside it. Boot, upload and audio set-up 0.4 h, the video check 0.2 h, the copy of about 5 GB 0.3 h. **About 1.8 h, the stop at 3.5 h.** Disk: the impulse responses need about 40 GB until the clips are made.
+The sound: 73,698 steps of the walks and 6,348 of the 60 old episodes. A step with its part of the loading took 0.118 core-seconds in mesh-check-v1, so about 2.6 core-hours: 10 to 20 minutes on 16 cores, as much again for the clips. GN0's environment took 37 minutes on train-fs1's machine and runs beside it. Boot, upload and audio set-up 0.4 h, the video check 0.2 h, the copy of about 5 GB 0.3 h. **About 1.8 h, the stop at 3.5 h.** Disk: the impulse responses need about 40 GB until the clips are made.

@@ -4,8 +4,11 @@
   python -m unittest test_side_starts
 """
 import math
+import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -14,6 +17,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import export_walks as V  # noqa: E402
+import side_gate as GATE  # noqa: E402
 import side_probe as P  # noqa: E402
 import side_starts as S  # noqa: E402
 import side_walks as W  # noqa: E402
@@ -73,6 +77,14 @@ class TheWalks(unittest.TestCase):
         self.assertEqual(y[0], 1.0)
         self.assertTrue(0 < y[1] < 1.0 and abs(y[10]) < 1e-12)
 
+    def test_the_converter_leaves_the_walk_where_it_is(self):
+        import teacher_turns as TT
+        new, rest = next(S.arc_walk(np.zeros(2), -math.pi / 2, 1, self.route()))
+        cut = W.resample(np.concatenate([new, rest]))
+        walk = W.settle(cut)
+        self.assertEqual(len(walk), len(cut))
+        self.assertLess(np.linalg.norm(TT.resample_path(walk, len(walk)) - walk, axis=1).max(), 1e-4)
+
     def test_a_pose_file_has_what_the_renderer_checks(self):
         walk = self.route()
         p = W.pose_file("a_b_900001", "a_b", 7, walk[-1], walk, 0.0, lambda q: q + 1)
@@ -126,9 +138,9 @@ class TheProbesRule(unittest.TestCase):
     def block(self, mean, lo=None):
         return {"balanced": {"mean": mean, "lo": mean - 0.05 if lo is None else lo}}
 
-    def read(self, two, part=0.8, swapped=0.1, one=0.5, lo=None):
+    def read(self, two, part=0.8, swapped=0.1, one=0.5, lo=None, known=True):
         return P.decide({"two_ear": self.block(two, lo), "swapped": self.block(swapped), "one_channel": self.block(one)},
-                        {"beside": self.block(0.9), "behind to one side": self.block(part)})["reading"]
+                        {"beside": self.block(0.9), "behind to one side": self.block(part)}, known)["reading"]
 
     def test_the_three_readings(self):
         self.assertEqual(self.read(0.85), "GO")
@@ -136,10 +148,64 @@ class TheProbesRule(unittest.TestCase):
         for other in (self.read(0.75), self.read(0.85, lo=0.69), self.read(0.85, part=0.6), self.read(0.85, swapped=0.35), self.read(0.85, one=0.65)):
             self.assertEqual(other, "goes to hear-planning")
 
+    def test_nothing_is_read_when_the_known_answer_is_missed(self):
+        self.assertIn("not read", self.read(0.5, known=False))
+        self.assertIn("not read", self.read(0.9, known=False))
+        good = {"two_ear": self.block(0.9), "swapped": self.block(0.1), "one_channel": self.block(0.5)}
+        self.assertTrue(P.known_answer(good))
+        self.assertFalse(P.known_answer({**good, "two_ear": self.block(0.84)}))
+
     def test_a_scene_is_in_one_half_and_the_halves_are_even(self):
         h = P.halves([f"s{i}" for i in range(101)] * 2)
         self.assertEqual(len(h), 101)
         self.assertEqual(sum(h.values()), 50)
+
+
+class TheGate(unittest.TestCase):
+    def test_steps_before_the_source_is_in_the_picture(self):
+        self.assertEqual([GATE.blind_steps({"frames": 100, "in_picture_from": k}) for k in (1, 3, 4, 24, None)], [1, 1, 2, 8, 34])
+
+
+class TheMachine(unittest.TestCase):
+    """run.sh from beginning to end with stand-ins for everything it calls."""
+
+    def go(self, env_ok=True, host=0, video=0, args=("abc", "4", "99")):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        w = root / "mesh"
+        exp = w / "repo/hear-lab/experiments/2026-12-05-audio-into-wnm3d"
+        files = {w / "out/SETUP_DONE": "", w / "out/side-probe-v1/env/x": "", w / "inputs/donors/available_ids.txt": "a\n", root / "token": "t",
+                 w / "miniconda3/etc/profile.d/conda.sh": "conda() { :; }\n", exp / "config-side-probe.yaml": "",
+                 exp / "src/train_blocks/env_gn0.sh": "mkdir -p $SIDE_ROOT/tr/out/side-probe-v1; " + ("touch $SIDE_ROOT/tr/out/side-probe-v1/ENV_GN0_DONE" if env_ok else "exit 7"),
+                 exp / "src/side_probe_blocks/video.sh": f"mkdir -p $1; echo x > $1/video_check.json; exit {video}",
+                 root / "bin/python": f'#!/bin/bash\n[ "$2" = host ] && exit {host}\nsleep 1; exit 0\n', root / "bin/python3": "#!/bin/bash\nexit 0\n",
+                 root / "bin/apt-get": "#!/bin/bash\n", root / "bin/nvidia-smi": "#!/bin/bash\n"}
+        for p, text in files.items():
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text, encoding="utf-8")
+            p.chmod(0o755)
+        env = {**os.environ, "SIDE_ROOT": str(root), "SIDE_TOKEN": str(root / "token"), "PATH": f"{root / 'bin'}:{os.environ['PATH']}"}
+        subprocess.run(["bash", str(HERE / "side_probe_blocks/run.sh"), *args], env=env, check=False, capture_output=True, timeout=60)
+        self.assertFalse((root / "token").exists())
+        log = w / "out/side-probe-v1/steps.log"
+        return {p.name for p in (w / "out").iterdir() if p.is_file()} - {"SETUP_DONE"}, log.read_text(encoding="utf-8") if log.exists() else ""
+
+    def test_everything_works(self):
+        marks, log = self.go()
+        self.assertEqual(marks, {"SOUND_DONE", "WORK_DONE"})
+        self.assertIn("ended with 0", log)
+
+    def test_a_failed_environment_or_video_leaves_the_sound_alone(self):
+        marks, log = self.go(env_ok=False)
+        self.assertEqual(marks, {"SOUND_DONE", "WORK_DONE"})
+        self.assertIn("did not run", log)
+        marks, log = self.go(video=5)
+        self.assertEqual(marks, {"SOUND_DONE", "WORK_DONE"})
+        self.assertIn("ended with 5", log)
+
+    def test_a_failed_host_check_or_a_missing_argument_ends_with_a_marker(self):
+        self.assertEqual(self.go(host=1)[0], {"RUN_FAILED"})
+        self.assertEqual(self.go(args=("abc",))[0], {"RUN_FAILED"})
 
 
 class TheBlocks(unittest.TestCase):

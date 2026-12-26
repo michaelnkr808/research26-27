@@ -8,6 +8,7 @@ git clone -q https://github.com/TeleHuman/WNM-3D.git $WNM
 git -C $WNM checkout -q $WNM_COMMIT
 cd /workspace/gn0/GN0
 python $E/src/export_walks.py render --config $E/config-side-probe.yaml --step2-config $S2/config.yaml --inputs $W/inputs --out $V
+pip install -q pandas==2.3.3 numpy==2.2.6
 cd $WNM
 python scripts/data/convert_interiorgs_to_lerobot.py --render-root $V/videos --annotations $V/annotations.parquet --output-root $V/lerobot --num-workers 4
 python $E/src/export_walks.py read --config $E/config-side-probe.yaml --inputs $W/inputs --out $V --converted $V/lerobot

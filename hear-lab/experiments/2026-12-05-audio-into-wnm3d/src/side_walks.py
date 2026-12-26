@@ -29,7 +29,7 @@ from export_walks import choose  # noqa: E402
 STEP, LOOKAHEAD_M, WINDOW = 0.05, 0.5, 9
 SETS = {"train": 8, "heldout": 8, "development": 2}
 TWO = ("beside", "behind to one side")
-HOST_N, VIDEO_WALKS = 20, 6
+HOST_N, VIDEO_WALKS = 60, 6
 TURN_MAX_DEG = 19.1
 WINDOWS = Path("windows/repaired-r500-d1/windows.jsonl")
 HOST = {"cue_side_same_min": 0.95, "level_diff_median_max_db": 1.0}
@@ -48,6 +48,18 @@ def resample(points: np.ndarray, step: float = STEP) -> np.ndarray:
     s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
     t = np.linspace(0, s[-1], max(2, math.ceil(s[-1] / step) + 1))
     return np.c_[np.interp(t, s, p[:, 0]), np.interp(t, s, p[:, 1])]
+
+
+def settle(points: np.ndarray, moves_m: float = 1e-5) -> np.ndarray:
+    """The same number of points, spaced evenly along themselves: WNM-3D's converter spaces a path again by its length, and this one then stays where it is.
+    In world coordinates, the converter's: the splat frame is not quite the same length in both directions."""
+    while True:
+        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
+        t = np.linspace(0, s[-1], len(points))
+        new = np.c_[np.interp(t, s, points[:, 0]), np.interp(t, s, points[:, 1])]
+        if np.linalg.norm(new - points, axis=1).max() < moves_m:
+            return new
+        points = new
 
 
 def yaws(points: np.ndarray, start: float) -> np.ndarray:
@@ -121,6 +133,8 @@ def cmd_inputs(a) -> int:
         o, t = scene_of(split, r["scene"]), str(r["target"])
         route = o["routes"][str(r["id"])]
         h, walk = walk_of(o["tree"], route, r, o["box"][t].mean(0)[:2])
+        world = settle((walk - o["b"]) @ np.linalg.inv(o["A"]).T)
+        walk = world @ o["A"].T + o["b"]
         steps = np.concatenate([TT.nav_actions(TT.build_extrinsics(walk[::3], math.degrees(h)), i)[:8] for i in range(0, max(1, len(walk[::3]) - 8), 8)])
         return h, walk, route[-1], float(np.degrees(np.abs(steps[:, 2])).max()), float(np.linalg.norm(steps[:, :2], axis=1).max())
 
@@ -154,7 +168,7 @@ def cmd_inputs(a) -> int:
             rows.append({"episode_id": eid, "set": name, "scene": r["scene"], "donor": f"{r['scene']}_{r['id']}", "target": t, "at_m": r["at_m"], "part": r["part"],
                          "side": r["side"], "azimuth": r["azimuth"], "distance_m": r["distance_m"], "frames": len(walk), "in_picture_from": seen[0] if seen else None,
                          "clear_m": float(o["tree"].query(walk)[0].min()), "start_yaw_world_deg": math.degrees(math.atan2(facing[1], facing[0])), "turn_max_deg": turn,
-                         "step_max_m": step})
+                         "step_max_m": step, "label_gap_m": float(np.linalg.norm(TT.resample_path(p["world_xy"], len(walk)) - np.array(p["world_xy"]), axis=1).max())})
     ids = [r["episode_id"] for r in rows]
     known = (a.results / "mesh-check-inputs" / "ids.txt").read_text(encoding="utf-8").split()[:HOST_N]
     for e in known:
@@ -189,7 +203,8 @@ def summary(rows: list) -> dict:
                          "windows": sum(max(0, r["frames"] // 3 - 7) for r in x),
                          **{f"{p}, {k}": sum(r["part"] == p and r["side"] == s for r in x) for p in TWO for k, s in (("left", 1), ("right", -1))},
                          "source_in_the_picture_within_2_m": round(float(np.mean(two)), 3), "walks_closer_than_0.05_m": sum(r["clear_m"] < 0.05 for r in x),
-                         "largest_turn_per_step_deg": round(max(r["turn_max_deg"] for r in x), 1), "largest_step_m": round(max(r["step_max_m"] for r in x), 3)}
+                         "largest_turn_per_step_deg": round(max(r["turn_max_deg"] for r in x), 1), "largest_step_m": round(max(r["step_max_m"] for r in x), 3),
+                         "largest_gap_to_the_converters_places_mm": round(1000 * max(r["label_gap_m"] for r in x), 3)}
     return out
 
 

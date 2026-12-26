@@ -710,6 +710,7 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 | `src/side_walks.py` | `inputs` (the walks as pose files, for the sound and the video), `render` (Linux), `host` (is this machine's sound mesh-check-v1's?) |
 | `src/export_walks.py` | the video check: our walks through GN0's collector and WNM-3D's converter |
 | `src/side_probe.py` | `features` and `read`: the side at the start, with the amendment's levels |
+| `src/side_gate.py` | the gate before the loop on the held-out walks: its steps, and how often reading 5 would come out; writes `results/side-starts-v1/gate.json` (no ids) |
 | `src/side_probe_blocks/` | the machine's run; the timer and the audio set-up are `src/mesh_check_blocks/`'s |
 | `config-side-probe.yaml` | the render's settings and the video check's limits |
 | `src/test_side_starts.py` | the tests |

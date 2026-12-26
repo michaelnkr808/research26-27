@@ -141,18 +141,19 @@ def cmd_render(a) -> int:
 
 def write_annotations(walks: list, inputs: Path, path: Path) -> None:
     """The walks in the columns WNM-3D's converter reads; the paper's instruction for every episode."""
-    import pandas as pd
+    import pyarrow as pa
+    import pyarrow.parquet as pq
     out = []
     for w in walks:
         xy = np.array(json.loads((inputs / "poses/poses" / f"{w['episode_id']}.json").read_text(encoding="utf-8"))["world_xy"])
         out.append({"scene": w["scene"], "trajectory_id": int(w["episode_id"].rsplit("_", 1)[1]), "instruction": "Go to the sound.",
                     "grounded_instruction": "Go to the sound.", "path_raster_world_x": xy[:, 0].tolist(), "path_raster_world_y": xy[:, 1].tolist(),
                     "start_facing_heading_degrees": w["start_yaw_world_deg"]})
-    pd.DataFrame(out).to_parquet(path)
+    pq.write_table(pa.Table.from_pylist(out), path)
 
 
 def cmd_read(a) -> int:
-    import pandas as pd
+    import pyarrow.parquet as pq
     import yaml
     limits = yaml.safe_load(a.config.read_text(encoding="utf-8"))["video_check"]
     done = json.loads((a.out / "rendered.json").read_text(encoding="utf-8"))
@@ -165,7 +166,7 @@ def cmd_read(a) -> int:
         asked = json.loads((a.inputs / "poses/poses" / f"{e}.json").read_text(encoding="utf-8"))
         v = verdict(asked, done[e], limits)
         if len(files) == len(order):
-            ext = np.array([np.array(m.tolist(), dtype=float).reshape(4, 4) for m in pd.read_parquet(files[i])["observation.camera_extrinsic"]])
+            ext = np.array([np.array(m, dtype=float).reshape(4, 4) for m in pq.read_table(files[i])["observation.camera_extrinsic"].to_pylist()])
             v["label_places_m"] = labels_agree(ext, asked)
         v["ok"] = bool(v["ok"] and v.get("label_places_m", math.inf) <= limits["eye_max_m"])
         walks.append(v)

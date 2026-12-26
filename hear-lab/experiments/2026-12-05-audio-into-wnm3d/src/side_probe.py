@@ -25,6 +25,7 @@ FIRST_M, AUDIBLE, SEED = 2.0, -100.0, 20261226
 GO, GO_LOW, NO = 0.80, 0.70, 0.65
 PART_GO, PART_LOW = 0.65, 0.55
 SWAPPED_MAX, ONE_CHANNEL_MAX = 0.30, 0.60
+KNOWN = RP.KNOWN
 BINS = {"60": (60,), "75 to 105": (75, 90, 105), "120 to 135": (120, 135), "150": (150,)}
 
 
@@ -35,8 +36,16 @@ def halves(scenes) -> dict:
     return {s[k]: int(i % 2) for i, k in enumerate(order)}
 
 
-def decide(everything: dict, parts: dict) -> dict:
-    """Item 6's rule. everything: input to score; parts: part to the two-ear score."""
+def known_answer(b: dict) -> bool:
+    """The levels of the probe amendment of 2026-12-25, on the walks' later windows."""
+    m = {i: b[i]["balanced"]["mean"] for i in ("two_ear", "swapped", "one_channel")}
+    return bool(m["two_ear"] >= KNOWN["two_ear_min"] and m["swapped"] <= KNOWN["swapped_max"] and m["one_channel"] <= KNOWN["one_channel_max"])
+
+
+def decide(everything: dict, parts: dict, known: bool) -> dict:
+    """Item 6's rule. everything: input to score; parts: part to the two-ear score; known: the known answer came out."""
+    if not known:
+        return {"reading": "not read: the known answer is missed, goes to hear-planning"}
     two = everything["two_ear"]["balanced"]
     controls = bool(everything["swapped"]["balanced"]["mean"] <= SWAPPED_MAX and everything["one_channel"]["balanced"]["mean"] <= ONE_CHANNEL_MAX)
     ok = {p: bool(b["balanced"]["mean"] >= PART_GO and b["balanced"]["lo"] >= PART_LOW) for p, b in parts.items()}
@@ -110,18 +119,22 @@ def cmd_read(a) -> int:
         return {i: lib.lr_block(az[ix], pred[i][:, ix], [scene[j] for j in ix], bs["resamples"], bs["level"], bs["seed"]) for i in pred}
 
     test = first & audible
+    later = ~first & near & audible & np.array([bool(r["los"]) and abs(r["lateral_deg"]) >= RP.LEAST_DEG for r in rows])
     out = {"what": "PLAN amendment 2026-12-26, item 6: the side at the new starts, before anything has moved",
-           "bars": {"go": [GO, GO_LOW], "no_under": NO, "each_part": [PART_GO, PART_LOW], "swapped_max": SWAPPED_MAX, "one_channel_max": ONE_CHANNEL_MAX},
+           "bars": {"go": [GO, GO_LOW], "no_under": NO, "each_part": [PART_GO, PART_LOW], "swapped_max": SWAPPED_MAX, "one_channel_max": ONE_CHANNEL_MAX, "known": KNOWN},
            "starts": int(first.sum()), "audible_starts": int(test.sum()), "scenes": len(set(scene)), "trained_windows": int((near & audible).sum())}
     for name in cut:
         p = fitted(name)
         q = {"all": score(p, test), "by_part": {k: score(p, test & (part == k)) for k in sorted(set(part))},
              "by_angle": {k: score(p, test & np.isin(angle, v)) for k, v in BINS.items()}, "by_set": {k: score(p, test & (where == k)) for k in sorted(set(where))}}
         e = np.abs((np.median(p["two_ear"], axis=0) - az + 180) % 360 - 180)[test]
+        if name == "both":
+            out["known_answer"] = {**score(p, later), "windows": int(later.sum())}
+            out["known_answer"]["passes"] = known_answer(out["known_answer"])
         q["angle_error_deg_50_90"] = np.quantile(e, [0.5, 0.9]).round(1).tolist()
         out[name] = q
         print(name, q["all"]["two_ear"]["balanced"], flush=True)
-    out["decision"] = decide(out["both"]["all"], {k: v["two_ear"] for k, v in out["both"]["by_part"].items()})
+    out["decision"] = decide(out["both"]["all"], {k: v["two_ear"] for k, v in out["both"]["by_part"].items()}, out["known_answer"]["passes"])
     (a.out / "read.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(out["decision"]))
     return 0

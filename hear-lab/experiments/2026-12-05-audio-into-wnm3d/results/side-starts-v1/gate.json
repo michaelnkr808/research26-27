@@ -1,0 +1,249 @@
+{
+ "what": "the gate before the loop on the held-out new walks, geometry and a simulation; no model run",
+ "train_fs1_mean_difference": -0.00018832984063893118,
+ "sets": {
+  "(i) beside and behind": {
+   "walks": 85,
+   "scenes": 14,
+   "steps": 488,
+   "walks_with_one_step": 16,
+   "steps_per_walk_median": 6.0,
+   "simulated": [
+    {
+     "scenes": 14,
+     "steps_median": 488,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.022
+    },
+    {
+     "scenes": 14,
+     "steps_median": 488,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.844
+    },
+    {
+     "scenes": 14,
+     "steps_median": 488,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.999
+    },
+    {
+     "scenes": 10,
+     "steps_median": 351,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.023
+    },
+    {
+     "scenes": 10,
+     "steps_median": 350,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.697
+    },
+    {
+     "scenes": 10,
+     "steps_median": 353,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.996
+    },
+    {
+     "scenes": 8,
+     "steps_median": 282,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.023
+    },
+    {
+     "scenes": 8,
+     "steps_median": 279,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.626
+    },
+    {
+     "scenes": 8,
+     "steps_median": 280,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.981
+    },
+    {
+     "scenes": 6,
+     "steps_median": 210,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.037
+    },
+    {
+     "scenes": 6,
+     "steps_median": 212,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.564
+    },
+    {
+     "scenes": 6,
+     "steps_median": 208,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.97
+    }
+   ]
+  },
+  "(ii) beside only, the same walks": {
+   "walks": 42,
+   "scenes": 13,
+   "steps": 104,
+   "walks_with_one_step": 16,
+   "steps_per_walk_median": 2.0,
+   "simulated": [
+    {
+     "scenes": 13,
+     "steps_median": 104,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.017
+    },
+    {
+     "scenes": 13,
+     "steps_median": 104,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.34
+    },
+    {
+     "scenes": 13,
+     "steps_median": 104,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.928
+    },
+    {
+     "scenes": 10,
+     "steps_median": 81,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.019
+    },
+    {
+     "scenes": 10,
+     "steps_median": 81,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.318
+    },
+    {
+     "scenes": 10,
+     "steps_median": 80,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.855
+    },
+    {
+     "scenes": 8,
+     "steps_median": 64,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.015
+    },
+    {
+     "scenes": 8,
+     "steps_median": 64,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.294
+    },
+    {
+     "scenes": 8,
+     "steps_median": 64,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.807
+    },
+    {
+     "scenes": 6,
+     "steps_median": 48,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.027
+    },
+    {
+     "scenes": 6,
+     "steps_median": 48,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.266
+    },
+    {
+     "scenes": 6,
+     "steps_median": 48,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.734
+    }
+   ]
+  },
+  "(ii) beside only, twice the walks": {
+   "walks": 84,
+   "scenes": 13,
+   "steps": 208,
+   "walks_with_one_step": 32,
+   "steps_per_walk_median": 2.0,
+   "simulated": [
+    {
+     "scenes": 13,
+     "steps_median": 208,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.014
+    },
+    {
+     "scenes": 13,
+     "steps_median": 208,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.629
+    },
+    {
+     "scenes": 13,
+     "steps_median": 208,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.993
+    },
+    {
+     "scenes": 10,
+     "steps_median": 160,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.021
+    },
+    {
+     "scenes": 10,
+     "steps_median": 160,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.555
+    },
+    {
+     "scenes": 10,
+     "steps_median": 160,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.982
+    },
+    {
+     "scenes": 8,
+     "steps_median": 128,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.028
+    },
+    {
+     "scenes": 8,
+     "steps_median": 128,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.511
+    },
+    {
+     "scenes": 8,
+     "steps_median": 128,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.953
+    },
+    {
+     "scenes": 6,
+     "steps_median": 96,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.027
+    },
+    {
+     "scenes": 6,
+     "steps_median": 96,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.431
+    },
+    {
+     "scenes": 6,
+     "steps_median": 94,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.9
+    }
+   ]
+  }
+ }
+}

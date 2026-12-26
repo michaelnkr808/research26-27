@@ -1,11 +1,11 @@
 {
  "what": "the walks from the new starts; geometry only",
- "walks_dropped_for_a_turn_above_the_teachers_largest": 581,
+ "walks_dropped_for_a_turn_above_the_teachers_largest": 565,
  "train": {
   "starts": 398,
   "scenes": 56,
-  "frames": 40415,
-  "windows": 10550,
+  "frames": 40407,
+  "windows": 10547,
   "beside, left": 99,
   "beside, right": 99,
   "behind to one side, left": 100,
@@ -13,7 +13,8 @@
   "source_in_the_picture_within_2_m": 0.995,
   "walks_closer_than_0.05_m": 36,
   "largest_turn_per_step_deg": 19.1,
-  "largest_step_m": 0.15
+  "largest_step_m": 0.15,
+  "largest_gap_to_the_converters_places_mm": 0.001
  },
  "heldout": {
   "starts": 85,
@@ -26,21 +27,23 @@
   "behind to one side, right": 22,
   "source_in_the_picture_within_2_m": 0.988,
   "walks_closer_than_0.05_m": 7,
-  "largest_turn_per_step_deg": 19.0,
-  "largest_step_m": 0.15
+  "largest_turn_per_step_deg": 18.8,
+  "largest_step_m": 0.15,
+  "largest_gap_to_the_converters_places_mm": 0.001
  },
  "development": {
   "starts": 233,
   "scenes": 160,
-  "frames": 23696,
-  "windows": 6190,
-  "beside, left": 74,
-  "beside, right": 75,
-  "behind to one side, left": 40,
-  "behind to one side, right": 44,
+  "frames": 23819,
+  "windows": 6225,
+  "beside, left": 73,
+  "beside, right": 76,
+  "behind to one side, left": 41,
+  "behind to one side, right": 43,
   "source_in_the_picture_within_2_m": 0.987,
-  "walks_closer_than_0.05_m": 31,
-  "largest_turn_per_step_deg": 19.0,
-  "largest_step_m": 0.15
+  "walks_closer_than_0.05_m": 32,
+  "largest_turn_per_step_deg": 18.9,
+  "largest_step_m": 0.15,
+  "largest_gap_to_the_converters_places_mm": 0.001
  }
 }
