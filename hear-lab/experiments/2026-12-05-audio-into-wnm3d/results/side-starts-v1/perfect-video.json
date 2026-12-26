@@ -1,0 +1,21 @@
+{
+ "saved_maps": 686,
+ "equal_to_the_last_bit": 684,
+ "largest_difference": 4.4330954551696777e-07,
+ "training_and_held_out": {
+  "walks": 472,
+  "fail": 0,
+  "of_the_six_fail": 0,
+  "eye_max_m": 1e-06,
+  "eye_gs_max_m": 0.000537,
+  "yaw_max_deg": 0.016217
+ },
+ "development_corners_guessed": {
+  "walks": 221,
+  "fail": 0,
+  "of_the_six_fail": 0,
+  "eye_max_m": 0.0,
+  "eye_gs_max_m": 0.001107,
+  "yaw_max_deg": 0.022968
+ }
+}

@@ -1,0 +1,210 @@
+{
+ "what": "the gate before the loop on the held-out new walks, geometry and a simulation; no model run",
+ "train_fs1_mean_difference": -0.00018832984063893118,
+ "borrowed_from": {
+  "scenes": 9,
+  "episodes": 34
+ },
+ "sets": {
+  "(i) beside and behind": {
+   "walks": 81,
+   "scenes": 14,
+   "steps": 565,
+   "walks_with_one_step": 12,
+   "steps_per_walk_median": 7.0,
+   "steps_beside": 152,
+   "simulated": [
+    {
+     "scenes": 14,
+     "steps_median": 565,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.01
+    },
+    {
+     "scenes": 14,
+     "steps_median": 565,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.672
+    },
+    {
+     "scenes": 14,
+     "steps_median": 565,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.998
+    },
+    {
+     "scenes": 12,
+     "steps_median": 493,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.014
+    },
+    {
+     "scenes": 12,
+     "steps_median": 493,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.616
+    },
+    {
+     "scenes": 12,
+     "steps_median": 493,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.995
+    },
+    {
+     "scenes": 10,
+     "steps_median": 402,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.018
+    },
+    {
+     "scenes": 10,
+     "steps_median": 407,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.501
+    },
+    {
+     "scenes": 10,
+     "steps_median": 402,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.99
+    },
+    {
+     "scenes": 8,
+     "steps_median": 322,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.018
+    },
+    {
+     "scenes": 8,
+     "steps_median": 321,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.432
+    },
+    {
+     "scenes": 8,
+     "steps_median": 322,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.981
+    },
+    {
+     "scenes": 6,
+     "steps_median": 245,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.024
+    },
+    {
+     "scenes": 6,
+     "steps_median": 240,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.387
+    },
+    {
+     "scenes": 6,
+     "steps_median": 239,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.945
+    }
+   ]
+  },
+  "(ii) beside only": {
+   "walks": 81,
+   "scenes": 14,
+   "steps": 313,
+   "walks_with_one_step": 23,
+   "steps_per_walk_median": 2.0,
+   "steps_beside": 313,
+   "simulated": [
+    {
+     "scenes": 14,
+     "steps_median": 313,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.007
+    },
+    {
+     "scenes": 14,
+     "steps_median": 313,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.503
+    },
+    {
+     "scenes": 14,
+     "steps_median": 313,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.962
+    },
+    {
+     "scenes": 12,
+     "steps_median": 276,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.012
+    },
+    {
+     "scenes": 12,
+     "steps_median": 276,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.421
+    },
+    {
+     "scenes": 12,
+     "steps_median": 276,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.962
+    },
+    {
+     "scenes": 10,
+     "steps_median": 231,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.008
+    },
+    {
+     "scenes": 10,
+     "steps_median": 228,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.379
+    },
+    {
+     "scenes": 10,
+     "steps_median": 232,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.944
+    },
+    {
+     "scenes": 8,
+     "steps_median": 181,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.009
+    },
+    {
+     "scenes": 8,
+     "steps_median": 180,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.346
+    },
+    {
+     "scenes": 8,
+     "steps_median": 181,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.918
+    },
+    {
+     "scenes": 6,
+     "steps_median": 133,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.01
+    },
+    {
+     "scenes": 6,
+     "steps_median": 133,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.307
+    },
+    {
+     "scenes": 6,
+     "steps_median": 135,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.867
+    }
+   ]
+  }
+ }
+}

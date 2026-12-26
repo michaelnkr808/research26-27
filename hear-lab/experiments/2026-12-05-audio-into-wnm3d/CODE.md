@@ -702,6 +702,19 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 | `src/repaired_detours.py` | beside it: detour groups, the louder ear of a ring's first 10 ms, and the starts by view, acoustic sight and detour; writes `detours.json` and `starts.json` (counts only) |
 | `src/test_repaired_probe.py` | tests of both |
 
+## The source beside or behind (PLAN amendment 2026-12-26; `RUN-side-probe.md`)
+
+| File | What it does |
+|---|---|
+| `src/side_starts.py` | `scan` (every place along the routes: acoustic sight, picture, room to turn; local, holds ids) and `count` (`results/side-starts-v1/counts.json`, no ids); `pick` draws the starts |
+| `src/side_walks.py` | `inputs` (the walks as pose files, for the sound and the video), `perfect` (would a video without any fault pass the video check?), `render` (Linux), `host` (is this machine's sound mesh-check-v1's?) |
+| `src/export_walks.py` | the video check: our walks through GN0's collector and WNM-3D's converter |
+| `src/side_probe.py` | `features` and `read`: the side at the start, with the amendment's levels |
+| `src/side_gate.py` | the gate before the loop on the held-out walks: its steps, and how often reading 5 would come out; writes `results/side-starts-v1/gate.json` (no ids) |
+| `src/side_probe_blocks/` | the machine's run; the timer and the audio set-up are `src/mesh_check_blocks/`'s |
+| `config-side-probe.yaml` | the render's settings and the video check's limits |
+| `src/test_side_starts.py` | the tests |
+
 ## Heading after 2 m (PLAN amendment 2026-12-25; Mac only)
 
 | File | What it does |

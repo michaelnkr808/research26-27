@@ -1,0 +1,40 @@
+# The sound and a few videos of the new starts' walks (PLAN amendment "2026-12-26: the source beside or behind"). Used by
+# src/side_walks.py; how to run: RUN-side-probe.md. Fixed before anything is rendered. "ours" = no paper sets it.
+
+step2:                                   # Step 2's pipeline through stop C's cmd_render, as mesh-check-v1
+  config: ../2026-11-26-step2-audio-check/config.yaml
+  config_sha256: 83aff221ae4652a06428ef5235f0167e34b3e404c9d7b32c1f91683519c5bc71
+  order_file: ../2026-11-26-step2-audio-check/episode_order.txt
+  order_sha256: 953eb06c4e0585f1ba10e3ce6d0c2d221c4855c2dda566e80fa85f3fe9727bbf
+
+renders:
+  repaired: {indirect: null, mesh_rule: repair}  # geometry.repaired_excludes
+  keep_brirs: true                       # needed for the pre-roll; deleted once the clip is made
+  keep_clips_first_n: 0
+
+conditions:
+  meshes: [repaired]
+  rays: [500]                            # SoundSpaces 2.0's; the source is in acoustic sight at every start
+  draws: {1: 0.0}
+  keep_clips: [[repaired, 500, 1]]       # float32, before any gain
+
+audio:                                   # stop D's windows
+  video_fps: 10.0
+  source_frame_stride: 3
+  window_s: 10.08
+  window_end: frame_step_end
+  clip_check_rel_tol: 1.0e-6
+
+video_check:                             # src/export_walks.py; ours
+  walks: 6                               # three beside, three behind to one side, six scenes
+  eye_max_m: 0.001                       # asked for against rendered, world frame
+  eye_gs_max_m: 0.05                     # against the frame the sound was made in: one cell of the raster map
+  yaw_max_deg: 0.1
+  replay_median_mad: 2.0                 # Step 2's poses.alignment, 0..255: a released walk sent through the override
+  replay_max_mad: 10.0                   # against the released collector's own video of it
+
+rental:
+  stop_after_create_h: 3.5
+  end_grace_min: 20
+  vastai_cli: "1.11.0"
+  run_name: side-probe-v1

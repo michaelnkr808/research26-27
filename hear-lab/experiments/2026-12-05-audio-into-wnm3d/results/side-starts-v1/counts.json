@@ -1,0 +1,1049 @@
+{
+ "what": "possible starts with the source out of the picture and in acoustic sight; geometry only, no model and no sound",
+ "rule": {
+  "clear_m": 0.15,
+  "source_at_least_m": 2.0,
+  "goal_to_source_at_most_m": 1.5,
+  "route_left_at_least_m": 2.5,
+  "arc_radius_m": 0.8
+ },
+ "training, all scenes with files": {
+  "scenes_with_files": 98,
+  "scenes_counted": 85,
+  "routes": 8364,
+  "starts_as_they_are": {
+   "in_acoustic_sight": 1864,
+   "and_out_of_the_picture": {
+    "places": 350,
+    "targets": 349,
+    "scenes": 60
+   },
+   "of_them_starts": 351,
+   "by_angle": {
+    "43 to 60": {
+     "left": 56,
+     "right": 72,
+     "scenes": 43,
+     "route_on_the_source_side_after_2_m": 118
+    },
+    "60 to 110": {
+     "left": 85,
+     "right": 120,
+     "scenes": 52,
+     "route_on_the_source_side_after_2_m": 191
+    },
+    "110 to 160": {
+     "left": 6,
+     "right": 9,
+     "scenes": 10,
+     "route_on_the_source_side_after_2_m": 15
+    },
+    "160 to 180": {
+     "left": 1,
+     "right": 2,
+     "scenes": 3,
+     "route_on_the_source_side_after_2_m": 3
+    }
+   },
+   "beside, route on the source's side": {
+    "starts": 191,
+    "training_windows": 6275
+   }
+  },
+  "places_in_acoustic_sight": {
+   "places": 10727,
+   "targets": 3142,
+   "scenes": 84
+  },
+  "turned": {
+   "room to both sides": {
+    "45 to 75": {
+     "left": {
+      "places": 3001,
+      "targets": 1272,
+      "scenes": 79
+     },
+     "right": {
+      "places": 3084,
+      "targets": 1331,
+      "scenes": 78
+     }
+    },
+    "75 to 105": {
+     "left": {
+      "places": 2479,
+      "targets": 977,
+      "scenes": 68
+     },
+     "right": {
+      "places": 2450,
+      "targets": 1009,
+      "scenes": 71
+     }
+    },
+    "105 to 135": {
+     "left": {
+      "places": 1513,
+      "targets": 524,
+      "scenes": 47
+     },
+     "right": {
+      "places": 1348,
+      "targets": 538,
+      "scenes": 54
+     }
+    },
+    "135 to 160": {
+     "left": {
+      "places": 891,
+      "targets": 268,
+      "scenes": 34
+     },
+     "right": {
+      "places": 796,
+      "targets": 285,
+      "scenes": 37
+     }
+    },
+    "160 to 180": {
+     "left": {
+      "places": 768,
+      "targets": 215,
+      "scenes": 26
+     },
+     "right": {
+      "places": 711,
+      "targets": 221,
+      "scenes": 29
+     }
+    }
+   },
+   "room to the source's side only": {
+    "45 to 75": {
+     "left": {
+      "places": 6302,
+      "targets": 2170,
+      "scenes": 84
+     },
+     "right": {
+      "places": 6588,
+      "targets": 2277,
+      "scenes": 81
+     }
+    },
+    "75 to 105": {
+     "left": {
+      "places": 5107,
+      "targets": 1818,
+      "scenes": 81
+     },
+     "right": {
+      "places": 5427,
+      "targets": 1994,
+      "scenes": 79
+     }
+    },
+    "105 to 135": {
+     "left": {
+      "places": 2610,
+      "targets": 1033,
+      "scenes": 72
+     },
+     "right": {
+      "places": 2635,
+      "targets": 1053,
+      "scenes": 74
+     }
+    },
+    "135 to 160": {
+     "left": {
+      "places": 1762,
+      "targets": 683,
+      "scenes": 61
+     },
+     "right": {
+      "places": 1710,
+      "targets": 710,
+      "scenes": 66
+     }
+    },
+    "160 to 180": {
+     "left": {
+      "places": 1603,
+      "targets": 593,
+      "scenes": 59
+     },
+     "right": {
+      "places": 1531,
+      "targets": 604,
+      "scenes": 56
+     }
+    }
+   }
+  },
+  "share_of_one_sided_places_with_room_to_both": {
+   "45 to 75": 0.422,
+   "75 to 105": 0.441,
+   "105 to 135": 0.555,
+   "135 to 160": 0.497,
+   "160 to 180": 0.483
+  },
+  "distance_m_10_50_90": [
+   2.8,
+   4.4,
+   8.2
+  ],
+  "balanced_draw": {
+   "one per scene": {
+    "starts": 82,
+    "scenes": 82,
+    "mean_walk_m": 5.42,
+    "training_windows": 2344,
+    "beside, left": 20,
+    "beside, right": 21,
+    "behind to one side, left": 21,
+    "behind to one side, right": 20
+   },
+   "two per scene": {
+    "starts": 157,
+    "scenes": 82,
+    "mean_walk_m": 5.36,
+    "training_windows": 4436,
+    "beside, left": 39,
+    "beside, right": 39,
+    "behind to one side, left": 39,
+    "behind to one side, right": 40
+   },
+   "six per scene": {
+    "starts": 415,
+    "scenes": 82,
+    "mean_walk_m": 5.3,
+    "training_windows": 11537,
+    "beside, left": 103,
+    "beside, right": 105,
+    "behind to one side, left": 104,
+    "behind to one side, right": 103
+   },
+   "eight per scene": {
+    "starts": 527,
+    "scenes": 82,
+    "mean_walk_m": 5.33,
+    "training_windows": 14772,
+    "beside, left": 132,
+    "beside, right": 132,
+    "behind to one side, left": 131,
+    "behind to one side, right": 132
+   },
+   "beside only, one per scene": {
+    "starts": 82,
+    "scenes": 82,
+    "mean_walk_m": 4.75,
+    "training_windows": 1983,
+    "beside, left": 41,
+    "beside, right": 41
+   },
+   "beside only, eight per scene": {
+    "starts": 526,
+    "scenes": 82,
+    "mean_walk_m": 4.71,
+    "training_windows": 12578,
+    "beside, left": 263,
+    "beside, right": 263
+   },
+   "straight behind, one per scene": {
+    "starts": 33,
+    "scenes": 33,
+    "mean_walk_m": 7.71,
+    "training_windows": 1450,
+    "straight behind, left": 16,
+    "straight behind, right": 17
+   }
+  }
+ },
+ "training, train-fs1's 58 scenes": {
+  "scenes_with_files": 58,
+  "scenes_counted": 57,
+  "routes": 6386,
+  "starts_as_they_are": {
+   "in_acoustic_sight": 1413,
+   "and_out_of_the_picture": {
+    "places": 228,
+    "targets": 228,
+    "scenes": 48
+   },
+   "of_them_starts": 229,
+   "by_angle": {
+    "43 to 60": {
+     "left": 41,
+     "right": 43,
+     "scenes": 35,
+     "route_on_the_source_side_after_2_m": 78
+    },
+    "60 to 110": {
+     "left": 61,
+     "right": 74,
+     "scenes": 42,
+     "route_on_the_source_side_after_2_m": 124
+    },
+    "110 to 160": {
+     "left": 2,
+     "right": 6,
+     "scenes": 6,
+     "route_on_the_source_side_after_2_m": 8
+    },
+    "160 to 180": {
+     "left": 1,
+     "right": 1,
+     "scenes": 2,
+     "route_on_the_source_side_after_2_m": 2
+    }
+   },
+   "beside, route on the source's side": {
+    "starts": 124,
+    "training_windows": 3739
+   }
+  },
+  "places_in_acoustic_sight": {
+   "places": 7736,
+   "targets": 2349,
+   "scenes": 57
+  },
+  "turned": {
+   "room to both sides": {
+    "45 to 75": {
+     "left": {
+      "places": 2225,
+      "targets": 914,
+      "scenes": 56
+     },
+     "right": {
+      "places": 2247,
+      "targets": 938,
+      "scenes": 57
+     }
+    },
+    "75 to 105": {
+     "left": {
+      "places": 1880,
+      "targets": 721,
+      "scenes": 50
+     },
+     "right": {
+      "places": 1835,
+      "targets": 718,
+      "scenes": 52
+     }
+    },
+    "105 to 135": {
+     "left": {
+      "places": 1212,
+      "targets": 422,
+      "scenes": 36
+     },
+     "right": {
+      "places": 1075,
+      "targets": 407,
+      "scenes": 39
+     }
+    },
+    "135 to 160": {
+     "left": {
+      "places": 708,
+      "targets": 200,
+      "scenes": 25
+     },
+     "right": {
+      "places": 653,
+      "targets": 215,
+      "scenes": 25
+     }
+    },
+    "160 to 180": {
+     "left": {
+      "places": 598,
+      "targets": 156,
+      "scenes": 19
+     },
+     "right": {
+      "places": 572,
+      "targets": 158,
+      "scenes": 21
+     }
+    }
+   },
+   "room to the source's side only": {
+    "45 to 75": {
+     "left": {
+      "places": 4540,
+      "targets": 1600,
+      "scenes": 57
+     },
+     "right": {
+      "places": 4717,
+      "targets": 1667,
+      "scenes": 57
+     }
+    },
+    "75 to 105": {
+     "left": {
+      "places": 3778,
+      "targets": 1349,
+      "scenes": 57
+     },
+     "right": {
+      "places": 3984,
+      "targets": 1457,
+      "scenes": 57
+     }
+    },
+    "105 to 135": {
+     "left": {
+      "places": 1997,
+      "targets": 779,
+      "scenes": 53
+     },
+     "right": {
+      "places": 2011,
+      "targets": 750,
+      "scenes": 55
+     }
+    },
+    "135 to 160": {
+     "left": {
+      "places": 1357,
+      "targets": 523,
+      "scenes": 43
+     },
+     "right": {
+      "places": 1336,
+      "targets": 520,
+      "scenes": 48
+     }
+    },
+    "160 to 180": {
+     "left": {
+      "places": 1245,
+      "targets": 467,
+      "scenes": 41
+     },
+     "right": {
+      "places": 1188,
+      "targets": 441,
+      "scenes": 39
+     }
+    }
+   }
+  },
+  "share_of_one_sided_places_with_room_to_both": {
+   "45 to 75": 0.437,
+   "75 to 105": 0.457,
+   "105 to 135": 0.579,
+   "135 to 160": 0.521,
+   "160 to 180": 0.504
+  },
+  "distance_m_10_50_90": [
+   2.8,
+   4.3,
+   8.5
+  ],
+  "balanced_draw": {
+   "one per scene": {
+    "starts": 56,
+    "scenes": 56,
+    "mean_walk_m": 5.35,
+    "training_windows": 1576,
+    "beside, left": 14,
+    "beside, right": 14,
+    "behind to one side, left": 14,
+    "behind to one side, right": 14
+   },
+   "two per scene": {
+    "starts": 110,
+    "scenes": 56,
+    "mean_walk_m": 5.38,
+    "training_windows": 3124,
+    "beside, left": 28,
+    "beside, right": 28,
+    "behind to one side, left": 27,
+    "behind to one side, right": 27
+   },
+   "six per scene": {
+    "starts": 306,
+    "scenes": 56,
+    "mean_walk_m": 5.26,
+    "training_windows": 8447,
+    "beside, left": 76,
+    "beside, right": 76,
+    "behind to one side, left": 77,
+    "behind to one side, right": 77
+   },
+   "eight per scene": {
+    "starts": 398,
+    "scenes": 56,
+    "mean_walk_m": 5.23,
+    "training_windows": 10905,
+    "beside, left": 99,
+    "beside, right": 99,
+    "behind to one side, left": 100,
+    "behind to one side, right": 100
+   },
+   "beside only, one per scene": {
+    "starts": 56,
+    "scenes": 56,
+    "mean_walk_m": 4.63,
+    "training_windows": 1307,
+    "beside, left": 28,
+    "beside, right": 28
+   },
+   "beside only, eight per scene": {
+    "starts": 398,
+    "scenes": 56,
+    "mean_walk_m": 4.59,
+    "training_windows": 9187,
+    "beside, left": 199,
+    "beside, right": 199
+   },
+   "straight behind, one per scene": {
+    "starts": 25,
+    "scenes": 25,
+    "mean_walk_m": 7.58,
+    "training_windows": 1075,
+    "straight behind, left": 12,
+    "straight behind, right": 13
+   }
+  }
+ },
+ "training, train-fs1's 14 held-out scenes": {
+  "scenes_with_files": 14,
+  "scenes_counted": 14,
+  "routes": 1870,
+  "starts_as_they_are": {
+   "in_acoustic_sight": 420,
+   "and_out_of_the_picture": {
+    "places": 119,
+    "targets": 118,
+    "scenes": 10
+   },
+   "of_them_starts": 119,
+   "by_angle": {
+    "43 to 60": {
+     "left": 14,
+     "right": 29,
+     "scenes": 7,
+     "route_on_the_source_side_after_2_m": 40
+    },
+    "60 to 110": {
+     "left": 23,
+     "right": 45,
+     "scenes": 9,
+     "route_on_the_source_side_after_2_m": 65
+    },
+    "110 to 160": {
+     "left": 4,
+     "right": 3,
+     "scenes": 4,
+     "route_on_the_source_side_after_2_m": 7
+    },
+    "160 to 180": {
+     "left": 0,
+     "right": 1,
+     "scenes": 1,
+     "route_on_the_source_side_after_2_m": 1
+    }
+   },
+   "beside, route on the source's side": {
+    "starts": 65,
+    "training_windows": 2482
+   }
+  },
+  "places_in_acoustic_sight": {
+   "places": 2771,
+   "targets": 734,
+   "scenes": 14
+  },
+  "turned": {
+   "room to both sides": {
+    "45 to 75": {
+     "left": {
+      "places": 694,
+      "targets": 325,
+      "scenes": 13
+     },
+     "right": {
+      "places": 753,
+      "targets": 360,
+      "scenes": 12
+     }
+    },
+    "75 to 105": {
+     "left": {
+      "places": 525,
+      "targets": 231,
+      "scenes": 11
+     },
+     "right": {
+      "places": 534,
+      "targets": 262,
+      "scenes": 11
+     }
+    },
+    "105 to 135": {
+     "left": {
+      "places": 252,
+      "targets": 87,
+      "scenes": 7
+     },
+     "right": {
+      "places": 217,
+      "targets": 110,
+      "scenes": 9
+     }
+    },
+    "135 to 160": {
+     "left": {
+      "places": 164,
+      "targets": 60,
+      "scenes": 6
+     },
+     "right": {
+      "places": 121,
+      "targets": 58,
+      "scenes": 8
+     }
+    },
+    "160 to 180": {
+     "left": {
+      "places": 156,
+      "targets": 51,
+      "scenes": 4
+     },
+     "right": {
+      "places": 122,
+      "targets": 52,
+      "scenes": 5
+     }
+    }
+   },
+   "room to the source's side only": {
+    "45 to 75": {
+     "left": {
+      "places": 1611,
+      "targets": 521,
+      "scenes": 14
+     },
+     "right": {
+      "places": 1721,
+      "targets": 566,
+      "scenes": 13
+     }
+    },
+    "75 to 105": {
+     "left": {
+      "places": 1210,
+      "targets": 429,
+      "scenes": 14
+     },
+     "right": {
+      "places": 1321,
+      "targets": 500,
+      "scenes": 13
+     }
+    },
+    "105 to 135": {
+     "left": {
+      "places": 548,
+      "targets": 230,
+      "scenes": 12
+     },
+     "right": {
+      "places": 547,
+      "targets": 275,
+      "scenes": 12
+     }
+    },
+    "135 to 160": {
+     "left": {
+      "places": 353,
+      "targets": 141,
+      "scenes": 11
+     },
+     "right": {
+      "places": 315,
+      "targets": 164,
+      "scenes": 11
+     }
+    },
+    "160 to 180": {
+     "left": {
+      "places": 309,
+      "targets": 107,
+      "scenes": 11
+     },
+     "right": {
+      "places": 286,
+      "targets": 137,
+      "scenes": 10
+     }
+    }
+   }
+  },
+  "share_of_one_sided_places_with_room_to_both": {
+   "45 to 75": 0.371,
+   "75 to 105": 0.374,
+   "105 to 135": 0.437,
+   "135 to 160": 0.419,
+   "160 to 180": 0.423
+  },
+  "distance_m_10_50_90": [
+   2.9,
+   4.6,
+   7.9
+  ],
+  "balanced_draw": {
+   "one per scene": {
+    "starts": 14,
+    "scenes": 14,
+    "mean_walk_m": 5.54,
+    "training_windows": 412,
+    "beside, left": 3,
+    "beside, right": 4,
+    "behind to one side, left": 3,
+    "behind to one side, right": 4
+   },
+   "two per scene": {
+    "starts": 27,
+    "scenes": 14,
+    "mean_walk_m": 5.6,
+    "training_windows": 805,
+    "beside, left": 6,
+    "beside, right": 7,
+    "behind to one side, left": 7,
+    "behind to one side, right": 7
+   },
+   "six per scene": {
+    "starts": 69,
+    "scenes": 14,
+    "mean_walk_m": 5.54,
+    "training_windows": 2030,
+    "beside, left": 17,
+    "beside, right": 17,
+    "behind to one side, left": 17,
+    "behind to one side, right": 18
+   },
+   "eight per scene": {
+    "starts": 85,
+    "scenes": 14,
+    "mean_walk_m": 5.65,
+    "training_windows": 2561,
+    "beside, left": 21,
+    "beside, right": 21,
+    "behind to one side, left": 21,
+    "behind to one side, right": 22
+   },
+   "beside only, one per scene": {
+    "starts": 14,
+    "scenes": 14,
+    "mean_walk_m": 5.24,
+    "training_windows": 385,
+    "beside, left": 7,
+    "beside, right": 7
+   },
+   "beside only, eight per scene": {
+    "starts": 85,
+    "scenes": 14,
+    "mean_walk_m": 5.39,
+    "training_windows": 2417,
+    "beside, left": 42,
+    "beside, right": 43
+   },
+   "straight behind, one per scene": {
+    "starts": 5,
+    "scenes": 5,
+    "mean_walk_m": 8.5,
+    "training_windows": 245,
+    "straight behind, left": 2,
+    "straight behind, right": 3
+   }
+  }
+ },
+ "development": {
+  "scenes_with_files": 241,
+  "scenes_counted": 220,
+  "routes": 970,
+  "starts_as_they_are": {
+   "in_acoustic_sight": 187,
+   "and_out_of_the_picture": {
+    "places": 44,
+    "targets": 43,
+    "scenes": 35
+   },
+   "of_them_starts": 44,
+   "by_angle": {
+    "43 to 60": {
+     "left": 5,
+     "right": 10,
+     "scenes": 14,
+     "route_on_the_source_side_after_2_m": 15
+    },
+    "60 to 110": {
+     "left": 9,
+     "right": 15,
+     "scenes": 20,
+     "route_on_the_source_side_after_2_m": 21
+    },
+    "110 to 160": {
+     "left": 2,
+     "right": 2,
+     "scenes": 4,
+     "route_on_the_source_side_after_2_m": 4
+    },
+    "160 to 180": {
+     "left": 1,
+     "right": 0,
+     "scenes": 1,
+     "route_on_the_source_side_after_2_m": 1
+    }
+   },
+   "beside, route on the source's side": {
+    "starts": 21,
+    "training_windows": 906
+   }
+  },
+  "places_in_acoustic_sight": {
+   "places": 1592,
+   "targets": 519,
+   "scenes": 201
+  },
+  "turned": {
+   "room to both sides": {
+    "45 to 75": {
+     "left": {
+      "places": 304,
+      "targets": 168,
+      "scenes": 109
+     },
+     "right": {
+      "places": 359,
+      "targets": 183,
+      "scenes": 116
+     }
+    },
+    "75 to 105": {
+     "left": {
+      "places": 192,
+      "targets": 113,
+      "scenes": 84
+     },
+     "right": {
+      "places": 283,
+      "targets": 127,
+      "scenes": 82
+     }
+    },
+    "105 to 135": {
+     "left": {
+      "places": 96,
+      "targets": 55,
+      "scenes": 37
+     },
+     "right": {
+      "places": 147,
+      "targets": 61,
+      "scenes": 43
+     }
+    },
+    "135 to 160": {
+     "left": {
+      "places": 48,
+      "targets": 30,
+      "scenes": 19
+     },
+     "right": {
+      "places": 68,
+      "targets": 38,
+      "scenes": 24
+     }
+    },
+    "160 to 180": {
+     "left": {
+      "places": 28,
+      "targets": 21,
+      "scenes": 15
+     },
+     "right": {
+      "places": 41,
+      "targets": 28,
+      "scenes": 18
+     }
+    }
+   },
+   "room to the source's side only": {
+    "45 to 75": {
+     "left": {
+      "places": 829,
+      "targets": 344,
+      "scenes": 169
+     },
+     "right": {
+      "places": 868,
+      "targets": 351,
+      "scenes": 170
+     }
+    },
+    "75 to 105": {
+     "left": {
+      "places": 679,
+      "targets": 288,
+      "scenes": 155
+     },
+     "right": {
+      "places": 706,
+      "targets": 285,
+      "scenes": 153
+     }
+    },
+    "105 to 135": {
+     "left": {
+      "places": 274,
+      "targets": 130,
+      "scenes": 86
+     },
+     "right": {
+      "places": 348,
+      "targets": 148,
+      "scenes": 93
+     }
+    },
+    "135 to 160": {
+     "left": {
+      "places": 149,
+      "targets": 77,
+      "scenes": 54
+     },
+     "right": {
+      "places": 193,
+      "targets": 91,
+      "scenes": 59
+     }
+    },
+    "160 to 180": {
+     "left": {
+      "places": 121,
+      "targets": 68,
+      "scenes": 48
+     },
+     "right": {
+      "places": 166,
+      "targets": 79,
+      "scenes": 52
+     }
+    }
+   }
+  },
+  "share_of_one_sided_places_with_room_to_both": {
+   "45 to 75": 0.351,
+   "75 to 105": 0.319,
+   "105 to 135": 0.38,
+   "135 to 160": 0.284,
+   "160 to 180": 0.199
+  },
+  "distance_m_10_50_90": [
+   2.8,
+   4.3,
+   7.4
+  ],
+  "balanced_draw": {
+   "one per scene": {
+    "starts": 160,
+    "scenes": 160,
+    "mean_walk_m": 5.17,
+    "training_windows": 4307,
+    "beside, left": 49,
+    "beside, right": 50,
+    "behind to one side, left": 30,
+    "behind to one side, right": 31
+   },
+   "two per scene": {
+    "starts": 233,
+    "scenes": 160,
+    "mean_walk_m": 5.2,
+    "training_windows": 6327,
+    "beside, left": 73,
+    "beside, right": 75,
+    "behind to one side, left": 42,
+    "behind to one side, right": 43
+   },
+   "six per scene": {
+    "starts": 293,
+    "scenes": 160,
+    "mean_walk_m": 5.07,
+    "training_windows": 7708,
+    "beside, left": 91,
+    "beside, right": 101,
+    "behind to one side, left": 52,
+    "behind to one side, right": 49
+   },
+   "eight per scene": {
+    "starts": 295,
+    "scenes": 160,
+    "mean_walk_m": 5.06,
+    "training_windows": 7733,
+    "beside, left": 93,
+    "beside, right": 101,
+    "behind to one side, left": 52,
+    "behind to one side, right": 49
+   },
+   "beside only, one per scene": {
+    "starts": 158,
+    "scenes": 158,
+    "mean_walk_m": 4.65,
+    "training_windows": 3705,
+    "beside, left": 79,
+    "beside, right": 79
+   },
+   "beside only, eight per scene": {
+    "starts": 288,
+    "scenes": 158,
+    "mean_walk_m": 4.61,
+    "training_windows": 6689,
+    "beside, left": 142,
+    "beside, right": 146
+   },
+   "straight behind, one per scene": {
+    "starts": 25,
+    "scenes": 25,
+    "mean_walk_m": 8.07,
+    "training_windows": 1158,
+    "straight behind, left": 12,
+    "straight behind, right": 13
+   }
+  }
+ },
+ "check_on_development_scenes": {
+  "starts_with_the_source_in_the_picture_2_m_away": {
+   "places": 215,
+   "targets": 214,
+   "scenes": 129
+  },
+  "of_them_starts": 215,
+  "in_acoustic_sight": 127,
+  "usable_beside": 45,
+  "usable_behind_to_one_side": 11,
+  "balanced_draw_two_per_scene": {
+   "starts": 44,
+   "scenes": 37,
+   "mean_walk_m": 5.56,
+   "training_windows": 1300,
+   "beside, left": 16,
+   "beside, right": 17,
+   "behind to one side, left": 4,
+   "behind to one side, right": 7
+  }
+ },
+ "test_scene_files_not_on_the_mac": {
+  "routes": 1432,
+  "scenes": 416,
+  "starts_with_the_source_in_the_picture_2_m_away": 461,
+  "their_scenes": 262
+ }
+}
