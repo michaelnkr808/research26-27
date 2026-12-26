@@ -2,6 +2,7 @@
 """The walks from the new starts: poses as WNM-3D's teacher data has them, and their sound for the probe (PLAN.md amendment "2026-12-26: the source beside or behind").
 
   side_walks.py inputs --results <results> --check3 <check3_full> --starts <starts.jsonl> --out-dir <results/side-probe-inputs>
+                      [--floor <results/side-scenes-v1>]     (needed with starts marked by side_floor.py: the smoothed walks are tested on the floor maps again)
   side_walks.py inputs ... --beside                                      (option (ii)'s gate sets: held-out and development starts beside only; starts.jsonl and counts.json)
   side_walks.py perfect --results <results> --check3 <check3_full> --inputs <dir> --out <perfect.json>       (a video without any fault through the video check, all walks)
   side_walks.py render --inputs <dir> --run <dir> --rlr-root ... --hrtf ... --sound ... --workers N        (Linux only)
@@ -27,13 +28,13 @@ sys.path.insert(0, str(HERE))
 
 import side_starts as S  # noqa: E402
 from export_walks import choose, verdict  # noqa: E402
+from side_floor import SPREAD_M  # noqa: E402
 
 STEP, LOOKAHEAD_M, WINDOW = 0.05, 0.5, 9
 SETS = {"train": 8, "heldout": 8, "development": 2}
 TWO = ("beside", "behind to one side")
 HOST_N, VIDEO_WALKS = 60, 6
 TURN_MAX_DEG = 19.1
-SPREAD_M = 0.2
 WINDOWS = Path("windows/repaired-r500-d1/windows.jsonl")
 HOST = {"cue_side_same_min": 0.95, "level_diff_median_max_db": 1.0}
 
@@ -101,29 +102,30 @@ def scenes_of(res: Path) -> dict:
 
 
 def walk_of(tree, route: np.ndarray, row: dict, src_xy) -> tuple:
-    """(heading at the start, the walk every 0.05 m) of one drawn start; the same arc as the scan's."""
+    """(heading at the start, the walk every 0.05 m, how far along it the route is joined) of one drawn start; the same arc as the scan's."""
     s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(route, axis=0), axis=1))]
     i = int(np.searchsorted(s, row["at_m"]))
     v = np.asarray(src_xy) - route[i]
     h = math.atan2(v[1], v[0]) - math.radians(row["azimuth"])
-    c, walk = S.best_walk(tree, route[i], h, row["side"], route[i:])
+    c, walk, n = S.best_walk(tree, route[i], h, row["side"], route[i:])
     if abs(c - row["turned"][str(row["azimuth"])]["arc_clear_m"]) > 1e-9:
         raise SystemExit("the walk is not the scan's")
     smooth = np.c_[triangle(walk[:, 0]), triangle(walk[:, 1])]
     smooth[0], smooth[-1] = walk[0], walk[-1]
-    return h, resample(smooth)
+    return h, resample(smooth), float(np.linalg.norm(np.diff(walk[:n], axis=0), axis=1).sum())
 
 
 def cmd_inputs(a) -> int:
     import geometry
     import repaired_detours as D
+    import side_floor as FL
     import teacher_turns as TT
     if a.out_dir.exists():
         raise SystemExit(f"{a.out_dir} exists; never overwritten")
     allrows = [json.loads(x) for x in a.starts.read_text(encoding="utf-8").splitlines()]
     jobs = {(j[0], j[1]): j for j in S.scan_jobs(a.results, a.check3)}
     (a.out_dir / "poses" / "poses").mkdir(parents=True)
-    rows, dropped, room = [], 0, {}
+    rows, dropped, off_floor, room = [], 0, 0, {}
     narrow = {(split, scene, str(r["trajectory_id"])) for (split, scene), j in jobs.items() for r in j[4] if S.spread(r) < SPREAD_M}
     left_out = {k for k in ((r["split"], r["scene"], str(r["id"])) for r in allrows if "at_m" in r) if k in narrow}
     allrows = [r for r in allrows if "at_m" not in r or (r["split"], r["scene"], str(r["id"])) not in narrow]
@@ -133,7 +135,7 @@ def cmd_inputs(a) -> int:
             _, _, folder, mat, routes, known = jobs[split, sc]
             A, b, _, _ = S.scene_frame(routes, known)
             structure, labels = geometry.load_scene_files(Path(folder))
-            room[split, sc] = {"folder": Path(folder), "A": A, "b": b, "tree": S.obstacles(folder, mat, structure, labels),
+            room[split, sc] = {"folder": Path(folder), "A": A, "b": b, "tree": S.obstacles(folder, mat, structure, labels), "floor": a.floor and FL.Floor(a.floor / sc),
                                "box": {str(x.get("ins_id")): geometry.box_corners(x) for x in labels if "bounding_box" in x},
                                "routes": {str(r["trajectory_id"]): np.c_[r["path_raster_world_x"], r["path_raster_world_y"]].astype(float) @ A.T + b for r in routes}}
         return room[split, sc]
@@ -141,13 +143,18 @@ def cmd_inputs(a) -> int:
     def build(split, r):
         o, t = scene_of(split, r["scene"]), str(r["target"])
         route = o["routes"][str(r["id"])]
-        h, walk = walk_of(o["tree"], route, r, o["box"][t].mean(0)[:2])
+        h, walk, join = walk_of(o["tree"], route, r, o["box"][t].mean(0)[:2])
         world = settle((walk - o["b"]) @ np.linalg.inv(o["A"]).T)
         walk = world @ o["A"].T + o["b"]
         facing = np.linalg.inv(o["A"]) @ [math.cos(h), math.sin(h)]
         yaw = math.degrees(math.atan2(facing[1], facing[0]))
+        on_floor = True
+        if a.floor:
+            to_world = lambda p: (p - o["b"]) @ np.linalg.inv(o["A"]).T
+            at = route[int(np.searchsorted(FL.along(route), r["at_m"]))]
+            on_floor = FL.verdict(o["floor"], world, join, FL.arcs_of(at, h, r["azimuth"], to_world), r["side"], split == "test_unseen")["ok"]
         steps = np.concatenate([TT.nav_actions(TT.build_extrinsics(world[::3], yaw), i)[:8] for i in range(0, max(1, len(world[::3]) - 8), 8)])
-        return yaw, world, walk, route[-1], float(np.degrees(np.abs(steps[:, 2])).max()), float(np.linalg.norm(steps[:, :2], axis=1).max())
+        return yaw, world, walk, route[-1], float(np.degrees(np.abs(steps[:, 2])).max()), float(np.linalg.norm(steps[:, :2], axis=1).max()), on_floor
 
     parts, sets = (("beside",), {k: SETS[k] for k in ("heldout", "development")}) if a.beside else (TWO, SETS)
     for name, (split, scenes) in scenes_of(a.results).items():
@@ -159,8 +166,9 @@ def cmd_inputs(a) -> int:
             for r in got:
                 key = (r["scene"], r["id"], r["at_m"], r["azimuth"])
                 built[key] = built.get(key) or build(split, r)
-                if built[key][4] > TURN_MAX_DEG:
+                if built[key][4] > TURN_MAX_DEG or not built[key][6]:
                     bad += 1
+                    off_floor += built[key][4] <= TURN_MAX_DEG
                     r["turned"][str(r["azimuth"])]["arc_clear_m"] = None
             dropped += bad
             if not bad:
@@ -172,7 +180,7 @@ def cmd_inputs(a) -> int:
                 to.mkdir(parents=True)
                 for f in ("structure.json", "labels.json"):
                     shutil.copyfile(o["folder"] / f, to / f)
-            yaw, world, walk, goal, turn, step = built[r["scene"], r["id"], r["at_m"], r["azimuth"]]
+            yaw, world, walk, goal, turn, step, _ = built[r["scene"], r["id"], r["at_m"], r["azimuth"]]
             eid = f"{r['scene']}_{900001 + len(rows)}"
             p = pose_file(eid, r["scene"], t, goal, world, yaw, o["A"], o["b"])
             (a.out_dir / "poses" / "poses" / f"{eid}.json").write_text(json.dumps(p) + "\n", encoding="utf-8")
@@ -182,7 +190,8 @@ def cmd_inputs(a) -> int:
                          "side": r["side"], "azimuth": r["azimuth"], "distance_m": r["distance_m"], "frames": len(walk), "in_picture_from": seen[0] if seen else None,
                          "clear_m": float(o["tree"].query(walk)[0].min()), "start_yaw_world_deg": yaw, "turn_max_deg": turn,
                          "step_max_m": step, "label_gap_m": float(np.linalg.norm(TT.resample_path(p["world_xy"], len(walk)) - np.array(p["world_xy"]), axis=1).max())})
-    out = {"what": "the walks from the new starts; geometry only", "walks_dropped_for_a_turn_above_the_teachers_largest": dropped,
+    out = {"what": "the walks from the new starts; geometry only", "walks_dropped_for_a_turn_above_the_teachers_largest": dropped - off_floor,
+           **({"smoothed_walks_dropped_as_off_the_floor": off_floor} if a.floor else {}),
            "scanned_routes_left_out_as_too_narrow_for_the_simulators_map": len(left_out), **summary(rows)}
     (a.out_dir / "starts.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     (a.out_dir / "counts.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
@@ -212,7 +221,7 @@ def cmd_inputs(a) -> int:
 def cmd_perfect(a) -> int:
     """What GN0 would render of each walk without any fault, through the video check: its positions in float32, its heading rule in world coordinates
     and the simulator's own map of the donor episode. That map is first compared with the ones stop D saved. The map's corner is stop D's; where
-    it is not known (no saved episode of the scene), three guessed corners are tried and the worst counts."""
+    it is not known (no saved episode of the scene) it is the floor map's (--floor), and without that three guessed corners are tried and the worst counts."""
     import yaml
     limits = yaml.safe_load((S.EXP / "config-side-probe.yaml").read_text(encoding="utf-8"))["video_check"]
     rows = [json.loads(x) for x in (a.inputs / "starts.jsonl").read_text(encoding="utf-8").splitlines()]
@@ -223,8 +232,17 @@ def cmd_perfect(a) -> int:
     for _, scene, _, _, those, _ in S.scan_jobs(a.results, a.check3):
         routes.update({f"{scene}_{r['trajectory_id']}": r for r in those})
     gap = [max(abs(x - y) for x, y in zip(S.simulator_map(routes[e], *corner[e.rsplit("_", 1)[0]]), m)) for e, m in saved.items()]
+    names = (("training_and_held_out", True), ("development_corners_guessed", False))
+    guess = lambda scene: [(-5.0, 5.0), (-12.0, 9.0), (-20.0, 20.0)]
+    if a.floor:
+        from side_floor import Floor
+        names = (("training_and_held_out", True), ("development", False))
+        guess = lambda scene: [Floor(a.floor / scene).corner]
+        off = [max(abs(x - y) for x, y in zip(Floor(a.floor / s).corner, c)) for s, c in corner.items() if (a.floor / s).exists()]
+        if max(off) > 1e-9:
+            raise SystemExit("a floor map's corner is not the saved one")
     out = {"saved_maps": len(gap), "equal_to_the_last_bit": sum(g == 0 for g in gap), "largest_difference": float(max(gap))}
-    for name, known in (("training_and_held_out", True), ("development_corners_guessed", False)):
+    for name, known in names:
         o = out[name] = {"walks": 0, "fail": 0, "of_the_six_fail": 0, "eye_max_m": 0.0, "eye_gs_max_m": 0.0, "yaw_max_deg": 0.0}
         for r in (r for r in rows if (r["scene"] in corner) == known):
             asked = json.loads((a.inputs / "poses/poses" / f"{r['episode_id']}.json").read_text(encoding="utf-8"))
@@ -232,7 +250,7 @@ def cmd_perfect(a) -> int:
             t, want = yaws(w, math.radians(r["start_yaw_world_deg"])), np.array([f["gs_eye"][:2] for f in asked["frames"]])
             o["walks"] += 1
             bad = False
-            for c in [corner[r["scene"]]] if known else [(-5.0, 5.0), (-12.0, 9.0), (-20.0, 20.0)]:
+            for c in [corner[r["scene"]]] if known else guess(r["scene"]):
                 m = S.simulator_map(routes[r["donor"]], *c)
                 scale, off = np.array([-m[0], -m[2]]), -np.array([m[1], m[3]])
                 eye = w * scale + off
@@ -313,6 +331,8 @@ def main(argv=None) -> int:
         s.add_argument("--workers", type=int, default=6)
         if c == "inputs":
             s.add_argument("--beside", action="store_true")
+        if c in ("inputs", "perfect"):
+            s.add_argument("--floor", type=Path)
     a = ap.parse_args(argv)
     return {"inputs": cmd_inputs, "perfect": cmd_perfect, "render": cmd_render, "host": cmd_host}[a.cmd](a)
 

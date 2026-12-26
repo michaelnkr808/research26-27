@@ -130,12 +130,12 @@ def obstacles(folder: Path, mat: Path, structure, labels):
 
 
 def best_walk(tree, p, heading: float, side: int, route: np.ndarray):
-    """The clearest of the arc's joining points: (least distance to an obstacle before the route is reached, the whole walk), or None."""
+    """The clearest of the arc's joining points: (least distance to an obstacle before the route is reached, the whole walk, its length in points up to the route), or None."""
     best = None
     for new, rest in arc_walk(p, heading, side, route):
         c = float(tree.query(new)[0].min())
         if best is None or c > best[0]:
-            best = (c, np.concatenate([new, rest]))
+            best = (c, np.concatenate([new, rest]), len(new))
     return best
 
 
@@ -235,11 +235,11 @@ CLEAR_M, FAR_M, GOAL_M, SEED = 0.15, 2.0, 1.5, 20261226
 
 def allowed(row: dict, azimuths, side: int, both_ways: bool = True) -> list:
     """The azimuths on this side with the source out of the picture, room for the arc, the walk on the source's side after 2 m and,
-    unless switched off, room for the same turn to the other side, so that the open side does not give the source away."""
+    unless switched off, room for the same turn to the other side, so that the open side does not give the source away. On the simulator's floor where side_floor.py marked it."""
     out = []
     for a in azimuths:
         t = row["turned"][str(side * a)]
-        if (not t["in_picture"] and (t["arc_clear_m"] or 0) >= CLEAR_M and t["at_2_m_deg"] is not None and np.sign(t["at_2_m_deg"]) == side
+        if (t.get("on_floor", True) and not t["in_picture"] and (t["arc_clear_m"] or 0) >= CLEAR_M and t["at_2_m_deg"] is not None and np.sign(t["at_2_m_deg"]) == side
                 and (not both_ways or min(t["both_ways_m"]) >= CLEAR_M)):
             out.append(a)
     return out

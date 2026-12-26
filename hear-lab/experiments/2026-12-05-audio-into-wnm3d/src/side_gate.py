@@ -2,7 +2,7 @@
 """The decision-step gate on the new walks: how many steps it has and how often its reading 5 would come out (PLAN.md amendment "2026-12-26: the source beside or behind", item 7,
 and "2026-12-26: the gate on the development walks").
 
-  side_gate.py --results <results> --starts <side-probe-inputs/starts.jsonl> --beside <the same drawn with --beside> --out <gate.json>     (counts only, no ids)
+  side_gate.py --results <results> --starts <side-probe-inputs/starts.jsonl> [--beside <the same drawn with --beside>] --out <gate.json>     (counts only, no ids)
   ... --set development --most 4 --scenes 93 70 55 --out <gate-development.json>                 (that set, at most the first 4 steps of a walk)
 
 Simulated: every scene and walk of the set borrows a scene and an episode of train-fs1's 544 decision steps, with their differences
@@ -65,8 +65,9 @@ def chance(walks: dict, n_scenes: int, effect: float, source: list, mean: float,
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    for k in ("results", "starts", "beside", "out"):
+    for k in ("results", "starts", "out"):
         ap.add_argument(f"--{k}", required=True, type=Path)
+    ap.add_argument("--beside", type=Path)
     ap.add_argument("--set", default="heldout", choices=("heldout", "development"))
     ap.add_argument("--most", type=int, default=0)
     ap.add_argument("--scenes", type=int, nargs="+", default=[12, 10, 8, 6])
@@ -76,7 +77,7 @@ def main(argv=None) -> int:
     source, mean = saved(a.results / "train-fs1" / "targeted" / "losses.jsonl")
     rng = np.random.default_rng(SEED)
     out = {"what": f"the gate before the loop on the {'held-out' if a.set == 'heldout' else a.set} new walks, geometry and a simulation; no model run", "train_fs1_mean_difference": mean, "borrowed_from": {"scenes": len(source), "episodes": sum(map(len, source))}, "sets": {}}
-    for name, rows in (("(i) beside and behind", held(a.starts)), ("(ii) beside only", held(a.beside))):
+    for name, rows in (("(i) beside and behind", held(a.starts)), *((("(ii) beside only", held(a.beside)),) if a.beside else ())):
         walks = defaultdict(list)
         for r in rows:
             walks[r["scene"]].append(steps(r))

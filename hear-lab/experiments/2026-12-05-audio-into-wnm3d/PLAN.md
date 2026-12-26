@@ -2078,3 +2078,50 @@ In return the gate is read in rooms that neither our training nor the released m
 **6. What is built now:** one function for the hiss (as in the trial) used by the probe's features, the training and gate features and the render service of the driving test, a test that a drive and a saved clip of the same episode get the same samples, and the new "audible" in `side_probe.py`, `side_loop.py` and the gate's list of steps, which has no level rule yet; the reader of the finished probe of 2026-12-25 (`repaired_probe.py`) keeps its own. No extra rental and no change to the small rental's sound, which is rendered clean.
 
 **From papers and ours.** Independent noise per cochlear (frequency) channel, not per ear, as a check on noiseless training is in Francl and McDermott 2022; adding ambience to simulated recordings is common (list in the note of #266, section 4). The level, the 60 dB, one draw per episode and the new "audible" are ours.
+
+### 2026-12-26: the walks on the simulator's floor maps (the check of item 3 of "the source beside or behind", and the draw in force)
+
+**In short:** in about half of the starts drawn before, the walk itself or the same turn to the wrong side would have touched floor on which the simulator stops the robot. The starts are drawn again on its own floor maps. The rule was written down and agreed with hear-planning before anything was counted with it; no sound, model or probe has been run on any of these starts.
+
+**The owner's choice, same day.** To "Do you want our own curved walks, and may I download the 115 MB of room files from Hugging Face and then rent one small machine for at most $1?" (experiment window) the answer was "sure". So item 4's choice is **(i), our own walks, beside and behind**; the files were downloaded (416 test scenes' `structure.json` and `labels.json`, the floor maps of the 729 scenes of our splits and of the test set: 2,290 files, 114.3 MB); one rental of `RUN-side-probe.md` is approved, at most 1 USD.
+
+**The rule** (read in GN-Bench-Tools at 0ce8367, `GN_Bench_simulator.py`; GN0's test config has `COLLIDABLE: true`):
+1. A cell is free as the simulator has it: `occupancy.png` at least 200, and no cell below that within 4 cells of 0.05 m. That is the narrowest of its margins, fixed in its code; on it `step()` stops a moving robot, and a robot that stands in a cell that is not free cannot leave it.
+2. Free throughout, every 0.05 m: the walk from the start to where it joins the GN-Matrix route; **the same turn to both sides**, the arcs of item 1; for development and test starts also the first 2 m of the walk. The turn to the other side goes further than item 3 said. Without it the simulator could hold up only the robot that turns the wrong way, and intact and exchanged would differ for a reason that is not hearing.
+3. The rest of the walk, GN-Matrix's own route smoothed, is free without the margin.
+4. The clearance of 0.15 m to walls and label boxes stays on top; seed, draw and turn limit are unchanged. The drawn walks are tested again after smoothing.
+
+**The maps are read the right way** (`results/side-starts-v2/floor-check.json`, `verified`): all 17,597 GN-Matrix routes of these scenes fall on exactly the cells it lists, and all but 16 are free with the margin throughout. In 3 of 296 scenes the frame the scan had fitted from saved eyes is not the simulator's; none was in the earlier draw, and they are left out.
+
+**What the rule costs** (`floor.json`, `verified`). Of a draw without it, starts (scenes) lost, by the first cause: own side; other side only. The other two causes, the first 2 m only and the rest of the route only, lose none, because after the join the walk is GN-Matrix's own free route.
+
+| set | draw without the rule | lost, own side | lost, other side only | draw with it |
+|---|---|---|---|---|
+| training | 391 (56) | 118 (46) | 87 (41) | 371 (55) |
+| held out | 81 (14) | 27 (10) | 23 (11) | 77 (13) |
+| development | 221 (155) | 67 (59) | 54 (50) | 180 (131) |
+| test, one per scene | 231 (231) | 75 (75) | 50 (50) | **193 (193)** |
+
+**The draw in force** (`walks.json`, `verified`), after the turn limit:
+
+| set | scenes | starts | beside, left / right | behind to one side, left / right |
+|---|---|---|---|---|
+| training | 55 | 371 | 94 / 94 | 91 / 92 |
+| held out | 13 | 77 | 20 / 21 | 18 / 18 |
+| development, at most two per scene | 131 | 180 | 55 / 61 | 32 / 32 |
+
+- **Training:** 9,474 windows instead of 10,370, 0.72 of train-fs1's instead of 0.79; 1.0 h of video.
+- **The video check** (`perfect-video.json`): a faultless video of each of the 628 walks passes, now with the development scenes' own map corners instead of guessed ones.
+- **The gate** (`gate-development.json`): 461 steps in 131 scenes, 213 of them beside; 68 walks have only one. Far above its limits of 205 steps and 55 scenes, which do not move. An effect of train-fs1's size would be found in 0.88 of the cases with all scenes, 0.70 with 93, 0.59 with 70, 0.46 with 55; no effect in 0.01 (`speculative`, as before).
+- **Power on development** (#267's function, `speculative`): with 180 starts a true difference of 0.15 reaches the bar in 0.93 and 0.86 of the draws, one of 0.10 in 0.53 and 0.51, none in at most 0.02. 180 is above the 120 below which a reading is called underpowered.
+
+**Test: at most 193 rooms, not about 265 or 268.** Those numbers (item 3 of "the source beside or behind", and the correction in "the gate on the development walks") were extrapolated from development. Counted from geometry, 231 of the 416 test scenes give a start by item 1, and 193 on the simulator's floor. That is the count before the turn limit, so a few more may drop out when the test starts are drawn. How many starts per room the test pass takes is fixed here, in the PLAN, before any model runs on a test start; it is sized for the retraining's quote.
+
+**Three small gaps, found by the review of #279 and left as they are** (`verified` by its own code; nothing is drawn again for them):
+- The two turns are drawn as circles in the scene's frame, which is up to 1.5 % squashed against the simulator's world. Drawn in the world, 6 of the 628 starts have a turn that touches one or two margin cells (3 training, 1 held out, 2 development).
+- The places are asked every 0.05 m, the simulator asks every cell on the line between two robot positions. With positions 0.15 m apart, 2 of the 180 development walks cut one margin cell within the first 2 m. The robot would be set back to the last free cell there.
+- "4 cells of 0.05 m" does not hold on 4 of the 729 maps, which have cells of 0.01 or 0.1 m (2 development, 2 test). Their frame does not fit the scan's and they are left out. So "at most 193" test rooms leaves out 2 rooms for the map's scale, not for their geometry.
+
+**A limit the paper states:** the rule keeps only places with open floor on both sides of the robot, and so rooms that have such places. The result speaks about those, not about narrow corridors or crowded rooms.
+
+**Whose is what.** The floor maps are InteriorGS's, the free cells and the margin GN-Bench-Tools'. Asking them of both turns and of the first 2 m is ours. Code: `src/side_floor.py`, `src/side_walks.py inputs --floor`.

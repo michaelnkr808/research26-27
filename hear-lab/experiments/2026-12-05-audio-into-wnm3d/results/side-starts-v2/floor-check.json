@@ -1,0 +1,27 @@
+{
+ "what": "GN-Matrix's own routes on the floor maps, read as the simulator reads them",
+ "scenes": 729,
+ "scenes_with_saved_eyes": 296,
+ "of_them_off_by_more_than_1_cm": 3,
+ "largest_gap_of_the_others_m": 3.951044700767348e-05,
+ "train_seen": {
+  "routes": 13685,
+  "places": 1484000,
+  "places free with the margin": 1484000,
+  "routes free throughout, margin 0": 13685,
+  "routes free throughout, margin 4": 13685,
+  "largest_gap_to_the_listed_pixel": {
+   "0": 13685
+  }
+ },
+ "test_unseen": {
+  "routes": 3912,
+  "places": 593607,
+  "places free with the margin": 593326,
+  "routes free throughout, margin 0": 3912,
+  "routes free throughout, margin 4": 3896,
+  "largest_gap_to_the_listed_pixel": {
+   "0": 3912
+  }
+ }
+}

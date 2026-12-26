@@ -1,0 +1,92 @@
+{
+ "what": "the gate before the loop on the development new walks, geometry and a simulation; no model run",
+ "train_fs1_mean_difference": -0.00018832984063893118,
+ "borrowed_from": {
+  "scenes": 9,
+  "episodes": 34
+ },
+ "sets": {
+  "(i) beside and behind": {
+   "walks": 180,
+   "scenes": 131,
+   "steps": 461,
+   "walks_with_one_step": 68,
+   "steps_per_walk_median": 2.0,
+   "steps_beside": 213,
+   "simulated": [
+    {
+     "scenes": 131,
+     "steps_median": 461,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.008
+    },
+    {
+     "scenes": 131,
+     "steps_median": 461,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.878
+    },
+    {
+     "scenes": 131,
+     "steps_median": 461,
+     "effect": 2.0,
+     "chance_of_reading_5": 1.0
+    },
+    {
+     "scenes": 93,
+     "steps_median": 329,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.007
+    },
+    {
+     "scenes": 93,
+     "steps_median": 327,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.701
+    },
+    {
+     "scenes": 93,
+     "steps_median": 327,
+     "effect": 2.0,
+     "chance_of_reading_5": 1.0
+    },
+    {
+     "scenes": 70,
+     "steps_median": 246,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.006
+    },
+    {
+     "scenes": 70,
+     "steps_median": 247,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.585
+    },
+    {
+     "scenes": 70,
+     "steps_median": 246,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.999
+    },
+    {
+     "scenes": 55,
+     "steps_median": 193,
+     "effect": 0.0,
+     "chance_of_reading_5": 0.006
+    },
+    {
+     "scenes": 55,
+     "steps_median": 193,
+     "effect": 1.0,
+     "chance_of_reading_5": 0.462
+    },
+    {
+     "scenes": 55,
+     "steps_median": 193,
+     "effect": 2.0,
+     "chance_of_reading_5": 0.99
+    }
+   ]
+  }
+ }
+}
