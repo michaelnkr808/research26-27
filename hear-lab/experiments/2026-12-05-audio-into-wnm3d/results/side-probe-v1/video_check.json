@@ -1,0 +1,74 @@
+{
+ "replay": {
+  "frames": [
+   82,
+   82
+  ],
+  "median_mad": 0.0,
+  "max_mad": 0.0,
+  "ok": true
+ },
+ "walks": [
+  {
+   "poses": 86,
+   "rendered": 86,
+   "video_frames": 86,
+   "eye_m": 2.3650527723573749e-07,
+   "eye_gs_m": 5.2456504594456795e-06,
+   "yaw_deg": 9.102898113155788e-05,
+   "ok": true,
+   "label_places_m": 2.3650527723573749e-07
+  },
+  {
+   "poses": 72,
+   "rendered": 72,
+   "video_frames": 72,
+   "eye_m": 1.2868536010742074e-07,
+   "eye_gs_m": 4.480175038296636e-06,
+   "yaw_deg": 0.0001309496942099031,
+   "ok": true,
+   "label_places_m": 1.2119756892196666e-07
+  },
+  {
+   "poses": 92,
+   "rendered": 92,
+   "video_frames": 92,
+   "eye_m": 2.056961762014223e-07,
+   "eye_gs_m": 3.1655303604489106e-06,
+   "yaw_deg": 4.7689417954188684e-05,
+   "ok": true,
+   "label_places_m": 2.1310512244227007e-07
+  },
+  {
+   "poses": 310,
+   "rendered": 310,
+   "video_frames": 310,
+   "eye_m": 4.797741689582541e-07,
+   "eye_gs_m": 1.5255255886725372e-05,
+   "yaw_deg": 0.00018100096986017888,
+   "ok": true,
+   "label_places_m": 5.663021055749734e-07
+  },
+  {
+   "poses": 291,
+   "rendered": 291,
+   "video_frames": 291,
+   "eye_m": 4.537211223324594e-07,
+   "eye_gs_m": 1.0546353895830393e-05,
+   "yaw_deg": 9.565243203724094e-05,
+   "ok": true,
+   "label_places_m": 4.2256644867917895e-07
+  },
+  {
+   "poses": 82,
+   "rendered": 82,
+   "video_frames": 82,
+   "eye_m": 6.281812484274585e-08,
+   "eye_gs_m": 8.550914555844385e-06,
+   "yaw_deg": 8.989015265115086e-05,
+   "ok": true,
+   "label_places_m": 6.417366544352219e-08
+  }
+ ],
+ "passes": true
+}
