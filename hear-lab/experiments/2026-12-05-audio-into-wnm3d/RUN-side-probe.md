@@ -1,19 +1,24 @@
 # side-probe-v1: the sound of the new starts, and a video check of our own walks
 
-One small rental that does two things: renders the two-ear sound of the 693 walks of PLAN amendment "2026-12-26: the source beside or behind" (item 6), and sends six of the walks through GN0's video collector and WNM-3D's converter (item 5). Values: `config-side-probe.yaml`. Code: `src/side_walks.py`, `src/export_walks.py`, `src/side_probe_blocks/`; the timer and the audio set-up are mesh-check-v1's.
+One small rental that does two things: renders the two-ear sound of the 628 walks of PLAN amendment "2026-12-26: the source beside or behind" (item 6), and sends six of the walks through GN0's video collector and WNM-3D's converter (item 5). Values: `config-side-probe.yaml`. Code: `src/side_walks.py`, `src/export_walks.py`, `src/side_probe_blocks/`; the timer and the audio set-up are mesh-check-v1's.
 
-**Needs the owner's own yes in the experiment window on the quote.** One yes covers this one rental. **Not before:** the owner has answered about the floor maps (if yes: the walks are checked on them and drawn again first) and has chosen between (i) and (ii). The video check runs under both: the walks of the gate before the driving test turn on our own arcs either way.
+**Approved by the owner on 2026-12-26** ("sure", experiment window; at most 1 USD; the words are in the PLAN amendment "the walks on the simulator's floor maps"). One yes covers this one rental. Walks: (i), our own, drawn again on the simulator's floor maps.
 
 On the Mac: `X=hear-lab/experiments`, `E=$X/2026-12-05-audio-into-wnm3d`, `S2=$X/2026-11-26-step2-audio-check`, `<MAIN>` the main checkout, `<COMMIT>` the merged commit, `<CODE>` a detached worktree at it, `<PY>` /opt/homebrew/bin/python3.11, `<ID>` `<host>` `<port>` the instance, `<STOP_AT>` its creation time + 3.5 h in Unix seconds, `<N>` its effective cores minus 1. Indented lines are commands.
 
 ## 0. On the Mac, free
 
-    cd <CODE>/$E/src && <PY> -m unittest test_side_starts test_mesh_check test_train_blocks
-    <PY> side_walks.py inputs --results <MAIN>/$E/results --check3 <check3_full> --starts <MAIN>/$E/results/side-starts-v1.jsonl --out-dir <MAIN>/$E/results/side-probe-inputs
+    cd <CODE>/$E/src && <PY> -m unittest test_side_floor test_side_starts test_mesh_check test_train_blocks
+    A="--results <MAIN>/$E/results --check3 <check3_full>"; F=<MAIN>/$E/results/side-scenes-v1; ST=<MAIN>/$E/results/side-starts-v2.jsonl; IN=<MAIN>/$E/results/side-probe-inputs
+    <PY> side_floor.py check $A --floor $F --out <local>/floor-check.json
+    <PY> side_floor.py scan $A --floor $F --out <local>/test-scan.jsonl
+    <PY> side_floor.py mark $A --floor $F --starts <MAIN>/$E/results/side-starts-v1.jsonl <local>/test-scan.jsonl --out $ST
+    <PY> side_floor.py count $A --floor $F --starts $ST --out <local>/floor.json
+    <PY> side_walks.py inputs $A --floor $F --starts $ST --out-dir $IN
+    <PY> side_walks.py perfect $A --floor $F --inputs $IN --out <local>/perfect-video.json
+    <PY> side_gate.py --results <MAIN>/$E/results --starts $IN/starts.jsonl --set development --most 4 --scenes 93 70 55 --out <local>/gate-development.json
 
-    <PY> side_walks.py perfect --results <MAIN>/$E/results --check3 <check3_full> --inputs <MAIN>/$E/results/side-probe-inputs --out <local>/perfect-video.json
-
-The first prints the counts of `results/side-starts-v1/walks.json`. The folder holds scene files and ids and stays local. **The second must say 0 fail in both groups; otherwise the quote is not asked for.** After a new draw (floor maps) both files are committed anew, and so is the gate's: `side_walks.py inputs ... --beside` into a second folder, then `side_gate.py --results ... --starts <first>/starts.jsonl --beside <second>/starts.jsonl --set development --most 4 --scenes 93 70 55 --out gate-development.json` (without the last options but `--out gate.json` for the replaced held-out set). The amendment "the gate on the development walks" then gets a dated note with the new counts.
+`side-scenes-v1` holds the downloaded room files. The committed copies are in `results/side-starts-v2/` (`inputs` writes `counts.json`, committed as `walks.json`). **`perfect` must say 0 fail in both groups; otherwise nothing is rented.** The files with scenes and ids stay local.
 
 ## 1. Machine
 
@@ -75,4 +80,4 @@ Committed: `read.json`, `host.json`, `video_check.json` (no ids), `env/`, `manif
 
 ## 6. Time and cost (`speculative`, from measured seconds)
 
-The sound: 71,822 steps of the walks and 6,348 of the 60 old episodes. A step with its part of the loading took 0.118 core-seconds in mesh-check-v1, so about 2.6 core-hours: 10 to 20 minutes on 16 cores, as much again for the clips. GN0's environment took 37 minutes on train-fs1's machine and runs beside it. Boot, upload and audio set-up 0.4 h, the video check 0.2 h, the copy of about 5 GB 0.3 h. **About 1.8 h, the stop at 3.5 h.** Disk: the impulse responses need about 40 GB until the clips are made.
+The sound: 63,398 steps of the walks and 6,348 of the 60 old episodes. A step with its part of the loading took 0.118 core-seconds in mesh-check-v1, so about 2.3 core-hours: 10 to 20 minutes on 16 cores, as much again for the clips. GN0's environment took 37 minutes on train-fs1's machine and runs beside it. Boot, upload and audio set-up 0.4 h, the video check 0.2 h, the copy of about 5 GB 0.3 h. **About 1.8 h, the stop at 3.5 h.** Disk: the impulse responses need about 40 GB until the clips are made.

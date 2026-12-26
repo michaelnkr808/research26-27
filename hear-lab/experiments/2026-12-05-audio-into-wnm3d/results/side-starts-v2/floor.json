@@ -1,0 +1,273 @@
+{
+ "what": "possible starts on the simulator's own floor maps; geometry only, no model and no sound",
+ "rule": {
+  "passable_from": 200,
+  "margin_cells": 4,
+  "cell_m": 0.05,
+  "measured_m": 2.0
+ },
+ "train": {
+  "scenes": 58,
+  "place_and_angle_before": {
+   "n": 24032,
+   "scenes": 56
+  },
+  "after": {
+   "n": 19460,
+   "scenes": 55
+  },
+  "lost_by_first_cause": {
+   "other side only": 2181,
+   "own side": 2391
+  },
+  "scenes_with_nothing_left": 1,
+  "failing_each_part": {
+   "own": 2391,
+   "other": 2896,
+   "first_2_m": 0,
+   "rest": 614
+  },
+  "scenes_left_if_only_this_part_were_asked": {
+   "own": 56,
+   "other": 56,
+   "first_2_m": 56,
+   "rest": 56
+  },
+  "draw_before": {
+   "starts": 391,
+   "scenes": 56,
+   "mean_walk_m": 5.3,
+   "training_windows": 10872,
+   "beside, left": 97,
+   "beside, right": 98,
+   "behind to one side, left": 98,
+   "behind to one side, right": 98,
+   "of_them_lost": {
+    "own side": {
+     "starts": 118,
+     "scenes": 46
+    },
+    "other side only": {
+     "starts": 87,
+     "scenes": 41
+    },
+    "first 2 m only": {
+     "starts": 0,
+     "scenes": 0
+    },
+    "rest of the route only": {
+     "starts": 0,
+     "scenes": 0
+    }
+   }
+  },
+  "draw_after": {
+   "starts": 371,
+   "scenes": 55,
+   "mean_walk_m": 5.06,
+   "training_windows": 9721,
+   "beside, left": 93,
+   "beside, right": 93,
+   "behind to one side, left": 93,
+   "behind to one side, right": 92
+  }
+ },
+ "heldout": {
+  "scenes": 14,
+  "place_and_angle_before": {
+   "n": 5209,
+   "scenes": 14
+  },
+  "after": {
+   "n": 2922,
+   "scenes": 13
+  },
+  "lost_by_first_cause": {
+   "other side only": 1207,
+   "own side": 1080
+  },
+  "scenes_with_nothing_left": 1,
+  "failing_each_part": {
+   "own": 1080,
+   "other": 1601,
+   "first_2_m": 0,
+   "rest": 366
+  },
+  "scenes_left_if_only_this_part_were_asked": {
+   "own": 14,
+   "other": 13,
+   "first_2_m": 14,
+   "rest": 14
+  },
+  "draw_before": {
+   "starts": 81,
+   "scenes": 14,
+   "mean_walk_m": 5.97,
+   "training_windows": 2615,
+   "beside, left": 20,
+   "beside, right": 20,
+   "behind to one side, left": 20,
+   "behind to one side, right": 21,
+   "of_them_lost": {
+    "own side": {
+     "starts": 27,
+     "scenes": 10
+    },
+    "other side only": {
+     "starts": 23,
+     "scenes": 11
+    },
+    "first 2 m only": {
+     "starts": 0,
+     "scenes": 0
+    },
+    "rest of the route only": {
+     "starts": 0,
+     "scenes": 0
+    }
+   }
+  },
+  "draw_after": {
+   "starts": 77,
+   "scenes": 13,
+   "mean_walk_m": 5.49,
+   "training_windows": 2238,
+   "beside, left": 20,
+   "beside, right": 21,
+   "behind to one side, left": 18,
+   "behind to one side, right": 18
+  }
+ },
+ "development": {
+  "scenes": 241,
+  "place_and_angle_before": {
+   "n": 2564,
+   "scenes": 155
+  },
+  "after": {
+   "n": 1811,
+   "scenes": 131
+  },
+  "lost_by_first_cause": {
+   "own side": 347,
+   "other side only": 406
+  },
+  "scenes_with_nothing_left": 24,
+  "failing_each_part": {
+   "own": 347,
+   "other": 502,
+   "first_2_m": 197,
+   "rest": 43
+  },
+  "scenes_left_if_only_this_part_were_asked": {
+   "own": 149,
+   "other": 139,
+   "first_2_m": 152,
+   "rest": 155
+  },
+  "draw_before": {
+   "starts": 221,
+   "scenes": 155,
+   "mean_walk_m": 5.3,
+   "training_windows": 6147,
+   "beside, left": 66,
+   "beside, right": 71,
+   "behind to one side, left": 43,
+   "behind to one side, right": 41,
+   "of_them_lost": {
+    "own side": {
+     "starts": 67,
+     "scenes": 59
+    },
+    "other side only": {
+     "starts": 54,
+     "scenes": 50
+    },
+    "first 2 m only": {
+     "starts": 0,
+     "scenes": 0
+    },
+    "rest of the route only": {
+     "starts": 0,
+     "scenes": 0
+    }
+   }
+  },
+  "draw_after": {
+   "starts": 180,
+   "scenes": 131,
+   "mean_walk_m": 5.22,
+   "training_windows": 4916,
+   "beside, left": 55,
+   "beside, right": 61,
+   "behind to one side, left": 33,
+   "behind to one side, right": 31
+  }
+ },
+ "test": {
+  "scenes": 416,
+  "place_and_angle_before": {
+   "n": 4476,
+   "scenes": 231
+  },
+  "after": {
+   "n": 3318,
+   "scenes": 193
+  },
+  "lost_by_first_cause": {
+   "own side": 526,
+   "other side only": 632
+  },
+  "scenes_with_nothing_left": 38,
+  "failing_each_part": {
+   "own": 526,
+   "other": 793,
+   "first_2_m": 309,
+   "rest": 89
+  },
+  "scenes_left_if_only_this_part_were_asked": {
+   "own": 214,
+   "other": 205,
+   "first_2_m": 220,
+   "rest": 230
+  },
+  "draw_before": {
+   "starts": 231,
+   "scenes": 231,
+   "mean_walk_m": 5.4,
+   "training_windows": 6582,
+   "beside, left": 58,
+   "beside, right": 63,
+   "behind to one side, left": 56,
+   "behind to one side, right": 54,
+   "of_them_lost": {
+    "own side": {
+     "starts": 75,
+     "scenes": 75
+    },
+    "other side only": {
+     "starts": 50,
+     "scenes": 50
+    },
+    "first 2 m only": {
+     "starts": 0,
+     "scenes": 0
+    },
+    "rest of the route only": {
+     "starts": 0,
+     "scenes": 0
+    }
+   }
+  },
+  "draw_after": {
+   "starts": 193,
+   "scenes": 193,
+   "mean_walk_m": 5.19,
+   "training_windows": 5228,
+   "beside, left": 55,
+   "beside, right": 57,
+   "behind to one side, left": 41,
+   "behind to one side, right": 40
+  }
+ }
+}
