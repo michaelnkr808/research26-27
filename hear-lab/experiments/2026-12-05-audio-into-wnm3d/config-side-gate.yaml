@@ -1,0 +1,14 @@
+plan_confirmed: 2026-12-26
+
+targeted:
+  required: [intact, swapped]
+  primary_set: development
+  control_set: null
+  reading_5: at decision steps the model uses the sound's direction (open loop, development rooms that neither our run nor the released model trained on, before the source is in the picture)
+  least:
+    steps: 205
+    scenes: 55
+  bootstrap:
+    resamples: 10000
+    seed: 20261207
+    level: 0.95

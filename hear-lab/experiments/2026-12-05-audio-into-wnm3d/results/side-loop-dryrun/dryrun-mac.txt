@@ -1,0 +1,70 @@
+side_loop: the Mac dry run. Rooms' responses, encoder, simulator and model are made up (see side_loop_dryrun.py).
+$ side_loop.py starts --set development (all but the first ones marked as inaudible)
+  exit 0 in 0 s; as expected
+  | {"set": "development", "starts": 221, "not_audible": 0, "driven": 221, "scenes": 155, "parts": {"beside": 138, "behind to one side": 83}, "order_seed": 20261226, "audible_above_dbfs": -100.0, "audible": "the first query's window and its newest second"}
+$ side_loop.py exp-config
+  exit 0 in 0 s; as expected
+$ side_loop_blocks/passes.sh, the made-up model 'follower'
+  exit 0 in 101 s; as expected
+  | [intact] 4 of 4 walks finished; ends {'cap_walked_2_m': 4}
+  | PASS CLEAN
+  | [intact] 221 of 221 walks finished; ends {'cap_walked_2_m': 221}
+  | PASS CLEAN
+  | [exchanged] 221 of 221 walks finished; ends {'cap_walked_2_m': 221}
+  | PASS CLEAN
+  | [off] 221 of 221 walks finished; ends {'cap_walked_2_m': 221}
+  | PASS CLEAN
+  | the development reading: 221 starts in 155 scenes, 0 left out
+  | intact against exchanged: passes: the side of the sound moves the heading
+  | intact against off: with sound the walk heads to the source's side more often than without
+  | CLAIM: two-ear sound makes the robot head toward the source (beside or behind to one side)
+  toward after 2 m: intact 221 of 221, exchanged 0 of 221, off 122 of 221; reached 2 m: intact 221, exchanged 221, off 221
+$ side_loop_blocks/passes.sh, the made-up model 'deaf', the pass with exchanged ears crashes 3 starts before its end
+  exit 0 in 108 s; as expected
+  | [intact] 4 of 4 walks finished; ends {'cap_walked_2_m': 4}
+  | PASS CLEAN
+  | [intact] 221 of 221 walks finished; ends {'cap_walked_2_m': 221}
+  | PASS CLEAN
+  | [exchanged] 218 of 221 walks finished; ends {'cap_walked_2_m': 218}
+  | PASS CLEAN
+  | 2026-12-26T09:52:19Z exchanged: 3 starts without an outcome, go on with them
+  | [exchanged] 221 of 221 walks finished; ends {'cap_walked_2_m': 221}
+  | PASS CLEAN
+  | [off] 221 of 221 walks finished; ends {'cap_walked_2_m': 221}
+  | PASS CLEAN
+  | the development reading: 221 starts in 155 scenes, 0 left out
+  | intact against exchanged: does not pass: no sign after 2 m that the model uses the sound's direction
+  | intact against off: no gain from sound shown
+  | CLAIM: no claim
+  toward after 2 m: intact 122 of 221, exchanged 122 of 221, off 122 of 221; reached 2 m: intact 221, exchanged 221, off 221
+$ side_loop_blocks/passes.sh, the made-up model 'halting'
+  exit 0 in 104 s; as expected
+  | [intact] 4 of 4 walks finished; ends {'cap_walked_2_m': 4}
+  | PASS CLEAN
+  | [intact] 221 of 221 walks finished; ends {'cap_walked_2_m': 221}
+  | PASS CLEAN
+  | [exchanged] 221 of 221 walks finished; ends {'cap_walked_2_m': 95, 'chunk_low_translation': 126}
+  | PASS CLEAN
+  | [off] 221 of 221 walks finished; ends {'cap_walked_2_m': 221}
+  | PASS CLEAN
+  | the development reading: 221 starts in 155 scenes, 0 left out
+  | intact against exchanged: bar reached, heading not shown: exchanging the ears changes how often the walk reaches 2 m on the source's side; a change of heading is not shown
+  | intact against off: no gain from sound shown
+  | CLAIM: no claim
+  toward after 2 m: intact 122 of 221, exchanged 54 of 221, off 122 of 221; reached 2 m: intact 221, exchanged 95, off 221
+$ side_loop_blocks/passes.sh, the made-up model 'slow'
+  exit 0 in 286 s; as expected
+  | [intact] 4 of 4 walks finished; ends {'cap_8_queries': 4}
+  | PASS CLEAN
+  | [intact] 221 of 221 walks finished; ends {'cap_8_queries': 221}
+  | PASS CLEAN
+  | [exchanged] 221 of 221 walks finished; ends {'cap_8_queries': 221}
+  | PASS CLEAN
+  | [off] 221 of 221 walks finished; ends {'cap_8_queries': 221}
+  | PASS CLEAN
+  | the development reading: 221 starts in 155 scenes, 0 left out
+  | intact against exchanged: does not pass: no sign after 2 m that the model uses the sound's direction
+  | intact against off: no gain from sound shown
+  | CLAIM: no claim
+  toward after 2 m: intact 0 of 221, exchanged 0 of 221, off 0 of 221; reached 2 m: intact 0, exchanged 0, off 0
+DRY RUN PASSED

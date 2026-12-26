@@ -25,7 +25,8 @@ RULE = ("PLAN amendment 2026-12-10 item 3: intact minus ears exchanged, action l
         "scene-bootstrap interval (train_m0.scene_bootstrap). Read in order: 1 the interval contains 0; 2 it lies above "
         "0; 3 it lies below 0 but without the most influential sample its upper end is at or above 0; 4 also below "
         "without it, but some leave-one-scene-out mean is at or above 0; 5 below without it and every "
-        "leave-one-scene-out mean below 0. The control set is read by the same steps, with no consequence.")
+        "leave-one-scene-out mean below 0.")
+CONTROL_RULE = " The control set is read by the same steps, with no consequence."
 SECONDARY_RULE = ("PLAN amendment 2026-12-10 item 4: descriptive, no bar. Sign check first: the reference block's "
                   "summed dyaw agrees in sign with the poses' net yaw over the same 8 frames on at least the minimum "
                   "share of decision samples whose |poses' net yaw| is at least the minimum; else not readable.")
@@ -88,7 +89,7 @@ def step_of(ci: dict, ci_wo, loso: dict) -> int:
     return 5
 
 
-def read_five(diff, scenes, boot: dict) -> dict:
+def read_five(diff, scenes, boot: dict, reading_5: str = None) -> dict:
     diff = np.asarray(diff, dtype=float)
     scenes = list(scenes)
     ci = interval(diff, scenes, boot)
@@ -99,7 +100,8 @@ def read_five(diff, scenes, boot: dict) -> dict:
     loso = loso_means(diff, scenes)
     step = step_of(ci, ci_wo, loso)
     return {"interval": ci, "one_sample": {"position": i, "diff": float(diff[i]), "interval_without": ci_wo},
-            "leave_one_scene_out_means": loso, "step": step, "reading": LABELS[step], **describe(diff, scenes)}
+            "leave_one_scene_out_means": loso, "step": step, "reading": reading_5 if step == 5 and reading_5 else LABELS[step],
+            **describe(diff, scenes)}
 
 
 def split_sets(rows, required=M.REQUIRED) -> dict:
@@ -114,10 +116,18 @@ def split_sets(rows, required=M.REQUIRED) -> dict:
     return {s: M.pair_rows(v, required) for s, v in by.items()}
 
 
-def read_set(paired: dict, boot: dict) -> dict:
+def too_few(paired: dict, least: dict):
+    """The sentence of a set below its least size, fixed before it was measured, or None."""
+    scenes = {M.scene_of(k[0]) for k in paired}
+    if len(paired) >= int(least["steps"]) and len(scenes) >= int(least["scenes"]):
+        return None
+    return f"unreadable: {len(paired)} steps in {len(scenes)} scenes, at least {least['steps']} in {least['scenes']} are needed"
+
+
+def read_set(paired: dict, boot: dict, reading_5: str = None) -> dict:
     keys = sorted(paired)
     eps, scenes, d = M.differences(paired, "swapped", "action_loss")
-    p = read_five(d, scenes, boot)
+    p = read_five(d, scenes, boot, reading_5)
     k = keys[p["one_sample"]["position"]]
     p["one_sample"]["sample"] = {"episode": k[0], "index": k[1], "step": int(paired[k]["intact"]["step"])}
     _, s2, dd = M.differences(paired, "swapped", "dynamics_loss")
@@ -198,19 +208,28 @@ def read_secondary(action_rows, steps_rows, boot: dict, min_abs: float, min_agre
 
 
 def analyse(rows, steps_rows, boot: dict, m0_rows=None, beside_rows=None, action_rows=None, sign_check=None,
-            primary_set: str = "decision", control_set: str = "control", required=M.REQUIRED) -> dict:
+            primary_set: str = "decision", control_set: str = "control", required=M.REQUIRED, reading_5: str = None, least: dict = None) -> dict:
+    """control_set None: the primary set stands alone (PLAN amendment 2026-12-26, the gate on the development walks); reading_5 replaces the
+    sentence of reading 5 for the primary set, least is the size below which that set is not read."""
     sets = split_sets(rows, required)
-    for s in (primary_set, control_set):
+    named = [s for s in (primary_set, control_set) if s is not None]
+    for s in named:
         if s not in sets:
             raise ValueError(f"no samples of set {s!r}")
+    if control_set is None and set(sets) != {primary_set}:
+        raise ValueError(f"samples of {sorted(set(sets) - {primary_set})}, but no control set is configured")
     listed = {(str(r["episode"]), int(r["step"])) for r in steps_rows}
     seen = {(k[0], int(d["intact"]["step"])) for p in sets.values() for k, d in p.items()}
     if seen != listed:
         raise ValueError(f"losses and steps file differ: {len(listed - seen)} listed not measured, "
                          f"{len(seen - listed)} measured not listed")
-    out = {"rule": RULE, "bootstrap": dict(boot), "primary_set": primary_set, "control_set": control_set,
-           primary_set: read_set(sets[primary_set], boot), control_set: read_set(sets[control_set], boot)}
-    out[control_set]["note"] = "read by the same five steps, reported with no consequence"
+    out = {"rule": RULE + (CONTROL_RULE if control_set is not None else ""), "bootstrap": dict(boot), "primary_set": primary_set, "control_set": control_set}
+    why = too_few(sets[primary_set], least) if least else None
+    if why:
+        return {**out, "least": dict(least), "unreadable": why}
+    out[primary_set] = read_set(sets[primary_set], boot, reading_5)
+    if control_set is not None:
+        out[control_set] = {**read_set(sets[control_set], boot), "note": "read by the same five steps, reported with no consequence"}
     if m0_rows is not None and beside_rows is not None:
         out["m0_beside"] = m0_beside(m0_rows, beside_rows)
     if action_rows is not None:
@@ -238,8 +257,10 @@ def strip_ids(obj):
 
 
 def lines(res: dict) -> list:
+    if "unreadable" in res:
+        return [f"[targeted] {res['primary_set']}: {res['unreadable']}"]
     out = []
-    for s in (res["primary_set"], res["control_set"]):
+    for s in (x for x in (res["primary_set"], res["control_set"]) if x is not None):
         r = res[s]["intact_minus_swapped"]
         ci = r["interval"]
         wo = r["one_sample"]["interval_without"]
@@ -277,7 +298,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--losses", required=True, help="losses.jsonl of stopa_measure.py losses --pick listed")
     ap.add_argument("--steps", required=True, help="the steps file (targeted-sets-v1/steps.jsonl)")
     ap.add_argument("--config", required=True, help="config-targeted.yaml")
-    ap.add_argument("--conditions", default=None, help="the conditions the losses must hold (default: intact,swapped,off)")
+    ap.add_argument("--conditions", default=None, help="the conditions the losses must hold (default: the config's targeted.required, else intact,swapped,off)")
     ap.add_argument("--m0-losses", default=None, help="train-v1/m0/losses.jsonl")
     ap.add_argument("--m0-beside", default=None, help="targeted-sets-v1/m0_beside.jsonl")
     ap.add_argument("--m0-note", default=None, help="the label of the M0 beside samples (default: train-v1's M0)")
@@ -304,7 +325,8 @@ def main(argv=None) -> int:
                   M.load_rows(a.m0_beside) if a.m0_beside else None,
                   M.load_rows(a.actions) if a.actions else None, t.get("sign_check"),
                   t.get("primary_set", "decision"), t.get("control_set", "control"),
-                  tuple(a.conditions.split(",")) if a.conditions else M.REQUIRED)
+                  tuple(a.conditions.split(",")) if a.conditions else tuple(t.get("required") or M.REQUIRED),
+                  t.get("reading_5"), t.get("least"))
     if a.m0_note is not None:
         for v in (res.get("m0_beside") or {}).values():
             v["note"] = a.m0_note
@@ -314,7 +336,7 @@ def main(argv=None) -> int:
     C.write_json(Path(a.out), res)
     if a.summary:
         C.write_json(Path(a.summary), strip_ids(res))
-    print("[targeted] " + RULE)
+    print("[targeted] " + res["rule"])
     for line in lines(res):
         print(line)
     return 0

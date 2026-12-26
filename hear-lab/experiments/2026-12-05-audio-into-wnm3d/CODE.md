@@ -722,4 +722,19 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 | `src/heading_2m.py` | the primary measure's side after 2 m, and its evidence on saved files: the teacher at several distances, train-fs1's walks and queries, the power; writes `results/heading-2m-v1/evidence.json` (no ids) |
 | `src/test_heading_2m.py` | the tests |
 
-The capped loop itself (ending an episode at 2 m or after 8 queries) and the reader of its runs are not built yet.
+## The capped loop from our own starts, and the gate's reader (PLAN amendments 2026-12-26; `RUN-side-loop.md`)
+
+| File | What it does |
+|---|---|
+| `src/walk_cap.py` | ends an episode at the first frame 2 m along the walk or after the 8th query's actions; armed before the client's own hooks, so the last frame is still rendered and logged |
+| `src/side_loop.py` | `starts` (the audible starts as GN-Matrix rows: the donor route's row with our place and heading), `exp-config`, `check` (one condition), `read` (the bar, the claim, and what is reported beside them) |
+| `src/side_loop_blocks/passes.sh` | first 4 starts, then intact, exchanged, off, then the reading; a start that fails twice is set aside and the rest driven on |
+| `config-eval-side.yaml` | config-eval-fs1.yaml with the repaired mesh; weights, starts and rental still `pending` |
+| `src/stope_run.sh --walk-cap` | arms the cap (T with `--exp-config` only). With `--subset-of` the starts keep their place in the whole list, so a resumed one hears the same sound |
+| `src/stope_server.py` | each query's row now holds the action head's noise seed |
+| `src/heading_2m.py` | `contrast` names the condition it compares with; the 2 m and the 8 queries now come from `walk_cap.py` |
+| `src/stall_recount.py` | the note "backing up is not walking": how many of train-fs1's walks reach 2 m without the metres of a stall recovery; writes `results/heading-2m-v1/recovery.json` (no ids) |
+| `src/stope_client.py` | a frame's row now says whether a stall recovery moved the robot on from it |
+| `src/side_loop_dryrun.py` | the Mac dry run with a made-up room, encoder, simulator and model; `results/side-loop-dryrun/dryrun-mac.txt` is its transcript |
+| `config-side-gate.yaml`, `src/targeted_read.py` | the gate on the development walks: one set, no control set, intact and exchanged alone, its own sentence for reading 5, unreadable below 205 steps or 55 scenes. Configs without these keys are read as before |
+| `src/test_side_loop.py`, `src/test_targeted.py` | the tests |
