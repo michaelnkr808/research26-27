@@ -738,3 +738,10 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 | `src/side_loop_dryrun.py` | the Mac dry run with a made-up room, encoder, simulator and model; `results/side-loop-dryrun/dryrun-mac.txt` is its transcript |
 | `config-side-gate.yaml`, `src/targeted_read.py` | the gate on the development walks: one set, no control set, intact and exchanged alone, its own sentence for reading 5, unreadable below 205 steps or 55 scenes. Configs without these keys are read as before |
 | `src/test_side_loop.py`, `src/test_targeted.py` | the tests |
+
+## A hiss in both ears (PLAN amendment 2026-12-26, PROPOSED; Mac only)
+
+| File | What it does |
+|---|---|
+| `src/ear_noise_trial.py` | `hiss` (one draw per episode, independent ears) and what it covers and does to the side probe on mesh-check-v1's saved clips; writes `results/ear-noise-v1/trial.json` (no ids) |
+| `src/test_ear_noise.py` | the tests |
