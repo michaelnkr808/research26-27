@@ -723,3 +723,10 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 | `src/test_heading_2m.py` | the tests |
 
 The capped loop itself (ending an episode at 2 m or after 8 queries) and the reader of its runs are not built yet.
+
+## A hiss in both ears (PLAN amendment 2026-12-26, PROPOSED; Mac only)
+
+| File | What it does |
+|---|---|
+| `src/ear_noise_trial.py` | `hiss` (one draw per episode, independent ears) and what it covers and does to the side probe on mesh-check-v1's saved clips; writes `results/ear-noise-v1/trial.json` (no ids) |
+| `src/test_ear_noise.py` | the tests |

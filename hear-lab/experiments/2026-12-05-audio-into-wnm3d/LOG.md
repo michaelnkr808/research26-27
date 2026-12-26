@@ -1351,3 +1351,10 @@ The reading as printed: "the repaired mesh is used, at 500 rays; the side out of
 **Checks.** `side_gate.py` without the new options writes the old `gate.json` byte for byte; 52 tests, OK.
 **Cost:** none. No instance exists.
 **Next step:** unchanged: the owner's answers on the walks, the downloads and the small rental.
+
+## 2026-12-26 [agent, hear-experiment] (a hiss in both ears: proposed amendment and a trial on saved sound; waiting for the owner)
+**Goal.** hear-planning's order: draft the microphone-noise amendment with option (b), a fixed hiss, marked PROPOSED; not merged before the owner's words.
+**Ran** (`verified`, this session; Mac only): `ear_noise_trial.py --results <results> --work <local> --out results/ear-noise-v1/trial.json --workers 6`, about 11 minutes. Seven runs of the side probe on mesh-check-v1's repaired clips (70 old starts in acoustic sight): without hiss, with -57.4 dBFS after the gain, and with a source 10 dB quieter, three draws each.
+**Came out:** in acoustic sight practically every window is louder than the hiss, also with the quieter source. The probe's known answer stays far above its level (0.947 to 0.963 against 0.85). At the 70 starts it reads 0.795 to 0.807, right at the bar; on the 31 of them that are 20 degrees or more to the side, as all new starts are, 0.935 to 0.967. Numbers and their limits: PLAN amendment "2026-12-26: a hiss in both ears".
+**Checks.** `python3.11 -m unittest test_ear_noise`: 3 tests, OK.
+**Next step.** The owner's words on the hiss, through hear-planning; then the build of its item 6. No instance exists.
