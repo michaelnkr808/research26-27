@@ -271,3 +271,15 @@
 - **L40 bridge none-j:** shard 1 ended too (17:15:21Z, 500 of 500, records checks clean, GPU 64.8%); outcome not opened. Shards 2 and 3 are Pending.
 - **Saved:** `results/eval-a100/bridge/none-f/`, `dinov3-f/` and their `-code/` folders, `results/stacking-encoders-l16-train-dinov3-f-s0/`, `results/eval/bridge/none-j/`; ledger rows. The structure check script is now `~/.cache/vis-lab/tools/chk_eval_log.py` on the Mac (the earlier one was in a scratch folder that was cleared); it prints no outcome.
 - **Next step:** the lead's recount, then the outcome. No smoke and no 16-layer evaluation Job without the owner's own yes.
+
+## 2026-12-26T20:10Z [agent] Bridge outcome: matches. The A100 scores of the four 8-layer checkpoints are within 0.35 points of the L4 ones
+- **Reading (verified, `analysis/depth_reading.py bridge`, run 20:09Z on the 16 saved pod logs):** clean LIBERO, evaluation seed 41, 2,000 rollouts each, none missing, against pass 41 on the L4; the edge is 2.0 points.
+  - none-j 92.65 (1853) against 92.55: +0.10
+  - dinov3-j 85.60 (1712) against 85.70: -0.10
+  - none-f 91.40 (1828) against 91.70: -0.30
+  - dinov3-f 92.45 (1849) against 92.80: -0.35
+- **Recount by the lead (its own script, same logs; passed on 2026-12-26):** the same four counts; the same 2,000 episodes in each cell, no duplicates, no errors, the right checkpoint sha256, mask, 8 layers, evaluation seed 41, 4 environments.
+- **Cards:** three dinov3-f shards (0 to 2) ran on an A100 80GB PCIe, the other thirteen on A100-SXM4-80GB. They count as one card type (RUN-eval.md, reading E-a, confirmed by the lead).
+- **What it covers:** clean LIBERO at 8 layers on one training seed per cell; not LIBERO-Plus and not 16 layers (PLAN, "Limits").
+- **What it allows:** the A100 with 4 environments is the card for the 16-layer evaluations. The smokes (`none-j`, `dinov3-j`) come next; the lead is asking the owner. Not approved, nothing submitted.
+- **Not opened:** the L40 bridge shards and the clean t_d = 10 passes of the diagnosis, which wait until none e42 and e43 are complete.
