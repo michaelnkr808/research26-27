@@ -283,3 +283,12 @@
 - **What it covers:** clean LIBERO at 8 layers on one training seed per cell; not LIBERO-Plus and not 16 layers (PLAN, "Limits").
 - **What it allows:** the A100 with 4 environments is the card for the 16-layer evaluations. The smokes (`none-j`, `dinov3-j`) come next; the lead is asking the owner. Not approved, nothing submitted.
 - **Not opened:** the L40 bridge shards and the clean t_d = 10 passes of the diagnosis, which wait until none e42 and e43 are complete.
+
+## 2026-12-26T20:36Z [agent] The two 16-layer smokes are submitted (none-j and dinov3-j, timing only)
+- **Go:** typed by the owner to the lead (2026-12-26) and passed on by the lead: "okay on testing the 16-layer models", in answer to the lead's question about exactly these two Jobs. No clean or LIBERO-Plus scoring Job is covered.
+- **Jobs (verified, kubectl):** one A100 80 GB, 4 environments, 1 pod each; 40 clean and 28 LIBERO-Plus episodes, `--timing-only`, so no outcome is computed.
+  - `stacking-encoders-l16-a100-smoke-none-j-s0`: uid f618b945-4482-4350-b6b2-bde47f2f6fbe, created 2026-12-26T20:36:21Z, file sha256 3ca475b29df4, checkpoint `/mnt/runs/runs/l16-none-j-s0/model.pt` (e390ff6db21f)
+  - `stacking-encoders-l16-a100-smoke-dinov3-j-s0`: uid f8ee4528-8ed2-447d-963e-0d4bc0825702, created 2026-12-26T20:36:23Z, file sha256 0dc1abf6dba2, checkpoint `/mnt/runs/runs/l16-dinov3-j-s0/model.pt` (a8b5dd779b20)
+- **Checks before the submit (verified):** script commit 33df9f79ad2f; code check ok, preflight RESULT=ok, server dry run passed, no Job of those names. Before: 5 GPUs and 3 unfinished Jobs of ours, pending pods counted; after: 7 and 5. A100 quota 2 of 4. All four training runs have ended.
+- **State:** both pods Pending. Files kept in `results/eval-a100/smoke/rendered/`.
+- **Next step:** GPU use over the rollout phases (under 40% is a stop to the lead), peak GPU and host memory, episodes per hour; then the clean and LIBERO-Plus files with the measured rates, checked, not submitted.
