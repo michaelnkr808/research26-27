@@ -818,3 +818,10 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 - **Left:** none e42 shards 0 and 2 (Pending) and 3 (no pod yet), none e43 shard 0 (Pending). Both Jobs reach their deadline at 2026-12-27T02:55Z, queue time included; a shard runs about one hour. e42 will probably miss it, since it needs three more shards at two at a time; e43 makes it only if its pod starts by about 01:50Z (both speculative). On a miss: save the logs, delete the expired Job and submit it once more with `--try 1`, as the owner's OK of 2026-12-25T08:54Z covers, once per Job.
 - **Saved:** logs, `code` logs and pod JSONs in `results/clean/<cfg>-td10-e<k>/`; ledger rows.
 - **Next step:** the last four shards; the lead recounts when all six are complete.
+
+## 2026-12-26T22:46Z [agent] Clean t_d = 10: none e43 is complete, five of six Jobs done; none e42 has two shards left; no outcome read
+- **Complete (verified, kubectl):** none e43 at 2026-12-26T21:47:21Z, 4 of 4 shards, no failed pod. none e42 shard 0 ended at 21:30:43Z.
+- **Records (verified, structure only, none e42 shard 0 and none e43 shard 0):** exit 0, 500 of 500, records equal to the printed sha256, t_d 10 and the right evaluation seed in every row, no double key, no row with an error, env bundle key 9182f8131559. GPU use over the rollout phase 90.1 and 88.5%. 22 of 24 shards are done.
+- **Left:** none e42 shards 2 and 3, both Pending. The Job's deadline is 2026-12-27T02:55Z; a shard runs about one hour, so both make it only if they start by about 01:50Z (speculative). On a miss: the plan of the 20:09Z entry.
+- **Saved:** logs, `code` logs and pod JSONs in `results/clean/none-td10-e42/` and `none-td10-e43/`; ledger rows.
+- **Next step:** the last two shards; the lead recounts when all six are complete.

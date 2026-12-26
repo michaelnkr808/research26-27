@@ -292,3 +292,12 @@
 - **Checks before the submit (verified):** script commit 33df9f79ad2f; code check ok, preflight RESULT=ok, server dry run passed, no Job of those names. Before: 5 GPUs and 3 unfinished Jobs of ours, pending pods counted; after: 7 and 5. A100 quota 2 of 4. All four training runs have ended.
 - **State:** both pods Pending. Files kept in `results/eval-a100/smoke/rendered/`.
 - **Next step:** GPU use over the rollout phases (under 40% is a stop to the lead), peak GPU and host memory, episodes per hour; then the clean and LIBERO-Plus files with the measured rates, checked, not submitted.
+
+## 2026-12-26T22:46Z [agent] Smoke dinov3-j done: 4 environments fit, GPU use above 40% in both phases; smoke none-j has started
+- **dinov3-j (verified, pod log):** pod `...-st5jd` on node-1-3 (A100-SXM4-80GB), created 2026-12-26T20:36:23Z, started 20:43:39Z, exit 0 at 21:08:53Z (0.42 h). Both commits checked out, env bundle key 9182f8131559, model sha equal to the pin, 16 layers, 40 and 28 records, no error. Timing only: the records hold no outcome.
+- **GPU use over the rollout phases:** clean 71.3% (21 samples), LIBERO-Plus 61.1% (19 samples).
+- **Memory:** GPU peak 26376 MiB (30 s samples); host `anon max` 26,559,012,864 bytes (5 s samples) under a limit of 43Gi; `memory.peak` 46,169,374,720 bytes, the limit itself, page cache included.
+- **Rate, wall time of the pass, model load included:** clean 232.6 episodes per hour (40 in 619 s), LIBERO-Plus 177.2 (28 in 569 s); weighted by cell size 255.3 (`lp_timing_rate.py`), so the lower, 177, is the LIBERO-Plus rate for the caps.
+- **none-j:** pod `...-25djn` started on node-1-4 (A100-SXM4-80GB) at about 22:45Z after about 2.1 h Pending; both commits checked out, env bundle key right, its model sha check still running at this entry.
+- **Saved:** `results/eval-a100/smoke/dinov3-j/` and `dinov3-j-code/`; ledger row. The Job's TTL deletes it at about 2027-01-02T21:08Z.
+- **Next step:** the same reading for none-j, then the clean and LIBERO-Plus files, checked, not submitted.
