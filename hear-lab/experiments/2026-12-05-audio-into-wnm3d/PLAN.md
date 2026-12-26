@@ -1988,3 +1988,38 @@ Changes:
 **10. Whose is what.** WNM-3D's (arXiv 2608.07267 and its release): the model, its weights, action format, training recipe, video collector and converter (GN0), the fixed noise seed. GN-Matrix's: the scenes' routes, targets and end points. SoundSpaces 2.0's: the sound engine and its settings. **Ours, from no paper:** the audio input (PLAN, Step 3), the repaired mesh, the starts and their angles, the room-to-both-sides rule, the arcs, half of every batch from them, the 2 m measure and its bar, the probe's levels, the checks.
 
 **Not decided here:** a microphone noise (#266), the retraining's quote, the test starts. Code: `src/side_starts.py`, `src/side_walks.py`, `src/side_probe.py`, `src/side_gate.py`, `src/export_walks.py`, `src/side_probe_blocks/`.
+
+## Amendment 2026-12-26: the gate on the development walks
+
+**In short:** the check between training and the driving test (item 7 of "the source beside or behind" above) is read on the development walks instead of the held-out ones. Fourteen rooms would miss a real effect about one time in three; the development starts lie in 155. Agreed by hear-planning on 2026-12-26, before any sound of these starts exists and before any output of the new model. Everything here is geometry and a simulation; no model has been run.
+
+**What replaces what.** In item 7, "the gate before the loop" with its sub-points, only this changes:
+
+- **The set:** the 221 development walks of item 3 alone. Of each walk at most the **first 4 steps** that are chosen before the source is in the picture, if their window is audible (#267's rule). A step is one decision, 0.15 m of the walk. Four, so that a few long walks do not make up the set: 592 steps in 155 scenes, 266 of them beside (`results/side-starts-v1/gate-development.json`, `src/side_gate.py --set development --most 4`, `verified`). Every one of them has the 8 further steps a sample needs; of the 565 held-out steps counted in item 7, 32 do not (found while writing this).
+- **The conditions:** intact and ears exchanged. Audio off is not scored here.
+- **The reading:** unchanged. Reading 5 of the five, on the action loss, intact minus exchanged, scenes resampled.
+- **Unreadable below 205 steps or below 55 scenes,** by the same measure as before: there a real effect would be found about every second time. Counted on the renders before training, fixed now, not moved afterwards. It holds under (i) and (ii).
+- **Missed or unreadable:** unchanged. No loop is asked for by default, the owner gets the result the same day and may still ask for it; the training still starts if the count makes the gate unreadable, provided the quote said so.
+
+**The held-out walks** are dropped from the gate and no video is made of them. They are not moved into training: the split stays train-fs1's. Their sound is still rendered, because the probe of item 6 uses it.
+
+**How often it would find an effect the size of train-fs1's** (`speculative`):
+
+| | all scenes | 93 scenes | 70 | 55 | no effect |
+|---|---|---|---|---|---|
+| (i) beside and behind | 0.93 | 0.75 | 0.60 | 0.50 | 0.01 |
+| (ii) beside only: 217 walks, 487 steps, 152 scenes | 0.91 | 0.70 | 0.56 | 0.44 | 0.01 |
+
+These are rough sizes. The spread of the differences is borrowed from only 9 scenes and 34 episodes of train-fs1, other steps in other rooms, while the table speaks of up to 155 scenes; and train-fs1's effect was not shown on its 168 steps with live tokens. How many of the starts are audible is not known before the render.
+
+**So item 7's "probably unreadable" under (ii) no longer holds.** It was true of the held-out set. With this gate (ii) is checked nearly as well as (i), and the gate is no reason to choose between them. The other differences in item 4's table stand.
+
+**What it costs in evidence.** The gate and the development reading of the loop now share their starts, and the first step of a walk is the loop's first query. The loop is driven only if the gate has passed on them. So:
+
+- the two are **not separate evidence** and are never counted as two results;
+- the development difference will **tend to come out too large**, because it is only read when the same starts have already shown an effect;
+- **the paper rests on the test pass,** whose starts and scenes no model of ours has touched.
+
+In return the gate is read in rooms that neither our training nor the released model's has used; the held-out rooms are new only to ours.
+
+**What it costs in money** (`speculative`): a scored step took 2.5 s per condition with train-fs1 (3,760 in 155.6 min), so about 50 min, and about half an hour for the video and the features of 221 walks: 1.4 to 1.8 USD against 0.8 to 1.0 for the held-out gate. The retraining's quote names it as about 1 USD more. The rooms are needed for the loop anyway.
