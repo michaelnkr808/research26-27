@@ -2014,6 +2014,8 @@ These are rough sizes. The spread of the differences is borrowed from only 9 sce
 
 **So item 7's "probably unreadable" under (ii) no longer holds.** It was true of the held-out set. With this gate (ii) is checked nearly as well as (i), and the gate is no reason to choose between them. The other differences in item 4's table stand.
 
+**Two corrections to the amendment above** (last review of #275): item 9's "within 2 m in 0.99 of the starts" is 0.98 in the final draw, 0.94 on the held-out walks. Item 1's "less than 0.03 degrees" is exact for the 12,274 routes whose map corner stop D saved; for the other 1,242 it rests on guessed corners, and one guess goes above it. The video check is not touched: its walks have saved corners. The test estimate, "about 265", is 268 by the same arithmetic.
+
 **What it costs in evidence.** The gate and the development reading of the loop now share their starts, and the first step of a walk is the loop's first query. The loop is driven only if the gate has passed on them. So:
 
 - the two are **not separate evidence** and are never counted as two results;
