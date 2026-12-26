@@ -1384,8 +1384,9 @@ The reading as printed: "the repaired mesh is used, at 500 rays; the side out of
 **Ran** (`verified`, Mac; commands in `RUN-side-probe.md` section 0; results in `results/side-starts-v2/`): the maps are read as the simulator reads them (all 17,597 GN-Matrix routes on the cells they list, all but 16 free with its margin). With the rule, agreed before counting, 371 training, 77 held-out and 180 development walks (before 391, 81, 221). Of a draw without the rule, 376 of the 693 starts break it: 212 on the source's side, 164 only on the other. The 628 new walks pass the faultless-video check; the gate has 461 steps in 131 scenes.
 **My estimate of the test rooms was wrong:** I had said about 265, later 268, from the development share. It is 231 by the old rule and at most 193 on the simulator's floor.
 **Checks.** `python3.11 -m unittest test_side_floor test_side_starts test_side_loop test_mesh_check test_train_blocks test_targeted`: 125 tests, OK. The free cells and the pixel rule are tested against the simulator's own loops, copied into the test.
+**Review of #279** (fresh, read-only; findings at 3928f897): no must-fix; it re-checked all 628 walks with its own reading of the maps and rebuilt the inputs folder byte for byte. Its four small points: two gaps of a cell or two, written into the PLAN note; the maps with other cell sizes, named there; two lines of documentation.
 **Cost:** none. No instance exists.
-**Next step.** Review, price search, then the approved rental of `RUN-side-probe.md`.
+**Next step.** Price search, then the approved rental of `RUN-side-probe.md`.
 
 ## 2026-12-26 [agent, hear-experiment] (the hiss built into the probe, the features, the gate's step list and the driving test; Mac only)
 **Goal.** Item 6 of the amendment "a hiss in both ears", before the probe is read.
