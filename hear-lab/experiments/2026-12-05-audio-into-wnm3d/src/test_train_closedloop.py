@@ -146,6 +146,11 @@ class FeaturesAsStopD(unittest.TestCase):
             AS.feature_settings(EVAL, XCFG, {"n_tokens": 10})
         with self.assertRaises(SystemExit):                              # none here, features in the stop A config
             AS.feature_settings(TS.CFG, XCFG, TRAIN["audio"])
+        noisy = copy.deepcopy(EVAL)
+        noisy["audio"]["ear_noise_dbfs"] = -44.0
+        with self.assertRaises(SystemExit):                              # a hiss here, none in the training
+            AS.feature_settings(noisy, XCFG, TRAIN["audio"])
+        self.assertIsNotNone(AS.feature_settings(noisy, XCFG, {**TRAIN["audio"], "ear_noise_dbfs": -44.0}))
         a2 = copy.deepcopy(TRAIN["audio"])
         a2["features"]["n_tokens"] = 5
         with self.assertRaises(SystemExit):

@@ -1387,3 +1387,13 @@ The reading as printed: "the repaired mesh is used, at 500 rays; the side out of
 **Review of #279** (fresh, read-only; findings at 3928f897): no must-fix; it re-checked all 628 walks with its own reading of the maps and rebuilt the inputs folder byte for byte. Its four small points: two gaps of a cell or two, written into the PLAN note; the maps with other cell sizes, named there; two lines of documentation.
 **Cost:** none. No instance exists.
 **Next step.** Price search, then the approved rental of `RUN-side-probe.md`.
+
+## 2026-12-26 [agent, hear-experiment] (the hiss built into the probe, the features, the gate's step list and the driving test; Mac only)
+**Goal.** Item 6 of the amendment "a hiss in both ears", before the probe is read.
+**Built:** one function (`src/ear_noise.py`). A drive and a saved clip of the same walk give the same window to the last bit (tested with the drive's own clip code and made-up responses). "Audible" now means louder than the hiss in the probe, the driving test's starts and the gate's steps. A drive without the hiss is refused by the check.
+**Checked** (`verified`): the built probe on the 70 old starts gives the trial's draw 0 again: known answer 0.954, starts 0.807, ears exchanged 0.245, one channel 0.500. Without the renders the gate's step list still counts 461.
+**Dry run** (`side_loop_dryrun.py run --n 12`, all else made up as before): passed. A first try with 8 starts failed because the made-up room was about 30 dB quieter than the real sound and lay under the hiss; it is now about -20 dBFS at 3 m before the gain (the real sound in sight: -14 in the median).
+**Not built yet:** the settings that give the training set's features the hiss; they come with the retraining's preparation (`audio.ear_noise_dbfs` in its config). The encoder service already refuses weights whose training config names another hiss than the driving test, or none.
+**Review of #280** (fresh, read-only; findings at c498b083): no must-fix; it recomputed the level, the drive against the saved clips and the scores. Three small points, fixed: the refusal above, a wrong scene count in the gate's simulation when fewer scenes are left than asked for, and an outdated line in `RUN-side-loop.md`.
+**Cost:** none.
+**Next step.** The small rental, then the reading of the probe with this code.

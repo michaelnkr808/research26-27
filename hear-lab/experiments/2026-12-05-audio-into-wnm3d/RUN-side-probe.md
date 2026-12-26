@@ -75,6 +75,11 @@ The destroy runs only after "manifest OK". The videos stay behind (made from Int
 
     <PY> side_probe.py features --run <MAIN>/$E/results/side-probe-v1 --inputs <MAIN>/$E/results/side-probe-inputs --out <MAIN>/$E/results/side-probe-features --workers 8
     <PY> side_probe.py read --run <MAIN>/$E/results/side-probe-v1 --inputs <MAIN>/$E/results/side-probe-inputs --out <MAIN>/$E/results/side-probe-features
+    <PY> side_probe.py features --run <MAIN>/$E/results/side-probe-v1 --inputs <MAIN>/$E/results/side-probe-inputs --out <MAIN>/$E/results/side-probe-features-clean --workers 8 --clean
+    <PY> side_probe.py read --run <MAIN>/$E/results/side-probe-v1 --inputs <MAIN>/$E/results/side-probe-inputs --out <MAIN>/$E/results/side-probe-features-clean
+    <PY> side_gate.py --results <MAIN>/$E/results --starts <MAIN>/$E/results/side-probe-inputs/starts.jsonl --set development --most 4 --scenes 93 70 55 --windows <MAIN>/$E/results/side-probe-v1/windows/repaired-r500-d1/windows.jsonl --steps-out <local>/gate-steps.jsonl --out <local>/gate-audible.json
+
+The first two are the reading: with the hiss, by the merged rule. The next two are the same without the hiss, reported beside, no bar. The last counts the gate's audible steps (limits 205 and 55).
 
 Committed: `read.json`, `host.json`, `video_check.json` (no ids), `env/`, `manifest.sha256`.
 

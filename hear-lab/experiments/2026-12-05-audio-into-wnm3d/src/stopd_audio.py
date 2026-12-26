@@ -415,6 +415,14 @@ def cmd_gain(a, cfg) -> int:
 
 
 # ----------------------------------------------------------------------------- features (machine, midasheng)
+def heard(clip, episode_id: str, cfgA: dict):
+    """The clip as the model hears it: with the episode's hiss where the audio settings name its level (ear_noise_dbfs), else as saved."""
+    if cfgA.get("ear_noise_dbfs") is None:
+        return clip
+    import ear_noise
+    return ear_noise.with_hiss(clip, episode_id, float(cfgA["ear_noise_dbfs"]))
+
+
 def episode_windows(clip, rows, cfgA, sr):
     import numpy as np
     n = lib.window_samples(float(cfgA["window_s"]), sr)
@@ -426,7 +434,7 @@ def ref_episode(job: dict) -> dict:
     import numpy as np
     sys.path.insert(0, str(X_SRC))
     import features as F
-    clip = np.load(job["clip"])
+    clip = heard(np.load(job["clip"]), job["episode_id"], job["audio"])
     wins = episode_windows(clip, job["rows"], job["audio"], job["sr"])
     g = 10.0 ** (job["gain_db"] / 20.0)
     r = job["ref"]
@@ -469,7 +477,7 @@ def cmd_features(a, cfg) -> int:
     xcfg = yaml.safe_load(xcfg_p.read_text(encoding="utf-8"))
     t0 = time.perf_counter()
     meta = {"draw": a.draw, "what": a.what, "inputs": inputs, "gain_db": gain["gain_db"], "n_episodes": len(by_ep),
-            "n_windows": len(rows), "argv": sys.argv, "repo_commit": os.environ.get("REPO_COMMIT", "not set")}
+            "n_windows": len(rows), "ear_noise_dbfs": cfgA.get("ear_noise_dbfs"), "argv": sys.argv, "repo_commit": os.environ.get("REPO_COMMIT", "not set")}
     if a.what == "ref":
         jobs = [{"episode_id": e, "clip": str(run / "windows" / a.draw / "clips" / f"{e}.npy"), "rows": rs, "audio": cfgA,
                  "sr": sr, "gain_db": float(gain["gain_db"]), "ref": xcfg["encoders"]["ref"], "inputs": inputs,
@@ -496,7 +504,7 @@ def cmd_features(a, cfg) -> int:
         failed = {}
         with torch.inference_mode():
             for e, rs in by_ep.items():
-                clip = np.load(run / "windows" / a.draw / "clips" / f"{e}.npy")
+                clip = heard(np.load(run / "windows" / a.draw / "clips" / f"{e}.npy"), e, cfgA)
                 wins = episode_windows(clip, rs, cfgA, sr)
                 out = {}
                 for inp in inputs:

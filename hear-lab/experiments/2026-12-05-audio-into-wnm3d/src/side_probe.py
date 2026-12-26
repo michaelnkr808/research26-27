@@ -2,6 +2,7 @@
 """Can the side be read at the new starts? Stop D's probe on their sound (PLAN.md amendment "2026-12-26: the source beside or behind", item 6).
 
   side_probe.py features --run <results/side-probe-v1> --inputs <results/side-probe-inputs> --out <local dir> --workers 8
+  side_probe.py features ... --clean                                       (without the hiss, for the score reported beside; into another folder)
   side_probe.py read     --run ... --inputs ... --out <local dir>         (writes <local dir>/read.json, no ids)
 
 Tested on the window that ends at the start, before anything has moved; trained on the windows of the first 2 m of the other half's walks.
@@ -17,11 +18,12 @@ from pathlib import Path
 
 import numpy as np
 
+import ear_noise as EN
 import repaired_probe as RP
 import stopd_lib as lib
 from side_walks import WINDOWS
 
-FIRST_M, AUDIBLE, SEED = 2.0, -100.0, 20261226
+FIRST_M, SEED = 2.0, 20261226
 GO, GO_LOW, NO = 0.80, 0.70, 0.65
 PART_GO, PART_LOW = 0.65, 0.55
 SWAPPED_MAX, ONE_CHANNEL_MAX = 0.30, 0.60
@@ -68,8 +70,10 @@ def cmd_features(a) -> int:
         if r["episode_id"] in mine:
             by.setdefault(r["episode_id"], []).append(r)
     a.out.mkdir(parents=True)
+    audio = {**cfg["audio"], "ear_noise_dbfs": None if a.clean else EN.RAW_DBFS}
+    (a.out / "features_meta.json").write_text(json.dumps({"ear_noise_dbfs": audio["ear_noise_dbfs"]}) + "\n", encoding="utf-8")
     os.environ.update({k: "1" for k in ("OMP_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "OPENBLAS_NUM_THREADS")})
-    jobs = [{"episode_id": e, "clip": str((a.run / WINDOWS).parent / "clips" / f"{e}.npy"), "rows": v, "audio": cfg["audio"], "sr": 44100, "gain_db": gain,
+    jobs = [{"episode_id": e, "clip": str((a.run / WINDOWS).parent / "clips" / f"{e}.npy"), "rows": v, "audio": audio, "sr": 44100, "gain_db": gain,
              "ref": xcfg["encoders"]["ref"], "inputs": list(cfg["features"]["inputs"]), "ref_rate_hz": float(cfg["features"]["ref_rate_hz"]),
              "out": str(a.out / f"{e}.npz")} for e, v in by.items()]
     with ProcessPoolExecutor(max_workers=a.workers, mp_context=get_context("spawn")) as ex:
@@ -82,7 +86,6 @@ def cmd_read(a) -> int:
     import stopd_analyze as SA
     cfg, xcfg = RP.config()
     P, bs = SA.probe_cfg(cfg, xcfg), SA.scoring_cfg(cfg)["bootstrap"]
-    gain = float(json.loads((a.inputs / "inputs.json").read_text(encoding="utf-8"))["gain_db"])
     start = {r["episode_id"]: r for r in RP.load(a.inputs / "starts.jsonl")}
     rows = [r for r in RP.load(a.run / WINDOWS) if r["episode_id"] in start]
     eps = list(dict.fromkeys(r["episode_id"] for r in rows))
@@ -94,7 +97,7 @@ def cmd_read(a) -> int:
     half = halves(scene)
     fold = np.array([half[s] for s in scene])
     az = np.array([float(r["azimuth_deg"]) for r in rows])
-    audible = np.array([min(r["level_dbfs"], r["newest_dbfs"]) + gain > AUDIBLE for r in rows])
+    audible = np.array([EN.audible(r) for r in rows])
     first = np.array([r["k"] == 0 for r in rows])
     near = np.array([r["frame"] * 0.05 <= FIRST_M for r in rows])
     part = np.array([start[r["episode_id"]]["part"] for r in rows])
@@ -122,6 +125,7 @@ def cmd_read(a) -> int:
     later = ~first & near & audible & np.array([bool(r["los"]) and abs(r["lateral_deg"]) >= RP.LEAST_DEG for r in rows])
     out = {"what": "PLAN amendment 2026-12-26, item 6: the side at the new starts, before anything has moved",
            "bars": {"go": [GO, GO_LOW], "no_under": NO, "each_part": [PART_GO, PART_LOW], "swapped_max": SWAPPED_MAX, "one_channel_max": ONE_CHANNEL_MAX, "known": KNOWN},
+           "ear_noise_dbfs_before_the_gain": json.loads((a.out / "features_meta.json").read_text(encoding="utf-8"))["ear_noise_dbfs"], "audible_above_dbfs_before_the_gain": EN.RAW_DBFS,
            "starts": int(first.sum()), "audible_starts": int(test.sum()), "scenes": len(set(scene)), "trained_windows": int((near & audible).sum())}
     fits = {"both": fitted("both")}
     out["known_answer"] = {**score(fits["both"], later), "windows": int(later.sum())}
@@ -153,6 +157,8 @@ def main(argv=None) -> int:
         for k in ("run", "inputs", "out"):
             s.add_argument(f"--{k}", required=True, type=Path)
         s.add_argument("--workers", type=int, default=6)
+        if c == "features":
+            s.add_argument("--clean", action="store_true")
     a = ap.parse_args(argv)
     return {"features": cmd_features, "read": cmd_read}[a.cmd](a)
 

@@ -6,7 +6,8 @@
 
 Real: side_loop.py, side_loop_blocks/passes.sh, the client's hooks (stope_client.py, walk_cap.py, armed as sitecustomize.py arms them), the render
 service's EpisodeAudio, the encoder service with its level-and-phase features, the server's Runtime with the wire keys and its log, the scenes' boxes,
-the starts, and the simulator's map as side_starts.py rebuilds it. Made up: the room's response (the ear on the source's side is louder and earlier),
+the starts, and the simulator's map as side_starts.py rebuilds it. Made up: the room's response (the ear on the source's side is louder and earlier;
+about -20 dBFS at 3 m before the gain, quieter than the real sound in sight, -14, and well above the hiss),
 MiDasheng (its tokens hold the two ears' levels), GN0's agent and episode loop (restated from c927781 in a few lines), and the model, which is one of:
   follower  turns toward the louder ear, a coin where it hears nothing
   deaf      a coin from the start's name, the same in every condition
@@ -44,7 +45,7 @@ import stope_lib as L  # noqa: E402
 import stope_server as SV  # noqa: E402
 import walk_cap as W  # noqa: E402
 
-SR = 44100
+SR, LOUD = 44100, 2.0
 CONFIG = EXP / "config-eval-side.yaml"
 MODULES = {
     "GN_Bench/__init__.py": "from side_loop_dryrun import Env\n",
@@ -219,6 +220,7 @@ def cmd_pass(a) -> int:
     s2cfg = yaml.safe_load((EXP / cfg["audio"]["step2_config"]).read_text(encoding="utf-8"))
     xcfg = yaml.safe_load((EXP / cfg["audio"]["encoder_check_config"]).read_text(encoding="utf-8"))
     scfg = yaml.safe_load((EXP / "config-train-fs1.yaml").read_text(encoding="utf-8"))
+    scfg["audio"]["ear_noise_dbfs"] = cfg["audio"]["ear_noise_dbfs"]
     ids = a.ids.read_text(encoding="utf-8").split()
     bench = yaml.safe_load(a.exp_config.read_text(encoding="utf-8"))["TASK_CONFIG"]
     if bench["ENVIRONMENT"]["ITERATOR_OPTIONS"]["SHUFFLE"] or not a.walk_cap:
@@ -234,7 +236,7 @@ def cmd_pass(a) -> int:
     d.mkdir(parents=True)
     sr, source = scipy.io.wavfile.read(inputs / "telephone.wav")
     source = np.asarray(source, dtype=np.float64)
-    source = source / np.abs(source).max() * 0.1
+    source = source / np.abs(source).max() * LOUD
     log = open(d / "stope_render_frames.jsonl", "a", encoding="utf-8", buffering=1)
     ep = AS.EpisodeAudio(Room(inputs / "scenes"), s2cfg, cfg, source if source.ndim == 1 else source.mean(1), log)
     enc = AS.EncoderService(Levels(), cfg["audio"]["gain_db"], scfg["audio"], SR, feats=AS.feature_settings(cfg, xcfg, scfg["audio"]))
