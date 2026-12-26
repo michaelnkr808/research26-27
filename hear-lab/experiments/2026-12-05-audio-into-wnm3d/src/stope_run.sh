@@ -9,6 +9,7 @@
 #                     [--condition intact|swapped|off|one_channel] [--subset-of FILE]
 #                     [--sampler-config FILE --sampler S0|S1|S2]                                      (T)
 #                     [--exp-config FILE] [--dagger-root DIR --cap-min N]                             (T)
+#                     [--walk-cap]                                                                    (T, with --exp-config)
 #
 # --config: default config-stope.yaml (stop E, unchanged); config-eval.yaml for the training build's closed loop
 # (the second audio stream; T = the trained model, CODE.md "Training build: closed loop with the second stream").
@@ -18,6 +19,8 @@
 # --exp-config (PLAN amendment 2026-12-24): the client reads that GN-Bench file instead of Step 1's test_unseen.yaml
 # (dagger_windows.py exp-config: train_seen's routes in the order of --ids). --dagger-root: GN0's DAgger collection is on,
 # its windows go to DIR (which must not exist), and the client ends after --cap-min minutes (dagger_client.py).
+# --walk-cap (PLAN amendments 2026-12-25 and 2026-12-26): an episode ends after 2 m or its 8th query (walk_cap.py). With --subset-of
+# the episodes keep the order positions of the whole list, so that a resumed one hears the same sound.
 #
 # Writes DIR/runs/<variant>/ (gn0/, rung1_episodes.jsonl, launch_*/{server,client,render,encoder}.log, run_meta.jsonl,
 # and for Z0 and Z the stope_* jsonl files). Refuses a variant folder that already exists (no resume: a stopped pass
@@ -41,7 +44,7 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 
 VARIANT=""; RUN_ROOT=""; IDS=""; REPO_COMMIT=""
 SCENES=""; RLR=""; HRTF=""; SOUND=""; E1DIR=""; GAIN=""; CONDITION_ARG=""; SUBSET=""; ARM=""; ARM_CONFIG=""
-EXP_CONFIG=""; DAGGER_ROOT=""; CAP_MIN=""
+EXP_CONFIG=""; DAGGER_ROOT=""; CAP_MIN=""; WALK_CAP=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --variant) VARIANT="$2"; shift 2 ;;
@@ -62,6 +65,7 @@ while [[ $# -gt 0 ]]; do
         --exp-config) EXP_CONFIG="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
         --dagger-root) DAGGER_ROOT="$2"; shift 2 ;;
         --cap-min) CAP_MIN="$2"; shift 2 ;;
+        --walk-cap) WALK_CAP=1; shift ;;
         *) die "unknown argument: $1" ;;
     esac
 done
@@ -88,6 +92,9 @@ if [[ -n "$DAGGER_ROOT$CAP_MIN" ]]; then
     [[ "$VARIANT" == T && "${CONDITION_ARG:-intact}" == intact && -n "$EXP_CONFIG" ]] || die "--dagger-root is for T with intact audio and --exp-config"
     [[ "$DAGGER_ROOT" == /* && ! -e "$DAGGER_ROOT" ]] || die "--dagger-root must be an absolute path that does not exist"
     [[ "$CAP_MIN" =~ ^[1-9][0-9]*$ ]] || die "--dagger-root needs --cap-min, whole minutes"
+fi
+if [[ -n "$WALK_CAP" ]]; then
+    [[ "$VARIANT" == T && -n "$EXP_CONFIG" && -z "$DAGGER_ROOT" ]] || die "--walk-cap is for T with --exp-config, without --dagger-root"
 fi
 [[ "$(uname -s)" == "Linux" ]] || die "run mode needs the rented Linux machine"
 
@@ -167,6 +174,7 @@ if [[ -n "$ARM$EXP_CONFIG" ]]; then
 fi
 [[ -z "$ARM" ]] || log "sampler $ARM of $ARM_CONFIG"
 [[ -z "$EXP_CONFIG" ]] || log "GN-Bench settings $EXP_CONFIG"
+[[ -z "$WALK_CAP" ]] || log "episodes end after 2 m or their 8th query"
 [[ -z "$DAGGER_ROOT" ]] || log "DAgger collection into $DAGGER_ROOT, at most $CAP_MIN min"
 (cd "$EXP_DIR" && find src -type f \( -name '*.py' -o -name '*.sh' \) ! -path '*/__pycache__/*' | sort | xargs sha256sum) > "$LAUNCH_DIR/src.sha256"
 nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv > "$LAUNCH_DIR/gpu.csv"
@@ -291,6 +299,10 @@ else
     CENV+=("PYTHONPATH=$S1_DIR/src/rung1_hook")
 fi
 [[ -z "$DAGGER_ROOT" ]] || CENV+=("DAGGER_ROOT=$DAGGER_ROOT" "DAGGER_CAP_MIN=$CAP_MIN")
+if [[ -n "$WALK_CAP" ]]; then
+    CENV+=("WALK_CAP=1")
+    [[ -z "$SUBSET" ]] || CENV+=("STOPE_ORDER_IDS=$SUBSET")
+fi
 log "starting client: ${CLIENT_CMD[*]}"
 (
     set +u; source "$CONDA_SH"; conda activate bae; set -u

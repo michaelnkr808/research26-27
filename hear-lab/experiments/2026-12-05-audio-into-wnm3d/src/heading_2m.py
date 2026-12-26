@@ -23,23 +23,15 @@ sys.path[:0] = [str(HERE.parents[1] / "2026-11-26-step2-audio-check" / "src")]
 import evalfs1_read as ER  # noqa: E402
 import step2lib as s2  # noqa: E402
 import teacher_turns as TT  # noqa: E402
+from walk_cap import DISTANCE_M, MAX_QUERIES, frame_at  # noqa: E402
 
 GN = "gn-matrix-50a68253/InteriorGS"
 DEV = "eval-fs1-r2/intact/runs/T"
 
-DISTANCE_M = 2.0
-MAX_QUERIES = 8
 BAR = 0.10
 ENOUGH = 120
 TEACHER_AT = (0.25, 0.5, 1.0, 2.0, 3.0, 4.0)
 RUNS = {"a0": "train-dagger/a0/runs/T", "b1": "sampler-diag-v1/B1/runs/T"}
-
-
-def frame_at(eyes, distance_m: float):
-    """Index of the first frame at or beyond the walked distance, or None."""
-    xy = np.asarray(eyes, dtype=np.float64)[:, :2]
-    s = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))])
-    return int(np.searchsorted(s, distance_m)) if s[-1] >= distance_m else None
 
 
 def toward_after(eyes, forward, source_lateral_deg: float, distance_m: float = DISTANCE_M):
@@ -52,8 +44,8 @@ def toward_after(eyes, forward, source_lateral_deg: float, distance_m: float = D
     return TT.toward(lateral, source_lateral_deg)
 
 
-def contrast(intact: dict, exchanged: dict, scene: dict, wording=None) -> dict:
-    """The primary reading; with wording=sentence_off, intact against audio off in the second place.
+def contrast(intact: dict, exchanged: dict, scene: dict, wording=None, other: str = "exchanged") -> dict:
+    """The primary reading; with wording=sentence_off and other="off", intact against audio off in the second place.
 
     Values per episode: 1 toward, 0 not, None for a walk that never covered the distance."""
     ids = sorted(intact)
@@ -63,8 +55,8 @@ def contrast(intact: dict, exchanged: dict, scene: dict, wording=None) -> dict:
     main = ER.scene_boot([(intact[e] or 0) - (exchanged[e] or 0) for e in ids], [scene[e] for e in ids])
     pair = ER.scene_boot([intact[e] - exchanged[e] for e in both], [scene[e] for e in both]) if both else None
     return {"n": len(ids), "reached": {"intact": sum(v is not None for v in intact.values()),
-                                       "exchanged": sum(v is not None for v in exchanged.values()), "both": len(both)},
-            "intact_minus_exchanged": main, "on_pairs_that_reach": pair, "sentence": (wording or sentence)(main, pair, len(ids))}
+                                       other: sum(v is not None for v in exchanged.values()), "both": len(both)},
+            f"intact_minus_{other}": main, "on_pairs_that_reach": pair, "sentence": (wording or sentence)(main, pair, len(ids))}
 
 
 def sentence(main: dict, pair, n: int) -> str:

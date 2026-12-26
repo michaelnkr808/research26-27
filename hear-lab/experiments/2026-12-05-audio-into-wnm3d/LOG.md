@@ -1351,3 +1351,16 @@ The reading as printed: "the repaired mesh is used, at 500 rays; the side out of
 **Checks.** `side_gate.py` without the new options writes the old `gate.json` byte for byte; 52 tests, OK.
 **Cost:** none. No instance exists.
 **Next step:** unchanged: the owner's answers on the walks, the downloads and the small rental.
+
+## 2026-12-26 [agent, hear-experiment] (the capped driving test and the gate's reader built and dry-run on the Mac; nothing rented)
+**Goal.** hear-planning's order of 2026-12-26: the capped loop with our start poses and its reader, then `targeted_read.py` without a control set. Both free.
+**Built.** The loop ends a walk at 2 m or after 8 queries (`src/walk_cap.py`), starts from our own places and headings, runs the three conditions and reads them by the merged bar and claim rule (`src/side_loop.py`, `src/side_loop_blocks/passes.sh`, `RUN-side-loop.md`). A start is given to the simulator as its donor route's GN-Matrix row with our place and heading in it, so no simulator file is changed. The gate's reader takes one set without a control, has its own sentence for reading 5 and says "unreadable" below 205 steps or 55 scenes (`config-side-gate.yaml`).
+**Dry run** (`verified`, this session; Mac; `results/side-loop-dryrun/dryrun-mac.txt`), all 221 development starts in 155 scenes, with a **made-up** room response, encoder, simulator and model, so it says nothing about ours:
+- a model that turns to the louder ear: 221 of 221 toward the source intact, 0 with exchanged ears; the reader allows the full claim;
+- a model that ignores the sound, with three starts lost in one pass: driven once more, no claim;
+- a model that only stops early with exchanged ears: the bar is reached, but the reader says a heading is not shown and allows no claim.
+**Found and fixed on the way:** `heading_2m.contrast` labelled its counts "exchanged" also when it compared with audio off (no committed number used that label); a resumed pass would have given its starts another stretch of the sound, because the place in the list sets it.
+**Checked from geometry:** all 693 starts have the source on the start's side and at least 21 degrees off the ears' middle plane at the first frame, so the check's 20-degree limit refuses none.
+**Checks.** `python3.11 -m unittest test_targeted test_train_fs1 test_dagger_read test_heading_2m test_stope test_dagger test_eval_fs1 test_side_loop test_side_starts test_train_closedloop`: 244 tests, OK (1 skipped).
+**Not covered:** the real simulator, encoder, server and model have not run with the cap; that is what the first 4 starts of `passes.sh` are for. The render service adds no microphone noise: the owner has not decided (#266).
+**Next step.** The noise amendment as a draft; then the owner's answers on the walks, the downloads and the small rental. No instance exists.

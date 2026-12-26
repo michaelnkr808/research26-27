@@ -19,7 +19,8 @@ What is wrapped (each only adds; the released call runs unchanged, with the same
 Any failure raises, so the client stops; nothing is sent without audio once the hook is on.
 
 Environment (RUN-stope.md sets it): STOPE_CONFIG, STOPE_RUN_DIR (logs), STOPE_AUTHKEY, STOPE_RENDER_PORT,
-STOPE_ENCODER_PORT, STOPE_CONDITION (intact), RUNG1_EPISODE_IDS (Step 1's filter, also the order positions).
+STOPE_ENCODER_PORT, STOPE_CONDITION (intact), RUNG1_EPISODE_IDS (Step 1's filter, also the order positions), STOPE_ORDER_IDS
+(a resumed capped pass: the whole list, so that an episode keeps its order position and with it its sound's start).
 """
 from __future__ import annotations
 
@@ -70,8 +71,9 @@ class Session:
     the machine; the Mac tests pass fakes)."""
 
     def __init__(self, render, encoder, ids, condition: str, out_dir, cross_check_tol_m: float,
-                 features: bool = False):
+                 features: bool = False, order=None):
         self.render, self.encoder = render, encoder
+        self.order = list(order) if order is not None else list(ids)
         self.features = bool(features)     # the evaluation config's features block: the second stream on every query
         self.ids = list(ids)
         self.condition = condition
@@ -107,7 +109,8 @@ class Session:
             raise RuntimeError(f"{eid} is not in the run's id list")
         self.eid, self.agent = eid, agent
         self.scene, self.target = ref.parent.name, str(ep.label_info["ins_id"])
-        self.order_position = self.ids.index(eid)
+        self.order_position = self.order.index(eid)
+        self.eye = None
         self.frame, self.since, self.query = -1, 0, 0
         self.t_episode = time.time()
         self.calls = []   # the start frame's render happens in Env.reset, before the agent's reset: kept by the caller
@@ -135,6 +138,7 @@ class Session:
             if diff > self.tol:
                 raise RuntimeError(f"{self.eid}: renderer pose differs from the agent state by {diff:.2e} (tolerance {self.tol})")
         self.frame += 1
+        self.eye = eye
         t0 = time.perf_counter()
         if self.frame == 0:
             r = self.render.call("start", episode_id=self.eid, scene=self.scene, target_ins_id=self.target,
@@ -276,5 +280,7 @@ def session_from_env() -> Session:
     render = ipc.ServiceClient(int(os.environ["STOPE_RENDER_PORT"]), key, wait)
     encoder = ipc.ServiceClient(int(os.environ["STOPE_ENCODER_PORT"]), key, wait)
     ids = [x for x in Path(os.environ["RUNG1_EPISODE_IDS"]).read_text(encoding="utf-8").split() if x]
+    order = os.environ.get("STOPE_ORDER_IDS")
     return Session(render, encoder, ids, os.environ.get("STOPE_CONDITION", "intact"), os.environ["STOPE_RUN_DIR"],
-                   float(cfg["client"]["pose_cross_check_tol_m"]), features=bool(cfg.get("features")))
+                   float(cfg["client"]["pose_cross_check_tol_m"]), features=bool(cfg.get("features")),
+                   order=Path(order).read_text(encoding="utf-8").split() if order else None)

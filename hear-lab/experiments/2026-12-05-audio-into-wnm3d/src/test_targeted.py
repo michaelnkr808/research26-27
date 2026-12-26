@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import re
@@ -141,6 +143,64 @@ class TestRead(unittest.TestCase):
             self.assertEqual(got[s]["beside"], {})
         with self.assertRaises(ValueError):
             T.analyse([r for r in two if r["condition"] == "intact"], steps, BOOT, required=("intact", "swapped"))
+
+    def alone(self, scenes, steps_each=4, diff=-0.002, other=()):
+        """The gate's shape: one set, two conditions, no control."""
+        rows, steps = [], []
+        for s in range(scenes):
+            for k in range(steps_each):
+                ep, i = f"{s:04d}_840001_9{s:05d}", len(steps)
+                steps.append({"episode": ep, "step": k, "set": "development"})
+                for c in ("intact", "swapped", *other):
+                    v = 0.01 + (diff - 1e-5 * (i % 5) if c == "intact" else 0.0)
+                    rows.append({"episode": ep, "index": i, "step": k, "set": "development", "condition": c, "loss": v, "action_loss": v, "dynamics_loss": 1.0})
+        return rows, steps
+
+    def gate(self, rows, steps):
+        """Through main and the committed config, as the machine calls it."""
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            for name, rr in (("l.jsonl", rows), ("s.jsonl", steps)):
+                (d / name).write_text("".join(json.dumps(r) + "\n" for r in rr))
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                T.main(["--losses", str(d / "l.jsonl"), "--steps", str(d / "s.jsonl"), "--config", str(EXP / "config-side-gate.yaml"), "--out", str(d / "r.json"),
+                        "--summary", str(d / "s.json")])
+            self.assertNotIn("_84", (d / "s.json").read_text())
+            return json.loads((d / "r.json").read_text()), out.getvalue()
+
+    def test_the_gate_reads_one_set_without_a_control(self):
+        r, out = self.gate(*self.alone(60))
+        p = r["development"]["intact_minus_swapped"]
+        self.assertEqual((p["step"], r["control_set"], r["development"]["beside"]), (5, None, {}))
+        plan = re.sub(r"\s+", " ", (EXP / "PLAN.md").read_text(encoding="utf-8"))
+        self.assertIn(p["reading"], plan)
+        self.assertIn("development rooms that neither our run", out)
+        self.assertNotIn("control:", out)
+
+    def test_only_reading_5_has_another_sentence(self):
+        for d, step in ((0.0, 1), (0.002, 2)):
+            rows, steps = self.alone(60, diff=d)
+            if step == 1:
+                for r in rows:
+                    r["action_loss"] = 0.01 + (0.001 * (-1) ** int(r["episode"][:4]) if r["condition"] == "intact" else 0.0)
+            p = self.gate(rows, steps)[0]["development"]["intact_minus_swapped"]
+            self.assertEqual((p["step"], p["reading"]), (step, T.LABELS[step]))
+
+    def test_below_205_steps_or_55_scenes_nothing_is_read(self):
+        for scenes, each in ((54, 4), (60, 3)):
+            r, out = self.gate(*self.alone(scenes, each))
+            self.assertEqual(r["unreadable"], f"unreadable: {scenes * each} steps in {scenes} scenes, at least 205 in 55 are needed")
+            self.assertNotIn("development", r)
+            self.assertIn("unreadable", out)
+        rows, steps = self.alone(55)
+        self.assertNotIn("unreadable", self.gate(rows, steps)[0])
+
+    def test_a_second_set_is_refused_where_no_control_is_configured(self):
+        rows, steps = self.alone(60)
+        for r in [r for r in rows if r["index"] == 0] + steps[:1]:
+            r["set"] = "control"
+        with self.assertRaises(ValueError):
+            self.gate(rows, steps)
 
     def test_m0_beside(self):
         m0 = []
