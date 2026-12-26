@@ -2,7 +2,7 @@
 
 One small rental that does two things: renders the two-ear sound of the 693 walks of PLAN amendment "2026-12-26: the source beside or behind" (item 6), and sends six of the walks through GN0's video collector and WNM-3D's converter (item 5). Values: `config-side-probe.yaml`. Code: `src/side_walks.py`, `src/export_walks.py`, `src/side_probe_blocks/`; the timer and the audio set-up are mesh-check-v1's.
 
-**Needs the owner's own yes in the experiment window on the quote.** One yes covers this one rental. **Not before:** the owner has answered about the floor maps (if yes: the walks are checked on them and drawn again first) and has chosen between (i) and (ii); under (ii) the video check is left out.
+**Needs the owner's own yes in the experiment window on the quote.** One yes covers this one rental. **Not before:** the owner has answered about the floor maps (if yes: the walks are checked on them and drawn again first) and has chosen between (i) and (ii). The video check runs under both: the walks of the gate before the driving test turn on our own arcs either way.
 
 On the Mac: `X=hear-lab/experiments`, `E=$X/2026-12-05-audio-into-wnm3d`, `S2=$X/2026-11-26-step2-audio-check`, `<MAIN>` the main checkout, `<COMMIT>` the merged commit, `<CODE>` a detached worktree at it, `<PY>` /opt/homebrew/bin/python3.11, `<ID>` `<host>` `<port>` the instance, `<STOP_AT>` its creation time + 3.5 h in Unix seconds, `<N>` its effective cores minus 1. Indented lines are commands.
 
@@ -13,7 +13,7 @@ On the Mac: `X=hear-lab/experiments`, `E=$X/2026-12-05-audio-into-wnm3d`, `S2=$X
 
     <PY> side_walks.py perfect --results <MAIN>/$E/results --check3 <check3_full> --inputs <MAIN>/$E/results/side-probe-inputs --out <local>/perfect-video.json
 
-The first prints the counts of `results/side-starts-v1/walks.json`. The folder holds scene files and ids and stays local. **The second must say 0 fail in both groups; otherwise the quote is not asked for.** After a new draw (floor maps) both files are committed anew, and so is the gate's: `side_walks.py inputs ... --beside` into a second folder, then `side_gate.py --results ... --starts <first>/starts.jsonl --beside <second>/starts.jsonl --out gate.json`.
+The first prints the counts of `results/side-starts-v1/walks.json`. The folder holds scene files and ids and stays local. **The second must say 0 fail in both groups; otherwise the quote is not asked for.** After a new draw (floor maps) both files are committed anew, and so is the gate's: `side_walks.py inputs ... --beside` into a second folder, then `side_gate.py --results ... --starts <first>/starts.jsonl --beside <second>/starts.jsonl --set development --most 4 --scenes 93 70 55 --out gate-development.json` (without the last options but `--out gate.json` for the replaced held-out set). The amendment "the gate on the development walks" then gets a dated note with the new counts.
 
 ## 1. Machine
 

@@ -3,7 +3,7 @@
 and "2026-12-26: the gate on the development walks").
 
   side_gate.py --results <results> --starts <side-probe-inputs/starts.jsonl> --beside <the same drawn with --beside> --out <gate.json>     (counts only, no ids)
-  ... --set development --most 4 --scenes 93 55 --out <gate-development.json>                 (that set, at most the first 4 steps of a walk)
+  ... --set development --most 4 --scenes 93 70 55 --out <gate-development.json>                 (that set, at most the first 4 steps of a walk)
 
 Simulated: every scene and walk of the set borrows a scene and an episode of train-fs1's 544 decision steps, with their differences
 (intact minus exchanged) in order, so steps of one walk stay as alike as they were there. The usual borrowed difference is taken out
