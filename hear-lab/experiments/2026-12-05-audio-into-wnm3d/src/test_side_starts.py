@@ -107,11 +107,12 @@ class TheSimulatorsMap(unittest.TestCase):
     def test_it_is_the_scenes_unless_the_route_keeps_to_one_axis(self):
         good, straight = self.row([0.0, 1.0, 2.0, 2.0], [0.0, 0.0, 1.0, 2.0]), self.row([0.0, 1.0, 2.0], [0.5, 0.5, 0.5])
         rows = [good, straight]
-        A, b, _, _ = S.scene_frame(rows, [((3.0, 4.0), (0.0, 0.0))])
-        scale, off = S.episode_frame(good, rows, b)
-        for w in ([0.0, 0.0], [5.0, -3.0]):
-            np.testing.assert_allclose(scale * w + off, A @ w + b, atol=1e-6)
-        self.assertIsNone(S.episode_frame(straight, rows, b))
+        A, _, _, _ = S.scene_frame(rows, [((3.0, 4.0), (0.0, 0.0))])
+        m = S.simulator_map(good, -8.0, 6.0)
+        np.testing.assert_allclose([-m[0], -m[2]], np.diag(A), atol=1e-5)
+        self.assertEqual(S.simulator_map(straight, -8.0, 6.0), (1.0, 0.0, 1.0, 0.0))
+        self.assertGreater(S.spread(good), W.SPREAD_M)
+        self.assertEqual(S.spread(straight), 0.0)
 
 
 class TheHostCheck(unittest.TestCase):
@@ -195,7 +196,7 @@ class TheGate(unittest.TestCase):
 class TheMachine(unittest.TestCase):
     """run.sh from beginning to end with stand-ins for everything it calls."""
 
-    def go(self, env_ok=True, host=0, video=0, args=("abc", "4", "99"), slow=""):
+    def go(self, env_ok=True, host=0, video=0, args=("abc", "4", "99"), slow="", after_s=0):
         root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, root, True)
         w = root / "mesh"
@@ -204,7 +205,7 @@ class TheMachine(unittest.TestCase):
                  w / "miniconda3/etc/profile.d/conda.sh": "conda() { :; }\n", exp / "config-side-probe.yaml": "",
                  exp / "src/train_blocks/env_gn0.sh": "mkdir -p $SIDE_ROOT/tr/out/side-probe-v1; " + slow + ("touch $SIDE_ROOT/tr/out/side-probe-v1/ENV_GN0_DONE" if env_ok else "exit 7"),
                  exp / "src/side_probe_blocks/video.sh": f"mkdir -p $1; echo x > $1/video_check.json; exit {video}",
-                 root / "bin/python": f'#!/bin/bash\n[ "$2" = host ] && exit {host}\nsleep 1; exit 0\n', root / "bin/python3": "#!/bin/bash\nexit 0\n",
+                 root / "bin/python": f'#!/bin/bash\n[ "$2" = host ] && exit {host}\nsleep 1; exit 0\n', root / "bin/python3": '#!/bin/bash\n[ -f "$2/env/env-gn0.log" ] && cp "$2/env/env-gn0.log" "$2/at-manifest"\nexit 0\n',
                  root / "bin/apt-get": "#!/bin/bash\n", root / "bin/nvidia-smi": "#!/bin/bash\n"}
         for p, text in files.items():
             p.parent.mkdir(parents=True, exist_ok=True)
@@ -213,6 +214,11 @@ class TheMachine(unittest.TestCase):
         env = {**os.environ, "SIDE_ROOT": str(root), "SIDE_TOKEN": str(root / "token"), "PATH": f"{root / 'bin'}:{os.environ['PATH']}"}
         subprocess.run(["bash", str(HERE / "side_probe_blocks/run.sh"), *args], env=env, check=False, capture_output=True, timeout=60)
         self.assertFalse((root / "token").exists())
+        time.sleep(after_s)
+        listed = w / "out/side-probe-v1/at-manifest"
+        if listed.exists():
+            self.assertEqual((w / "out/side-probe-v1/env/env-gn0.log").read_text(encoding="utf-8"), listed.read_text(encoding="utf-8"))
+        self.assertEqual(listed.exists(), len(args) == 3)
         log = w / "out/side-probe-v1/steps.log"
         return {p.name for p in (w / "out").iterdir() if p.is_file()} - {"SETUP_DONE"}, log.read_text(encoding="utf-8") if log.exists() else ""
 
@@ -230,11 +236,8 @@ class TheMachine(unittest.TestCase):
         self.assertIn("ended with 5", log)
 
     def test_nothing_goes_on_after_a_failed_host_check(self):
-        late = Path(tempfile.mkdtemp()) / "late"
-        self.addCleanup(shutil.rmtree, late.parent, True)
-        self.assertEqual(self.go(host=1, slow=f"sleep 5; touch {late}; ")[0], {"RUN_FAILED"})
-        time.sleep(6)
-        self.assertFalse(late.exists())
+        slow = """bash -c 'trap "sleep 2; echo late; exit" TERM; for i in 1 2 3 4 5 6 7 8; do sleep 1; done; echo later'; """
+        self.assertEqual(self.go(host=1, slow=slow, after_s=8)[0], {"RUN_FAILED"})
 
     def test_a_failed_host_check_or_a_missing_argument_ends_with_a_marker(self):
         self.assertEqual(self.go(host=1)[0], {"RUN_FAILED"})

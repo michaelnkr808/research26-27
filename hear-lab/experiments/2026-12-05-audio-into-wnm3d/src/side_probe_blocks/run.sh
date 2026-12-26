@@ -5,12 +5,18 @@ WS=${SIDE_ROOT:-/workspace}; TOKEN=${SIDE_TOKEN:-/dev/shm/hft}
 W=$WS/mesh; NAME=side-probe-v1; R=$W/out/$NAME; X=$W/repo/hear-lab/experiments
 E=$X/2026-12-05-audio-into-wnm3d; S2=$X/2026-11-26-step2-audio-check; MK=$S2/src/make_manifest.py; TR=$WS/tr; V=$W/videos
 GNPID=""
+stop_group() {
+  local i
+  kill -- -$GNPID 2>/dev/null; wait $GNPID 2>/dev/null
+  for i in $(seq 30); do kill -0 -- -$GNPID 2>/dev/null || return 0; sleep 1; done
+  kill -KILL -- -$GNPID 2>/dev/null; sleep 1
+}
 ending() {
   local rc=$?
   set +e; trap - EXIT ERR
   rm -f $TOKEN
   [ -f $W/out/WORK_DONE ] && exit 0
-  if [ -n "$GNPID" ]; then kill -- -$GNPID 2>/dev/null; wait $GNPID 2>/dev/null; fi
+  if [ -n "$GNPID" ]; then stop_group; fi
   echo "RUN FAILED with $rc"; python3 $MK $R; touch $W/out/RUN_FAILED
   exit 1
 }

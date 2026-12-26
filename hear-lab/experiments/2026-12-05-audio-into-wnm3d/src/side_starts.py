@@ -52,22 +52,26 @@ def scene_frame(rows: list, known: list):
     return A, off + b, float(np.abs(gap - b).max()), len(gap)
 
 
-def episode_frame(row: dict, rows: list, b):
-    """The simulator's own world to splat map of one episode, (scale, offset) per axis: GN-Bench-Tools fits it to that episode's raster alone
-    (derive_affine_transform, transform_from_world_to_GS, at 0ce8367). None for a route along one axis: there it falls back to the identity."""
-    flip = np.array([-SCALE, SCALE])
-    w = np.concatenate([np.c_[r["path_raster_world_x"], r["path_raster_world_y"]] for r in rows]).astype(float)
-    p = np.concatenate([np.c_[r["path_raster_pixel_x"], r["path_raster_pixel_y"]] for r in rows]).astype(float)
-    corner = b - flip * np.linalg.lstsq(np.c_[w, np.ones(len(w))], p, rcond=None)[0][2]
-    out = []
-    for q, k in (("x", 0), ("y", 1)):
-        u, v = np.array(row[f"path_raster_world_{q}"], dtype=np.float32).astype(float), np.array(row[f"path_raster_pixel_{q}"]).astype(int)
-        spread = len(u) * (u**2).sum() - u.sum() ** 2
-        if len(u) < 2 or abs(spread) < 1e-8:
-            return None
-        slope = (len(u) * (u * v).sum() - u.sum() * v.sum()) / spread
-        out.append((flip[k] * slope, corner[k] + flip[k] * (v.sum() - slope * u.sum()) / len(u)))
-    return tuple(np.array(out).T)
+def spread(row: dict) -> float:
+    """How far a route reaches on its narrower axis: the smaller standard deviation of its world x and y, in metres."""
+    return float(min(np.std(row[f"path_raster_world_{q}"]) for q in ("x", "y")))
+
+
+def simulator_map(row: dict, left: float, top: float) -> tuple:
+    """The simulator's own world to splat map of one episode as (a_x, b_x, a_y, b_y): GN-Bench-Tools fits it to that episode's raster alone, each axis
+    by itself, in float32 (derive_affine_transform at 0ce8367). On a route with little spread along an axis that slope is rounding noise."""
+    f, out = np.float32, []
+    for q, corner, step in (("x", left, SCALE), ("y", top, -SCALE)):
+        u, m = np.array(row[f"path_raster_world_{q}"], dtype=f), corner + np.array(row[f"path_raster_pixel_{q}"]).astype(int) * step
+        n, su, s2, um, sm = f(len(u)), f(0), f(0), f(0), 0.0
+        for x, y in zip(u, m.tolist()):
+            su, s2, um, sm = f(su + x), f(s2 + f(x * x)), f(um + f(x * f(y))), sm + y
+        below = f(f(n * s2) - f(su * su))
+        if len(u) < 2 or abs(below) < 1e-8:
+            return 1.0, 0.0, 1.0, 0.0
+        slope = f(f(f(n * um) - f(su * f(sm))) / below)
+        out += [float(slope), float(f(f(f(sm) - f(slope * su)) / n))]
+    return tuple(out)
 
 
 def arc_walk(p, heading: float, side: int, route: np.ndarray):
