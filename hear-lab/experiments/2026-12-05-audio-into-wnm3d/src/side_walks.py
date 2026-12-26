@@ -2,6 +2,7 @@
 """The walks from the new starts: poses as WNM-3D's teacher data has them, and their sound for the probe (PLAN.md amendment "2026-12-26: the source beside or behind").
 
   side_walks.py inputs --results <results> --check3 <check3_full> --starts <starts.jsonl> --out-dir <results/side-probe-inputs>
+                      [--floor <results/side-scenes-v1>]     (needed with starts marked by side_floor.py: the smoothed walks are tested on the floor maps again)
   side_walks.py inputs ... --beside                                      (option (ii)'s gate sets: held-out and development starts beside only; starts.jsonl and counts.json)
   side_walks.py perfect --results <results> --check3 <check3_full> --inputs <dir> --out <perfect.json>       (a video without any fault through the video check, all walks)
   side_walks.py render --inputs <dir> --run <dir> --rlr-root ... --hrtf ... --sound ... --workers N        (Linux only)

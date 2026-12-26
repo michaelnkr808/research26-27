@@ -2117,6 +2117,11 @@ In return the gate is read in rooms that neither our training nor the released m
 
 **Test: at most 193 rooms, not about 265 or 268.** Those numbers (item 3 of "the source beside or behind", and the correction in "the gate on the development walks") were extrapolated from development. Counted from geometry, 231 of the 416 test scenes give a start by item 1, and 193 on the simulator's floor. That is the count before the turn limit, so a few more may drop out when the test starts are drawn. How many starts per room the test pass takes is fixed here, in the PLAN, before any model runs on a test start; it is sized for the retraining's quote.
 
+**Three small gaps, found by the review of #279 and left as they are** (`verified` by its own code; nothing is drawn again for them):
+- The two turns are drawn as circles in the scene's frame, which is up to 1.5 % squashed against the simulator's world. Drawn in the world, 6 of the 628 starts have a turn that touches one or two margin cells (3 training, 1 held out, 2 development).
+- The places are asked every 0.05 m, the simulator asks every cell on the line between two robot positions. With positions 0.15 m apart, 2 of the 180 development walks cut one margin cell within the first 2 m. The robot would be set back to the last free cell there.
+- "4 cells of 0.05 m" does not hold on 4 of the 729 maps, which have cells of 0.01 or 0.1 m (2 development, 2 test). Their frame does not fit the scan's and they are left out. So "at most 193" test rooms leaves out 2 rooms for the map's scale, not for their geometry.
+
 **A limit the paper states:** the rule keeps only places with open floor on both sides of the robot, and so rooms that have such places. The result speaks about those, not about narrow corridors or crowded rooms.
 
 **Whose is what.** The floor maps are InteriorGS's, the free cells and the margin GN-Bench-Tools'. Asking them of both turns and of the first 2 m is ours. Code: `src/side_floor.py`, `src/side_walks.py inputs --floor`.
