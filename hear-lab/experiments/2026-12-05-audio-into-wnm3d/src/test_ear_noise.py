@@ -71,6 +71,16 @@ class WhereItIsUsed(unittest.TestCase):
         self.assertEqual([level(n) for n in ("config-eval-side.yaml", "config-eval-fs1.yaml", "config-stopd.yaml")], [EN.RAW_DBFS, None, None])
 
 
+class TheGatesSteps(unittest.TestCase):
+    def test_a_quiet_step_is_dropped_and_no_later_one_taken_for_it(self):
+        import side_gate as G
+        row = {"episode_id": "a_1_1", "frames": 60, "in_picture_from": 40}
+        loud = {("a_1_1", k): {"level_dbfs": -20.0, "newest_dbfs": -90.0 if k == 1 else -20.0} for k in range(20)}
+        self.assertEqual(G.heard_steps(row, 4, None), [0, 1, 2, 3])
+        self.assertEqual(G.heard_steps(row, 4, loud), [0, 2, 3])
+        self.assertEqual(G.heard_steps({**row, "in_picture_from": 4}, 4, loud), [0])
+
+
 class Trial(unittest.TestCase):
     def test_a_window_needs_both_levels_above_the_hiss(self):
         row = {"los": True, "distance_m": 3.0, "azimuth_deg": 90.0}

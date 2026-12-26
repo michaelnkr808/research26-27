@@ -740,9 +740,13 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 | `config-side-gate.yaml`, `src/targeted_read.py` | the gate on the development walks: one set, no control set, intact and exchanged alone, its own sentence for reading 5, unreadable below 205 steps or 55 scenes. Configs without these keys are read as before |
 | `src/test_side_loop.py`, `src/test_targeted.py` | the tests |
 
-## A hiss in both ears (PLAN amendment 2026-12-26; Mac only)
+## A hiss in both ears (PLAN amendment 2026-12-26)
 
 | File | What it does |
 |---|---|
-| `src/ear_noise_trial.py` | `hiss` (one draw per episode, independent ears) and what it covers and does to the side probe on mesh-check-v1's saved clips; writes `results/ear-noise-v1/trial.json` (no ids) |
+| `src/ear_noise.py` | the one hiss: its level, seed and draw; `with_hiss` for a saved clip, `Running` for a drive (the same samples), `audible` (louder than the hiss) |
+| `src/stopd_audio.py` | `heard`: features (MiDasheng's and the level-and-phase ones) are made with the hiss where `audio.ear_noise_dbfs` is set; no older config sets it |
+| `src/stope_audio_service.py`, `config-eval-side.yaml` | the driving test's windows carry the hiss; the first frame's log line names its level, and `side_loop.py check` refuses a drive without it |
+| `src/side_probe.py`, `src/side_loop.py`, `src/side_gate.py` | "audible" means louder than the hiss; the probe hears it (`--clean` for the score beside); `side_gate.py --windows --steps-out` lists the gate's audible steps |
+| `src/ear_noise_trial.py` | what the hiss covers and does to the side probe on mesh-check-v1's saved clips; wrote `results/ear-noise-v1/trial.json` at 802a3100 (no ids) |
 | `src/test_ear_noise.py` | the tests |
