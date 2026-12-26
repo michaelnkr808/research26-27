@@ -301,3 +301,19 @@
 - **none-j:** pod `...-25djn` started on node-1-4 (A100-SXM4-80GB) at about 22:45Z after about 2.1 h Pending; both commits checked out, env bundle key right, its model sha check still running at this entry.
 - **Saved:** `results/eval-a100/smoke/dinov3-j/` and `dinov3-j-code/`; ledger row. The Job's TTL deletes it at about 2027-01-02T21:08Z.
 - **Next step:** the same reading for none-j, then the clean and LIBERO-Plus files, checked, not submitted.
+
+## 2026-12-26T23:12Z [agent] Both smokes are read: GPU use above 40%, 4 environments fit; the 16 scoring files are rendered and checked, none submitted
+- **none-j (verified, pod log):** pod `...-25djn` on node-1-4 (A100-SXM4-80GB), created 2026-12-26T20:36:21Z, started 22:45:05Z, exit 0 at 23:09:10Z (0.40 h). Commits, env bundle key, model sha and 16 layers right, 40 and 28 records, no error, timing only.
+- **Both smokes side by side (verified):**
+  - GPU use over the rollout phases: none-j clean 71.3%, LIBERO-Plus 69.2%; dinov3-j 71.3%, 61.1%
+  - GPU memory peak: none-j 24857 MiB, dinov3-j 26376 MiB
+  - host `anon max`: 26,209,824,768 and 26,559,012,864 bytes, limit 43Gi
+  - clean, episodes per hour of the pass: 256.2 (40 in 562 s) and 232.6 (40 in 619 s)
+  - LIBERO-Plus: raw 203.6 and 177.2, weighted by cell size 276.6 and 255.3 (`lp_timing_rate.py`)
+- **Rates in the files:** clean 256 (none) and 232 (dinov3); LIBERO-Plus 203 and 177, the lower of raw and weighted. The first-frame cells use their configuration's joint-mask rate (reading E-b).
+- **Pod-hours, upper bound (arithmetic from the timing-only rates, every episode at its step limit):** clean pass 7.8 (none) and 8.6 (dinov3); LIBERO-Plus, three seeds, weighted 108.8 and 117.9, raw 147.8 and 169.8.
+- **Pod-hours, expected (speculative):** on the L4 the finished 8-layer Jobs took 0.32 to 0.48 of the clean bound and 0.70 to 0.80 of the weighted LIBERO-Plus bound (ledger run hours of the pairings and afm Jobs). The same shares give about 3 to 4 per clean pass and 80 to 90 per LIBERO-Plus Job.
+- **Rendered, not submitted:** 12 clean files (4 shards, parallel 2) and 4 LIBERO-Plus files (16 shards, parallel 4), `--card a100`, script commit 33df9f79ad2f, in `results/eval-a100/clean/rendered/` and `lp/rendered/`. `test_render_eval.py` all ok; for each file the code check exits 0, preflight RESULT=ok, server dry run passed; no Job of those names exists. sha256: `job-a100-clean-dinov3-f-s0-e41.yaml` 45eb06c821e0, `job-a100-clean-dinov3-f-s0-e42.yaml` f0326268ac5f, `job-a100-clean-dinov3-f-s0-e43.yaml` 8e55eaa9020b, `job-a100-clean-dinov3-j-s0-e41.yaml` d06440bd7b1a, `job-a100-clean-dinov3-j-s0-e42.yaml` 6ea980778e16, `job-a100-clean-dinov3-j-s0-e43.yaml` fd2f9839b62b, `job-a100-clean-none-f-s0-e41.yaml` 988cbeef169b, `job-a100-clean-none-f-s0-e42.yaml` a3a8bbad5738, `job-a100-clean-none-f-s0-e43.yaml` e35808e59da4, `job-a100-clean-none-j-s0-e41.yaml` bcca0509814b, `job-a100-clean-none-j-s0-e42.yaml` f3ba6c6fdffe, `job-a100-clean-none-j-s0-e43.yaml` ab203ea0cd55, `job-a100-lp-dinov3-f-s0.yaml` 3571fb9a33e7, `job-a100-lp-dinov3-j-s0.yaml` 877f5f5e447c, `job-a100-lp-none-f-s0.yaml` b4546f7083ac, `job-a100-lp-none-j-s0.yaml` db36e2bd1959.
+- **What fits at once:** the A100 quota (4, 0 in use) binds: two clean Jobs, or one LIBERO-Plus Job. With our 4 pending pods that is 8 of 16 GPUs; all 16 Jobs together would be 18 of 20.
+- **Saved:** `results/eval-a100/smoke/none-j/` and `none-j-code/`; ledger row. TTL deletes the Job at about 2027-01-02T23:09Z.
+- **Next step:** the owner's yes for the scoring Jobs, which the lead asks for. Clean first; LIBERO-Plus outcomes are read only after all 12 clean passes.
