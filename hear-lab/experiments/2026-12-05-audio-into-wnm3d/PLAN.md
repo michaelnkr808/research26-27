@@ -2039,3 +2039,42 @@ In return the gate is read in rooms that neither our training nor the released m
 - **Does the evidence of 2026-12-25 hold?** Yes: the cap was chosen because 32 of 40 walks reach 2 m, now 31. Its power table assumed that 80 % do; at 77.5 % a true heading effect of 0.20 passes at 150 starts in 0.71 instead of 0.74 (`speculative`, the same simulation). The cap stays at 8 queries.
 - **Reported beside, no bar:** the measure as first merged, with the recovery metres counted, so that a reader sees whether this rule matters; and per condition how many walks had a recovery and how many ended short, and why. A walk that uses up its 8 queries after a recovery is called "blocked path", one without "query cap": GN0's own "blocked" comes only at the third stall, after 9 queries, which the cap never reaches.
 - **A difference between conditions that only walks ending short carry is not a difference of heading.** The condition of item 7a, the pairs that reach 2 m in both, already guards against it.
+
+### 2026-12-26: a hiss in both ears
+
+**Status: in force.** hear-planning asked the owner on 2026-12-26 in the planning window: "Do you approve all three: adding the fixed quiet hiss everywhere, the 115 MB download from Hugging Face to your Mac, and one Vast.ai rental for the audio check and test video costing at most $1?" The answer: "yeah i said yes to the experiment agent" (relayed by hear-planning). What the owner had said in the experiment window was "sure", to a question about the walks, the download and the rental; the hiss stood in the list above that question as hear-planning's to ask. So the hiss rests on the answer in the planning window. Written before any sound of the new starts was made.
+
+**In short:** simulated ears are perfectly quiet, so a model could use differences no microphone would pick up. We add a fixed, faint hiss to each ear, about as loud as a quiet room, everywhere the model or a check listens. It closes the open point of #267 item 2 and of "the source beside or behind".
+
+**1. The hiss.** Gaussian, independent in the two ears, **-44 dBFS on the raw renders, which is -57.4 dBFS after our gain of -13.4 dB**, defined at 44.1 kHz before anything is resampled. That is the level of the note merged with #266: 30 dB SPL per ear if the source is 60 dB SPL at 1 m. **The 60 dB is our assumption;** nothing in the renders is calibrated, and only the distance between the two levels counts. Independent hiss at 30 dB stands for microphone and quiet room together; a real room's noise would be partly the same in both ears.
+
+**2. The same hiss in every comparison.** The seed is fixed per episode and the hiss runs on through the clip or the drive by time. **Which draw:** seed 20261226 with the episode's id, draw 0, the default of `hiss` in `src/ear_noise_trial.py`, everywhere. It is named here after the trial below had shown its three draws, 0 with both controls inside their limits and 1 not; it is the first and the default, not chosen for that, and it is not changed after the render. Intact and exchanged hear the same draw, exchanged with the ears. Audio off stays what it is, the model's switched-off branch, without hiss. **A limit: one draw per episode, in training as well,** because the encoder's features are made once; every result holds for that draw. The model can also recognise a training walk by its hiss. That does not tell it the side elsewhere: the gate, development and test starts have other ids and so other draws, the seed comes from the id and not from the side, and intact and exchanged share it.
+
+**3. Where.** Training, the gate, the probe, the driving test, development and test. The comparison of a machine's sound with mesh-check-v1 stays on the clean sound, as that render has none.
+
+**4. "Audible"** (#267 item 2) becomes: the clean window and its newest second are both above -57.4 dBFS after the gain, instead of -100. The limits below which the gate is unreadable (205 steps, 55 scenes) stay.
+
+**5. The probe's bar does not move,** now or after the render: 0.80 with its lower bound at least 0.70, each part at least 0.65 with at least 0.55, exchanged at most 0.30, one channel at most 0.60, under 0.65 a NO, and the known answer first, all as merged in #275. It is read **with** the hiss; the score without it is reported beside, no bar.
+
+**What the hiss does on sound we already have** (`src/ear_noise_trial.py`, `results/ear-noise-v1/trial.json`, `verified`; mesh-check-v1, repaired mesh, 500 rays; three draws of the hiss):
+
+| | no hiss | proposed | source 10 dB quieter |
+|---|---|---|---|
+| windows above the hiss, in acoustic sight (3,335) | | 1.000 | 0.999 |
+| the same, 2 m or more away and 60 degrees or more off (366) | | 1.000 | 1.000 |
+| windows above the hiss, out of sight (4,230) | | 0.916 | 0.836 |
+| known answer, two ears (325 windows; needs 0.85) | 0.968 | 0.947 to 0.963 | 0.922 to 0.954 |
+| known answer, one channel (at most 0.60) | 0.528 | 0.500 to 0.584 | 0.500 to 0.528 |
+| 70 old starts in sight, two ears | 0.772 | 0.795 to 0.807 | 0.783 to 0.807 |
+| of these, 20 degrees or more off (31) | 0.892 | 0.935 to 0.967 | 0.943 to 0.952 |
+| of these, nearer the middle (39) | 0.667 | 0.673 to 0.705 | 0.669 to 0.697 |
+
+- **A source 10 dB quieter changes little here,** so in sight the result does not hang on the 60 dB we assumed. Out of sight it covers more.
+- **What to expect of the probe** (`speculative`). Over all 70 old starts the score lies right at the bar of 0.80, so "goes to hear-planning" is a real possibility and is not a reason to move the bar. But 39 of those starts have the source within 20 degrees of the middle, where left and right are hard to tell, and every new start is at least 21 degrees off. On the 31 old starts that are comparable in this respect the two-ear score is well above the bar. They are few, and most new starts are in rooms the probe has not been tried in.
+- **The one-channel control came to 0.584 in one draw,** close to its limit of 0.60. If chance takes it over, nothing is read and it goes to hear-planning, as written.
+- **At the starts the controls are close to their limits too.** In draw 1 the one-channel score on the 31 comparable starts was 0.639 (limit 0.60) and the ears-exchanged score on all 70 was 0.304 (limit 0.30; 0.312 without a hiss). With that draw the rule would not have said GO, whatever the two-ear score: a control missed at the starts means "goes to hear-planning". The new starts are many more, so chance should move these scores less (`speculative`).
+- The differences between "no hiss" and "hiss" at the starts are within what 70 starts can tell; they do not show that a hiss helps.
+
+**6. What is built now:** one function for the hiss (as in the trial) used by the probe's features, the training and gate features and the render service of the driving test, a test that a drive and a saved clip of the same episode get the same samples, and the new "audible" in `side_probe.py`, `side_loop.py` and the gate's list of steps, which has no level rule yet; the reader of the finished probe of 2026-12-25 (`repaired_probe.py`) keeps its own. No extra rental and no change to the small rental's sound, which is rendered clean.
+
+**From papers and ours.** Independent noise per cochlear (frequency) channel, not per ear, as a check on noiseless training is in Francl and McDermott 2022; adding ambience to simulated recordings is common (list in the note of #266, section 4). The level, the 60 dB, one draw per episode and the new "audible" are ours.

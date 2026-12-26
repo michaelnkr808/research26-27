@@ -1367,3 +1367,13 @@ The reading as printed: "the repaired mesh is used, at 500 rays; the side out of
 **Decided on the way** (hear-planning, before any model has run on the new starts): GN0 backs a stuck robot up by itself, and those metres no longer count as walked. On train-fs1's A0 walks 24 of 30 then reach 2 m instead of 25 (`results/heading-2m-v1/recovery.json`, `verified`); PLAN note "2026-12-26: backing up is not walking".
 **Not covered:** the real simulator, encoder, server and model have not run with the cap; that is what the first 4 starts of `passes.sh` are for. The render service adds no microphone noise: the owner has not decided (#266).
 **Next step.** The noise amendment as a draft; then the owner's answers on the walks, the downloads and the small rental. No instance exists.
+
+## 2026-12-26 [agent, hear-experiment] (a hiss in both ears: amendment and a trial on saved sound)
+**Goal.** hear-planning's order: draft the microphone-noise amendment with option (b), a fixed hiss, marked PROPOSED; not merged before the owner's words.
+**Ran** (`verified`, this session; Mac only): `ear_noise_trial.py --results <results> --work <local> --out results/ear-noise-v1/trial.json --workers 6`, about 11 minutes. Seven runs of the side probe on mesh-check-v1's repaired clips (70 old starts in acoustic sight): without hiss, with -57.4 dBFS after the gain, and with a source 10 dB quieter, three draws each.
+**Came out:** in acoustic sight practically every window is louder than the hiss, also with the quieter source. The probe's known answer stays far above its level (0.947 to 0.963 against 0.85). At the 70 starts it reads 0.795 to 0.807, right at the bar; on the 31 of them that are 20 degrees or more to the side, as all new starts are, 0.935 to 0.967. Numbers and their limits: PLAN amendment "2026-12-26: a hiss in both ears".
+**Before that,** a first run of the same trial by hand with another seed gave 0.815 at the 70 starts with the proposed hiss and 0.774 with a source 10 dB quieter, both a little outside the ranges above, and 0.744 with one 20 dB quieter (local outputs only). So the ranges of three draws are narrower than what chance can do.
+**Review of #278** (fresh, read-only; findings at 781c0f76; it reran the trial and got the same file), fixed: controls that missed their limits in one draw were not mentioned, the draw to be used was not named, the gate's own level rule was missing from the build list.
+**Checks.** `python3.11 -m unittest test_ear_noise`: 3 tests, OK.
+**Approved** the same evening, through hear-planning: "yeah i said yes to the experiment agent", to a question that named the hiss (the exact words and what they answered are in the amendment).
+**Next step.** The build of the amendment's item 6. No instance exists.
