@@ -2040,11 +2040,11 @@ In return the gate is read in rooms that neither our training nor the released m
 - **Reported beside, no bar:** the measure as first merged, with the recovery metres counted, so that a reader sees whether this rule matters; and per condition how many walks had a recovery and how many ended short, and why. A walk that uses up its 8 queries after a recovery is called "blocked path", one without "query cap": GN0's own "blocked" comes only at the third stall, after 9 queries, which the cap never reaches.
 - **A difference between conditions that only walks ending short carry is not a difference of heading.** The condition of item 7a, the pairs that reach 2 m in both, already guards against it.
 
-### 2026-12-26: a hiss in both ears (PROPOSED, waiting for the owner)
+### 2026-12-26: a hiss in both ears
 
-**Status: PROPOSED.** Not in force until the owner's words are recorded here. hear-planning and hear-experiment both recommend it; hear-planning asks. Until then no sound of the new starts is made and nothing below is built.
+**Status: in force.** hear-planning asked the owner on 2026-12-26 in the planning window: "Do you approve all three: adding the fixed quiet hiss everywhere, the 115 MB download from Hugging Face to your Mac, and one Vast.ai rental for the audio check and test video costing at most $1?" The answer: "yeah i said yes to the experiment agent" (relayed by hear-planning). What the owner had said in the experiment window was "sure", to a question about the walks, the download and the rental; the hiss stood in the list above that question as hear-planning's to ask. So the hiss rests on the answer in the planning window. Written before any sound of the new starts was made.
 
-**In short:** simulated ears are perfectly quiet, so a model could use differences no microphone would pick up. We would add a fixed, faint hiss to each ear, about as loud as a quiet room, everywhere the model or a check listens. It closes the open point of #267 item 2 and of "the source beside or behind".
+**In short:** simulated ears are perfectly quiet, so a model could use differences no microphone would pick up. We add a fixed, faint hiss to each ear, about as loud as a quiet room, everywhere the model or a check listens. It closes the open point of #267 item 2 and of "the source beside or behind".
 
 **1. The hiss.** Gaussian, independent in the two ears, **-44 dBFS on the raw renders, which is -57.4 dBFS after our gain of -13.4 dB**, defined at 44.1 kHz before anything is resampled. That is the level of the note merged with #266: 30 dB SPL per ear if the source is 60 dB SPL at 1 m. **The 60 dB is our assumption;** nothing in the renders is calibrated, and only the distance between the two levels counts. Independent hiss at 30 dB stands for microphone and quiet room together; a real room's noise would be partly the same in both ears.
 
@@ -2074,6 +2074,6 @@ In return the gate is read in rooms that neither our training nor the released m
 - **The one-channel control came to 0.584 in one draw,** close to its limit of 0.60. If chance takes it over, nothing is read and it goes to hear-planning, as written.
 - The differences between "no hiss" and "hiss" at the starts are within what 70 starts can tell; they do not show that a hiss helps.
 
-**6. What is built once it is approved:** one function for the hiss (as in the trial) used by the probe's features, the training and gate features and the render service of the driving test, a test that a drive and a saved clip of the same episode get the same samples, and the new "audible" in `side_probe.py` and `side_loop.py`. No extra rental and no change to the small rental's sound, which is rendered clean.
+**6. What is built now:** one function for the hiss (as in the trial) used by the probe's features, the training and gate features and the render service of the driving test, a test that a drive and a saved clip of the same episode get the same samples, and the new "audible" in `side_probe.py` and `side_loop.py`. No extra rental and no change to the small rental's sound, which is rendered clean.
 
 **From papers and ours.** Independent noise per channel as a check on noiseless training is in Francl and McDermott 2022; adding ambience to simulated recordings is common (list in the note of #266, section 4). The level, the 60 dB, one draw per episode and the new "audible" are ours.

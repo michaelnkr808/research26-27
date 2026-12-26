@@ -739,7 +739,7 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 | `config-side-gate.yaml`, `src/targeted_read.py` | the gate on the development walks: one set, no control set, intact and exchanged alone, its own sentence for reading 5, unreadable below 205 steps or 55 scenes. Configs without these keys are read as before |
 | `src/test_side_loop.py`, `src/test_targeted.py` | the tests |
 
-## A hiss in both ears (PLAN amendment 2026-12-26, PROPOSED; Mac only)
+## A hiss in both ears (PLAN amendment 2026-12-26; Mac only)
 
 | File | What it does |
 |---|---|
