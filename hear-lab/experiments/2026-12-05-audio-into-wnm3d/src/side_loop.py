@@ -32,7 +32,7 @@ import heading_2m as H  # noqa: E402
 import stope_lib as L  # noqa: E402
 import teacher_turns as TT  # noqa: E402
 import walk_cap as W  # noqa: E402
-from repaired_probe import AUDIBLE  # noqa: E402
+import ear_noise as EN  # noqa: E402
 
 CONDITIONS = {"intact": "intact", "exchanged": "swapped", "off": "off"}
 NOISE_SEED, ORDER_SEED = 1140, 20261226
@@ -74,23 +74,23 @@ def cmd_starts(a) -> int:
         raise SystemExit(f"{a.out_dir} exists; never overwritten")
     gain = float(json.loads((a.inputs / "inputs.json").read_text(encoding="utf-8"))["gain_db"])
     starts = {r["episode_id"]: r for r in ER.jsonl(a.inputs / "starts.jsonl") if r["set"] == a.set}
-    level = {r["episode_id"]: min(r["level_dbfs"], r["newest_dbfs"]) + gain for r in ER.jsonl(a.windows) if r["k"] == 0 and r["episode_id"] in starts}
-    if not starts or set(level) != set(starts):
-        raise SystemExit(f"{len(starts)} starts in the set, {len(level)} of them rendered")
-    kept = round_the_scenes([e for e in starts if level[e] > AUDIBLE], ORDER_SEED)
+    first = {r["episode_id"]: r for r in ER.jsonl(a.windows) if r["k"] == 0 and r["episode_id"] in starts}
+    if not starts or set(first) != set(starts):
+        raise SystemExit(f"{len(starts)} starts in the set, {len(first)} of them rendered")
+    kept = round_the_scenes([e for e in starts if EN.audible(first[e])], ORDER_SEED)
     table = pq.read_table(a.gn_matrix)
     rows, out = [], []
     for e in kept:
         s, p = starts[e], json.loads((a.inputs / "poses" / "poses" / f"{e}.json").read_text(encoding="utf-8"))
         rows.append(bench_row(donor_row(table, s["donor"]), s, p))
-        out.append({**{k: s[k] for k in ("episode_id", "set", "scene", "part", "side", "azimuth", "distance_m")}, "level_dbfs": level[e],
+        out.append({**{k: s[k] for k in ("episode_id", "set", "scene", "part", "side", "azimuth", "distance_m")}, "level_dbfs": min(first[e]["level_dbfs"], first[e]["newest_dbfs"]) + gain,
                     "eye": p["frames"][0]["gs_eye"], "forward": p["frames"][0]["gs_forward"]})
     a.out_dir.mkdir(parents=True)
     pq.write_table(pa.Table.from_pylist(rows, schema=table.schema), a.out_dir / "starts.parquet")
     (a.out_dir / "ids.txt").write_text("".join(f"{e}\n" for e in kept), encoding="utf-8")
     (a.out_dir / "starts.jsonl").write_text("".join(json.dumps(r) + "\n" for r in out), encoding="utf-8")
     counts = {"set": a.set, "starts": len(starts), "not_audible": len(starts) - len(kept), "driven": len(kept), "scenes": len({r["scene"] for r in out}),
-              "parts": dict(collections.Counter(r["part"] for r in out)), "order_seed": ORDER_SEED, "audible_above_dbfs": AUDIBLE, "audible": "the first query's window and its newest second"}
+              "parts": dict(collections.Counter(r["part"] for r in out)), "order_seed": ORDER_SEED, "audible_above_dbfs": round(EN.RAW_DBFS + gain, 1), "audible": "the clean sound of the first query's window and of its newest second is louder than the hiss"}
     (a.out_dir / "counts.json").write_text(json.dumps(counts, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(counts))
     return 0
@@ -156,7 +156,7 @@ def heading_gap(a, b) -> float:
 
 
 def episode_problems(ep: dict, start: dict) -> list:
-    """What must hold for a walk to be read: it began where the start says, ended by the cap's rule, and was heard on the repaired mesh."""
+    """What must hold for a walk to be read: it began where the start says, ended by the cap's rule, and was heard on the repaired mesh, with the hiss."""
     f, r, q, out = ep["frames"], ep["render"], ep["queries"], []
     if not f or [x["frame"] for x in f] != list(range(len(f))) or [x["frame"] for x in r] != [x["frame"] for x in f]:
         return ["frames missing"]
@@ -168,6 +168,8 @@ def episode_problems(ep: dict, start: dict) -> list:
         out.append("began at another place or heading")
     if r[0].get("mesh_rule") != "repair":
         out.append("not the repaired mesh")
+    if r[0].get("ear_noise_dbfs") != EN.RAW_DBFS:
+        out.append("without the hiss, or with another")
     if r[0]["true_side"] != start["side"] or abs(r[0]["lateral_deg"]) < ER.MIN_LAT:
         out.append("the source is not on the start's side")
     if len(q) > W.MAX_QUERIES:

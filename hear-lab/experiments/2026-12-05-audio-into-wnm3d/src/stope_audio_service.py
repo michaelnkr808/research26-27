@@ -47,6 +47,7 @@ for _p in (str(HERE), str(S2_SRC), str(SHARED)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import ear_noise  # noqa: E402
 import stope_lib as L  # noqa: E402
 import stopa_audio as A  # noqa: E402  (stop A's window rules: preroll_steps, window_samples)
 import step2lib as s2  # noqa: E402
@@ -137,6 +138,7 @@ class EpisodeAudio:
         self.n_win = A.window_samples(float(ecfg["clock"]["window_s"]), sr)
         self.per_frame = int(ecfg["clock"]["substeps_per_frame"])
         self.C = int(round(float(s2cfg["clips"]["crossfade_s"]) * sr))
+        self.noise = ecfg["audio"].get("ear_noise_dbfs")
         self.eid = None
 
     def _check_pose(self, eye, forward):
@@ -172,7 +174,8 @@ class EpisodeAudio:
         ir0, t_sim = self.b.ir(eye, fwd)
         self.clip.start(ir0)
         self.frame = 0
-        rec = self._record(0, eye, fwd, [t_sim], {k: info[k] for k in ("mesh_rule", "boxes_left_out") if k in info})
+        self.hiss = None if self.noise is None else ear_noise.Running(episode_id, float(self.noise), self.n_win)
+        rec = self._record(0, eye, fwd, [t_sim], {**{k: info[k] for k in ("mesh_rule", "boxes_left_out") if k in info}, **({} if self.noise is None else {"ear_noise_dbfs": float(self.noise)})})
         info.update({"start_offset_samples": offset, "preroll_steps": self.P, "step_samples": self.N,
                      "t_first_frame_s": time.perf_counter() - t0, "frame0": rec})
         return info
@@ -200,6 +203,8 @@ class EpisodeAudio:
         if self.clip.substeps != want + 1:
             raise RuntimeError(f"{self.eid}: {self.clip.substeps} sub-steps rendered, frame {self.frame} needs {want + 1}")
         w = self.clip.window(self.n_win)
+        if self.hiss is not None:
+            w = w + self.hiss.window(self.clip.blocks_done * self.N, self.n_win)
         return {"window": w, "sha256": L.array_sha256(w), "frame": self.frame, "substep": want, "sr": self.sr}
 
     def end(self) -> dict:

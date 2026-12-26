@@ -35,7 +35,7 @@ def places(turn_deg, metres, step=0.15):
     return [([k * step * math.cos(a), k * step * math.sin(a), 1.3], [math.cos(a), math.sin(a), 0.0] if k else [1.0, 0.0, 0.0]) for k in range(int(round(metres / step)) + 1)]
 
 
-def files(folder: Path, condition: str, walks: dict, seed=1140, mesh="repair", side=1, sound="w", heard=None, back=0):
+def files(folder: Path, condition: str, walks: dict, seed=1140, mesh="repair", side=1, sound="w", heard=None, back=0, hiss=-44.0):
     """One pass's logs: walks is {episode: (turn in degrees, metres, how it ended)}; heard: the condition whose tokens the model got; back: the first
     frames that a stall recovery left."""
     heard = heard or condition
@@ -46,7 +46,7 @@ def files(folder: Path, condition: str, walks: dict, seed=1140, mesh="repair", s
         f = places(turn, metres)
         for k, (eye, ahead) in enumerate(f):
             out["stope_client_frames"].append({"episode_id": e, "frame": k, "eye": eye, "forward": ahead, "recovery": k < back})
-            out["stope_render_frames"].append({"episode_id": e, "frame": k, "lateral_deg": 60.0 * side, "true_side": side, **({"mesh_rule": mesh} if k == 0 else {})})
+            out["stope_render_frames"].append({"episode_id": e, "frame": k, "lateral_deg": 60.0 * side, "true_side": side, **({"mesh_rule": mesh, "ear_noise_dbfs": hiss} if k == 0 else {})})
         for q in range(8 if stop == W.QUERIED else math.ceil((len(f) - 1) / 8) or 1):
             key = f"{e}/{q}/{heard}"
             out["stope_client_queries"].append({"episode_id": e, "query_index": q, "frame_index": min(8 * q, len(f) - 1), "window_sha256": f"{sound}{e}", "tokens_sha256": key, "feats_sha256": key,
@@ -312,6 +312,9 @@ class Reading(Tmp):
     def test_the_old_mesh_is_not_read(self):
         self.refused("repaired mesh", mesh="old")
 
+    def test_a_drive_without_the_hiss_is_not_read(self):
+        self.refused("without the hiss", hiss=None)
+
     def test_another_sound_at_the_start_is_not_read(self):
         self.refused("another sound", sound="x")
 
@@ -488,7 +491,7 @@ raise SystemExit(0 if walks[e][2] else 1)
 
     def test_the_config_differs_from_eval_fs1_where_it_should(self):
         a, b = (yaml.safe_load((EXP / f).read_text(encoding="utf-8")) for f in ("config-eval-fs1.yaml", "config-eval-side.yaml"))
-        self.assertEqual(b["audio"].pop("mesh_rule"), "repair")
+        self.assertEqual((b["audio"].pop("mesh_rule"), b["audio"].pop("ear_noise_dbfs")), ("repair", -44.0))
         self.assertEqual({k for k in a if a[k] != b[k]}, {"plan_confirmed", "episodes", "server", "rental"})
         self.assertEqual(b["server"]["trained_weights"]["accepted_paths"], a["server"]["trained_weights"]["accepted_paths"])
         import stopa_common as C

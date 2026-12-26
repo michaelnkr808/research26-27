@@ -4,7 +4,7 @@
   ear_noise_trial.py --results <results> --work <new local folder> --out <results/ear-noise-v1/trial.json> --workers 6
 
 Sound: mesh-check-v1, repaired mesh, 500 rays, draw 1. Hiss: Gaussian, independent per ear, one draw per episode over the whole clip, its level
-after the gain. The probe is side_probe.py's, unchanged, on the 70 old starts in acoustic sight; "part" is only how far to the side the source is.
+after the gain. trial.json was written at 802a3100; since then side_probe.py adds the hiss itself (here --clean) and leaves out windows under it. The probe is side_probe.py's on the 70 old starts in acoustic sight; "part" is only how far to the side the source is.
 """
 from __future__ import annotations
 
@@ -14,22 +14,19 @@ import math
 import shutil
 import subprocess
 import sys
-import zlib
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+from ear_noise import RAW_DBFS, hiss  # noqa: E402
+
 RUN = Path("windows") / "repaired-r500-d1"
-RAW_DBFS, LEVELS, DRAWS, SEED = -44.0, {"proposed": 0.0, "source 10 dB quieter": 10.0}, 3, 20261226
+LEVELS, DRAWS = {"proposed": 0.0, "source 10 dB quieter": 10.0}, 3
 FAR, NEAR = "20 degrees or more off", "nearer the middle"
-
-
-def hiss(episode_id: str, n: int, raw_dbfs: float, draw: int = 0) -> np.ndarray:
-    """Two independent channels of n samples, the same for the same episode."""
-    rng = np.random.default_rng([SEED + draw, zlib.crc32(episode_id.encode("utf-8"))])
-    return (rng.standard_normal((n, 2)) * 10 ** (raw_dbfs / 20)).T.astype(np.float32)
 
 
 def noisy(job) -> None:
@@ -53,7 +50,7 @@ def brief(b: dict) -> dict:
 
 def probe(run: Path, inputs: Path, out: Path, workers: int) -> dict:
     for c in ("features", "read"):
-        subprocess.run([sys.executable, str(HERE / "side_probe.py"), c, "--run", str(run), "--inputs", str(inputs), "--out", str(out), "--workers", str(workers)], check=True,
+        subprocess.run([sys.executable, str(HERE / "side_probe.py"), c, "--run", str(run), "--inputs", str(inputs), "--out", str(out), "--workers", str(workers), *(["--clean"] if c == "features" else [])], check=True,
                        stdout=subprocess.DEVNULL)
     r = json.loads((out / "read.json").read_text(encoding="utf-8"))
     both = r["both"]

@@ -100,6 +100,7 @@ client:
   pose_cross_check_tol_m: 0.001
 audio:
   mesh_rule: repair
+  ear_noise_dbfs: -44.0
   step2_config: ../2026-11-26-step2-audio-check/config.yaml
   step2_config_sha256: 83aff221ae4652a06428ef5235f0167e34b3e404c9d7b32c1f91683519c5bc71
   encoder_check_config: ../2026-12-03-encoder-check/config.yaml
