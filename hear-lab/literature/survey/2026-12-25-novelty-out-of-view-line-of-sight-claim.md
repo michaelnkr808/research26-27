@@ -11,22 +11,32 @@ Direction: hear-lab. Requested by the planning lead, 2026-12-25, after the owner
 ## Short answer
 
 - **Not found as a whole:** no paper read has a video-generation action model, two-ear input, this kind of start and those three arms in closed loop.
-- **The parts are taken.** Reaching a source that starts out of view has been done on a real robot (BCNav). Exchanging the ears as a test has been done (HearVGo; a simulated robot head). Removing audio at inference has been done (AcousticDiffusion). Two-ear world models for navigation exist (AVJ-WM, AV-CDiT).
-- What is left is the controlled closed-loop measurement on this kind of model. It is a measurement claim, not a new ability.
+- **The parts are taken.** A source out of view with a clear path has been reached on a real robot (BCNav). Intact, exchanged and unrelated audio have been compared in a closed sense-and-turn loop (a simulated robot head), and HearVGo (**abstract only**) exchanges ears on large models. Audio has been removed at inference (AcousticDiffusion). Two-ear world models for navigation exist (AVJ-WM, AV-CDiT).
+- **What is left, in one sentence:** the closed-loop three-way audio test for **navigation** on a **pretrained video-generation model that outputs actions**. It is a measurement claim, not a new ability, and "nothing in between" narrows the question without being a novelty.
+
+## The two nearest papers, settled from full text (sections)
+
+| | Muñoz Rojas et al. 2612.37237 | Kang et al. 2609.37084 (BCNav) |
+|---|---|---|
+| Source out of view and unobstructed? | Not a controlled condition. Tests start from two directions; onsets with gaze outside a 15° target window are reported, which is not "outside the camera view". No obstacle is described in the 6 x 5 x 3 m room (our reading) | Out of view in all real trials (Sec. V). Line of sight stated for the straight corridor, implied by the set-up for the empty semi-anechoic room; the T-junction source is round a corner. Simulation uses random headings, with no out-of-view split |
+| Ears exchanged at inference, closed loop? | **Yes**: channels exchanged on trained heads, learning then left on; also on three calibrated baselines and six PPO agents | **No** exchange found |
+| Measured | Share of speaking time with gaze within 15° of the speaker (camera off); fell to 0.02 to 0.05 after exchange, below unrelated-audio controls; time to reach the speaker | Success within 1 m (real: 10 trials per setting) |
+| Pretrained world action model? | No: 244-unit hand-built learner, or small RL agents | No: depth policy with a pretrained depth encoder, fed one bearing number |
 
 ## Closest work
 
 | Work | What it already shows | What is left for us | Read |
 |---|---|---|---|
-| Kang et al., *BCNav*, arXiv 2609.37084 (RO-MAN 2026) | Real rover; "the sound source is deliberately placed outside the depth camera's field of view at the start" (Sec. V). Table II(b): 100% in a semi-anechoic room (static and moving) and a straight corridor, 70% with obstacles, 20% at a T-junction | Eight microphones and a classical direction estimator; the policy gets depth and one bearing number, not audio; no video generation; no exchange or audio-off arm seen | sections, lead |
-| *Exploring Simple Emergent Intelligence through Organic Learning*, Muñoz Rojas et al., arXiv 2612.37237 | Simulated static robot head, two microphones. Channels exchanged on trained heads: "Every standard head initially turned away from the speaker" (section "Reversing the microphones") | Gaze turning only, a tiny custom learner; no navigation, no large model. The turn-away-under-exchange result itself is **not** new | sections, lead |
+| Kang et al., *BCNav*, arXiv 2609.37084 (RO-MAN 2026) | Real rover; "the sound source is deliberately placed outside the depth camera's field of view at the start" (Sec. V). Table II(b): 100% in a semi-anechoic room (static and moving) and a straight corridor, 70% with obstacles, 20% at a T-junction; 10 trials per setting, one room and one corridor | Eight microphones and a classical direction estimator; the policy gets depth and one bearing number, not audio; no video generation; no exchange or audio-off arm seen | sections, lead |
+| *Exploring Simple Emergent Intelligence through Organic Learning*, Muñoz Rojas et al., arXiv 2612.37237 | Simulated robot head on a fixed base (neck pans and tilts), two microphones. Camera-off test with an unrelated-room audio control; channels exchanged on trained heads, baselines and PPO agents (sections 3 and 5). On trained heads: "Every standard head initially turned away from the speaker" (section "Reversing the microphones") | No navigation, no video-generation model, no silent arm. Intact against exchanged against unrelated audio in a closed loop is **not** new | sections, lead |
 | *HearVGo*, ICLR 2027 submission, OpenReview 0VS8HvxJyN | Exchanges left and right on 14 zero-shot omni models that output trajectories and reports few reversals | Sound there is a hazard, not the goal; no trained policy. Whether it is closed loop is unknown | **abstract only** (bot check, not bypassed) |
-| Villar-Corrales et al., *Predicting Sight and Sound...* (AVJ-WM), arXiv 2611.37579 | Two-ear world model that plans to sounding goals. Its closed-loop out-of-sight goals are in other rooms (Sec. J.2), where no world model reaches a medium or hard sound goal (Sec. J.9). Offline goal walks start with the goal in view (Sec. J.2). Ears are swapped as training augmentation (Table S23) | Out of view but unobstructed; exchange or audio-off at inference; actions output directly | sections, lead |
+| Villar-Corrales et al., *Predicting Sight and Sound...* (AVJ-WM), arXiv 2611.37579 | Two-ear world model that plans to sounding goals. Its closed-loop out-of-sight goals are in other rooms (Sec. J.2), where no world model reaches a medium or hard sound goal (Sec. J.9). Offline goal walks start with the goal in view (Sec. J.2). Ears are swapped as training augmentation (Table S23) | Removing its two binaural changes drops offline sound-goal success from 18.0 to 6.2 (Table S24, separately trained variants), so a two-ear benefit in a planning world model is already reported. Left: out of view but unobstructed; exchange or audio-off at inference; actions output directly | sections, lead |
 | Chen et al., *SoundSpaces*, arXiv 1912.11474 (ECCV 2020), and the audio-goal line after it | Policies reach sounding targets outside the visual range in closed loop, with sound added against without | No channel exchange and no split by start angle found in the versions checked; discrete or RL policies | sections, worker |
 | Guo et al., *Audio-Visual Rearrangement*, arXiv 2611.30171 | Closed loop, two ears, start azimuths over the full circle (Sec. 5.1); monaural against spatial encoder (Table 3), all success low | No exchange; no split by azimuth or visibility found; not a world action model | sections, worker |
-| Zhura et al., *AcousticDiffusion*, arXiv 2609.21792 | Diffusion policy on a real quadruped; audio conditioning removed at inference (Sec. IV-E, Table III) | Removal scored on recorded windows, not in closed loop; four microphones; no exchange | sections, worker |
+| Zhura et al., *AcousticDiffusion*, arXiv 2609.21792 | Diffusion policy on a real quadruped; audio conditioning removed at inference (Sec. IV-E, Table III) | Removal of speech and direction inputs scored separately on a synthetic-navigation validation set (recorded audio, simulated directions), not in closed loop; four microphones; no exchange | sections, worker |
 | Wang et al., *Audio-Visual World Models*, arXiv 2512.00883 | Two-ear video-and-audio world model as lookahead for a pretrained navigation policy, closed loop | The world model does not output the actions; no exchange test seen | sections, worker (and our 2026-11-16 check) |
 | Liu et al., *OmniEcho*, arXiv 2609.23407 | Omni model outputs trajectories; closed-loop benchmark; a qualitative robot run to an initially out-of-view alarm (Fig. 20) | Four-channel ambisonics, not two ears; no exchange or audio-off arm in navigation seen | sections, worker |
+| Fan et al., *ListenVLA*, arXiv 2610.16313 | Replaces the audio of a trained policy at inference with images, instruction, state and noise held fixed (Sec. IV-D) | Manipulation, one channel, predicted actions; a precedent for the paired design | earlier note; reviewer |
 | NaVLA2, AAAI 2026, doi:10.1609/aaai.v40i22.38886 (see the 2026-12-24 note) | Audio navigation policy; spatial audio raises success against separately trained arms | No within-model exchange found | earlier read; not reopened |
 
 Turning a robot's head or body toward a voice is also an old topic in robot audition (for example Nakadai et al., IROS 2000, doi:10.1109/IROS.2000.893225; **record only, not read**).
@@ -35,15 +45,15 @@ Turning a robot's head or body toward a voice is also an old topic in robot audi
 
 > In closed loop, we test whether a video-generation navigation model uses two-ear sound to turn toward a source that starts outside its camera view with a clear acoustic path, by comparing intact audio, exchanged ears and no audio in the same episodes.
 
-If the result is positive: "Intact audio led it toward the source more often than exchanged or absent audio." To our knowledge this has not been reported for a video-generation action model; say "we are not aware of", not "first".
+If the result is positive: "Intact audio led it toward the source more often than exchanged audio, and more often than no audio." It must beat both: beating silence alone does not show the side is used. State how "toward" is scored. To our knowledge this has not been reported for a video-generation action model; say "we are not aware of", not "first".
 
 **Avoid:** "first robot (or agent) to navigate to an unseen or out-of-view sound"; "first ear-exchange test"; "hears round corners" or "non-line-of-sight"; "localises the source" (an exchange tests left against right, not front against back or distance); "uses spatial audio like humans"; any real-robot reading.
 
 ## Design points for the claim (our inference, no source)
 
 - For a source close to straight behind, turning either way ends up facing it, so exchanged ears should cost little there. Sources near the side are the informative ones. Fix the angle bins before the run and report behind separately.
-- "Audio off" shows that sound matters; only the exchange shows that the side matters. Both need the same episodes and noise draws.
-- BCNav's 100% in open rooms means reviewers will find reaching such a source easy. The interest is in what this model does with raw two-ear input, so do not sell success rate.
+- "Audio off" shows that sound matters; only the exchange shows that the side matters, and silence may be an unfamiliar input. Use the same episodes and noise draws (ListenVLA holds them fixed this way).
+- BCNav's 100% in one semi-anechoic room and one straight corridor (10 trials each) means reviewers will find reaching such a source easy. The interest is in what this model does with raw two-ear input, so do not sell success rate.
 
 ## Searched
 
