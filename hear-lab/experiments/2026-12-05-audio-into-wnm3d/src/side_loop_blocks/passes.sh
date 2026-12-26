@@ -1,18 +1,21 @@
 #!/bin/bash
-# usage: passes.sh ROOT STARTS_DIR CONFIG COMMIT -- the audio arguments of stope_run.sh
+# usage: passes.sh ROOT STARTS_DIR CONFIG COMMIT -- the audio arguments of stope_run.sh (absolute paths)
 # One short pass on FIRST starts, then every start intact, with exchanged ears and without audio, in that order, then the reading. A pass that is not
-# clean ends the run. Starts without an outcome are driven once more, and one that fails again is left out of all three (PLAN amendment 2026-12-26, item 8).
+# clean ends the run. The client stops at a start that fails; that start is tried once more, and if it fails again it is set aside, the rest is driven
+# on, and it is left out of all three conditions (PLAN amendment 2026-12-26, item 8). More than ASIDE starts set aside in a condition end the run.
 # exit 0 read, 5 a pass did not run, 6 a check said no
 set -eEuo pipefail
 [ $# -ge 5 ] && [ "$5" = -- ] || { echo "usage: passes.sh ROOT STARTS_DIR CONFIG COMMIT -- AUDIO_ARGS"; exit 2; }
 ROOT=$1; D=$2; CFG=$3; COMMIT=$4; shift 5
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PY=${SIDE_PY:-python}; PASS=${SIDE_PASS:-$HERE/stope_run.sh}; FIRST=${SIDE_FIRST:-4}
+PY=${SIDE_PY:-python}; PASS=${SIDE_PASS:-$HERE/stope_run.sh}; FIRST=${SIDE_FIRST:-4}; ASIDE=${SIDE_ASIDE:-3}
+for p in "$ROOT" "$D" "$CFG"; do [ "${p:0:1}" = / ] || { echo "$p is not an absolute path"; exit 2; }; done
 [ ! -e "$ROOT" ] || { echo "$ROOT exists; never overwritten"; exit 2; }
 for f in starts.parquet ids.txt starts.jsonl exp-config.yaml; do [ -s "$D/$f" ] || { echo "no $D/$f"; exit 2; }; done
 mkdir -p "$ROOT"
 cd "$HERE"
 step() { echo "$(date -u +%FT%TZ) $*" | tee -a "$ROOT/steps.log"; }
+count() { wc -l < "$1" | tr -d ' '; }
 drive() {
   local root=$1 condition=$2; shift 2
   "$PY" stope_analyze.py --config "$CFG" init-run "$root"
@@ -21,7 +24,7 @@ drive() {
 }
 check() {
   local rc=0
-  "$PY" side_loop.py check "$@" --starts "$D/starts.jsonl" | tee -a "$ROOT/steps.log" || rc=$?
+  "$PY" side_loop.py check "$@" --starts "$D/starts.jsonl" 2>&1 | tee -a "$ROOT/steps.log" || rc=$?
   [ $rc -eq 0 ] || { step "ENDED: a pass is not clean, nothing is read"; exit 6; }
 }
 step "the first $FIRST starts, intact: does a pass begin and end as written"
@@ -32,21 +35,36 @@ check --root "$ROOT/first" --condition intact --ids "$ROOT/first/intact/ids.txt"
 if [ $RC -ne 0 ] || [ -s "$ROOT/first.left" ]; then step "ENDED: the first starts did not all run (exit $RC)"; exit 5; fi
 for C in intact exchanged off; do
   S=$C; [ $C != exchanged ] || S=swapped
+  LEFT="$ROOT/$C.left"; GONE="$ROOT/$C.aside"; NOW="$ROOT/$S"; SUBSET=(); N=0; LAST=""; DEAD=0
+  : > "$GONE"
+  cp "$D/ids.txt" "$ROOT/$C.next"
   step "all starts, $C"
-  mkdir -p "$ROOT/$S"
-  cp "$D/ids.txt" "$ROOT/$S/ids.txt"
-  drive "$ROOT/$S" $S "$@"
-  step "$C: the pass ended with $RC"
-  check --root "$ROOT" --condition $C --out "$ROOT/$C.json" --left "$ROOT/$C.left"
-  if [ -s "$ROOT/$C.left" ]; then
-    step "$C: $(wc -l < "$ROOT/$C.left" | tr -d ' ') starts without an outcome, once more"
-    mkdir -p "$ROOT/$S-resume1"
-    cp "$ROOT/$C.left" "$ROOT/$S-resume1/ids.txt"
-    drive "$ROOT/$S-resume1" $S --subset-of "$D/ids.txt" "$@"
-    step "$C: the second try ended with $RC"
-    check --root "$ROOT" --condition $C --out "$ROOT/$C.json" --left "$ROOT/$C.left"
-  fi
+  while :; do
+    mkdir -p "$NOW"
+    mv "$ROOT/$C.next" "$NOW/ids.txt"
+    drive "$NOW" $S ${SUBSET[@]+"${SUBSET[@]}"} "$@"
+    step "$C: the pass ended with $RC"
+    check --root "$ROOT" --condition $C --out "$ROOT/$C.json" --left "$LEFT" --aside "$GONE"
+    [ -s "$LEFT" ] || break
+    HEAD=$(head -n 1 "$LEFT")
+    if [ ! -e "$NOW/runs/T/stope_client_queries.jsonl" ]; then
+      DEAD=$((DEAD + 1)); LAST=""
+      [ $DEAD -lt 2 ] || { step "ENDED: $C: the client did not begin, twice"; exit 5; }
+      step "$C: the client did not begin; once more"
+    elif [ "$HEAD" = "$LAST" ]; then
+      echo "$HEAD" >> "$GONE"; LAST=""
+      step "$C: a start failed twice and is set aside ($(count "$GONE") so far)"
+      [ "$(count "$GONE")" -le "$ASIDE" ] || { step "ENDED: $C: more than $ASIDE starts failed twice"; exit 5; }
+      tail -n +2 "$LEFT" > "$LEFT.rest"; mv "$LEFT.rest" "$LEFT"
+      [ -s "$LEFT" ] || break
+    else
+      LAST=$HEAD
+    fi
+    N=$((N + 1)); NOW="$ROOT/$S-resume$N"; SUBSET=(--subset-of "$D/ids.txt")
+    step "$C: $(count "$LEFT") starts without an outcome, go on with them"
+    cp "$LEFT" "$ROOT/$C.next"
+  done
 done
-rc=0; "$PY" side_loop.py read --root "$ROOT" --starts "$D/starts.jsonl" --out "$ROOT/read.json" | tee -a "$ROOT/steps.log" || rc=$?
+rc=0; "$PY" side_loop.py read --root "$ROOT" --starts "$D/starts.jsonl" --out "$ROOT/read.json" 2>&1 | tee -a "$ROOT/steps.log" || rc=$?
 [ $rc -eq 0 ] || { step "ENDED: not read"; exit 6; }
 step "done"

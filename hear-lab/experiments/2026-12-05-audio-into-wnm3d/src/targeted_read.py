@@ -25,7 +25,8 @@ RULE = ("PLAN amendment 2026-12-10 item 3: intact minus ears exchanged, action l
         "scene-bootstrap interval (train_m0.scene_bootstrap). Read in order: 1 the interval contains 0; 2 it lies above "
         "0; 3 it lies below 0 but without the most influential sample its upper end is at or above 0; 4 also below "
         "without it, but some leave-one-scene-out mean is at or above 0; 5 below without it and every "
-        "leave-one-scene-out mean below 0. The control set is read by the same steps, with no consequence.")
+        "leave-one-scene-out mean below 0.")
+CONTROL_RULE = " The control set is read by the same steps, with no consequence."
 SECONDARY_RULE = ("PLAN amendment 2026-12-10 item 4: descriptive, no bar. Sign check first: the reference block's "
                   "summed dyaw agrees in sign with the poses' net yaw over the same 8 frames on at least the minimum "
                   "share of decision samples whose |poses' net yaw| is at least the minimum; else not readable.")
@@ -222,7 +223,7 @@ def analyse(rows, steps_rows, boot: dict, m0_rows=None, beside_rows=None, action
     if seen != listed:
         raise ValueError(f"losses and steps file differ: {len(listed - seen)} listed not measured, "
                          f"{len(seen - listed)} measured not listed")
-    out = {"rule": RULE, "bootstrap": dict(boot), "primary_set": primary_set, "control_set": control_set}
+    out = {"rule": RULE + (CONTROL_RULE if control_set is not None else ""), "bootstrap": dict(boot), "primary_set": primary_set, "control_set": control_set}
     why = too_few(sets[primary_set], least) if least else None
     if why:
         return {**out, "least": dict(least), "unreadable": why}
@@ -335,7 +336,7 @@ def main(argv=None) -> int:
     C.write_json(Path(a.out), res)
     if a.summary:
         C.write_json(Path(a.summary), strip_ids(res))
-    print("[targeted] " + RULE)
+    print("[targeted] " + res["rule"])
     for line in lines(res):
         print(line)
     return 0

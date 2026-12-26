@@ -1,0 +1,126 @@
+{
+ "what": "How many of train-fs1's correctly decoded walks reach 2 m when the metres of a stall recovery do not count (PLAN.md note \"2026-12-26: backing up is",
+ "runs": {
+  "a0": {
+   "walks": 30,
+   "reach_2_m": {
+    "counted": 25,
+    "not_counted": 24
+   },
+   "queries_needed": {
+    "counted": [
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     3,
+     3,
+     3,
+     4,
+     4,
+     5,
+     5,
+     5,
+     5,
+     6,
+     7,
+     7
+    ],
+    "not_counted": [
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     3,
+     3,
+     3,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     8,
+     8
+    ]
+   },
+   "with_recovery_before_2_m": 9,
+   "side_changes": 2
+  },
+  "b1": {
+   "walks": 10,
+   "reach_2_m": {
+    "counted": 7,
+    "not_counted": 7
+   },
+   "queries_needed": {
+    "counted": [
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     4
+    ],
+    "not_counted": [
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     4
+    ]
+   },
+   "with_recovery_before_2_m": 0,
+   "side_changes": 0
+  }
+ },
+ "guard_at_150_reach_0.775": {
+  "0.15": {
+   "bar": 0.552,
+   "bar_and_pairs": 0.439
+  },
+  "0.2": {
+   "bar": 0.799,
+   "bar_and_pairs": 0.71
+  },
+  "0.3": {
+   "bar": 0.989,
+   "bar_and_pairs": 0.978
+  }
+ },
+ "guard_at_150_reach_0.8": {
+  "0.15": {
+   "bar": 0.574,
+   "bar_and_pairs": 0.468
+  },
+  "0.2": {
+   "bar": 0.821,
+   "bar_and_pairs": 0.744
+  },
+  "0.3": {
+   "bar": 0.991,
+   "bar_and_pairs": 0.984
+  }
+ }
+}

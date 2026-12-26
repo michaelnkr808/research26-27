@@ -5,12 +5,13 @@
   side_loop.py starts     --inputs <side-probe-inputs> --windows <windows.jsonl of the renders> --gn-matrix <InteriorGS_*.parquet> --set development --out-dir D
                           (audible starts only: D/starts.parquet for GN-Bench, D/ids.txt in the frozen order, D/starts.jsonl, D/counts.json)
   side_loop.py exp-config --base <GN0's test_unseen.yaml> --parquet D/starts.parquet --out YAML
-  side_loop.py check      --root R --condition intact --starts D/starts.jsonl [--ids FILE] --out J [--left FILE]      (one condition; exit 0 clean, 6 not; FILE: the ids without an outcome)
+  side_loop.py check      --root R --condition intact --starts D/starts.jsonl [--ids FILE] --out J [--left FILE [--aside FILE]]
+                          (one condition; exit 0 clean, 6 not; left: the ids without an outcome, but for those set aside)
   side_loop.py read       --root R --starts D/starts.jsonl --out J                                       (the three conditions; exit 0 read, 6 not read)
 
 A start is handed to GN-Bench as a GN-Matrix row: its donor route's row with our place, heading and number in it. The route itself stays, because the
 simulator fits its map from the world to the scene's picture to it. R holds one run root per condition (intact, swapped = ears exchanged, off) and, if
-a pass was cut, <condition>-resume1. Files with ids stay local.
+a pass was cut, <condition>-resume1, -resume2 and so on. Files with ids stay local.
 """
 from __future__ import annotations
 
@@ -41,6 +42,7 @@ ANGLES = {"60": (60,), "75 to 105": (75, 90, 105), "120 to 135": (120, 135), "15
 PARTS = ("beside", "behind to one side")
 CAUSES = {"predicted stop": ("chunk_low_translation", "action_near_zero", "empty_action_chunk"), "blocked path": ("distance_to_goal_unchanged",),
           "query cap": (W.QUERIED,)}
+LARGER = 0.15
 EXIT_NOT = 6
 
 
@@ -88,7 +90,7 @@ def cmd_starts(a) -> int:
     (a.out_dir / "ids.txt").write_text("".join(f"{e}\n" for e in kept), encoding="utf-8")
     (a.out_dir / "starts.jsonl").write_text("".join(json.dumps(r) + "\n" for r in out), encoding="utf-8")
     counts = {"set": a.set, "starts": len(starts), "not_audible": len(starts) - len(kept), "driven": len(kept), "scenes": len({r["scene"] for r in out}),
-              "parts": dict(collections.Counter(r["part"] for r in out)), "order_seed": ORDER_SEED, "audible_above_dbfs": AUDIBLE}
+              "parts": dict(collections.Counter(r["part"] for r in out)), "order_seed": ORDER_SEED, "audible_above_dbfs": AUDIBLE, "audible": "the first query's window and its newest second"}
     (a.out_dir / "counts.json").write_text(json.dumps(counts, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(counts))
     return 0
@@ -111,18 +113,17 @@ def cmd_exp_config(a) -> int:
 
 # ----------------------------------------------------------------------------- a condition's files
 def load(root: Path, condition: str) -> dict:
-    """Every finished episode of a condition, from the pass and its resumed part, and what is wrong with the files."""
-    eps, problems, cut = {}, [], set()
-    for run in (root / condition, root / f"{condition}-resume1"):
+    """Every finished episode of a condition, from the pass and its later tries, and what is wrong with the files. A try that died early has none."""
+    eps, problems = {}, []
+    rows = lambda p: ER.jsonl(p) if p.exists() else []   # noqa: E731
+    for run in (root / condition, *root.glob(f"{condition}-resume*")):
         d = run / "runs" / "T"
-        if not d.exists():
-            continue
-        ends = ER.jsonl(d / "rung1_episodes.jsonl") if (d / "rung1_episodes.jsonl").exists() else []
+        ends = rows(d / "rung1_episodes.jsonl")
         frames, render, asked = (collections.defaultdict(list) for _ in range(3))
         for name, to in (("stope_client_frames", frames), ("stope_render_frames", render), ("stope_client_queries", asked)):
-            for r in ER.jsonl(d / f"{name}.jsonl"):
+            for r in rows(d / f"{name}.jsonl"):
                 to[r["episode_id"]].append(r)
-        served = ER.jsonl(d / "stope_server_queries.jsonl")
+        served = rows(d / "stope_server_queries.jsonl")
         done = [r["id"] for r in ends]
         if len(set(done)) != len(done) or set(done) & set(eps):
             problems.append("an episode finished twice")
@@ -134,14 +135,15 @@ def load(root: Path, condition: str) -> dict:
             problems.append(f"queries with the noise seed {sorted(map(str, other))}, not {NOISE_SEED}")
         if {r["condition"] for q in asked.values() for r in q} - {condition}:
             problems.append("queries of another condition")
-        cut |= set(frames) - set(done)
         for r in ends:
             e = r["id"]
             eps[e] = {"stop": r["stop"], "frames": sorted(frames[e], key=lambda x: x["frame"]), "render": sorted(render[e], key=lambda x: x["frame"]),
                       "queries": sorted(asked[e], key=lambda x: x["query_index"])}
-    if not eps:
-        problems.append("no finished episode")
-    return {"episodes": eps, "problems": problems, "cut": cut - set(eps)}
+    return {"episodes": eps, "problems": problems}
+
+
+def backed(ep: dict) -> list:
+    return [x["frame"] for x in ep["frames"] if x["recovery"]]
 
 
 def heading_gap(a, b) -> float:
@@ -153,6 +155,8 @@ def episode_problems(ep: dict, start: dict) -> list:
     f, r, q, out = ep["frames"], ep["render"], ep["queries"], []
     if not f or [x["frame"] for x in f] != list(range(len(f))) or [x["frame"] for x in r] != [x["frame"] for x in f]:
         return ["frames missing"]
+    if any("recovery" not in x for x in f):
+        return ["stall recoveries not logged"]
     if not q or q[0]["frame_index"] != 0 or [x["query_index"] for x in q] != list(range(len(q))):
         return ["queries missing"]
     if math.dist(f[0]["eye"], start["eye"]) > PLACE_M or heading_gap(f[0]["forward"], start["forward"]) > HEADING_DEG:
@@ -163,7 +167,7 @@ def episode_problems(ep: dict, start: dict) -> list:
         out.append("the source is not on the start's side")
     if len(q) > W.MAX_QUERIES:
         out.append("more queries than the cap")
-    if (W.frame_at([x["eye"] for x in f], W.DISTANCE_M) is not None) != (ep["stop"] == W.WALKED):
+    if (W.frame_at([x["eye"] for x in f], W.DISTANCE_M, backed(ep)) is not None) != (ep["stop"] == W.WALKED):
         out.append("the end is not the cap's")
     if ep["stop"] != W.WALKED and not any(ep["stop"] in v for v in CAUSES.values()):
         out.append(f"ended by {ep['stop']}")
@@ -182,7 +186,8 @@ def check(root: Path, condition: str, starts: dict, ids: list) -> dict:
 
 
 def between(d: dict, ids: list) -> list:
-    """The three conditions must begin alike: the same place, heading and sound before the ears are exchanged or the audio is switched off."""
+    """The three conditions must begin alike, with the same place, heading and sound before the ears are exchanged or the audio is switched off,
+    and must then differ: other tokens and features with exchanged ears, none with the audio off."""
     first = {c: {e: d[c]["episodes"][e] for e in ids} for c in CONDITIONS}
     out = []
     for c in ("exchanged", "off"):
@@ -190,6 +195,11 @@ def between(d: dict, ids: list) -> list:
         sound = sum(first[c][e]["queries"][0]["window_sha256"] != first["intact"][e]["queries"][0]["window_sha256"] for e in ids)
         out += [f"{c}: {moved} starts differ from intact"] if moved else []
         out += [f"{c}: {sound} starts with another sound than intact"] if sound else []
+    same = sum(all(first["exchanged"][e]["queries"][0][k] == first["intact"][e]["queries"][0][k] for k in ("tokens_sha256", "feats_sha256")) for e in ids)
+    out += [f"exchanged: {same} starts where the model got the same as intact"] if same else []
+    for c in CONDITIONS:
+        wrong = sum(any(int(q["present"]) != int(c != "off") for q in first[c][e]["queries"]) for e in ids)
+        out += [f"{c}: {wrong} starts with the audio " + ("on" if c == "off" else "off")] if wrong else []
     return out
 
 
@@ -198,23 +208,25 @@ def walk(ep: dict) -> dict:
     """One walk: its side after 2 m, its side where it ended if it ended before, and its turn in the first block."""
     f, lateral = ep["frames"], float(ep["render"][0]["lateral_deg"])
     eyes, ahead = [x["eye"] for x in f], f[0]["forward"]
-    length = float(np.linalg.norm(np.diff(np.asarray(eyes)[:, :2], axis=0), axis=1).sum())
-    at = H.toward_after(eyes, ahead, lateral)
-    end = H.toward_after(eyes, ahead, lateral, length) if at is None and length >= ENDED_M else None
+    back = backed(ep)
+    at = H.toward_after(eyes, ahead, lateral, recovery=back)
+    end = H.toward_at(eyes, ahead, lateral, len(eyes) - 1) if at is None and W.walked(eyes, back)[-1] >= ENDED_M else None
+    cause = None if at is not None else next(k for k, v in CAUSES.items() if ep["stop"] in v)
     yaw = [math.degrees(math.atan2(x["forward"][1], x["forward"][0])) for x in f]
     stop = ep["queries"][1]["frame_index"] if len(ep["queries"]) > 1 else len(f) - 1
     turn = ER.net_yaw(yaw, 0, stop) * math.copysign(1, lateral)
-    return {"at": at, "end": end, "turn": turn, "block": int(turn > 0), "queries": len(ep["queries"]),
-            "cause": None if at is not None else next(k for k, v in CAUSES.items() if ep["stop"] in v)}
+    return {"at": at, "all": H.toward_after(eyes, ahead, lateral), "end": end, "turn": turn, "block": int(turn > 0), "queries": len(ep["queries"]),
+            "recovered": bool(back), "cause": "blocked path" if cause == "query cap" and back else cause}
 
 
 def cause_counts(w: dict, ids: list) -> dict:
-    """Why walks did not reach 2 m, and how many of the walks to either side did."""
+    """Why walks did not reach 2 m, and how many of the walks to either side did. A walk that used up its queries after a stall recovery was blocked:
+    GN0 itself calls a walk blocked only at its third stall, which comes after the cap."""
     side = {e: w[e]["at"] if w[e]["at"] is not None else w[e]["end"] for e in ids}
     return {"reached_2_m": sum(w[e]["at"] is not None for e in ids), "not_reached": dict(collections.Counter(w[e]["cause"] for e in ids if w[e]["cause"])),
             "reached_by_the_side_walked": {name: [sum(w[e]["at"] is not None for e in ids if side[e] == v), sum(side[e] == v for e in ids)]
                                            for name, v in (("toward the source", 1), ("away from it", 0))},
-            f"ended_before_{ENDED_M}_m": sum(side[e] is None for e in ids)}
+            f"ended_before_{ENDED_M}_m": sum(side[e] is None for e in ids), "walks_with_a_stall_recovery": sum(w[e]["recovered"] for e in ids)}
 
 
 def differences(v: dict, ids: list, scene: dict) -> dict:
@@ -233,32 +245,35 @@ def where(parts: dict) -> str:
     return "beside or behind to one side" if len(above) == len(PARTS) else above[0]
 
 
-def claim(main: dict, off: dict, place: str) -> str:
+def claim(main: dict, off: dict, place: str, n: int) -> str:
     """What may be claimed (item 7): the bar alone does not show a gain over silence, and a gain over silence does not show the ears."""
     gain = off["intact_minus_off"]["lo"] > 0 and off["on_pairs_that_reach"] is not None and off["on_pairs_that_reach"]["lo"] > 0
+    few = f"; underpowered, {n} usable starts" if n < H.ENOUGH else ""
     if main["sentence"].startswith("passes"):
         return (f"two-ear sound makes the robot head toward the source ({place})" if gain
-                else f"the side of the sound moves the heading ({place}); no gain over silence is shown")
-    return "no claim about the ears" if gain else "no claim"
+                else f"the side of the sound moves the heading ({place}); no gain over silence is shown") + few
+    return ("no claim about the ears" if gain else "no claim") + few
 
 
 def read(d: dict, starts: dict) -> dict:
     ids = [e for e in starts if all(e in d[c]["episodes"] for c in CONDITIONS)]
     w = {c: {e: walk(d[c]["episodes"][e]) for e in ids} for c in CONDITIONS}
     scene = {e: starts[e]["scene"] for e in ids}
-    v = {k: {c: {e: w[c][e][k] for e in ids} for c in CONDITIONS} for k in ("at", "block")}
+    v = {k: {c: {e: w[c][e][k] for e in ids} for c in CONDITIONS} for k in ("at", "all", "block")}
     main = H.contrast(v["at"]["intact"], v["at"]["exchanged"], scene)
     off = H.contrast(v["at"]["intact"], v["at"]["off"], scene, H.sentence_off, "off")
     of = lambda keep: [e for e in ids if keep(starts[e])]   # noqa: E731
     parts = {p: differences(v["at"], of(lambda s: s["part"] == p), scene) for p in PARTS}
     late = {c: [e for e in ids if w[c][e]["end"] is not None] for c in CONDITIONS}
     return {
-        "starts": len(starts), "read": len(ids), "left_out_because_a_condition_did_not_run": len(starts) - len(ids), "scenes": len(set(scene.values())),
-        "primary": main, "against_off": off, "claim": claim(main, off, where(parts)),
+        "starts": len(starts), "read": len(ids), "left_out_because_a_condition_did_not_run": len(starts) - len(ids),
+        "not_finished": {c: sum(e not in d[c]["episodes"] for e in starts) for c in CONDITIONS}, "scenes": len(set(scene.values())),
+        "primary": main, f"primary_reaches_{LARGER}": main["intact_minus_exchanged"]["mean"] >= LARGER, "against_off": off, "claim": claim(main, off, where(parts), len(ids)),
+        "beside_with_recovery_metres_counted": {"note": "the measure as first merged; no bar", **H.contrast(v["all"]["intact"], v["all"]["exchanged"], scene)},
         "toward_after_2_m": differences(v["at"], ids, scene), "by_part": parts,
         "by_angle": {k: differences(v["at"], of(lambda s: abs(s["azimuth"]) in g), scene) for k, g in ANGLES.items()},
         "secondary_side_after_the_first_block": {"note": "no bar, and no claim rests on it", **differences(v["block"], ids, scene)},
-        "ends": {c: cause_counts(w[c], ids) for c in CONDITIONS},
+        "ends": {"note": "a difference between conditions that only walks ending short of 2 m carry is not a difference of heading", **{c: cause_counts(w[c], ids) for c in CONDITIONS}},
         "side_at_the_end_of_walks_that_ended_early": {c: TT.share_block([w[c][e]["end"] for e in late[c]], [scene[e] for e in late[c]]) for c in CONDITIONS},
         "median_turn_toward_the_source_in_the_first_block_deg": {
             c: {k: float(np.median([w[c][e]["turn"] for e in x])) if (x := of(lambda s: abs(s["azimuth"]) in g)) else None for k, g in ANGLES.items()} for c in CONDITIONS},
@@ -284,7 +299,8 @@ def cmd_check(a) -> int:
     written(a.out, rep)
     if a.left:
         done = load(a.root, CONDITIONS[a.condition])["episodes"]
-        a.left.write_text("".join(f"{e}\n" for e in ids if e not in done), encoding="utf-8")
+        aside = set(a.aside.read_text(encoding="utf-8").split()) if a.aside else set()
+        a.left.write_text("".join(f"{e}\n" for e in ids if e not in done and e not in aside), encoding="utf-8")
     print(f"[{a.condition}] {rep['finished']} of {rep['asked']} walks finished; ends {rep['ends']}")
     print("PASS CLEAN" if not rep["problems"] else "PASS NOT CLEAN: " + "; ".join(rep["problems"]))
     return EXIT_NOT if rep["problems"] else 0
@@ -296,7 +312,8 @@ def cmd_read(a) -> int:
     d = {c: load(a.root, x) for c, x in CONDITIONS.items()}
     problems = [f"{c}: {p}" for c, x in CONDITIONS.items() for p in check(a.root, x, starts, list(starts))["problems"]]
     if not problems:
-        problems = between(d, [e for e in starts if all(e in d[c]["episodes"] for c in CONDITIONS)])
+        ids = [e for e in starts if all(e in d[c]["episodes"] for c in CONDITIONS)]
+        problems = between(d, ids) if ids else ["no start finished in all three conditions"]
     rep = {"what": "heading after 2 m from our own starts, PLAN amendments 2026-12-25 and 2026-12-26", "set": name,
            "reading": "the confirming reading" if name == "test" else f"the {name} reading", "problems": problems}
     if problems:
@@ -330,6 +347,7 @@ def main(argv=None) -> int:
             p.add_argument("--condition", choices=tuple(CONDITIONS), required=True)
             p.add_argument("--ids", type=Path, default=None)
             p.add_argument("--left", type=Path, default=None)
+            p.add_argument("--aside", type=Path, default=None)
     a = ap.parse_args(argv)
     return {"starts": cmd_starts, "exp-config": cmd_exp_config, "check": cmd_check, "read": cmd_read}[a.cmd](a)
 

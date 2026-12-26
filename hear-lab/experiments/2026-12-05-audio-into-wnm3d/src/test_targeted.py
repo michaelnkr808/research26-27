@@ -176,6 +176,7 @@ class TestRead(unittest.TestCase):
         self.assertIn(p["reading"], plan)
         self.assertIn("development rooms that neither our run", out)
         self.assertNotIn("control:", out)
+        self.assertNotIn("control set", r["rule"] + out)
 
     def test_only_reading_5_has_another_sentence(self):
         for d, step in ((0.0, 1), (0.002, 2)):

@@ -34,11 +34,14 @@ TEACHER_AT = (0.25, 0.5, 1.0, 2.0, 3.0, 4.0)
 RUNS = {"a0": "train-dagger/a0/runs/T", "b1": "sampler-diag-v1/B1/runs/T"}
 
 
-def toward_after(eyes, forward, source_lateral_deg: float, distance_m: float = DISTANCE_M):
+def toward_after(eyes, forward, source_lateral_deg: float, distance_m: float = DISTANCE_M, recovery=()):
     """1 or 0 once the distance is walked, None if it never is."""
-    i = frame_at(eyes, distance_m)
-    if i is None:
-        return None
+    i = frame_at(eyes, distance_m, recovery)
+    return None if i is None else toward_at(eyes, forward, source_lateral_deg, i)
+
+
+def toward_at(eyes, forward, source_lateral_deg: float, i: int) -> int:
+    """Whether frame i lies on the source's side of the starting heading."""
     a, b = np.asarray(eyes[0], dtype=np.float64), np.asarray(eyes[i], dtype=np.float64)
     lateral = s2.source_direction(a, np.asarray(forward, dtype=np.float64), np.array([b[0], b[1], a[2]]))["lateral_deg"]
     return TT.toward(lateral, source_lateral_deg)

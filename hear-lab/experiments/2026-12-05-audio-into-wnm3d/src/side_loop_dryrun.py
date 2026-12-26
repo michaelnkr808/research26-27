@@ -11,7 +11,9 @@ MiDasheng (its tokens hold the two ears' levels), GN0's agent and episode loop (
   follower  turns toward the louder ear, a coin where it hears nothing
   deaf      a coin from the start's name, the same in every condition
   halting   as deaf, but with exchanged ears it stops before 2 m in every second start
-So the numbers it prints are the made-up model's and say nothing about ours.
+  slow      as deaf, but in steps of 0.03 m, so that every walk ends at the 8th query
+The simulator's map is rebuilt from the donor's route, but its corner is fitted to the places the check then compares, so that check cannot fail here;
+and nothing blocks the robot, so no stall recovery happens. So the numbers it prints are the made-up model's and say nothing about ours.
 """
 from __future__ import annotations
 
@@ -108,7 +110,8 @@ class Mind:
         if self.kind == "halting" and self.condition == "swapped" and query == 1 and zlib.crc32(f"{name}/halt".encode()) % 2:
             return np.zeros((8, 3))
         a = np.cumsum(np.full(8, math.radians(turn)))
-        return np.c_[np.cumsum(0.15 * np.cos(a)), np.cumsum(0.15 * np.sin(a)), a]
+        size = 0.03 if self.kind == "slow" else 0.15
+        return np.c_[np.cumsum(size * np.cos(a)), np.cumsum(size * np.sin(a)), a]
 
 
 # ----------------------------------------------------------------------------- restated: GN-Bench and GN0, as far as the hooks touch them
@@ -294,7 +297,7 @@ def cmd_run(a) -> int:
         text = "\n".join(out)
         ok = want(r.returncode, text)
         say(f"$ {label}\n  exit {r.returncode} in {time.time() - t0:.0f} s; {'as expected' if ok else 'NOT AS EXPECTED'}")
-        for x in [x for x in out if any(k in x for k in ("PASS", "intact against", "CLAIM", "reading:", "ENDED", "once more", "driven", "walks finished"))] + ([] if ok else out[-8:]):
+        for x in [x for x in out if any(k in x for k in ("PASS", "intact against", "CLAIM", "reading:", "ENDED", "go on with them", "driven", "walks finished"))] + ([] if ok else out[-8:]):
             say("  | " + x)
         if not ok:
             failed.append(label)
@@ -317,11 +320,11 @@ def cmd_run(a) -> int:
     fake.write_text(f'exec "{sys.executable}" "{HERE / "side_loop_dryrun.py"}" pass "$@"\n', encoding="utf-8")
     env = {"SIDE_PY": sys.executable, "SIDE_PASS": str(fake), "SIDE_DRY_INPUTS": str(a.inputs.resolve())}
     for mind, lose, want in (("follower", 0, "CLAIM: two-ear sound makes the robot head toward the source"), ("deaf", 3, "CLAIM: no claim"),
-                             ("halting", 0, "CLAIM: no claim")):
+                             ("halting", 0, "CLAIM: no claim"), ("slow", 0, "'cap_8_queries': " + str(a.n))):
         root = a.work / mind
         run(f"side_loop_blocks/passes.sh, the made-up model '{mind}'" + (f", the pass with exchanged ears crashes {lose} starts before its end" if lose else ""),
             ["bash", "side_loop_blocks/passes.sh", root, D, cfg, "dry-run", "--"],
-            lambda rc, o: rc == 0 and want in o and "PASS NOT CLEAN" not in o and ("once more" in o) == bool(lose) and " 0 left out" in o, SIDE_DRY_MIND=mind, SIDE_DRY_LOSE=str(lose), **env)
+            lambda rc, o: rc == 0 and want in o and "PASS NOT CLEAN" not in o and ("go on with them" in o) == bool(lose) and " 0 left out" in o, SIDE_DRY_MIND=mind, SIDE_DRY_LOSE=str(lose), **env)
         if (root / "read.json").exists():
             rep = json.loads((root / "read.json").read_text(encoding="utf-8"))
             say("  toward after 2 m: " + ", ".join(f"{c} {rep['toward_after_2_m'][c]['toward']} of {rep['read']}" for c in ("intact", "exchanged", "off"))

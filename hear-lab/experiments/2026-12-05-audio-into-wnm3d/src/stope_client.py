@@ -124,7 +124,7 @@ class Session:
         self.e_log.write(json.dumps(rec) + "\n")
         self.eid = None
 
-    def add_frame(self, agent, sim) -> dict:
+    def add_frame(self, agent, sim, recovery: bool = False) -> dict:
         if self.eid is None or agent is not self.agent:
             raise RuntimeError("frame outside an episode")
         eye, fwd, n_calls = renderer_pose(self.calls)
@@ -148,7 +148,7 @@ class Session:
         self.since += 1
         row = {"episode_id": self.eid, "frame": self.frame, "step_idx": int(agent.step_idx), "renderer_calls": n_calls,
                "pose_cross_check_m": diff, "t_render_s": time.perf_counter() - t0, "eye": eye.tolist(),
-               "forward": fwd.tolist()}
+               "forward": fwd.tolist(), "recovery": bool(recovery)}
         self.f_log.write(json.dumps(row) + "\n")
         return r
 
@@ -238,7 +238,7 @@ def install(session: Session):
 
         def make_stall_recovery_action(self, observations, sim, distance):
             if observations.get("rgb") is not None:
-                session.add_frame(self, sim)
+                session.add_frame(self, sim, recovery=True)
             return o_stall(self, observations, sim, distance)
 
         A.reset, A.act, A.make_stall_recovery_action = reset, act, make_stall_recovery_action
