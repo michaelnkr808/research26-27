@@ -1,0 +1,46 @@
+{
+ "what": "the walks from the new starts; geometry only",
+ "walks_dropped_for_a_turn_above_the_teachers_largest": 581,
+ "train": {
+  "starts": 398,
+  "scenes": 56,
+  "frames": 40415,
+  "windows": 10550,
+  "beside, left": 99,
+  "beside, right": 99,
+  "behind to one side, left": 100,
+  "behind to one side, right": 100,
+  "source_in_the_picture_within_2_m": 0.995,
+  "walks_closer_than_0.05_m": 36,
+  "largest_turn_per_step_deg": 19.1,
+  "largest_step_m": 0.15
+ },
+ "heldout": {
+  "starts": 85,
+  "scenes": 14,
+  "frames": 9472,
+  "windows": 2534,
+  "beside, left": 21,
+  "beside, right": 21,
+  "behind to one side, left": 21,
+  "behind to one side, right": 22,
+  "source_in_the_picture_within_2_m": 0.988,
+  "walks_closer_than_0.05_m": 7,
+  "largest_turn_per_step_deg": 19.0,
+  "largest_step_m": 0.15
+ },
+ "development": {
+  "starts": 233,
+  "scenes": 160,
+  "frames": 23696,
+  "windows": 6190,
+  "beside, left": 74,
+  "beside, right": 75,
+  "behind to one side, left": 40,
+  "behind to one side, right": 44,
+  "source_in_the_picture_within_2_m": 0.987,
+  "walks_closer_than_0.05_m": 31,
+  "largest_turn_per_step_deg": 19.0,
+  "largest_step_m": 0.15
+ }
+}

@@ -1889,3 +1889,95 @@ Why these levels: a model that followed a cue of accuracy p perfectly would show
 **Not covered:** the encoder's own tokens (T1) on the repaired sound; its weights are not on the Mac. Code: `src/repaired_probe.py`.
 
 **9. Detour groups, no bar** (hear-planning's addition, 2026-12-25, written after the probe's features had started and before any score was computed; the levels in item 6 are unchanged). Ground, not reviewed by us: hear-literature reports that without line of sight direction estimates usually point at the doorway or edge, and that one close case (BCNav, arXiv 2609.37084) finds them usable under mild occlusion and random where the way round is more than about twice the straight distance. **Detour ratio** = the horizontal length of the teacher's walk still to go plus the straight horizontal piece from its end to the source, over the straight horizontal distance from the listener to the source. Groups: under 1.5, 1.5 to 2, over 2. Per group, with windows and scenes: the probe (both features, newest second), the louder ear of the newest second and the time cue, against the source's side and against the way there, on the windows of item 3 and on the first windows. The starts are counted in the same groups: 279 development ids and, from check 3's saved route lengths (route over straight distance, camera to box), the 967 test ids. **The first 10 ms:** the telephone rings once a second after half a second of silence, so the saved clips hold clean onsets. The ring used is the last whose full second fits in the window; its arrival is the first 1 ms frame, within 150 ms of the dry onset, whose two-ear energy is 10 dB above the loudest 1 ms frame of the 50 ms before the dry onset. The louder ear of the 10 ms from there is set against the louder ear of the second from there; rings with no such rise are counted as having none. A narrowing to mild detours would be a choice made after seeing this: it would need its own dated amendment, the untouched test scenes and the owner's word, since it changes the question.
+
+### 2026-12-26: the source beside or behind, nothing in between (hear-planning's direction on the owner's "yeah thats fine", planning window, 2026-12-25; written before any sound of these starts is rendered and before any probe or model is read on them; approves no rental and no download)
+
+**The question.** The robot starts with the sounding object outside its picture and nothing between them. Does two-ear sound make it head toward the object? It replaces the out-of-sight question of the amendment "2026-12-25: heading after 2 m", which the probe answered with NO. That amendment stays in force except where item 7 below says so.
+
+**Known when this was written:** the counts (`results/side-starts-v1/counts.json`), the walks' geometry (`walks.json` beside it), and that stop D's probe reads the side in acoustic sight in 0.876 of mesh-check-v1's windows. While the probe's reader was tried out on 70 old starts of mesh-check-v1 in acoustic sight, at any angle and with made-up labels for the parts, it printed 0.77 for the side; item 6's levels were already in the code and were not changed. No sound of a new start exists.
+
+**1. A start.** A point of a GN-Matrix route (every 0.5 m along it) and a heading of our choice, such that:
+- the source is at least 2 m away and in acoustic sight: the straight line from the ears to the box's centre is free on the repaired mesh; the route ends within 1.5 m of the source and has at least 2.5 m left;
+- the source's box is entirely outside the picture (half width 43 degrees);
+- the source lies 60, 75, 90, 105, 120, 135 or 150 degrees to the left or right of the heading;
+- **there is as much room to turn the wrong way as the right way:** the same turn, an arc of 0.8 m radius through the same angle and 0.5 m on, clears walls and label boxes by 0.15 m on both sides. Otherwise the open side of the picture would give the source away (hear-planning's point). Only 0.28 to 0.58 of the places with room on the source's side, by angle and split, also have it on the other.
+
+The starts have to be turned by us: no GN-Matrix route starts more than 90 degrees off its own direction, and of the 351 training starts that already have the source out of the picture and in acoustic sight 15 lie between 110 and 160 degrees.
+
+**2. Angles, and which of them the bar is read on** (fixed now). Beside: 60 to 105 degrees. Behind to one side: 120 to 150. **The bar is read on both together, every start with the same weight.** Each of the two parts, and the angles 60 / 75 to 105 / 120 to 135 / 150, are reported with their intervals and without a bar. The sentence "beside or behind" is said only if the lower bound is above 0 in each part; if it is in one only, the sentence names that part.
+
+**Straight behind is left out:** within 20 degrees of 180, left and right trade places with a small turn, the two ears hear nearly the same, and exchanging them changes little. The 20 degrees are not taken from a result of ours: they are the rule this project has used since Step 2 for the line straight ahead (a side is only scored at least 20 degrees off the plane between the ears), applied to the same plane behind the head. Development holds 25 such starts; they are too few to say anything and are not run. The largest angle used, 150, is 30 degrees off.
+
+**Front and back:** a source at 60 and one at 120 degrees differ little between the ears. A model that mixes them up still turns to the right side, only not far enough, so the measure, which scores the side, is not touched by it. How far the model turns is reported by angle.
+
+**3. The starts, drawn once** (seed 20261226; scenes in random order, each start to the part and side with the fewest so far and there to the angle used least; an object only once per split). Walks that would need a sharper turn than any of the teacher's own steps (19.1 degrees per 0.15 m) are dropped and drawn again.
+
+| set | scenes | starts | beside, left / right | behind to one side, left / right |
+|---|---|---|---|---|
+| training (train-fs1's scenes) | 56 | 398 | 99 / 99 | 100 / 100 |
+| held out (train-fs1's 14) | 14 | 85 | 21 / 21 | 21 / 22 |
+| development, at most two per scene | 160 | 233 | 74 / 75 | 40 / 44 |
+| test | at most 416 | at least 150, one per scene | even | even |
+
+- **Power** (#267's function, independent starts, `speculative`): with 233 development starts a true difference of 0.15 reaches the bar in 0.94 and 0.87 of the draws (a quarter and 0.45 of the pairs differing), one of 0.10 in 0.49, none in at most 0.01; with 150 test starts 0.92 and 0.80. 233 and 150 are above the 120 below which a reading is called underpowered.
+- **Test is an estimate:** its scene files are not on the Mac. At the development share, 160 of 241 scenes, about 275 of the 416 test scenes would give a start (`speculative`). Geometry only is used to draw them; no model and no probe is run on them before the confirming reading.
+- **What the counts rest on:** walls and label boxes, not the simulator's own floor maps. If the owner allows the floor maps to be downloaded, every walk is checked on them, walks that leave the free floor are dropped, and the draw is made again by the same rule before anything is rendered. The tables are then restated in a dated note.
+
+**4. The walks to train on.** WNM-3D learns from walks. A turn on the spot cannot be written in its action format: the labels take the turn from the direction of movement, and the closed loop counts a block of less than 0.15 m as a stop. So a walk leaves along the start's heading, turns on an arc of 0.8 m radius toward the source's side (11 degrees per 0.15 m; the teacher's 99th percentile is 14) and joins the GN-Matrix route 1 to 2.5 m further on. It is smoothed with GN0's own nine-point triangle, resampled every 0.05 m, and the camera's headings follow GN0's rule: rebuilt here, that rule gives all 686 saved pose files of stop D back to 0.00001 degrees (`verified`).
+
+**Which walks: OPEN, the owner chooses** (costs `speculative`, 1.07 to 1.33 USD per hour, the training itself unchanged at 2,200 steps):
+
+| | (i) new walks, beside and behind: **recommended** (hear-planning, hear-experiment) | (ii) GN-Matrix's own walks, beside only |
+|---|---|---|
+| walks and training windows | 398 walks, about 10,600 windows, 1.1 h of video | 124 walks in the same scenes, 3,739 windows |
+| against train-fs1's 13,168 windows | 0.80 | 0.28; each would be seen about 3.5 times |
+| evaluated on | item 3's starts | the starts at 60 to 105 degrees only; development 158 at one per scene |
+| the claim | beside or behind to one side | beside |
+| retraining, capped loop and test pass together | about 42 h, 45 to 56 USD | about 39 h, 41 to 52 USD |
+| risk | the walks are ours; the video of a walk GN-Matrix does not have is untried (item 5) | few windows, so a miss would say little |
+
+Either way half of every batch comes from these walks and half from train-fs1's 377 routes with the repaired sound, so the model does not forget ordinary walks.
+
+**5. The video check for (i), before any training step** (`src/export_walks.py`, `config-side-probe.yaml`). Six training walks in six scenes, three beside and three behind to one side, are sent through GN0's released collector with only the positions and the first heading replaced, then through WNM-3D's converter. All must hold:
+- as many rendered poses and video frames as the walk has; every camera place within 1 mm of the one asked for, every heading within 0.1 degrees;
+- the same places within 0.05 m, one map cell, of the frame the sound was made in, so that picture and sound belong together;
+- the converter writes every third place of the walk, within 1 mm, so that the action labels are the walk's own;
+- a released walk sent through the same replacement gives the released collector's video back: mean pixel difference at most 2.0 in the median frame and 10 in the worst (Step 2's limits), as many frames.
+
+Step length and turn limits are already checked on the Mac, for all 716 walks (largest step 0.15 m, largest turn 19.1 degrees).
+**If it fails:** results and logs are copied off, the machine is destroyed, and it goes back to hear-planning. No switch to (ii), no training, no second try on the same rental.
+**Where:** on its own small rental together with the sound for item 6 (`RUN-side-probe.md`), for about 0.20 USD more than the sound alone. As the first stage of the training rental it would cost about 0.10 USD when it passes, but a failure would have paid for the set-up and downloads of the large machine, about 3 USD (train-dagger 3.30, eval-fs1 3.05, both ended right after set-up), and be found weeks later. The poses and labels of all walks are checked again by the same code on the training machine before training starts.
+
+**6. Can the side be read at these starts? The probe, its bar written before anything is rendered** (`src/side_probe.py`). Sound: the repaired mesh, 500 rays, one draw, all 716 walks of item 3 (no test start). Stop D's probe and features, level and phase, newest second. **Tested on the window that ends at the start,** when nothing has moved; trained on the windows of the first 2 m of the walks in the other half of the scenes. First the machine: the first 20 episodes of mesh-check-v1 are rendered again; in acoustic sight, at least 20 degrees off, the time cue's side must agree with the saved render in at least 0.95 of the windows (two draws on one machine: 0.977) and the level differ by at most 1 dB in the median (there: 0.4). If not, nothing is read.
+
+| balanced left/right accuracy at the starts | what follows |
+|---|---|
+| at least 0.80 with its lower bound at least 0.70; **and** each part at least 0.65 with its lower bound at least 0.55; **and** ears exchanged at most 0.30, one channel in both ears at most 0.60 | **GO**: the sound says the side; the quote for the retraining may be written |
+| under 0.65 | **NO**: no quote |
+| anything else | goes to hear-planning |
+
+Why these levels: a model that follows a cue of accuracy p without fail shows at most about 2p - 1 between intact and exchanged ears. 0.80 allows 0.60, six times the bar, so a model following one time in six would still reach it; 0.65 allows 0.30. They are higher than for the out-of-sight probe because nothing is in the way here and stop D's probe already had 0.88 to 0.92 in sight. Reported beside, no bar: by angle, by set, level only, phase only, the error in degrees. **A GO says a simple probe can read the side from level and phase. It does not say that MiDasheng's tokens carry it or that the model will use it.**
+
+**7. What stays and what changes in "heading after 2 m".**
+
+Stays: the measure (the side of the straight line from the start to the point 2 m on), the loop that ends at 2 m or the 8th query, the bar (intact minus exchanged at least 0.10, lower bound above 0), the condition that the heading itself differs on pairs that reach 2 m, the underpowered rule below 120, the four rules, that no success rate is given, and the test pass as the confirming reading.
+
+Changes:
+- **the starts** (its item 2): item 3 above instead of the 279 development ids and the 967 test ids; "eligible" is item 1 above; audible stays as defined there, read from the renders before any model is run;
+- **the training set:** item 4 above, with the repaired sound;
+- **the gate before the loop** (its item 7c) cannot be read on the 544 frozen decision steps, which were picked for being out of sight. **Proposed, hear-planning decides before the quote:** the same five readings and the same consequence on the 85 held-out walks of item 3, at the steps where the source is still out of the picture;
+- **what may be claimed** (planning's call, 2026-12-26; adds a condition to the claim, not to the bar): "two-ear sound makes the robot head toward the source" needs the bar passed **and** intact minus audio off with its lower bound above 0, over all starts and on the pairs that reach 2 m in both. If only the bar passes: "the side of the sound moves the heading; no gain over silence is shown". If only the second holds: no claim about the ears.
+
+**8. The same episodes and the same noise in all three conditions.** One frozen list of starts is driven intact, with ears exchanged and with audio off, in that order, on one machine with one build, and compared start by start. A start that fails to run in one condition is left out of all three and counted. **The noise:** WNM-3D's action head makes a new generator with the fixed seed 1140 for every query, so the first query of a start has the same picture and the same noise in all three conditions and only the sound differs. Later queries use the same noise again, on whatever the robot sees by then. Nothing stops this; the run records the seed per query and compares it across conditions before anything is read. The limit it brings: every result holds for that one noise draw, the release's own. Step 1's repeats were identical in 30 of 30 episodes.
+
+**9. The source comes into the picture on the way.** On the teacher's walks it does so within 2 m in 0.99 of the starts: after 0.25 m in the median beside, after 1.2 m behind to one side. What this does to the reading:
+- **The first block is chosen before anything new is seen:** 8 steps of 0.15 m, 1.2 of the 2 m, from the start's picture and the sound alone.
+- After that the model may see the object. The instruction is "Go to the sound." and names none, so the picture does not say which object sounds; but it can help the robot go on toward something it has turned to. So the heading after 2 m is not a measure of hearing alone, and the paper says so.
+- It cannot make intact and exchanged differ by itself: both begin with the same picture, and whatever is seen later follows from the way the robot turned.
+- Reported beside, no bar: the side after the first block, which has no such help.
+
+**A shortcut that is left:** item 1 evens out the room to turn, not everything a room's picture says about where objects stand. It is the same in both conditions, so it cannot pass the bar. It is measured by the audio-off runs: their share toward the source after 2 m against one half.
+
+**10. Whose is what.** WNM-3D's (arXiv 2608.07267 and its release): the model, its weights, action format, training recipe, video collector and converter (GN0), the fixed noise seed. GN-Matrix's: the scenes' routes, targets and end points. SoundSpaces 2.0's: the sound engine and its settings. **Ours, from no paper:** the audio input (PLAN, Step 3), the repaired mesh, the starts and their angles, the room-to-both-sides rule, the arcs, half of every batch from them, the 2 m measure and its bar, the probe's levels, the checks.
+
+**Not decided here:** a microphone noise (#266), the retraining's quote, the test starts. Code: `src/side_starts.py`, `src/side_walks.py`, `src/side_probe.py`, `src/export_walks.py`, `src/side_probe_blocks/`.

@@ -1,7 +1,7 @@
 #!/bin/bash
-# usage: setup.sh; the audio environment, the renderer at its pin, the ears; ends with SETUP_DONE or SETUP_FAILED
+# usage: setup.sh [RUN TESTS]; the audio environment, the renderer at its pin, the ears; ends with SETUP_DONE or SETUP_FAILED
 set -eEuo pipefail
-W=/workspace/mesh; R=$W/out/mesh-check-v1; X=$W/repo/hear-lab/experiments
+W=/workspace/mesh; R=$W/out/${1:-mesh-check-v1}; X=$W/repo/hear-lab/experiments
 E=$X/2026-12-05-audio-into-wnm3d; S2=$X/2026-11-26-step2-audio-check
 mkdir -p $R/env; cd $W
 trap 'echo "SETUP FAILED at line $LINENO"; touch $W/out/SETUP_FAILED' ERR
@@ -28,5 +28,5 @@ EOF
 sha256sum -c pins.sha256 | tee $R/env/pins.txt
 ldd $P/libs/linux/x64/libRLRAudioPropagation.so > $R/env/rlr-ldd.txt
 if grep -q "not found" $R/env/rlr-ldd.txt; then echo "a library is missing"; false; fi
-( cd $E/src && python -m unittest test_mesh_check test_stopc_paths test_stopc_noise ) > $R/env/unit-tests.txt 2>&1
+( cd $E/src && python -m unittest ${2:-test_mesh_check test_stopc_paths test_stopc_noise} ) > $R/env/unit-tests.txt 2>&1
 touch $W/out/SETUP_DONE; echo "setup done $(date -u +%FT%TZ)"

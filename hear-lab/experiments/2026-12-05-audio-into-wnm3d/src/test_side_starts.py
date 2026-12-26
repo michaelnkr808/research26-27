@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Tests of the starts beside or behind the robot: the draw, the walks, the host check, the video check and the probe's rule.
+
+  python -m unittest test_side_starts
+"""
+import math
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import export_walks as V  # noqa: E402
+import side_probe as P  # noqa: E402
+import side_starts as S  # noqa: E402
+import side_walks as W  # noqa: E402
+
+LIMITS = {"eye_max_m": 0.001, "eye_gs_max_m": 0.05, "yaw_max_deg": 0.1, "walks": 1}
+
+
+def place(scene, target, open_left=True, open_right=True, at_2_m=None):
+    turned = {}
+    for a in S.AZIMUTHS:
+        side = 1 if a > 0 else -1
+        turned[str(a)] = {"in_picture": abs(a) < 50, "arc_clear_m": 0.5 if (open_left if side > 0 else open_right) else 0.0,
+                          "both_ways_m": [0.5 if open_left else 0.0, 0.5 if open_right else 0.0], "at_2_m_deg": (at_2_m or abs(a)) * side, "walk_m": 5.0}
+    return {"scene": scene, "id": target, "at_m": 0.0, "target": target, "turned": turned}
+
+
+class TheDraw(unittest.TestCase):
+    def test_sides_and_parts_come_out_even_and_no_target_twice(self):
+        rows = [place(f"s{i}", t) for i in range(20) for t in range(3)]
+        got = S.pick(rows, ("beside", "behind to one side"), 2)
+        self.assertEqual(len(got), 40)
+        for p in ("beside", "behind to one side"):
+            for s in (1, -1):
+                self.assertEqual(sum(r["part"] == p and r["side"] == s for r in got), 10)
+        self.assertEqual(len({(r["scene"], r["target"]) for r in got}), 40)
+        self.assertTrue(all(np.sign(r["azimuth"]) == r["side"] for r in got))
+        self.assertEqual({abs(r["azimuth"]) for r in got}, {60, 75, 90, 105, 120, 135, 150})
+
+    def test_a_place_with_one_open_side_is_not_used(self):
+        r = place("s", 1, open_right=False)
+        self.assertFalse(S.usable(r, (90,), 1))
+        self.assertTrue(S.usable(r, (90,), 1, both_ways=False))
+        self.assertFalse(S.usable(r, (90,), -1, both_ways=False))
+
+    def test_in_the_picture_or_off_the_source_side_after_2_m_is_not_used(self):
+        self.assertFalse(S.usable(place("s", 1), (45,), 1))
+        self.assertFalse(S.usable(place("s", 1, at_2_m=-10), (90,), 1))
+
+
+class TheWalks(unittest.TestCase):
+    def route(self):
+        return np.c_[np.arange(0, 6, 0.05), np.zeros(120)]
+
+    def test_the_arc_leaves_along_the_heading_turns_to_its_side_and_ends_with_the_route(self):
+        for side in (1, -1):
+            for new, rest in S.arc_walk(np.zeros(2), side * -math.pi / 2, side, self.route()):
+                first = new[1] - new[0]
+                self.assertLess(V.angle(math.degrees(math.atan2(first[1], first[0])), -90 * side), 3)
+                self.assertLess(np.linalg.norm(np.diff(new, axis=0), axis=1).max(), 0.11)
+                np.testing.assert_allclose(rest[-1], self.route()[-1])
+
+    def test_the_collectors_rules(self):
+        p = W.resample(np.array([[0.0, 0.0], [1.0, 0.0], [1.0, 1.02]]))
+        self.assertEqual(len(p), math.ceil(2.02 / 0.05) + 1)
+        np.testing.assert_allclose(p[[0, -1]], [[0, 0], [1, 1.02]])
+        y = W.yaws(np.c_[np.arange(0, 2, 0.05), np.zeros(40)], 1.0)
+        self.assertEqual(y[0], 1.0)
+        self.assertTrue(0 < y[1] < 1.0 and abs(y[10]) < 1e-12)
+
+    def test_a_pose_file_has_what_the_renderer_checks(self):
+        walk = self.route()
+        p = W.pose_file("a_b_900001", "a_b", 7, walk[-1], walk, 0.0, lambda q: q + 1)
+        self.assertEqual((p["n_frames"], p["n_poses"], p["error"], p["listener_height_m"]), (120, 120, None, 1.3))
+        self.assertTrue(all(f["gs_eye"][2] == 1.3 for f in p["frames"]))
+        np.testing.assert_allclose(np.array(p["world_xy"]), walk + 1)
+
+
+class TheHostCheck(unittest.TestCase):
+    def rows(self, sides, level=-40.0):
+        return {("e", k): {"los": True, "lateral_deg": 30.0, "cue_side": s, "level_dbfs": level} for k, s in enumerate(sides)}
+
+    def test_it_passes_on_the_same_sound_and_fails_on_another(self):
+        old = self.rows([1] * 100)
+        self.assertTrue(W.host(self.rows([1] * 96 + [-1] * 4, -40.5), old, list(old))["passes"])
+        self.assertFalse(W.host(self.rows([1] * 94 + [-1] * 6), old, list(old))["passes"])
+        self.assertFalse(W.host(self.rows([1] * 100, -42.0), old, list(old))["passes"])
+
+
+class TheVideoCheck(unittest.TestCase):
+    def setUp(self):
+        walk = np.c_[np.arange(0, 1, 0.05), np.zeros(20)]
+        self.asked = W.pose_file("a_b_900001", "a_b", 7, walk[-1], walk, 0.0, lambda q: q)
+        self.got = {"world": [[x, y, 1.3] for x, y in walk], "gs_eye": [f["gs_eye"] for f in self.asked["frames"]],
+                    "gs_forward": [f["gs_forward"] for f in self.asked["frames"]], "video_frames": 20}
+
+    def test_the_asked_walk_passes(self):
+        self.assertTrue(V.verdict(self.asked, self.got, LIMITS)["ok"])
+
+    def test_a_cut_corner_a_turned_camera_or_a_lost_frame_fails(self):
+        cut = {**self.got, "world": [[x, y + 0.01, z] for x, y, z in self.got["world"]]}
+        turned = {**self.got, "gs_forward": [[math.cos(0.01), math.sin(0.01), 0]] * 20}
+        for bad in (cut, turned, {**self.got, "video_frames": 19}):
+            self.assertFalse(V.verdict(self.asked, bad, LIMITS)["ok"])
+
+    def test_the_converters_places_are_every_third_pose(self):
+        ext = np.repeat(np.eye(4)[None], 7, axis=0)
+        ext[:, :2, 3] = np.array(self.asked["world_xy"])[::3]
+        self.assertLess(V.labels_agree(ext, self.asked), 1e-9)
+        self.assertEqual(V.labels_agree(ext[:-1], self.asked), math.inf)
+
+    def test_six_walks_in_six_scenes_both_parts_both_sides(self):
+        rows = [{"set": "train", "scene": f"s{i}", "part": p, "side": s} for i in range(9) for p in W.TWO for s in (1, -1)]
+        got = V.choose(rows, 6)
+        self.assertEqual(len({r["scene"] for r in got}), 6)
+        self.assertEqual(sum(r["part"] == "beside" for r in got), 3)
+        self.assertEqual({r["side"] for r in got}, {1, -1})
+
+
+class TheProbesRule(unittest.TestCase):
+    def block(self, mean, lo=None):
+        return {"balanced": {"mean": mean, "lo": mean - 0.05 if lo is None else lo}}
+
+    def read(self, two, part=0.8, swapped=0.1, one=0.5, lo=None):
+        return P.decide({"two_ear": self.block(two, lo), "swapped": self.block(swapped), "one_channel": self.block(one)},
+                        {"beside": self.block(0.9), "behind to one side": self.block(part)})["reading"]
+
+    def test_the_three_readings(self):
+        self.assertEqual(self.read(0.85), "GO")
+        self.assertEqual(self.read(0.64), "NO")
+        for other in (self.read(0.75), self.read(0.85, lo=0.69), self.read(0.85, part=0.6), self.read(0.85, swapped=0.35), self.read(0.85, one=0.65)):
+            self.assertEqual(other, "goes to hear-planning")
+
+    def test_a_scene_is_in_one_half_and_the_halves_are_even(self):
+        h = P.halves([f"s{i}" for i in range(101)] * 2)
+        self.assertEqual(len(h), 101)
+        self.assertEqual(sum(h.values()), 50)
+
+
+class TheBlocks(unittest.TestCase):
+    def test_they_parse(self):
+        for f in ("side_probe_blocks/run.sh", "side_probe_blocks/video.sh", "mesh_check_blocks/setup.sh"):
+            self.assertEqual(subprocess.run(["bash", "-n", str(HERE / f)], check=False).returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
