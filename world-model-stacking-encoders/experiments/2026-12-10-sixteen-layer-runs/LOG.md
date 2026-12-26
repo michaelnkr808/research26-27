@@ -251,3 +251,13 @@
 - **Saved:** `results/stacking-encoders-l16-train-dinov3-j-s0/l9l7t-pod-log.log` (sha256 3b58e53a86e2), `l9l7t-pod-final.json`, `job-final.json`; ledger row filled. TTL deletes the finished Job at 2027-01-01T22:51Z.
 - **Bridge:** none-f's two pods are Pending. 15 GPUs and 9 unfinished Jobs of ours; 2 evaluation pods for 3 ended runs. `dinov3-f` needs two places under both limits, so it goes in when at most one evaluation pod is left.
 - **Next step:** dinov3 F, still training; none-f's first minutes; then `dinov3-f`.
+
+
+## 2026-12-26T01:12Z [agent] The fourth A100 bridge Job (dinov3-f) is submitted; three of four none-f shards are done; no outcome read
+- **dinov3-f submitted (verified, kubectl),** under the owner's yes of 2026-12-25T19:00Z: `stacking-encoders-l16-a100-bridge-dinov3-f-s0-e41`, uid 0407dd1e-583d-4d04-966c-d3b4aedcd2bc, created 2026-12-26T01:11:58Z, 4 shards, 2 at a time, one A100 80 GB each, 4 environments. File as merged in PR #268 (sha256 73507c73f002). Code check ok, preflight RESULT=ok, server dry run passed, no Job of that name.
+- **Test-set use, logged before any outcome is read:** 2026-12-26 (UTC), clean LIBERO, 2,000 rollouts, evaluation seed 41, `--t-d` not given (the default of the 8-layer passes); checkpoint `/mnt/runs/runs/afm-dinov3-s0/model.pt` (8 layers, DINOv3, first-frame mask, training seed 0, sha256 dc682eb3b36fdb0c6e73da05c6a3975d06af7006c7ed067596ac7af60c3f0474).
+- **Count:** 13 GPUs and 9 unfinished Jobs before, pending pods counted; 15 and 10 after. A100 quota 4 of 4; our evaluation pods 3 for 3 ended training runs.
+- **none-f, shards 0 to 2 (verified, pod logs; structure only):** exit 0, 500 of 500 each, no row with an error, no double key, evaluation seed 41, records equal to the printed sha256; checkpoint 921a640297d3, env bundle key 9182f8131559, `action mask first_frame`, A100-SXM4-80GB. GPU use over the rollout phase 69.0, 74.8 and 72.3%; 0.60 to 0.61 h each. Shard 3 is Pending.
+- **Saved:** `results/eval-a100/bridge/none-f/` and `none-f-code/`; ledger rows, with c-radiov4 e42 shard 3 of the diagnosis (t_d = 10, exit 0, 500 of 500, records checks clean, GPU 90.8%).
+- **Training dinov3 F:** Running, 0 restarts, step 20,100 written, GPU 70.8% over the last hour.
+- **Next step:** none-f's shard 3 and dinov3-f; when all four Jobs are complete, tell the lead and run `depth_reading.py bridge`; the lead recounts before the outcome is named.
