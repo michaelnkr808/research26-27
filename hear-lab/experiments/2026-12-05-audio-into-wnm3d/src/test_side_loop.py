@@ -273,6 +273,11 @@ class Reading(Tmp):
         self.assertEqual((r["ends"]["off"]["not_reached"], r["ends"]["off"]["walks_with_a_stall_recovery"], r["ends"]["off"]["reached_2_m"]), ({"blocked path": 4}, 4, 0))
         self.assertEqual((r["primary"]["reached"]["intact"], r["beside_with_recovery_metres_counted"]["reached"]["intact"]), (0, 4))
 
+    def test_a_line_torn_by_a_crash_is_dropped(self):
+        p = self.d / "log.jsonl"
+        p.write_text('{"a": 1}\n{"a": 2}\n{"a": ', encoding="utf-8")
+        self.assertEqual(SL.rows(p), [{"a": 1}, {"a": 2}])
+
     def test_no_length_loses_the_side_at_the_end(self):
         for k in range(4, 14):
             for turn in (7, 30, 61):
@@ -434,6 +439,16 @@ raise SystemExit(0 if walks[e][2] else 1)
         rc, out, root = self.run_it(dead=["swapped"])
         self.assertEqual(rc, 0, out)
         self.assertEqual((self.reading(root)["read"], (root / "exchanged.aside").read_text(encoding="utf-8")), (12, ""))
+
+    def test_two_dead_clients_apart_do_not_end_the_run(self):
+        rc, out, root = self.run_it(dead=["swapped", "swapped-resume2"], once=[("swapped", 5)])
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.reading(root)["read"], 12)
+
+    def test_the_number_of_tries_is_limited(self):
+        rc, out, _ = self.run_it(lambda text: text.replace("('off', 5)", "('off', int(e.rsplit('_', 1)[1]))").replace("not seen.exists()", "len(walks) > 1"), once=[("off", 5)])
+        self.assertEqual(rc, 5, out)
+        self.assertIn("10 further tries were not enough", out)
 
     def test_a_client_that_never_begins_ends_the_run(self):
         rc, out, _ = self.run_it(dead=["off", "off-resume1"])

@@ -112,10 +112,15 @@ def cmd_exp_config(a) -> int:
 
 
 # ----------------------------------------------------------------------------- a condition's files
+def rows(p: Path) -> list:
+    """A log's lines; a last line that a crash left without its end is dropped."""
+    text = p.read_text(encoding="utf-8") if p.exists() else ""
+    return [json.loads(x) for x in text[:text.rfind("\n") + 1].splitlines() if x.strip()]
+
+
 def load(root: Path, condition: str) -> dict:
     """Every finished episode of a condition, from the pass and its later tries, and what is wrong with the files. A try that died early has none."""
     eps, problems = {}, []
-    rows = lambda p: ER.jsonl(p) if p.exists() else []   # noqa: E731
     for run in (root / condition, *root.glob(f"{condition}-resume*")):
         d = run / "runs" / "T"
         ends = rows(d / "rung1_episodes.jsonl")

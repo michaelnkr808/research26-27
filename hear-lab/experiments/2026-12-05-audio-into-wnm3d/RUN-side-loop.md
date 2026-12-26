@@ -19,12 +19,12 @@ Machine, stop timer, upload, set-up, R-E (a) and the plumbing check as `RUN-eval
     python side_loop.py exp-config --base <GN0>/<test_unseen.yaml> --parquet <D>/starts.parquet --out <D>/exp-config.yaml
     nohup bash side_loop_blocks/passes.sh <ROOT> <D> ../config-eval-side.yaml <COMMIT> -- <the audio arguments of stope_run.sh, as in RUN-eval-fs1.md> > passes.log 2>&1 < /dev/null &
 
-`passes.sh` drives the first 4 starts, checks them, then all starts intact, exchanged and off, each checked when it ends, and reads the three together. All paths must be absolute. The client stops at a start that fails: that start is tried once more, and if it fails again it is set aside (`<ROOT>/<condition>.aside`), the rest is driven on, and it is left out of all three conditions. Each try is one more load of the server. More than 3 such starts in one condition, or a client that does not begin twice in a row, end the run. A few minutes in, the GPU must be busy.
+`passes.sh` drives the first 4 starts, checks them, then all starts intact, exchanged and off, each checked when it ends, and reads the three together. All paths must be absolute. The client stops at a start that fails: that start is tried once more, and if it fails again it is set aside (`<ROOT>/<condition>.aside`), the rest is driven on, and it is left out of all three conditions. Each try is one more load of the server. More than 3 such starts or more than 10 further tries in one condition, or a client that does not begin twice in a row, end the run. A few minutes in, the GPU must be busy.
 
 | Exit | Meaning | What then |
 |---|---|---|
 | 0 | read | `<ROOT>/read.json`: the difference, the claim allowed by item 7, and beside it, without a bar, the parts, the angles, the first block, how the walks ended |
-| 5 | the first 4 starts did not all end as written, more than 3 starts failed twice in a condition, or the client did not begin | copy off, destroy, back to hear-planning |
+| 5 | the first 4 starts did not all end as written, more than 3 starts failed twice or more than 10 further tries were needed in a condition, or the client did not begin | copy off, destroy, back to hear-planning |
 | 6 | a check said no (`steps.log` names it), nothing is read | the same |
 
 ## 3. What a check refuses

@@ -2,8 +2,8 @@
 """How many of train-fs1's correctly decoded walks reach 2 m when the metres of a stall recovery do not count (PLAN.md note "2026-12-26: backing up is
 not walking"). Run: python3.11 stall_recount.py --results <results> --out <results/heading-2m-v1/recovery.json>
 
-These walks were driven before recoveries were logged. A recovery is told by its step: 0.08 m backwards; the walk's own steps are 0.15 m at most and
-may go backwards too, so a few of theirs could be taken for one. The side needs the source's place, which render rows hold."""
+These walks were driven before recoveries were logged. A recovery is told by its steps, 0.08 m straight back, at least 3 in a row (GN0 makes 8); a
+single one is a step of the walk's own."""
 from __future__ import annotations
 
 import argparse
@@ -17,14 +17,16 @@ import evalfs1_read as ER
 import heading_2m as H
 import walk_cap as W
 
-STEP_M, WITHIN_M = 0.08, 0.004
+STEP_M, WITHIN_M, IN_A_ROW = 0.08, 0.004, 3
 
 
 def recovery_frames(eyes, forward) -> list:
-    """The frames from which the robot moved 0.08 m straight back."""
+    """The frames from which a recovery moved the robot."""
     d = np.diff(np.asarray(eyes, dtype=float)[:, :2], axis=0)
     size, ahead = np.linalg.norm(d, axis=1), (d * np.asarray(forward, dtype=float)[:-1, :2]).sum(1)
-    return np.flatnonzero((np.abs(size - STEP_M) < WITHIN_M) & (ahead < -0.5 * size)).tolist()
+    at = np.flatnonzero((np.abs(size - STEP_M) < WITHIN_M) & (ahead < -0.5 * size))
+    runs = np.split(at, np.flatnonzero(np.diff(at) > 1) + 1)
+    return [int(k) for r in runs if len(r) >= IN_A_ROW for k in r]
 
 
 def recount(run: Path) -> dict:
@@ -60,7 +62,7 @@ def main(argv=None) -> int:
     ap.add_argument("--results", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args(argv)
-    rep = {"what": __doc__.splitlines()[0], "runs": {k: recount(a.results / v) for k, v in H.RUNS.items()},
+    rep = {"what": "train-fs1's correctly decoded walks: how many reach 2 m when the metres of a stall recovery count and when they do not", "runs": {k: recount(a.results / v) for k, v in H.RUNS.items()},
            "guard_at_150_reach_0.775": {str(d): H.guard(150, (0.775, 0.775), d) for d in (0.15, 0.2, 0.3)}, "guard_at_150_reach_0.8": {str(d): H.guard(150, (0.8, 0.8), d) for d in (0.15, 0.2, 0.3)}}
     a.out.write_text(json.dumps(rep, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(rep))

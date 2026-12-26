@@ -1,5 +1,5 @@
 {
- "what": "How many of train-fs1's correctly decoded walks reach 2 m when the metres of a stall recovery do not count (PLAN.md note \"2026-12-26: backing up is",
+ "what": "train-fs1's correctly decoded walks: how many reach 2 m when the metres of a stall recovery count and when they do not",
  "runs": {
   "a0": {
    "walks": 30,
