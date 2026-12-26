@@ -220,6 +220,7 @@ def cmd_pass(a) -> int:
     s2cfg = yaml.safe_load((EXP / cfg["audio"]["step2_config"]).read_text(encoding="utf-8"))
     xcfg = yaml.safe_load((EXP / cfg["audio"]["encoder_check_config"]).read_text(encoding="utf-8"))
     scfg = yaml.safe_load((EXP / "config-train-fs1.yaml").read_text(encoding="utf-8"))
+    scfg["audio"]["ear_noise_dbfs"] = cfg["audio"]["ear_noise_dbfs"]
     ids = a.ids.read_text(encoding="utf-8").split()
     bench = yaml.safe_load(a.exp_config.read_text(encoding="utf-8"))["TASK_CONFIG"]
     if bench["ENVIRONMENT"]["ITERATOR_OPTIONS"]["SHUFFLE"] or not a.walk_cap:

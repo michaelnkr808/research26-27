@@ -100,7 +100,7 @@ def main(argv=None) -> int:
                 walks[r["scene"]].append(steps(r))
         n = [x for v in walks.values() for x in v]
         out["sets"][name] = {"walks": len(n), "scenes": len(walks), "steps": sum(n), "walks_with_one_step": sum(x == 1 for x in n), "steps_per_walk_median": float(np.median(n)), "steps_beside": sum(steps(r) for r in rows if r["part"] == "beside"),
-                             "simulated": [chance(walks, k, e, source, mean, rng) for k in (len(walks), *a.scenes) for e in (0.0, 1.0, 2.0)]}
+                             "simulated": [chance(walks, k, e, source, mean, rng) for k in dict.fromkeys(min(n, len(walks)) for n in (len(walks), *a.scenes)) for e in (0.0, 1.0, 2.0)]}
     a.out.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(out, indent=1))
     return 0

@@ -2,7 +2,7 @@
 
 The closed loop of PLAN amendment "2026-12-26: the source beside or behind" (items 7 to 9), read by the bar of "2026-12-25: heading after 2 m": every start is driven with ears intact, ears exchanged and audio off, until the robot has walked 2 m or answered 8 queries. Code: `src/side_loop.py`, `src/walk_cap.py`, `src/side_loop_blocks/passes.sh`; values: `config-eval-side.yaml`; the services, the client and the server are eval-fs1's.
 
-**Not approved, and not ready to rent.** Missing: the new weights and the statistics saved with them, the sound of the starts (`RUN-side-probe.md`), the owner's decision about a microphone noise, a quote with its own yes. The `pending` values of `config-eval-side.yaml` hold these places, and `check-config` refuses the file while one is left. If the noise is decided, the render service has to add it before this sheet is used.
+**Not approved, and not ready to rent.** Missing: the new weights and the statistics saved with them, the sound of the starts (`RUN-side-probe.md`), a quote with its own yes. The `pending` values of `config-eval-side.yaml` hold these places, and `check-config` refuses the file while one is left. The hiss in both ears (PLAN amendment 2026-12-26) is built in: the render service adds it, and the encoder service refuses weights whose training config names another hiss or none.
 
 ## 1. On the Mac, free
 

@@ -294,7 +294,10 @@ def feature_settings(ecfg: dict, xcfg: dict, acfg: Optional[dict] = None) -> Opt
     sha-pinned config.yaml (xcfg), never restated; ref_rate_hz, bin_s and n_bins come from the features block (the
     values of config-stopd.yaml). acfg (the stop A config's audio block, when given) must configure the same features:
     both or neither, the same width and token count (ours: a refusal rather than a model fed a stream it was not
-    built for)."""
+    built for), and the same hiss in the ears (audio.ear_noise_dbfs, absent in both or equal)."""
+    if acfg is not None and acfg.get("ear_noise_dbfs") != ecfg["audio"].get("ear_noise_dbfs"):
+        raise SystemExit(f"REFUSED: the model was trained with ear_noise_dbfs {acfg.get('ear_noise_dbfs')}, the evaluation config has "
+                         f"{ecfg['audio'].get('ear_noise_dbfs')}")
     fc = ecfg.get("features")
     if not fc:
         if acfg is not None and acfg.get("features"):
