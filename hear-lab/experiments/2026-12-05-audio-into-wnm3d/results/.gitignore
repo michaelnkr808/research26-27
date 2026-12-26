@@ -114,3 +114,12 @@
 !side-starts-v2/floor-check.json
 !side-starts-v2/gate-development.json
 !side-starts-v2/perfect-video.json
+!side-probe-v1/
+!side-probe-v1/read.json
+!side-probe-v1/host.json
+!side-probe-v1/video_check.json
+!side-probe-v1/gate-audible.json
+!side-probe-v1/clean/
+!side-probe-v1/clean/read.json
+!side-probe-v1/env/
+!side-probe-v1/env/*.txt

@@ -1415,3 +1415,8 @@ The reading as printed: "the repaired mesh is used, at 500 rays; the side out of
 **Review of #281** (fresh, read-only; findings at 40b7c77b): no must-fix; five points of wording, all put in above.
 **Departures.** The host differs from the first favourite of the price search, which was gone; it meets every requirement of the sheet and was cheaper than the limit. The hiss code was merged after the rental began and before the reading; the render is clean sound and does not use it.
 **Next step.** The retraining's preparation (videos of the 371 and 77 walks, features with the hiss, its config), then its quote with the test pass at one and at up to two starts per room. That rental needs the owner's own yes.
+
+## 2026-12-26 [agent, hear-experiment] (a slip in #281: result files force-added)
+**What happened.** #281 added the files of `results/side-probe-v1/` with `git add -f`, although `results/.gitignore` says not to force-add anything. They are the files `RUN-side-probe.md` names for the repo, plus the score without the hiss and the gate's counts; they were scanned for ids, keys and home paths before the commit, and the reviewer of #281 found none.
+**Fixed:** the ignore list now names them. No file was added or removed.
+**Next step.** The small data machine's build on this branch.
