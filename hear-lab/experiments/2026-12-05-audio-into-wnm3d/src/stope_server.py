@@ -213,7 +213,7 @@ class Runtime:
         row = {"session_id": sess, "query_index": item["query_index"], "frame_index": item["frame_index"],
                "sha_sent": item["sha_sent"], "sha_received": item["sha_received"], "present": item["present"],
                "consumed": bool(consumed), "t_head_s": time.perf_counter() - t0, "variant": self.variant,
-               "time_unix": time.time()}
+               "time_unix": time.time(), "noise_seed": getattr(head, "seed", None)}
         if "feats" in item:
             row.update({"feats_sha_sent": item["feats_sha_sent"], "feats_sha_received": item["feats_sha_received"]})
         log = self.probe_log if (self.probe_log is not None and sess == SI.PROBE_SESSION) else self.log

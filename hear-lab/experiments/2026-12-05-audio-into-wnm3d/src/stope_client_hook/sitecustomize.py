@@ -31,6 +31,9 @@ def _install():
         rung1_filter.install()
         import stope_client
         session = stope_client.session_from_env()
+        if os.environ.get("WALK_CAP"):
+            import walk_cap
+            walk_cap.install(session)
         stope_client.install(session)
         if os.environ.get("DAGGER_ROOT"):
             import dagger_client

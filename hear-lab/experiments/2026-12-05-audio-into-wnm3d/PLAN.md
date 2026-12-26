@@ -2028,6 +2028,18 @@ In return the gate is read in rooms that neither our training nor the released m
 
 **For the owner:** they agreed to #267's gate as one on held-out decision steps. The change of rooms is hear-planning's and is told to them with the retraining's quote.
 
+### 2026-12-26: backing up is not walking (a note to "heading after 2 m")
+
+**In short:** when the robot is stuck, GN0 moves it back by itself, 8 times 0.08 m, at most twice in a walk, without asking the model. Those metres were counted as walked. From here on they are not. Decided by hear-planning on 2026-12-26, before any model has run on the new starts; found by the review of #277.
+
+- **The rule.** Metres of a stall recovery count neither in the cap nor in the reading. The place at 2 m, the bar of 0.10, the contrast, the 8 queries and "not toward" for a walk that ends short all stay.
+- **Where it was found:** on train-fs1's correctly decoded walks (30 on A0's training routes, 10 of sampler-diag B1). In 9 of A0's walks part of the 2 m is backing up, and one of these ends 0.45 m from its start.
+- **What it changes there** (`src/stall_recount.py`, `results/heading-2m-v1/recovery.json`, `verified`): **24 of A0's 30 walks reach 2 m within 8 queries instead of 25,** with B1 31 of 40 instead of 32. The side changes in 2 walks. A walk with a recovery needs more queries (two now need all 8). These walks were driven before recoveries were logged, so a recovery is told there by its steps, 0.08 m straight back, at least 3 in a row.
+- **Not covered by the rule:** the metres walked forward again after a recovery do count, so a robot that runs into the same wall twice can still reach 2 m.
+- **Does the evidence of 2026-12-25 hold?** Yes: the cap was chosen because 32 of 40 walks reach 2 m, now 31. Its power table assumed that 80 % do; at 77.5 % a true heading effect of 0.20 passes at 150 starts in 0.71 instead of 0.74 (`speculative`, the same simulation). The cap stays at 8 queries.
+- **Reported beside, no bar:** the measure as first merged, with the recovery metres counted, so that a reader sees whether this rule matters; and per condition how many walks had a recovery and how many ended short, and why. A walk that uses up its 8 queries after a recovery is called "blocked path", one without "query cap": GN0's own "blocked" comes only at the third stall, after 9 queries, which the cap never reaches.
+- **A difference between conditions that only walks ending short carry is not a difference of heading.** The condition of item 7a, the pairs that reach 2 m in both, already guards against it.
+
 ### 2026-12-26: a hiss in both ears (PROPOSED, waiting for the owner)
 
 **Status: PROPOSED.** Not in force until the owner's words are recorded here. hear-planning and hear-experiment both recommend it; hear-planning asks. Until then no sound of the new starts is made and nothing below is built.

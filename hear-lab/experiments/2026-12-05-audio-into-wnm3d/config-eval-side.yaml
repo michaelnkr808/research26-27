@@ -1,0 +1,147 @@
+plan_confirmed: pending
+episodes:
+  candidates_file: pending
+  candidates_sha256: pending
+  n: pending
+  candidates_first_n: pending
+  allowed_failure_text: ear clipping failed
+variants:
+  order: [R, Z0, T]
+  R:
+    hooks: false
+    about: the released model, Step 1's server and client exactly (Step 1's hook only)
+  Z0:
+    hooks: true
+    stopa: audio_only
+    about: stop A's audio modules (zero-init output), no LoRA; with config-train.yaml the feature projector too, so Z0 with the features must still equal R (A4, R-E)
+  Z:
+    hooks: true
+    stopa: full
+    about: 'stop A''s whole change at step 0: LoRA rank 128 (B = 0) and the audio modules, frozen'
+  T:
+    hooks: true
+    stopa: trained
+    about: 'the trained model: stop A''s whole change (config-train.yaml), then stopa_patch.load_trainable_strict on server.trained_weights.file, refused unless its sha256 equals server.trained_weights.sha256'
+  R2:
+    hooks: false
+    about: a second load of the released model, only to tell host noise from wiring
+  condition: intact
+step1:
+  config: ../2026-11-21-rung1-wnm3d-baseline/config.yaml
+  config_sha256: f260a15d97bfd1da4bbc9bf1fbba2735a079ab609f3f62a656ad964cc86415ea
+  outcomes: ../2026-11-21-rung1-wnm3d-baseline/results/main/runs/main/rung1_episodes.jsonl
+upstream:
+  wnm_3d_commit: 7fe2d5f93a8dc4e2a5a2ec6fe174746928ecdcbb
+  gn0_commit: c92778118542bf1dd7d437855d06e0d822e8361d
+  files_sha256:
+    WNM-3D/scripts/inference/wnm_3d_server.py: 4a8d4e085a74e63cb4e7fab24371c695ec035fa79456c81323640a262fd08583
+    WNM-3D/scripts/inference/wnm_3d_server.sh: 150f291ededc064f95ee69890ad583d2b9b54a92a301f27e932605502e02b32f
+    WNM-3D/scripts/inference/wnm_3d_common.py: 8b0513d62001171b09b537607b8ecd00d063aa087d3ef2fe8e0fd99bfc8865cc
+    WNM-3D/gammanav/vln/model/wnm_3d/inference_policy.py: fb5161841adcd5d43af74f19daffc60a04f0924c9575bf16f424c90e9a6cefbd
+    WNM-3D/gammanav/vln/model/wnm_3d/model.py: fe237c40b7bfe24abbc9ad4cb2f1379c4941e81aa7fcec82ba09d25cdbfca2b8
+    WNM-3D/gammanav/vln/model/wnm_3d/action_head/wan_flow_matching_action_tf.py: c1b4bb50f654b64e8967028191e622c33b4376792fafcf744266dc0145cc9f7f
+    GN0/gn0/agents/remote.py: 0ce2f2d466cb71d3abb54cfb45dd824f8f4caf519e241cddd804ea26ae3eda5d
+    GN0/gn0/evaluation/remote.py: 817d315db0ba127cf373e5fc6d664124956a41caf5a9d0c356acc7412f75feaf
+    GN0/gn0/remote/client.py: 02a56e1931f14a8d6d6223f8f7d17b3c9103c7fc3b7680ebbc0d99ea000bfef2
+    GN0/scripts/evaluation/eval_remote.sh: 9e0213b92108df2940e37cb5fc3fefc3e679eae6cd469d749de89b10aefaf1f0
+server:
+  stopa_config: pending
+  stopa_config_sha256: pending
+  trained_weights:
+    file: pending
+    sha256: pending
+    metadata:
+      file: pending
+      sha256: pending
+    conf:
+      file: pending
+      sha256: pending
+    model_config:
+      file: pending
+      sha256: pending
+    accepted_paths:
+    - file: conf
+      key: transforms.10.tokenizer_path
+      release: ./checkpoints/umt5-xxl
+      trained: /workspace/WNM-3D/checkpoints/umt5-xxl
+    - file: model_config
+      key: action_head_cfg.config.diffusion_model_cfg.diffusion_model_pretrained_path
+      release: ./checkpoints/Wan2.2-TI2V-5B
+      trained: /workspace/WNM-3D/checkpoints/Wan2.2-TI2V-5B
+    - file: model_config
+      key: action_head_cfg.config.image_encoder_cfg.image_encoder_pretrained_path
+      release: ./checkpoints/Wan2.1-I2V-14B-480P/models_clip_open-clip-xlm-roberta-large-vit-huge-14.pth
+      trained: /workspace/WNM-3D/checkpoints/Wan2.1-I2V-14B-480P/models_clip_open-clip-xlm-roberta-large-vit-huge-14.pth
+    - file: model_config
+      key: action_head_cfg.config.text_encoder_cfg.text_encoder_pretrained_path
+      release: ./checkpoints/Wan2.2-TI2V-5B/models_t5_umt5-xxl-enc-bf16.pth
+      trained: /workspace/WNM-3D/checkpoints/Wan2.2-TI2V-5B/models_t5_umt5-xxl-enc-bf16.pth
+    - file: model_config
+      key: action_head_cfg.config.vae_cfg.vae_pretrained_path
+      release: ./checkpoints/Wan2.2-TI2V-5B/Wan2.2_VAE.pth
+      trained: /workspace/WNM-3D/checkpoints/Wan2.2-TI2V-5B/Wan2.2_VAE.pth
+    - file: model_config
+      key: action_head_cfg.config.vggt_checkpoint_path
+      release: ./checkpoints/vggt_omega_1b_512.pt
+      trained: checkpoints/vggt_omega_1b_512.pt
+instruction:
+  always_use_default_instruction: true
+  default_instruction: Go to the sound.
+  variants: [T]
+  probe_instruction: Go to the sofa.
+features:
+  tap: ild_ipd
+  ref_values: audio.encoder_check_config
+  ref_rate_hz: 100.0
+  bin_s: 1.0
+  n_bins: 10
+  dim: 192
+client:
+  pose_cross_check_tol_m: 0.001
+audio:
+  mesh_rule: repair
+  step2_config: ../2026-11-26-step2-audio-check/config.yaml
+  step2_config_sha256: 83aff221ae4652a06428ef5235f0167e34b3e404c9d7b32c1f91683519c5bc71
+  encoder_check_config: ../2026-12-03-encoder-check/config.yaml
+  encoder_check_config_sha256: e24819b001f4398281554592ff564579eea4f7a7daab0a0ff948d526e4f1f79a
+  sample_rate_hz: 44100
+  gain_db: -13.395361248929643
+  gain_file_sha256: 62d1159788cedb9e16fc53aaacbbd9cf71314aaf21faf3fd8d93820d20e1e4e4
+clock:
+  video_fps: 10.0
+  substeps_per_frame: 3
+  window_s: 10.08
+  preroll_steps: 101
+services:
+  render_port: 18601
+  encoder_port: 18602
+  connect_timeout_s: 900
+host_check:
+  episode: 0710_841546_440
+  two_ear_sha256: 22670415f9cde669c82e16250f1ace664776319ad50bd25ae9b65b98729daa49
+timing:
+  step1:
+    n_episodes: 10
+    dev10_wall_s: 429.7
+    dev10_queries: 106
+    dev10_frames: 821
+    forward_s: 3.42
+  stopd:
+    simulate_s_per_step: 0.068
+    synth_s_per_step: 0.0157
+    scene_setup_s_mean: 0.52
+  e1_s_per_window: [0.058, 0.21]
+  a100_forward_factor: [1.5, 3.0]
+  server_ready_s: [150, 300]
+  e1_load_s: [30, 120]
+  create_to_upload_h: [0.15, 0.25]
+  setup_h: [0.8, 1.2]
+  host_check_h: [0.05, 0.1]
+  copy_off_h: [0.2, 0.3]
+rental:
+  machine: pending
+  disk_gb: pending
+  quote_usd: pending
+  stop_after_create_h: pending
+  end_grace_min: 20
+  run_name: side-loop-v1
