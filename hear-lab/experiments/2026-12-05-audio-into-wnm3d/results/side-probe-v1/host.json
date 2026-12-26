@@ -1,0 +1,10 @@
+{
+ "windows": 391,
+ "cue_side_same": 1.0,
+ "level_diff_median_db": 0.0,
+ "rule": {
+  "cue_side_same_min": 0.95,
+  "level_diff_median_max_db": 1.0
+ },
+ "passes": true
+}
