@@ -1,0 +1,323 @@
+{
+ "what": "possible starts with the source out of the picture and in acoustic sight; geometry only, no model and no sound",
+ "rule": {
+  "clear_m": 0.15,
+  "source_at_least_m": 2.0,
+  "goal_to_source_at_most_m": 1.5,
+  "route_left_at_least_m": 2.5,
+  "arc_radius_m": 0.6
+ },
+ "training": {
+  "scenes_with_files": 98,
+  "scenes_counted": 85,
+  "routes": 8364,
+  "starts_as_they_are": {
+   "in_acoustic_sight": 1864,
+   "and_out_of_the_picture": {
+    "places": 350,
+    "targets": 349,
+    "scenes": 60
+   },
+   "of_them_starts": 351,
+   "by_angle": {
+    "43 to 60": {
+     "left": 56,
+     "right": 72,
+     "scenes": 43,
+     "route_on_the_source_side_after_2_m": 118
+    },
+    "60 to 110": {
+     "left": 85,
+     "right": 120,
+     "scenes": 52,
+     "route_on_the_source_side_after_2_m": 191
+    },
+    "110 to 160": {
+     "left": 6,
+     "right": 9,
+     "scenes": 10,
+     "route_on_the_source_side_after_2_m": 15
+    },
+    "160 to 180": {
+     "left": 1,
+     "right": 2,
+     "scenes": 3,
+     "route_on_the_source_side_after_2_m": 3
+    }
+   }
+  },
+  "places_in_acoustic_sight": {
+   "places": 10727,
+   "targets": 3142,
+   "scenes": 84
+  },
+  "turned": {
+   "45 to 75": {
+    "left": {
+     "places": 7096,
+     "targets": 2345,
+     "scenes": 84
+    },
+    "right": {
+     "places": 7301,
+     "targets": 2443,
+     "scenes": 83
+    }
+   },
+   "75 to 105": {
+    "left": {
+     "places": 6200,
+     "targets": 2138,
+     "scenes": 84
+    },
+    "right": {
+     "places": 6568,
+     "targets": 2307,
+     "scenes": 80
+    }
+   },
+   "105 to 135": {
+    "left": {
+     "places": 3821,
+     "targets": 1437,
+     "scenes": 78
+    },
+    "right": {
+     "places": 3960,
+     "targets": 1536,
+     "scenes": 79
+    }
+   },
+   "135 to 160": {
+    "left": {
+     "places": 2805,
+     "targets": 1115,
+     "scenes": 70
+    },
+    "right": {
+     "places": 2838,
+     "targets": 1180,
+     "scenes": 75
+    }
+   },
+   "160 to 180": {
+    "left": {
+     "places": 2631,
+     "targets": 1072,
+     "scenes": 69
+    },
+    "right": {
+     "places": 2638,
+     "targets": 1096,
+     "scenes": 73
+    }
+   }
+  },
+  "distance_m_10_50_90": [
+   2.7,
+   4.1,
+   7.3
+  ],
+  "balanced_draw": {
+   "one per scene": {
+    "starts": 84,
+    "scenes": 84,
+    "beside, left": 21,
+    "beside, right": 21,
+    "behind to one side, left": 21,
+    "behind to one side, right": 21
+   },
+   "two per scene": {
+    "starts": 163,
+    "scenes": 84,
+    "beside, left": 40,
+    "beside, right": 41,
+    "behind to one side, left": 41,
+    "behind to one side, right": 41
+   },
+   "six per scene": {
+    "starts": 461,
+    "scenes": 84,
+    "beside, left": 115,
+    "beside, right": 115,
+    "behind to one side, left": 115,
+    "behind to one side, right": 116
+   },
+   "straight behind, one per scene": {
+    "starts": 79,
+    "scenes": 79,
+    "straight behind, left": 39,
+    "straight behind, right": 40
+   }
+  }
+ },
+ "development": {
+  "scenes_with_files": 241,
+  "scenes_counted": 220,
+  "routes": 970,
+  "starts_as_they_are": {
+   "in_acoustic_sight": 187,
+   "and_out_of_the_picture": {
+    "places": 44,
+    "targets": 43,
+    "scenes": 35
+   },
+   "of_them_starts": 44,
+   "by_angle": {
+    "43 to 60": {
+     "left": 5,
+     "right": 10,
+     "scenes": 14,
+     "route_on_the_source_side_after_2_m": 15
+    },
+    "60 to 110": {
+     "left": 9,
+     "right": 15,
+     "scenes": 20,
+     "route_on_the_source_side_after_2_m": 21
+    },
+    "110 to 160": {
+     "left": 2,
+     "right": 2,
+     "scenes": 4,
+     "route_on_the_source_side_after_2_m": 4
+    },
+    "160 to 180": {
+     "left": 1,
+     "right": 0,
+     "scenes": 1,
+     "route_on_the_source_side_after_2_m": 1
+    }
+   }
+  },
+  "places_in_acoustic_sight": {
+   "places": 1592,
+   "targets": 519,
+   "scenes": 201
+  },
+  "turned": {
+   "45 to 75": {
+    "left": {
+     "places": 955,
+     "targets": 379,
+     "scenes": 175
+    },
+    "right": {
+     "places": 989,
+     "targets": 387,
+     "scenes": 176
+    }
+   },
+   "75 to 105": {
+    "left": {
+     "places": 865,
+     "targets": 353,
+     "scenes": 169
+    },
+    "right": {
+     "places": 861,
+     "targets": 343,
+     "scenes": 169
+    }
+   },
+   "105 to 135": {
+    "left": {
+     "places": 451,
+     "targets": 205,
+     "scenes": 123
+    },
+    "right": {
+     "places": 515,
+     "targets": 222,
+     "scenes": 129
+    }
+   },
+   "135 to 160": {
+    "left": {
+     "places": 276,
+     "targets": 132,
+     "scenes": 88
+    },
+    "right": {
+     "places": 357,
+     "targets": 154,
+     "scenes": 96
+    }
+   },
+   "160 to 180": {
+    "left": {
+     "places": 246,
+     "targets": 121,
+     "scenes": 81
+    },
+    "right": {
+     "places": 311,
+     "targets": 137,
+     "scenes": 82
+    }
+   }
+  },
+  "distance_m_10_50_90": [
+   2.7,
+   4.0,
+   6.7
+  ],
+  "balanced_draw": {
+   "one per scene": {
+    "starts": 195,
+    "scenes": 195,
+    "beside, left": 48,
+    "beside, right": 49,
+    "behind to one side, left": 49,
+    "behind to one side, right": 49
+   },
+   "two per scene": {
+    "starts": 343,
+    "scenes": 195,
+    "beside, left": 86,
+    "beside, right": 86,
+    "behind to one side, left": 86,
+    "behind to one side, right": 85
+   },
+   "six per scene": {
+    "starts": 492,
+    "scenes": 195,
+    "beside, left": 123,
+    "beside, right": 125,
+    "behind to one side, left": 122,
+    "behind to one side, right": 122
+   },
+   "straight behind, one per scene": {
+    "starts": 115,
+    "scenes": 115,
+    "straight behind, left": 57,
+    "straight behind, right": 58
+   }
+  }
+ },
+ "check_on_development_scenes": {
+  "starts_with_the_source_in_the_picture_2_m_away": {
+   "places": 215,
+   "targets": 214,
+   "scenes": 129
+  },
+  "of_them_starts": 215,
+  "in_acoustic_sight": 127,
+  "usable_beside": 119,
+  "usable_behind_to_one_side": 54,
+  "balanced_draw_two_per_scene": {
+   "starts": 109,
+   "scenes": 87,
+   "beside, left": 31,
+   "beside, right": 31,
+   "behind to one side, left": 22,
+   "behind to one side, right": 25
+  }
+ },
+ "test_scene_files_not_on_the_mac": {
+  "routes": 1432,
+  "scenes": 416,
+  "starts_with_the_source_in_the_picture_2_m_away": 461,
+  "their_scenes": 262
+ }
+}
