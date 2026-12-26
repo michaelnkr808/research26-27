@@ -1342,3 +1342,12 @@ The reading as printed: "the repaired mesh is used, at 500 rays; the side out of
 **Found on the way** (GN-Bench-Tools at 0ce8367, `derive_affine_transform`): the simulator fits its world-to-picture map to each episode's own route. On a route that hardly moves along one axis the map is rounding noise, and a robot off that route sees the wrong place. One of eval-fs1's 279 episodes is such a case (`verified` from the routes; the others agree within 0.05 m up to one metre beside the route), too few to matter for its readings.
 **Cost:** none. No instance exists.
 **Next step:** the owner chooses between new walks and GN-Matrix's own, and answers on the downloads; then the walks are checked on the floor maps, and the quote of `RUN-side-probe.md` goes to the owner.
+
+## 2026-12-26 [agent, hear-experiment] (the gate before the driving test moved to the development walks; nothing rendered or rented)
+**Goal.** hear-planning asked whether the gate could be read in more rooms than the 14 held-out ones, and agreed to the result the same day. PLAN amendment "2026-12-26: the gate on the development walks".
+**Counted** (`verified`, geometry only): the 221 development walks give 592 steps in 155 scenes, at most the first 4 of a walk, all before the source is in the picture; under (ii) 217 walks, 487 steps, 152 scenes.
+**Simulated** (`speculative`, differences borrowed from 9 scenes of train-fs1): an effect of train-fs1's size is found in 0.93 of cases with all scenes, against 0.67 on the held-out walks; 0.50 at the limit of 55 scenes. Under (ii) 0.91, so "probably unreadable under (ii)" in the amendment before this one no longer holds.
+**Price in evidence:** gate and development reading share starts, so they are one piece of evidence, and the paper rests on the test pass.
+**Checks.** `side_gate.py` without the new options writes the old `gate.json` byte for byte; 52 tests, OK.
+**Cost:** none. No instance exists.
+**Next step:** unchanged: the owner's answers on the walks, the downloads and the small rental.

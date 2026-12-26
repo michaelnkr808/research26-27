@@ -3,6 +3,9 @@
 
   python -m unittest test_side_starts
 """
+import contextlib
+import io
+import json
 import math
 import os
 import shutil
@@ -187,6 +190,23 @@ class TheGate(unittest.TestCase):
     def test_steps_before_the_source_is_in_the_picture(self):
         self.assertEqual([GATE.blind_steps({"frames": 100, "in_picture_from": k}) for k in (1, 3, 4, 24, None)], [1, 1, 2, 8, 34])
 
+
+    def test_only_the_asked_set_and_the_first_steps_are_counted(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        (d / "train-fs1/targeted").mkdir(parents=True)
+        loss = [{"set": "decision", "episode": f"a_{s}_{e}", "step": k, "condition": c, "action_loss": float(c == "swapped") + 0.01 * k}
+                for s in range(3) for e in range(2) for k in range(4) for c in ("intact", "swapped")]
+        (d / "train-fs1/targeted/losses.jsonl").write_text("".join(json.dumps(r) + "\n" for r in loss), encoding="utf-8")
+        walk = {"frames": 60, "part": "beside"}
+        rows = [{**walk, "set": w, "scene": f"{w}{i}", "in_picture_from": k} for w in ("heldout", "development") for i, k in enumerate((1, 30))]
+        (d / "s.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+        before, GATE.RUNS = GATE.RUNS, 2
+        self.addCleanup(setattr, GATE, "RUNS", before)
+        with contextlib.redirect_stdout(io.StringIO()):
+            GATE.main(["--results", str(d), "--starts", str(d / "s.jsonl"), "--beside", str(d / "s.jsonl"), "--out", str(d / "o.json"), "--set", "development", "--most", "4", "--scenes", "1"])
+        got = json.loads((d / "o.json").read_text(encoding="utf-8"))["sets"]["(i) beside and behind"]
+        self.assertEqual((got["walks"], got["steps"], got["walks_with_one_step"]), (2, 5, 1))
 
     def test_the_simulated_effect_is_the_asked_one(self):
         source = [[np.array([1.0, 3.0]), np.array([6.0])], [np.array([-2.0])]]

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""The decision-step gate on the held-out new walks: how many steps it has and how often its reading 5 would come out (PLAN.md amendment "2026-12-26: the source beside or behind", item 7).
+"""The decision-step gate on the new walks: how many steps it has and how often its reading 5 would come out (PLAN.md amendment "2026-12-26: the source beside or behind", item 7,
+and "2026-12-26: the gate on the development walks").
 
   side_gate.py --results <results> --starts <side-probe-inputs/starts.jsonl> --beside <the same drawn with --beside> --out <gate.json>     (counts only, no ids)
+  ... --set development --most 4 --scenes 93 70 55 --out <gate-development.json>                 (that set, at most the first 4 steps of a walk)
 
-Simulated: every held-out scene and walk borrows a scene and an episode of train-fs1's 544 decision steps, with their differences
+Simulated: every scene and walk of the set borrows a scene and an episode of train-fs1's 544 decision steps, with their differences
 (intact minus exchanged) in order, so steps of one walk stay as alike as they were there. The usual borrowed difference is taken out
 and "effect" times train-fs1's own mean difference over its steps put in, so 0 is no effect and 1 is the one measured there.
 """
@@ -65,18 +67,22 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     for k in ("results", "starts", "beside", "out"):
         ap.add_argument(f"--{k}", required=True, type=Path)
+    ap.add_argument("--set", default="heldout", choices=("heldout", "development"))
+    ap.add_argument("--most", type=int, default=0)
+    ap.add_argument("--scenes", type=int, nargs="+", default=[12, 10, 8, 6])
     a = ap.parse_args(argv)
-    held = lambda p: [r for r in map(json.loads, p.read_text(encoding="utf-8").splitlines()) if r["set"] == "heldout"]
+    held = lambda p: [r for r in map(json.loads, p.read_text(encoding="utf-8").splitlines()) if r["set"] == a.set]
+    steps = lambda r: min(blind_steps(r), a.most or r["frames"])
     source, mean = saved(a.results / "train-fs1" / "targeted" / "losses.jsonl")
     rng = np.random.default_rng(SEED)
-    out = {"what": "the gate before the loop on the held-out new walks, geometry and a simulation; no model run", "train_fs1_mean_difference": mean, "borrowed_from": {"scenes": len(source), "episodes": sum(map(len, source))}, "sets": {}}
+    out = {"what": f"the gate before the loop on the {'held-out' if a.set == 'heldout' else a.set} new walks, geometry and a simulation; no model run", "train_fs1_mean_difference": mean, "borrowed_from": {"scenes": len(source), "episodes": sum(map(len, source))}, "sets": {}}
     for name, rows in (("(i) beside and behind", held(a.starts)), ("(ii) beside only", held(a.beside))):
         walks = defaultdict(list)
         for r in rows:
-            walks[r["scene"]].append(blind_steps(r))
+            walks[r["scene"]].append(steps(r))
         n = [x for v in walks.values() for x in v]
-        out["sets"][name] = {"walks": len(n), "scenes": len(walks), "steps": sum(n), "walks_with_one_step": sum(x == 1 for x in n), "steps_per_walk_median": float(np.median(n)), "steps_beside": sum(blind_steps(r) for r in rows if r["part"] == "beside"),
-                             "simulated": [chance(walks, k, e, source, mean, rng) for k in (len(walks), 12, 10, 8, 6) for e in (0.0, 1.0, 2.0)]}
+        out["sets"][name] = {"walks": len(n), "scenes": len(walks), "steps": sum(n), "walks_with_one_step": sum(x == 1 for x in n), "steps_per_walk_median": float(np.median(n)), "steps_beside": sum(steps(r) for r in rows if r["part"] == "beside"),
+                             "simulated": [chance(walks, k, e, source, mean, rng) for k in (len(walks), *a.scenes) for e in (0.0, 1.0, 2.0)]}
     a.out.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(out, indent=1))
     return 0

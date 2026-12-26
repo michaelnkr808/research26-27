@@ -2,7 +2,7 @@
 """The walks from the new starts: poses as WNM-3D's teacher data has them, and their sound for the probe (PLAN.md amendment "2026-12-26: the source beside or behind").
 
   side_walks.py inputs --results <results> --check3 <check3_full> --starts <starts.jsonl> --out-dir <results/side-probe-inputs>
-  side_walks.py inputs ... --beside                                      (option (ii)'s gate set: held-out starts beside only; starts.jsonl and counts.json)
+  side_walks.py inputs ... --beside                                      (option (ii)'s gate sets: held-out and development starts beside only; starts.jsonl and counts.json)
   side_walks.py perfect --results <results> --check3 <check3_full> --inputs <dir> --out <perfect.json>       (a video without any fault through the video check, all walks)
   side_walks.py render --inputs <dir> --run <dir> --rlr-root ... --hrtf ... --sound ... --workers N        (Linux only)
   side_walks.py host   --run <dir> --saved <results/mesh-check-v1> --out <host.json>
@@ -149,7 +149,7 @@ def cmd_inputs(a) -> int:
         steps = np.concatenate([TT.nav_actions(TT.build_extrinsics(world[::3], yaw), i)[:8] for i in range(0, max(1, len(world[::3]) - 8), 8)])
         return yaw, world, walk, route[-1], float(np.degrees(np.abs(steps[:, 2])).max()), float(np.linalg.norm(steps[:, :2], axis=1).max())
 
-    parts, sets = (("beside",), {"heldout": SETS["heldout"]}) if a.beside else (TWO, SETS)
+    parts, sets = (("beside",), {k: SETS[k] for k in ("heldout", "development")}) if a.beside else (TWO, SETS)
     for name, (split, scenes) in scenes_of(a.results).items():
         if name not in sets:
             continue
