@@ -2234,3 +2234,11 @@ Nothing is rented or approved. **Next step:** the lead's answer. On (a): the des
 - The 5,000-ray render raised only the indirect rays; the direct rays stayed at 500.
 
 The choice put to the lead and planning's recommendation stand. No answer yet; nothing is built or rented for the next run.
+
+**Forty-first addendum, 2026-12-26T05:34Z [agent, lead, planning].** The lead chose (a), the smaller question (planning window: "yeah thats fine", asked as "Do you want to switch the paper to this smaller question?"): the source is outside the camera's view at the start with nothing blocking the sound, and the test is whether two-ear sound makes the robot head toward it (intact, ears exchanged, audio off, in closed loop). Not a rental yes.
+
+- hear-experiment, all free and on the Mac: count the possible starts first (training, development, test; test scenes from geometry only), then the design amendment to PR #267 by reviewed PR, then a probe on the new starts with its bar written before it is read.
+- hear-literature: a novelty check of the new wording.
+- The lead also asked whether to scale up to the larger, out-of-sight question afterwards if time allows. Planning agrees with the order and adds that time alone does not unlock it: the probe found no usable side cue there, so it needs a different cue first (for example how the sound changes as the robot moves, `speculative`, untested). A possible extension, not planned, and the credit does not cover a second run by planning's estimate.
+
+**Next step:** the count of starts from hear-experiment; if a split is too small for the bar of 0.10, planning takes it to the lead before anything is built. Then the amendment, the probe, the gain and microphone-noise decision (PR #266) and a quote for the lead's own yes in the experiment window, for a start by about 2027-01-04.
