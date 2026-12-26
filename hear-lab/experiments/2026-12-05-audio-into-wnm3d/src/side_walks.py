@@ -2,6 +2,8 @@
 """The walks from the new starts: poses as WNM-3D's teacher data has them, and their sound for the probe (PLAN.md amendment "2026-12-26: the source beside or behind").
 
   side_walks.py inputs --results <results> --check3 <check3_full> --starts <starts.jsonl> --out-dir <results/side-probe-inputs>
+  side_walks.py inputs ... --beside                                      (option (ii)'s gate set: held-out starts beside only; starts.jsonl and counts.json)
+  side_walks.py perfect --results <results> --check3 <check3_full> --inputs <dir> --out <perfect.json>       (a video without any fault through the video check, all walks)
   side_walks.py render --inputs <dir> --run <dir> --rlr-root ... --hrtf ... --sound ... --workers N        (Linux only)
   side_walks.py host   --run <dir> --saved <results/mesh-check-v1> --out <host.json>
 
@@ -24,13 +26,14 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import side_starts as S  # noqa: E402
-from export_walks import choose  # noqa: E402
+from export_walks import choose, verdict  # noqa: E402
 
 STEP, LOOKAHEAD_M, WINDOW = 0.05, 0.5, 9
 SETS = {"train": 8, "heldout": 8, "development": 2}
 TWO = ("beside", "behind to one side")
 HOST_N, VIDEO_WALKS = 60, 6
 TURN_MAX_DEG = 19.1
+MAP_GAP_M = 0.05
 WINDOWS = Path("windows/repaired-r500-d1/windows.jsonl")
 HOST = {"cue_side_same_min": 0.95, "level_diff_median_max_db": 1.0}
 
@@ -78,13 +81,16 @@ def yaws(points: np.ndarray, start: float) -> np.ndarray:
     return v
 
 
-def pose_file(eid: str, scene: str, target: str, goal_gs, walk_gs: np.ndarray, heading_gs: float, to_world) -> dict:
-    """A pose file as Step 2's export writes them, with what the renderer reads."""
-    a = yaws(walk_gs, heading_gs)
-    frames = [{"frame": i, "gs_eye": [float(x), float(y), S.EYE_M], "gs_forward": [math.cos(t), math.sin(t), 0.0]} for i, ((x, y), t) in enumerate(zip(walk_gs, a))]
+def pose_file(eid: str, scene: str, target: str, goal_gs, world: np.ndarray, start_yaw_deg: float, A, b) -> dict:
+    """A pose file as Step 2's export writes them, with what the renderer reads. The headings are made in world coordinates and then taken
+    to the splat frame, as GN0 does it: the splat frame is stretched a little, so the same rule applied there gives other headings."""
+    t = yaws(world, math.radians(start_yaw_deg))
+    ahead = np.c_[np.cos(t), np.sin(t)] @ A.T
+    ahead /= np.linalg.norm(ahead, axis=1, keepdims=True)
+    frames = [{"frame": i, "gs_eye": [float(x), float(y), S.EYE_M], "gs_forward": [float(u), float(v), 0.0]} for i, ((x, y), (u, v)) in enumerate(zip(world @ A.T + b, ahead))]
     return {"episode_id": eid, "scene": scene, "trajectory_id": eid.rsplit("_", 1)[1], "target_ins_id": str(target), "goal_gs_xy": [float(v) for v in goal_gs],
             "listener_height_m": S.EYE_M, "video_fps": 10.0, "n_frames": len(frames), "n_poses": len(frames), "error": None, "render_s": 0.0,
-            "world_xy": to_world(walk_gs).tolist(), "frames": frames}
+            "world_xy": world.tolist(), "frames": frames}
 
 
 # ----------------------------------------------------------------------------- the inputs, on the Mac
@@ -117,7 +123,7 @@ def cmd_inputs(a) -> int:
     allrows = [json.loads(x) for x in a.starts.read_text(encoding="utf-8").splitlines()]
     jobs = {(j[0], j[1]): j for j in S.scan_jobs(a.results, a.check3)}
     (a.out_dir / "poses" / "poses").mkdir(parents=True)
-    rows, dropped, room = [], 0, {}
+    rows, dropped, off_map, room = [], 0, set(), {}
 
     def scene_of(split, sc):
         if (split, sc) not in room:
@@ -126,6 +132,7 @@ def cmd_inputs(a) -> int:
             structure, labels = geometry.load_scene_files(Path(folder))
             room[split, sc] = {"folder": Path(folder), "A": A, "b": b, "tree": S.obstacles(folder, mat, structure, labels),
                                "box": {str(x.get("ins_id")): geometry.box_corners(x) for x in labels if "bounding_box" in x},
+                               "map": {str(r["trajectory_id"]): S.episode_frame(r, routes, b) for r in routes},
                                "routes": {str(r["trajectory_id"]): np.c_[r["path_raster_world_x"], r["path_raster_world_y"]].astype(float) @ A.T + b for r in routes}}
         return room[split, sc]
 
@@ -135,17 +142,26 @@ def cmd_inputs(a) -> int:
         h, walk = walk_of(o["tree"], route, r, o["box"][t].mean(0)[:2])
         world = settle((walk - o["b"]) @ np.linalg.inv(o["A"]).T)
         walk = world @ o["A"].T + o["b"]
-        steps = np.concatenate([TT.nav_actions(TT.build_extrinsics(walk[::3], math.degrees(h)), i)[:8] for i in range(0, max(1, len(walk[::3]) - 8), 8)])
-        return h, walk, route[-1], float(np.degrees(np.abs(steps[:, 2])).max()), float(np.linalg.norm(steps[:, :2], axis=1).max())
+        own = o["map"][str(r["id"])]
+        gap = math.inf if own is None else float(np.linalg.norm(world * own[0] + own[1] - walk, axis=1).max())
+        facing = np.linalg.inv(o["A"]) @ [math.cos(h), math.sin(h)]
+        yaw = math.degrees(math.atan2(facing[1], facing[0]))
+        steps = np.concatenate([TT.nav_actions(TT.build_extrinsics(world[::3], yaw), i)[:8] for i in range(0, max(1, len(world[::3]) - 8), 8)])
+        return yaw, world, walk, route[-1], float(np.degrees(np.abs(steps[:, 2])).max()), float(np.linalg.norm(steps[:, :2], axis=1).max()), gap
 
+    parts, sets = (("beside",), {"heldout": SETS["heldout"]}) if a.beside else (TWO, SETS)
     for name, (split, scenes) in scenes_of(a.results).items():
+        if name not in sets:
+            continue
         places, built = S.free_places(allrows, split, lambda s: s in scenes), {}
         while True:
-            got, bad = S.pick(places, TWO, SETS[name]), 0
+            got, bad = S.pick(places, parts, sets[name]), 0
             for r in got:
                 key = (r["scene"], r["id"], r["at_m"], r["azimuth"])
                 built[key] = built.get(key) or build(split, r)
-                if built[key][3] > TURN_MAX_DEG:
+                if built[key][6] > MAP_GAP_M:
+                    off_map.add(key[:2])
+                if built[key][4] > TURN_MAX_DEG or built[key][6] > MAP_GAP_M:
                     bad += 1
                     r["turned"][str(r["azimuth"])]["arc_clear_m"] = None
             dropped += bad
@@ -158,17 +174,23 @@ def cmd_inputs(a) -> int:
                 to.mkdir(parents=True)
                 for f in ("structure.json", "labels.json"):
                     shutil.copyfile(o["folder"] / f, to / f)
-            h, walk, goal, turn, step = built[r["scene"], r["id"], r["at_m"], r["azimuth"]]
-            eid, back = f"{r['scene']}_{900001 + len(rows)}", np.linalg.inv(o["A"])
-            p = pose_file(eid, r["scene"], t, goal, walk, h, lambda q: (np.asarray(q) - o["b"]) @ back.T)
+            yaw, world, walk, goal, turn, step, gap = built[r["scene"], r["id"], r["at_m"], r["azimuth"]]
+            eid = f"{r['scene']}_{900001 + len(rows)}"
+            p = pose_file(eid, r["scene"], t, goal, world, yaw, o["A"], o["b"])
             (a.out_dir / "poses" / "poses" / f"{eid}.json").write_text(json.dumps(p) + "\n", encoding="utf-8")
             surface = D.box_surface(o["box"][t])
             seen = [i for i, f in enumerate(p["frames"]) if D.in_frame(surface, np.array(f["gs_eye"]), f["gs_forward"]).any()]
-            facing = back @ [math.cos(h), math.sin(h)]
             rows.append({"episode_id": eid, "set": name, "scene": r["scene"], "donor": f"{r['scene']}_{r['id']}", "target": t, "at_m": r["at_m"], "part": r["part"],
                          "side": r["side"], "azimuth": r["azimuth"], "distance_m": r["distance_m"], "frames": len(walk), "in_picture_from": seen[0] if seen else None,
-                         "clear_m": float(o["tree"].query(walk)[0].min()), "start_yaw_world_deg": math.degrees(math.atan2(facing[1], facing[0])), "turn_max_deg": turn,
-                         "step_max_m": step, "label_gap_m": float(np.linalg.norm(TT.resample_path(p["world_xy"], len(walk)) - np.array(p["world_xy"]), axis=1).max())})
+                         "clear_m": float(o["tree"].query(walk)[0].min()), "start_yaw_world_deg": yaw, "turn_max_deg": turn,
+                         "step_max_m": step, "map_gap_m": gap, "label_gap_m": float(np.linalg.norm(TT.resample_path(p["world_xy"], len(walk)) - np.array(p["world_xy"]), axis=1).max())})
+    out = {"what": "the walks from the new starts; geometry only", "walks_dropped_for_a_turn_above_the_teachers_largest_or_the_map": dropped,
+           "routes_dropped_because_the_simulators_own_map_is_off": len(off_map), **summary(rows)}
+    (a.out_dir / "starts.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    (a.out_dir / "counts.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
+    print(json.dumps(out, indent=1))
+    if a.beside:
+        return 0
     ids = [r["episode_id"] for r in rows]
     known = (a.results / "mesh-check-inputs" / "ids.txt").read_text(encoding="utf-8").split()[:HOST_N]
     for e in known:
@@ -177,7 +199,6 @@ def cmd_inputs(a) -> int:
         if not to.exists():
             shutil.copytree(a.results / "mesh-check-inputs/scenes" / to.name, to)
     (a.out_dir / "ids.txt").write_text("".join(f"{e}\n" for e in known + ids), encoding="utf-8")
-    (a.out_dir / "starts.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     for f in ("inputs.json", "telephone.wav"):
         shutil.copyfile(a.results / "mesh-check-inputs" / f, a.out_dir / f)
     saved, there = a.results / "mesh-check-v1" / WINDOWS, a.out_dir / "saved" / WINDOWS
@@ -187,8 +208,37 @@ def cmd_inputs(a) -> int:
     (a.out_dir / "donors").mkdir()
     (a.out_dir / "donors" / "available_ids.txt").write_text(donors, encoding="utf-8")
     (a.out_dir / "donors" / "manifest.sha256").write_text(f"{hashlib.sha256(donors.encode()).hexdigest()}  available_ids.txt\n", encoding="utf-8")
-    out = {"what": "the walks from the new starts; geometry only", "walks_dropped_for_a_turn_above_the_teachers_largest": dropped, **summary(rows)}
-    (a.out_dir / "counts.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
+    return 0
+
+
+def cmd_perfect(a) -> int:
+    """What GN0 would render of each walk without any fault, through the video check: its positions and first heading, its heading rule in world
+    coordinates, and the simulator's own map of the donor episode. That map is first compared with the poses GN0 saved (stop D's export)."""
+    import yaml
+    limits = yaml.safe_load((S.EXP / "config-side-probe.yaml").read_text(encoding="utf-8"))["video_check"]
+    rows = [json.loads(x) for x in (a.inputs / "starts.jsonl").read_text(encoding="utf-8").splitlines()]
+    six, maps, gaps = {r["episode_id"] for r in choose(rows, VIDEO_WALKS)}, {}, []
+    for _, scene, _, _, routes, known in S.scan_jobs(a.results, a.check3):
+        if known:
+            b = S.scene_frame(routes, known)[1]
+            maps.update({f"{scene}_{r['trajectory_id']}": S.episode_frame(r, routes, b) for r in routes})
+    for p in (a.results / "stopd-v1/export/poses").glob("*.json"):
+        q = json.loads(p.read_text(encoding="utf-8"))
+        own = maps.get(q["episode_id"])
+        if own is not None and q["frames"]:
+            gaps.append(max(np.linalg.norm(own[0] * f["world_position"][:2] + own[1] - f["gs_eye"][:2]) for f in q["frames"]))
+    out = {"saved_episodes": len(gaps), "their_places_differ_by_at_most_m": round(float(max(gaps)), 4), "walks": len(rows), "fail": 0, "of_the_six_fail": 0,
+           "eye_max_m": 0.0, "eye_gs_max_m": 0.0, "yaw_max_deg": 0.0}
+    for r in rows:
+        asked = json.loads((a.inputs / "poses/poses" / f"{r['episode_id']}.json").read_text(encoding="utf-8"))
+        w, (scale, off) = np.array(asked["world_xy"]), maps[r["donor"]]
+        t = yaws(w, math.radians(r["start_yaw_world_deg"]))
+        v = verdict(asked, {"world": w.tolist(), "gs_eye": (w * scale + off).tolist(), "gs_forward": (np.c_[np.cos(t), np.sin(t)] * scale).tolist(), "video_frames": len(w)}, limits)
+        out["fail"] += not v["ok"]
+        out["of_the_six_fail"] += (not v["ok"]) and r["episode_id"] in six
+        for k, x in (("eye_max_m", v["eye_m"]), ("eye_gs_max_m", v["eye_gs_m"]), ("yaw_max_deg", v["yaw_deg"])):
+            out[k] = max(out[k], round(x, 6))
+    a.out.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(out, indent=1))
     return 0
 
@@ -204,6 +254,7 @@ def summary(rows: list) -> dict:
                          **{f"{p}, {k}": sum(r["part"] == p and r["side"] == s for r in x) for p in TWO for k, s in (("left", 1), ("right", -1))},
                          "source_in_the_picture_within_2_m": round(float(np.mean(two)), 3), "walks_closer_than_0.05_m": sum(r["clear_m"] < 0.05 for r in x),
                          "largest_turn_per_step_deg": round(max(r["turn_max_deg"] for r in x), 1), "largest_step_m": round(max(r["step_max_m"] for r in x), 3),
+                         "largest_gap_to_the_simulators_own_map_mm": round(1000 * max(r["map_gap_m"] for r in x), 3),
                          "largest_gap_to_the_converters_places_mm": round(1000 * max(r["label_gap_m"] for r in x), 3)}
     return out
 
@@ -251,13 +302,15 @@ def host(new: dict, old: dict, both: list) -> dict:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for c, need in {"inputs": ("results", "check3", "starts", "out-dir"), "render": ("inputs", "run", "rlr-root", "hrtf", "sound"), "host": ("run", "saved", "out")}.items():
+    for c, need in {"inputs": ("results", "check3", "starts", "out-dir"), "perfect": ("results", "check3", "inputs", "out"), "render": ("inputs", "run", "rlr-root", "hrtf", "sound"), "host": ("run", "saved", "out")}.items():
         s = sub.add_parser(c)
         for k in need:
             s.add_argument(f"--{k}", required=True, type=Path)
         s.add_argument("--workers", type=int, default=6)
+        if c == "inputs":
+            s.add_argument("--beside", action="store_true")
     a = ap.parse_args(argv)
-    return {"inputs": cmd_inputs, "render": cmd_render, "host": cmd_host}[a.cmd](a)
+    return {"inputs": cmd_inputs, "perfect": cmd_perfect, "render": cmd_render, "host": cmd_host}[a.cmd](a)
 
 
 if __name__ == "__main__":

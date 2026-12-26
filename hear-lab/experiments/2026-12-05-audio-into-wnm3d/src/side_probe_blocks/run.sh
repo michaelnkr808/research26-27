@@ -10,7 +10,7 @@ ending() {
   set +e; trap - EXIT ERR
   rm -f $TOKEN
   [ -f $W/out/WORK_DONE ] && exit 0
-  [ -n "$GNPID" ] && kill $GNPID 2>/dev/null
+  if [ -n "$GNPID" ]; then kill -- -$GNPID 2>/dev/null; wait $GNPID 2>/dev/null; fi
   echo "RUN FAILED with $rc"; python3 $MK $R; touch $W/out/RUN_FAILED
   exit 1
 }
@@ -26,8 +26,10 @@ echo $NAME > $TR/run_name; echo $3 > $TR/stop_at
 cp $W/inputs/donors/* $E/results/train-inputs-v2/
 DEBIAN_FRONTEND=noninteractive apt-get install -y libgl1 libglib2.0-0 > $R/env/apt.txt
 nvidia-smi > $R/env/nvidia-smi.txt
+set -m
 ( trap - EXIT ERR; set +e; bash $E/src/train_blocks/env_gn0.sh > $R/env/env-gn0.log 2>&1 < /dev/null; rm -f $TOKEN ) &
 GNPID=$!
+set +m
 step "the sound of the walks"
 (
   trap - EXIT

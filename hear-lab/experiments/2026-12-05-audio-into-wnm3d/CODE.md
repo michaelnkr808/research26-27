@@ -707,7 +707,7 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 | File | What it does |
 |---|---|
 | `src/side_starts.py` | `scan` (every place along the routes: acoustic sight, picture, room to turn; local, holds ids) and `count` (`results/side-starts-v1/counts.json`, no ids); `pick` draws the starts |
-| `src/side_walks.py` | `inputs` (the walks as pose files, for the sound and the video), `render` (Linux), `host` (is this machine's sound mesh-check-v1's?) |
+| `src/side_walks.py` | `inputs` (the walks as pose files, for the sound and the video), `perfect` (would a video without any fault pass the video check?), `render` (Linux), `host` (is this machine's sound mesh-check-v1's?) |
 | `src/export_walks.py` | the video check: our walks through GN0's collector and WNM-3D's converter |
 | `src/side_probe.py` | `features` and `read`: the side at the start, with the amendment's levels |
 | `src/side_gate.py` | the gate before the loop on the held-out walks: its steps, and how often reading 5 would come out; writes `results/side-starts-v1/gate.json` (no ids) |

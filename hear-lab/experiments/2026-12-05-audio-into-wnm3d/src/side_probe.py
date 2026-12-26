@@ -123,18 +123,23 @@ def cmd_read(a) -> int:
     out = {"what": "PLAN amendment 2026-12-26, item 6: the side at the new starts, before anything has moved",
            "bars": {"go": [GO, GO_LOW], "no_under": NO, "each_part": [PART_GO, PART_LOW], "swapped_max": SWAPPED_MAX, "one_channel_max": ONE_CHANNEL_MAX, "known": KNOWN},
            "starts": int(first.sum()), "audible_starts": int(test.sum()), "scenes": len(set(scene)), "trained_windows": int((near & audible).sum())}
+    fits = {"both": fitted("both")}
+    out["known_answer"] = {**score(fits["both"], later), "windows": int(later.sum())}
+    out["known_answer"]["passes"] = known_answer(out["known_answer"])
+    if not out["known_answer"]["passes"]:
+        out["decision"] = decide({}, {}, False)
+        (a.out / "read.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
+        print(json.dumps(out["decision"]))
+        return 0
     for name in cut:
-        p = fitted(name)
+        p = fits.get(name) or fitted(name)
         q = {"all": score(p, test), "by_part": {k: score(p, test & (part == k)) for k in sorted(set(part))},
              "by_angle": {k: score(p, test & np.isin(angle, v)) for k, v in BINS.items()}, "by_set": {k: score(p, test & (where == k)) for k in sorted(set(where))}}
         e = np.abs((np.median(p["two_ear"], axis=0) - az + 180) % 360 - 180)[test]
-        if name == "both":
-            out["known_answer"] = {**score(p, later), "windows": int(later.sum())}
-            out["known_answer"]["passes"] = known_answer(out["known_answer"])
         q["angle_error_deg_50_90"] = np.quantile(e, [0.5, 0.9]).round(1).tolist()
         out[name] = q
         print(name, q["all"]["two_ear"]["balanced"], flush=True)
-    out["decision"] = decide(out["both"]["all"], {k: v["two_ear"] for k, v in out["both"]["by_part"].items()}, out["known_answer"]["passes"])
+    out["decision"] = decide(out["both"]["all"], {k: v["two_ear"] for k, v in out["both"]["by_part"].items()}, True)
     (a.out / "read.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(out["decision"]))
     return 0

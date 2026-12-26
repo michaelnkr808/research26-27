@@ -1,6 +1,6 @@
 # side-probe-v1: the sound of the new starts, and a video check of our own walks
 
-One small rental that does two things: renders the two-ear sound of the 716 walks of PLAN amendment "2026-12-26: the source beside or behind" (item 6), and sends six of the walks through GN0's video collector and WNM-3D's converter (item 5). Values: `config-side-probe.yaml`. Code: `src/side_walks.py`, `src/export_walks.py`, `src/side_probe_blocks/`; the timer and the audio set-up are mesh-check-v1's.
+One small rental that does two things: renders the two-ear sound of the 713 walks of PLAN amendment "2026-12-26: the source beside or behind" (item 6), and sends six of the walks through GN0's video collector and WNM-3D's converter (item 5). Values: `config-side-probe.yaml`. Code: `src/side_walks.py`, `src/export_walks.py`, `src/side_probe_blocks/`; the timer and the audio set-up are mesh-check-v1's.
 
 **Needs the owner's own yes in the experiment window on the quote.** One yes covers this one rental. **Not before:** the owner has answered about the floor maps (if yes: the walks are checked on them and drawn again first) and has chosen between (i) and (ii); under (ii) the video check is left out.
 
@@ -52,7 +52,7 @@ The Hugging Face token lies in memory only, for the six scenes' files (gated), a
 
 A few minutes in, `uptime` must show the cores busy. The order: GN0's environment builds in the background while the sound is rendered; then the host check (`out/SOUND_DONE`); then the video check, whose failure does not touch the sound.
 
-- **`RUN_FAILED`** can only come from the sound or its host check (`host.json` says "passes": false) or from a broken start of the script: the sound is not read. Copy off, destroy, back to hear-planning. Every ending of `run.sh` leaves `WORK_DONE` or `RUN_FAILED` and deletes the token; the timer stops the machine 20 minutes after either.
+- **`RUN_FAILED` without `SOUND_DONE`:** the sound, its host check (`host.json` says "passes": false) or the start of the script failed; the sound is not read. With `SOUND_DONE` beside it, only the last step (manifest or a copy) failed and the sound is good. Either way copy off, destroy, back to hear-planning. Every ending of `run.sh` leaves `WORK_DONE` or `RUN_FAILED` and deletes the token; the timer stops the machine 20 minutes after either.
 - **The video check fails or does not run** (`steps.log` says which): the sound stays valid. Copy off, destroy, back to hear-planning. No second try on this rental, no switch to (ii).
 
 ## 4. Copy off, check, destroy
@@ -73,4 +73,4 @@ Committed: `read.json`, `host.json`, `video_check.json` (no ids), `env/`, `manif
 
 ## 6. Time and cost (`speculative`, from measured seconds)
 
-The sound: 73,698 steps of the walks and 6,348 of the 60 old episodes. A step with its part of the loading took 0.118 core-seconds in mesh-check-v1, so about 2.6 core-hours: 10 to 20 minutes on 16 cores, as much again for the clips. GN0's environment took 37 minutes on train-fs1's machine and runs beside it. Boot, upload and audio set-up 0.4 h, the video check 0.2 h, the copy of about 5 GB 0.3 h. **About 1.8 h, the stop at 3.5 h.** Disk: the impulse responses need about 40 GB until the clips are made.
+The sound: 74,138 steps of the walks and 6,348 of the 60 old episodes. A step with its part of the loading took 0.118 core-seconds in mesh-check-v1, so about 2.6 core-hours: 10 to 20 minutes on 16 cores, as much again for the clips. GN0's environment took 37 minutes on train-fs1's machine and runs beside it. Boot, upload and audio set-up 0.4 h, the video check 0.2 h, the copy of about 5 GB 0.3 h. **About 1.8 h, the stop at 3.5 h.** Disk: the impulse responses need about 40 GB until the clips are made.

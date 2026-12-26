@@ -1,0 +1,10 @@
+{
+ "saved_episodes": 680,
+ "their_places_differ_by_at_most_m": 0.0038,
+ "walks": 713,
+ "fail": 0,
+ "of_the_six_fail": 0,
+ "eye_max_m": 0.0,
+ "eye_gs_max_m": 2e-06,
+ "yaw_max_deg": 4.8e-05
+}

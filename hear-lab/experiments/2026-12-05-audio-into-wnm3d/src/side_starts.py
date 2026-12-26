@@ -52,6 +52,24 @@ def scene_frame(rows: list, known: list):
     return A, off + b, float(np.abs(gap - b).max()), len(gap)
 
 
+def episode_frame(row: dict, rows: list, b):
+    """The simulator's own world to splat map of one episode, (scale, offset) per axis: GN-Bench-Tools fits it to that episode's raster alone
+    (derive_affine_transform, transform_from_world_to_GS, at 0ce8367). None for a route along one axis: there it falls back to the identity."""
+    flip = np.array([-SCALE, SCALE])
+    w = np.concatenate([np.c_[r["path_raster_world_x"], r["path_raster_world_y"]] for r in rows]).astype(float)
+    p = np.concatenate([np.c_[r["path_raster_pixel_x"], r["path_raster_pixel_y"]] for r in rows]).astype(float)
+    corner = b - flip * np.linalg.lstsq(np.c_[w, np.ones(len(w))], p, rcond=None)[0][2]
+    out = []
+    for q, k in (("x", 0), ("y", 1)):
+        u, v = np.array(row[f"path_raster_world_{q}"], dtype=np.float32).astype(float), np.array(row[f"path_raster_pixel_{q}"]).astype(int)
+        spread = len(u) * (u**2).sum() - u.sum() ** 2
+        if len(u) < 2 or abs(spread) < 1e-8:
+            return None
+        slope = (len(u) * (u * v).sum() - u.sum() * v.sum()) / spread
+        out.append((flip[k] * slope, corner[k] + flip[k] * (v.sum() - slope * u.sum()) / len(u)))
+    return tuple(np.array(out).T)
+
+
 def arc_walk(p, heading: float, side: int, route: np.ndarray):
     """The walk from p along the heading, turning to one side at RADIUS_M until it faces a point of the route, then the route. One per joining point."""
     s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(route, axis=0), axis=1))]

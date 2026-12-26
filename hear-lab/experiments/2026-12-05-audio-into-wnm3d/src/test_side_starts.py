@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -87,10 +88,30 @@ class TheWalks(unittest.TestCase):
 
     def test_a_pose_file_has_what_the_renderer_checks(self):
         walk = self.route()
-        p = W.pose_file("a_b_900001", "a_b", 7, walk[-1], walk, 0.0, lambda q: q + 1)
+        A = np.array([[0.0, -1.0], [1.01, 0.0]])
+        p = W.pose_file("a_b_900001", "a_b", 7, walk[-1], walk, 40.0, A, np.array([1.0, 2.0]))
         self.assertEqual((p["n_frames"], p["n_poses"], p["error"], p["listener_height_m"]), (120, 120, None, 1.3))
         self.assertTrue(all(f["gs_eye"][2] == 1.3 for f in p["frames"]))
-        np.testing.assert_allclose(np.array(p["world_xy"]), walk + 1)
+        np.testing.assert_allclose(np.array(p["world_xy"]), walk)
+        t = W.yaws(walk, math.radians(40.0))
+        for f, (x, y), a in zip(p["frames"], walk, t):
+            np.testing.assert_allclose(f["gs_eye"][:2], [1.0 - y, 2.0 + 1.01 * x])
+            want = np.array([-math.sin(a), 1.01 * math.cos(a)])
+            np.testing.assert_allclose(f["gs_forward"][:2], want / np.linalg.norm(want))
+
+
+class TheSimulatorsMap(unittest.TestCase):
+    def row(self, x, y):
+        return {"path_raster_world_x": x, "path_raster_world_y": y, "path_raster_pixel_x": [int(round(20 * v)) + 7 for v in x], "path_raster_pixel_y": [int(round(-20 * v)) + 90 for v in y]}
+
+    def test_it_is_the_scenes_unless_the_route_keeps_to_one_axis(self):
+        good, straight = self.row([0.0, 1.0, 2.0, 2.0], [0.0, 0.0, 1.0, 2.0]), self.row([0.0, 1.0, 2.0], [0.5, 0.5, 0.5])
+        rows = [good, straight]
+        A, b, _, _ = S.scene_frame(rows, [((3.0, 4.0), (0.0, 0.0))])
+        scale, off = S.episode_frame(good, rows, b)
+        for w in ([0.0, 0.0], [5.0, -3.0]):
+            np.testing.assert_allclose(scale * w + off, A @ w + b, atol=1e-6)
+        self.assertIsNone(S.episode_frame(straight, rows, b))
 
 
 class TheHostCheck(unittest.TestCase):
@@ -107,7 +128,7 @@ class TheHostCheck(unittest.TestCase):
 class TheVideoCheck(unittest.TestCase):
     def setUp(self):
         walk = np.c_[np.arange(0, 1, 0.05), np.zeros(20)]
-        self.asked = W.pose_file("a_b_900001", "a_b", 7, walk[-1], walk, 0.0, lambda q: q)
+        self.asked = W.pose_file("a_b_900001", "a_b", 7, walk[-1], walk, 0.0, np.eye(2), np.zeros(2))
         self.got = {"world": [[x, y, 1.3] for x, y in walk], "gs_eye": [f["gs_eye"] for f in self.asked["frames"]],
                     "gs_forward": [f["gs_forward"] for f in self.asked["frames"]], "video_frames": 20}
 
@@ -166,17 +187,22 @@ class TheGate(unittest.TestCase):
         self.assertEqual([GATE.blind_steps({"frames": 100, "in_picture_from": k}) for k in (1, 3, 4, 24, None)], [1, 1, 2, 8, 34])
 
 
+    def test_the_simulated_effect_is_the_asked_one(self):
+        source = [[np.array([1.0, 3.0]), np.array([6.0])], [np.array([-2.0])]]
+        self.assertEqual(GATE.usual(source), 1.0)
+
+
 class TheMachine(unittest.TestCase):
     """run.sh from beginning to end with stand-ins for everything it calls."""
 
-    def go(self, env_ok=True, host=0, video=0, args=("abc", "4", "99")):
+    def go(self, env_ok=True, host=0, video=0, args=("abc", "4", "99"), slow=""):
         root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, root, True)
         w = root / "mesh"
         exp = w / "repo/hear-lab/experiments/2026-12-05-audio-into-wnm3d"
         files = {w / "out/SETUP_DONE": "", w / "out/side-probe-v1/env/x": "", w / "inputs/donors/available_ids.txt": "a\n", root / "token": "t",
                  w / "miniconda3/etc/profile.d/conda.sh": "conda() { :; }\n", exp / "config-side-probe.yaml": "",
-                 exp / "src/train_blocks/env_gn0.sh": "mkdir -p $SIDE_ROOT/tr/out/side-probe-v1; " + ("touch $SIDE_ROOT/tr/out/side-probe-v1/ENV_GN0_DONE" if env_ok else "exit 7"),
+                 exp / "src/train_blocks/env_gn0.sh": "mkdir -p $SIDE_ROOT/tr/out/side-probe-v1; " + slow + ("touch $SIDE_ROOT/tr/out/side-probe-v1/ENV_GN0_DONE" if env_ok else "exit 7"),
                  exp / "src/side_probe_blocks/video.sh": f"mkdir -p $1; echo x > $1/video_check.json; exit {video}",
                  root / "bin/python": f'#!/bin/bash\n[ "$2" = host ] && exit {host}\nsleep 1; exit 0\n', root / "bin/python3": "#!/bin/bash\nexit 0\n",
                  root / "bin/apt-get": "#!/bin/bash\n", root / "bin/nvidia-smi": "#!/bin/bash\n"}
@@ -202,6 +228,13 @@ class TheMachine(unittest.TestCase):
         marks, log = self.go(video=5)
         self.assertEqual(marks, {"SOUND_DONE", "WORK_DONE"})
         self.assertIn("ended with 5", log)
+
+    def test_nothing_goes_on_after_a_failed_host_check(self):
+        late = Path(tempfile.mkdtemp()) / "late"
+        self.addCleanup(shutil.rmtree, late.parent, True)
+        self.assertEqual(self.go(host=1, slow=f"sleep 5; touch {late}; ")[0], {"RUN_FAILED"})
+        time.sleep(6)
+        self.assertFalse(late.exists())
 
     def test_a_failed_host_check_or_a_missing_argument_ends_with_a_marker(self):
         self.assertEqual(self.go(host=1)[0], {"RUN_FAILED"})
