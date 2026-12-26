@@ -2267,3 +2267,12 @@ For the design amendment: angle bins fixed before any reading, near straight beh
 - **Hiss (PR #266's question):** proposed to the lead, one fixed quiet level everywhere (30 dB SPL per ear, assuming a source of 60 dB SPL at 1 m; gain unchanged), read by the probe too with its bar unmoved. Draft PR #278, not to be merged before the lead's words. On 31 old starts at least 20 degrees off the middle the side reads 0.94 to 0.97 with it (post hoc, few starts, other rooms).
 
 **Next step:** the lead's answers: the hiss, the download (about 115 MB), the small rental (at most 1 USD), and the walks (can wait for the video check).
+
+**Forty-fifth addendum, 2026-12-26T20:43Z [agent, lead, planning].** The lead answered all four open questions; no result yet, nothing is rented.
+
+- **Approved.** In the planning window, "yeah i said yes to the experiment agent", to: the fixed quiet hiss everywhere, the 115 MB InteriorGS download, and one Vast.ai rental for the probe's sound and the test video, at most 1 USD. In the hear-experiment window (its report), "sure", to: "Do you want our own curved walks, and may I download the 115 MB of room files from Hugging Face and then rent one small machine for at most $1?" That second question did not name the hiss, which rests on the first answer.
+- **Walks:** option (i), our own curved walks, source beside or behind to one side. Not approved: the retraining, or a second rental.
+- **Test size** (hear-experiment's simulation, `speculative`): a true intact minus exchanged effect of 0.20 passes in 0.71 of cases at 150 test starts, 0.83 at 200, 0.90 at 268, for about 4 to 5 USD more at 268. Planning recommends every usable test room; the lead decides in the retraining's quote.
+- **Claim rule kept (planning).** The full sentence, which also needs intact above audio off, is reached in only 0.17 of cases at 150 starts and 0.33 at 268 for the same effect (`speculative`). So the paper's main question is worded as intact against exchanged, the gain over silence second and possibly left open. The rule is not loosened.
+
+**Next step:** hear-experiment downloads the files, checks the walks on the floor maps and redraws them, searches the price again and rents; #278 is reviewed and merged beside it. Then the probe's reading and the test video go to the lead.
