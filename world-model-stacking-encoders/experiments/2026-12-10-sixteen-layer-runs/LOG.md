@@ -261,3 +261,34 @@
 - **Saved:** `results/eval-a100/bridge/none-f/` and `none-f-code/`; ledger rows, with c-radiov4 e42 shard 3 of the diagnosis (t_d = 10, exit 0, 500 of 500, records checks clean, GPU 90.8%).
 - **Training dinov3 F:** Running, 0 restarts, step 20,100 written, GPU 70.8% over the last hour.
 - **Next step:** none-f's shard 3 and dinov3-f; when all four Jobs are complete, tell the lead and run `depth_reading.py bridge`; the lead recounts before the outcome is named.
+
+## 2026-12-26T20:09Z [agent] All four 16-layer runs and all four A100 bridge Jobs are complete; the bridge reading was run and is with the lead for the recount
+- **Gap:** nothing was watched or saved between 01:12Z and 20:07Z: the experiment session had stopped. No pod failed in that time and every log was still there.
+- **Training dinov3 F (verified, kubectl and pod log):** Job `stacking-encoders-l16-train-dinov3-f-s0` Complete at 2026-12-26T06:35:17Z; pod `...-mrtw9` exit 0 after 70.68 h in one piece, no restart. `FIT: pass`, `MODE: fresh`, "steps 0-21695 done". `/mnt/runs/runs/l16-dinov3-f-s0/model.pt`, 13,137,833,150 bytes, sha256 1e502b2fbe3247976bace90b569f3f19e10a28d320fa368e5bf97016ce4b3cbd. GPU 72.8% over the whole pod (8481 samples); 72 checkpoint writes, 74.3 to 661.8 s. Not rolled out. TTL deletes the Job at 2027-01-02T06:35Z.
+- **Bridge Jobs (verified, kubectl):** none-f Complete 2026-12-26T01:50:20Z, dinov3-f 12:06:00Z, 4 of 4 shards each, no failed pod.
+- **Records (verified, structure only, the five shards not logged before):** exit 0, 500 of 500, no row with an error, no double key, evaluation seed 41, records equal to the printed sha256, 8 layers and the first-frame mask in every row, env bundle key 9182f8131559, checkpoints 921a640297d3 and dc682eb3b36f, both commits checked out. GPU use over the rollout phase: none-f shard 3 63.5%; dinov3-f 76.7, 75.4, 80.5 and 71.2%. dinov3-f's shards 0 to 2 ran on an A100 80GB PCIe, the other thirteen bridge shards on A100-SXM4-80GB; both count as one card type (RUN-eval.md, reading E-a).
+- **Reading run:** `analysis/depth_reading.py bridge` on the four folders of `results/eval-a100/bridge/` (main at 0f87d6166297; `analysis/test_depth_reading.py` all ok before it), report in `results/eval-a100/bridge/bridge-report.json`. **The outcome is not named here until the lead has recounted.**
+- **L40 bridge none-j:** shard 1 ended too (17:15:21Z, 500 of 500, records checks clean, GPU 64.8%); outcome not opened. Shards 2 and 3 are Pending.
+- **Saved:** `results/eval-a100/bridge/none-f/`, `dinov3-f/` and their `-code/` folders, `results/stacking-encoders-l16-train-dinov3-f-s0/`, `results/eval/bridge/none-j/`; ledger rows. The structure check script is now `~/.cache/vis-lab/tools/chk_eval_log.py` on the Mac (the earlier one was in a scratch folder that was cleared); it prints no outcome.
+- **Next step:** the lead's recount, then the outcome. No smoke and no 16-layer evaluation Job without the owner's own yes.
+
+## 2026-12-26T20:10Z [agent] Bridge outcome: matches. The A100 scores of the four 8-layer checkpoints are within 0.35 points of the L4 ones
+- **Reading (verified, `analysis/depth_reading.py bridge`, run 20:09Z on the 16 saved pod logs):** clean LIBERO, evaluation seed 41, 2,000 rollouts each, none missing, against pass 41 on the L4; the edge is 2.0 points.
+  - none-j 92.65 (1853) against 92.55: +0.10
+  - dinov3-j 85.60 (1712) against 85.70: -0.10
+  - none-f 91.40 (1828) against 91.70: -0.30
+  - dinov3-f 92.45 (1849) against 92.80: -0.35
+- **Recount by the lead (its own script, same logs; passed on 2026-12-26):** the same four counts; the same 2,000 episodes in each cell, no duplicates, no errors, the right checkpoint sha256, mask, 8 layers, evaluation seed 41, 4 environments.
+- **Cards:** three dinov3-f shards (0 to 2) ran on an A100 80GB PCIe, the other thirteen on A100-SXM4-80GB. They count as one card type (RUN-eval.md, reading E-a, confirmed by the lead).
+- **What it covers:** clean LIBERO at 8 layers on one training seed per cell; not LIBERO-Plus and not 16 layers (PLAN, "Limits").
+- **What it allows:** the A100 with 4 environments is the card for the 16-layer evaluations. The smokes (`none-j`, `dinov3-j`) come next; the lead is asking the owner. Not approved, nothing submitted.
+- **Not opened:** the L40 bridge shards and the clean t_d = 10 passes of the diagnosis, which wait until none e42 and e43 are complete.
+
+## 2026-12-26T20:36Z [agent] The two 16-layer smokes are submitted (none-j and dinov3-j, timing only)
+- **Go:** typed by the owner to the lead (2026-12-26) and passed on by the lead: "okay on testing the 16-layer models", in answer to the lead's question about exactly these two Jobs. No clean or LIBERO-Plus scoring Job is covered.
+- **Jobs (verified, kubectl):** one A100 80 GB, 4 environments, 1 pod each; 40 clean and 28 LIBERO-Plus episodes, `--timing-only`, so no outcome is computed.
+  - `stacking-encoders-l16-a100-smoke-none-j-s0`: uid f618b945-4482-4350-b6b2-bde47f2f6fbe, created 2026-12-26T20:36:21Z, file sha256 3ca475b29df4, checkpoint `/mnt/runs/runs/l16-none-j-s0/model.pt` (e390ff6db21f)
+  - `stacking-encoders-l16-a100-smoke-dinov3-j-s0`: uid f8ee4528-8ed2-447d-963e-0d4bc0825702, created 2026-12-26T20:36:23Z, file sha256 0dc1abf6dba2, checkpoint `/mnt/runs/runs/l16-dinov3-j-s0/model.pt` (a8b5dd779b20)
+- **Checks before the submit (verified):** script commit 33df9f79ad2f; code check ok, preflight RESULT=ok, server dry run passed, no Job of those names. Before: 5 GPUs and 3 unfinished Jobs of ours, pending pods counted; after: 7 and 5. A100 quota 2 of 4. All four training runs have ended.
+- **State:** both pods Pending. Files kept in `results/eval-a100/smoke/rendered/`.
+- **Next step:** GPU use over the rollout phases (under 40% is a stop to the lead), peak GPU and host memory, episodes per hour; then the clean and LIBERO-Plus files with the measured rates, checked, not submitted.
