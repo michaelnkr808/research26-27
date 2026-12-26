@@ -811,3 +811,10 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 - **Saved:** `results/clean/dinov3-td10-e43/`, `dinov3-td10-e42/`, `c-radiov4-td10-e42/`; ledger rows.
 - **Still to run:** none e42 (all), none e43 shard 0, dinov3 e42 shard 3, dinov3 e43 shards 2 and 3, c-radiov4 e42 shards 1 and 3, c-radiov4 e43 (all).
 - **Next step:** save each shard as it ends; the lead recounts when all six are complete.
+
+## 2026-12-26T20:09Z [agent] Four of the six clean t_d = 10 Jobs are complete; only no-added-encoder shards are left; no outcome read
+- **Complete (verified, kubectl):** dinov3 e42 (2026-12-26T01:49:30Z), dinov3 e43 (04:09:56Z), c-radiov4 e43 (09:48:14Z), c-radiov4 e42 (15:14:05Z), 4 of 4 shards each, no failed pod.
+- **Records (verified, structure only, the nine shards ended since the last entry, and c-radiov4 e42 shard 3):** exit 0, 500 of 500, records equal to the printed sha256, t_d 10 and the right evaluation seed in every row, no double key, no row with an error, env bundle key 9182f8131559. GPU use over the rollout phase 87 to 92%. 20 of 24 shards are done.
+- **Left:** none e42 shards 0 and 2 (Pending) and 3 (no pod yet), none e43 shard 0 (Pending). Both Jobs reach their deadline at 2026-12-27T02:55Z, queue time included; a shard runs about one hour. e42 will probably miss it, since it needs three more shards at two at a time; e43 makes it only if its pod starts by about 01:50Z (both speculative). On a miss: save the logs, delete the expired Job and submit it once more with `--try 1`, as the owner's OK of 2026-12-25T08:54Z covers, once per Job.
+- **Saved:** logs, `code` logs and pod JSONs in `results/clean/<cfg>-td10-e<k>/`; ledger rows.
+- **Next step:** the last four shards; the lead recounts when all six are complete.
