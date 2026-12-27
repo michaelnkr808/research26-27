@@ -162,7 +162,7 @@ def converted_files(roots: list) -> dict:
     files = {}
     for root in roots:
         for r in C.converted_episodes(root / "meta"):
-            files.setdefault(r["key"], []).append(next((root / "data").rglob(f"episode_{int(r['episode_index']):06d}.parquet")))
+            files.setdefault(r["key"], []).extend((root / "data").rglob(f"episode_{int(r['episode_index']):06d}.parquet"))
     return files
 
 

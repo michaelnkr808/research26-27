@@ -179,6 +179,8 @@ def not_copied(run: Path, weights: bool) -> list:
     C.add_path(C.EXP.parent / "2026-11-26-step2-audio-check/src")
     import make_manifest as MM
     kept, bad = "runs/train/model.safetensors", []
+    if not (run / "WORK_DONE").is_file() and not list(run.glob("*_FAILED")):
+        return ["neither WORK_DONE nor a failure's marker: the chain is still running or was killed (chain_stop.sh)"]
     if not (run / MM.NAME).is_file():
         return [f"no {MM.NAME}"]
     for x in MM.check(run):

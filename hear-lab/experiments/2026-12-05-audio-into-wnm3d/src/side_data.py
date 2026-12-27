@@ -251,7 +251,7 @@ def cmd_labels(a) -> int:
             if not (gaps[e][0] <= limits["eye_max_m"] and gaps[e][1] <= limits["yaw_max_deg"]):
                 bad.append(e)
     known = [g for g in gaps.values() if math.isfinite(g[0])]
-    return report(a.out, {"episodes": len(gaps), "bad": len(bad), "largest_place_m": max((g[0] for g in known), default=None), "largest_heading_deg": max((g[1] for g in known), default=None),
+    return report(a.out, {"episodes": len(gaps), "bad": len(bad), "missing_or_of_another_length": len(gaps) - len(known), "largest_place_m": max((g[0] for g in known), default=None), "largest_heading_deg": max((g[1] for g in known), default=None),
                           "passes": bool(not bad and set(gaps) == set(all_ids(a.inputs)))})
 
 

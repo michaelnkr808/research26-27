@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import signal
 import shutil
 import subprocess
 import sys
@@ -739,6 +740,13 @@ class Chain(unittest.TestCase):
         with ThreadPoolExecutor(5) as pool:
             cls.runs = dict(zip(SCENARIOS, pool.map(cls.walk, SCENARIOS)))
 
+    @staticmethod
+    def environment(ws, exp, scene="", die=""):
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("TRAIN_", "TARGETED_", "FS1_", "WNM_", "STOPA_", "DATALOADER_"))}
+        env.update(HOME=str(ws / "home"), TRAIN_DRY="1", TRAIN_DRY_ROOT=str(ws), TRAIN_DRY_PY=sys.executable, TRAIN_DRY_FAKE=str(exp / "src/side_train_fake.py"), TRAIN_DRY_DIE=die,
+                   SIDE_DRY_SCENE=scene, UPLOAD_POLL_S="1", PYTHONDONTWRITEBYTECODE="1")
+        return env
+
     @classmethod
     def walk(cls, label):
         scene, change, hours, die, *_ = SCENARIOS[label]
@@ -746,9 +754,7 @@ class Chain(unittest.TestCase):
         exp = cls.made.rent(ws)
         if change:
             change(exp)
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("TRAIN_", "TARGETED_", "FS1_", "WNM_", "STOPA_", "DATALOADER_"))}
-        env.update(HOME=str(ws / "home"), TRAIN_DRY="1", TRAIN_DRY_ROOT=str(ws), TRAIN_DRY_PY=sys.executable, TRAIN_DRY_FAKE=str(exp / "src/side_train_fake.py"), TRAIN_DRY_DIE=die,
-                   SIDE_DRY_SCENE=scene, UPLOAD_POLL_S="1", PYTHONDONTWRITEBYTECODE="1")
+        env = cls.environment(ws, exp, scene, die)
         sh = lambda *a: subprocess.run(["bash", *map(str, a)], cwd=ws, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=900)
         t = sh(exp / "src/train_blocks/timer.sh", "train-side", int(time.time()), hours, 2700)
         o = ws / "tr/out/train-side"
@@ -812,6 +818,41 @@ class Chain(unittest.TestCase):
             self.assertEqual(m.returncode, 2, m.stdout + m.stderr)
             self.assertEqual([p for p in (ws / "tr/out/train-side").rglob("*") if p.is_file()], [])
             self.assertTrue((ws / "tr/chain.lock").is_dir() and (ws / "tr/dry_hft").exists())
+
+    def test_a_killed_chain_leaves_nothing_running(self):
+        for how in (signal.SIGTERM, signal.SIGKILL):
+            with self.subTest(how.name), tempfile.TemporaryDirectory(dir=self.d) as t:
+                ws = Path(t)
+                exp = self.made.rent(ws)
+                upload_missing(exp)
+                env, o = self.environment(ws, exp), ws / "tr/out/train-side"
+                sh = lambda f, *a: subprocess.run(["bash", str(exp / "src" / f), *map(str, a)], cwd=ws, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=300)
+                sh("train_blocks/timer.sh", "train-side", int(time.time()), 30, 2700)
+                block = lambda: subprocess.run(["pgrep", "-f", str(exp / "src/train_blocks/setup_check.sh")], capture_output=True, text=True).stdout.split()
+                with open(ws / "main.log", "w", encoding="utf-8") as log:
+                    chain = subprocess.Popen(["bash", str(exp / "src/side_train_blocks/main.sh")], cwd=ws, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+                    self.addCleanup(chain.kill)
+                    for _ in range(600):
+                        if (o / "steps.log").is_file() and "4c the uploaded inputs" in (o / "steps.log").read_text(encoding="utf-8"):
+                            break
+                        time.sleep(0.2)
+                    self.assertTrue(block())
+                    chain.send_signal(how)
+                    chain.wait(120)
+                if how == signal.SIGKILL:
+                    self.assertTrue(block())
+                    again = sh("side_train_blocks/main.sh")
+                    self.assertEqual(again.returncode, 2, again.stdout)
+                    self.assertIn("chain_stop.sh", again.stdout)
+                    with self.assertRaisesRegex(SystemExit, "still running"):
+                        ST.main(["copied", "--run", str(o), "--no-weights"])
+                    stop = sh("train_blocks/chain_stop.sh")
+                    self.assertEqual(stop.returncode, 0, stop.stdout)
+                self.assertEqual(block(), [])
+                self.assertFalse((ws / "tr/chain.lock").exists())
+                self.assertTrue(list(o.glob("*_FAILED")))
+                self.assertEqual(ST.not_copied(o, False), [])
+                self.assertIn("no chain is running", sh("train_blocks/chain_stop.sh").stdout)
 
     def test_the_order_of_the_paid_steps(self):
         r = self.runs["every check passes"]

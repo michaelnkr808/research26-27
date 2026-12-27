@@ -16,7 +16,7 @@ returned), `<RUN>` (run name, e.g. train-v1), `<COMMIT>`, `<port>`, `<host>`, `<
 `machine.stop_hours` (the owner's, from the quote).
 
 **Any failure** ends in a marker (`SETUP_FAILED`, `RUN_FAILED`, `RECHECK_FAILED`; `EXPORT_MISMATCH` or `GPU_LOW`
-beside `RUN_FAILED` when that is the cause) after the trap has written the manifest of what exists; a block that dies
+beside `RUN_FAILED` when that is the cause); the chain writes the manifest of what exists as its last act. A block that dies
 without its trap (an unbound variable under `set -u`, as in stop E) gets `RUN_FAILED` from `main.sh`, which counts a
 block as done only with exit 0 and its done marker. The timer stops the machine `machine.grace_after_done_min` later. Go to section 9: copy off, then the lead destroys.
 

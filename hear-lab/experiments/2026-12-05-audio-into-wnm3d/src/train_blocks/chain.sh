@@ -1,13 +1,16 @@
-LOCK=$TR/chain.lock
-mkdir $LOCK || { echo "$LOCK is there: a chain is running, and this one is not started. If no main.sh runs any more, remove the folder"; exit 2; }
-CHAIN_DONE=0
+LOCK=$TR/chain.lock TB_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+mkdir $LOCK || { echo "$LOCK is there: a chain is running, and this one is not started. If no main.sh runs any more, end what it left with $TB_DIR/chain_stop.sh"; exit 2; }
+echo "$$ main.sh" > $LOCK/main
+CHAIN_DONE=0 BEGUN=0
 end_chain() {
   local rc=$?
   trap - EXIT ERR
   set +e
   [ $CHAIN_DONE = 1 ] || rm -f $HFT ${HFT2:-}
   kill_tree $BGPIDS
+  if [ $BEGUN = 1 ] && [ $CHAIN_DONE = 0 ] && ! chain_failed; then touch $O/RUN_FAILED; step "the chain was ended from outside: RUN_FAILED written"; fi
   python3 $S2/src/make_manifest.py $O > /dev/null
+  rm -f $LOCK/main $LOCK/block
   rmdir $LOCK
   exit $rc
 }
@@ -15,7 +18,13 @@ trap end_chain EXIT
 run_block() {
   local mk; mk=$(done_marker $1); rm -f $O/$mk
   step "block $1"
-  bash $(script_of $1) > $O/blocks/$1.log 2>&1 || return $?
+  local script rc=0; script=$(script_of $1)
+  bash $script > $O/blocks/$1.log 2>&1 &
+  BGPIDS=$!; BEGUN=1
+  echo "$! $script" > $LOCK/block
+  wait $! || rc=$?
+  BGPIDS=""
+  [ $rc = 0 ] || return $rc
   [ -f $O/$mk ] || { step "block $1 ended without $mk"; return 99; }
 }
 chain_failed() { [ -f $O/SETUP_FAILED ] || [ -f $O/RUN_FAILED ] || [ -f $O/RECHECK_FAILED ]; }

@@ -262,6 +262,10 @@ class TheLabels(Folder):
             self.write("train", 0, ext)
             rc, out = self.labels()
             self.assertEqual((rc, out["bad"]), (5, 1))
+        self.assertEqual(out["missing_or_of_another_length"], 1)
+        self.file("train", 0).unlink()
+        rc, out = self.labels()
+        self.assertEqual((rc, out["bad"], out["missing_or_of_another_length"]), (5, 1, 1))
 
 
 class TheLook(Folder):

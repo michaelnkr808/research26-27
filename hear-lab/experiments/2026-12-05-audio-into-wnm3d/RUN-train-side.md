@@ -66,7 +66,7 @@ While it sets itself up, the store, the converted data and the lists, about 3.3 
 
 The chain waits for that marker for 150 min (`machine.upload_wait_min`; the slow case in section 6 is 110), counted from the end of the set-up; then it ends with `SETUP_FAILED` and the timer stops the machine after the grace. If the rsync breaks off, run the same line again: it goes on with what is missing. If the wait has already ended, put `COPYING` there, finish the upload, then remove `SETUP_FAILED` and `COPYING` and start `main.sh setup_check` with the start line above. The guard still decides whether the training fits.
 
-One chain at a time: a second start of `main.sh` while one runs is refused and changes nothing. If the first was killed and `/workspace/tr/chain.lock` is left, remove that folder first.
+One chain at a time: a second start of `main.sh` while one runs is refused and changes nothing. An ordinary kill of `main.sh` ends its block too, writes `RUN_FAILED` and the manifest and removes the lock. If `/workspace/tr/chain.lock` is left (a hard kill, or the machine stopped), end what is left and remove the lock with `ssh -p <port> root@<host> bash $R/src/train_blocks/chain_stop.sh`, never by hand; `nvidia-smi` must then show no process.
 
 **Checked where:** on this machine, every uploaded file by its hash, and every episode's length against its sound. Not again here: poses and labels. The data machine compared the rendered places and headings of all walks with the walk, and the routes' poses with stop D's (`video_check.json`, `poses_check.json`); the Mac compared the converted labels of all 1,090, places and headings, with the converter's rule (`labels_check.json`, section 0). The hashes tie what is here to what was checked there. On the routes the released converter's places are not exactly the video's: 0.04 m apart at the largest in the median route, 0.47 m in the worst (`verified` on the inputs, Mac, 2026-12-26). That is the release's own recipe and was so in train-fs1; on the walks they agree within 0.01 mm.
 
@@ -110,13 +110,13 @@ From `ASIDE_DONE` on, also while the gate still runs, **the weights first**, abo
     rsync -av -e "ssh -p <port>" root@<host>:$O/env/weights.sha256 <MAIN>/$E/results/train-side/env/
     cd <MAIN>/$E/results/train-side && grep ' runs/train/model.safetensors$' env/weights.sha256 | shasum -a 256 -c
 
-It must say "OK". After `WORK_DONE` or a failure's marker, the chain writes the manifest as its last act and then removes its lock; `ssh -p <port> root@<host> ls -d /workspace/tr/chain.lock` must find nothing. Then `touch $O/COPYING` as above if it is not there yet, and the rest, small next to the weights (train-fs1's whole copy was 1.27 GB with its weights, LOG 2026-12-14):
+It must say "OK". After `WORK_DONE` or a failure's marker, the chain writes the manifest as its last act and then removes its lock; `ssh -p <port> root@<host> ls -d /workspace/tr/chain.lock` must find nothing (else `chain_stop.sh`, section 3). Then `touch $O/COPYING` as above if it is not there yet, and the rest, small next to the weights (train-fs1's whole copy was 1.27 GB with its weights, LOG 2026-12-14):
 
     rsync -av --include 'runs/train/model.safetensors' --exclude '*.safetensors' --exclude 'global_step*' -e "ssh -p <port>" root@<host>:$O/ <MAIN>/$E/results/train-side/
     cd <CODE>/$E/src && <PY> side_train.py copied --run <MAIN>/$E/results/train-side && echo y | vastai destroy instance <ID>
     vastai show instances
 
-The destroy runs only after "COPIED OFF with the trained weights": every file of the manifest is there and unchanged but the intermediate weights, and the weights and their files are the ones the training wrote. After an end without weights set aside, `copied` refuses; add `--no-weights`, once `ENDED` or the failure's marker has been read. The rest of the check stays the same, after a failed block too. `vastai show instances` must be empty, and the rental gets its row in `../../compute/vastai-rentals.csv`.
+The destroy runs only after "COPIED OFF with the trained weights": every file of the manifest is there and unchanged but the intermediate weights, and the weights and their files are the ones the training wrote. After an end without weights set aside, `copied` refuses; add `--no-weights`, once `ENDED` or the failure's marker has been read. The rest of the check stays the same, after a failed block too. If it names a `..._FAILED` file as not listed, that marker came with an earlier copy and is no longer on the machine: remove it on the Mac and check again. `vastai show instances` must be empty, and the rental gets its row in `../../compute/vastai-rentals.csv`.
 
 **Never in the repo:** the lists, the store, the converted data, the weights and the losses, which name episodes. To commit after a look for ids, keys and home paths: `gate.json`, `trained.json`, `fits.json`, `composed.json`, `guard.txt`.
 
