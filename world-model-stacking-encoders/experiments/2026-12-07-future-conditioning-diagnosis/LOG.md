@@ -831,3 +831,10 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 - **Resubmit:** the lead settled `--parallel 4` in place of 2 (same shards, seed, code and records files; deadline 42 h). The delete of the expired Job was refused by auto mode, and the owner has been asked in the experiment window. Nothing deleted, nothing submitted.
 - **Also in the way:** the GitHub repository is private now, so a new pod could not fetch its code (sixteen-layer `LOG.md`, same time).
 - **Next step:** the owner's yes for the delete and an answer on the code route, then the one resubmit.
+
+## 2026-12-27T05:48Z [agent] Clean t_d = 10: none e42 deleted and resubmitted once, with four places; no outcome read
+- **Go:** typed by the owner in the experiment window (2026-12-26 PST): "Delete and resubmit once each the two dead Jobs in aria-world, [...] and stacking-encoders-fcd-clean-none-s0-td10-e42 (that one with four places)."
+- **Deleted (verified):** the expired Job, uid 4e0fb9c5-2dd2-498f-b290-18862888e45d; its pods were gone before the submit. Logs of shards 0 and 1 and the Job's JSON were saved before.
+- **Submitted (verified, kubectl):** same name, uid 4a0a9d87-db30-4094-8ebf-4b7f62cde513, created 2026-12-27T05:46:55Z, file sha256 6bd79d735298, `--try 1`; it differs from the first file only in `parallelism`, 4 in place of 2 (and the header line that says so). Same checkpoint (b25e63e61d62), evaluation seed 42, t_d 10. Deadline 151,200 s, 2026-12-28T23:46Z. Code check ok, preflight RESULT=ok, server dry run passed.
+- **Expected:** shards 0 and 1 find their 500 records and run no new episode; shards 2 and 3 run.
+- **This was its only resubmit:** another expiry or failure goes to the lead.

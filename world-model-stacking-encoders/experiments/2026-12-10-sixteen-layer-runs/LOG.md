@@ -338,3 +338,11 @@
 - **Not submitted:** none-f e41 and everything after it. No Job of ours holds an A100.
 - **Saved:** `results/eval-a100/clean/<cell>/`, `<cell>-code/` and `none-j-failed/`; ledger rows for the seven finished shards.
 - **Next step:** the owner decides how pods get the code (repository public again, or the pinned files on our Nautilus volume). none-j e41 is not resubmitted without asking the lead first.
+
+## 2026-12-27T05:48Z [agent] The repository is public again; none-j e41 is resubmitted and none-f e41 submitted, on the owner's words in this window
+- **Go (typed by the owner in the experiment window, 2026-12-26 PST):** "Yes, the repo is public again. Delete and resubmit once each the two dead Jobs in aria-world, stacking-encoders-l16-a100-clean-none-j-s0-e41 and stacking-encoders-fcd-clean-none-s0-td10-e42 (that one with four places). Then submit the remaining ten 16-layer LIBERO Jobs, two at a time, and the four LIBERO-Plus Jobs, one at a time, in the order vis-planning gave."
+- **Code route (verified 05:41Z):** an anonymous `git fetch` of commits 6cd1ad341621, 33df9f79ad2f and 8198afd96432 works. No file was changed.
+- **none-j e41:** the failed Job (uid b82305ff-5b87-4641-91c0-6d6fa043c5b7) deleted, its pods gone, logs of shards 0, 1, 3 saved before; resubmitted once from the same file (sha256 bcca0509814b): uid db315fd3-1ba1-4e76-ac85-2eab6e032cf1, created 2026-12-27T05:46:34Z. Shards 0, 1 and 3 find their records complete and end without a rollout; only shard 2 runs. This was its one resubmit.
+- **Submitted, test-set use logged before any outcome is read:** `stacking-encoders-l16-a100-clean-none-f-s0-e41`, clean LIBERO, 2,000 rollouts, evaluation seed 41, no `--t-d`, checkpoint a3537c48d885, file sha256 988cbeef169b, uid 5227b475-22d1-4acb-bddb-0101172a808d, created 2026-12-27T05:46:37Z. Checks as at 00:22Z passed for both.
+- **Count:** 10 GPUs, 4 unfinished Jobs, A100 4 of 4.
+- **Next step:** the next clean Job as each one ends (dinov3-f e41, then seeds 42 and 43).
