@@ -15,8 +15,6 @@ SCENES=$GN0/data/scene_datasets/InteriorGS
 GNP=$GN0/data/datasets/GN_Matrix/InteriorGS/InteriorGS_train_seen.parquet
 EXPCFG=$O/env/train_seen.yaml
 WIN=$O/windows
-HFT2=/dev/shm/hft2
-if [ "$DRY" = 1 ]; then HFT2=$TR/dry_hft2; fi
 PIN_CHECK='import sys; from importlib.metadata import version; p = [x.split("==") for x in sys.argv[1:]]; bad = [(n, version(n)) for n, v in p if version(n).split("+")[0] != v.split("+")[0]]; print("differ:", bad); sys.exit(bool(bad))'
 cval() { local CFG=$CHK; val "$@"; }
 made() { if [ "$DRY" = 1 ]; then "${TRAIN_DRY_PY:?}" "${DAGGER_DRY_FAKE:?}" "$@"; fi; }

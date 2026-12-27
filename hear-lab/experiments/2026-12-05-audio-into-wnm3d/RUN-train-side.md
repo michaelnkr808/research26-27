@@ -110,7 +110,7 @@ From `ASIDE_DONE` on, also while the gate still runs, **the weights first**, abo
     rsync -av -e "ssh -p <port>" root@<host>:$O/env/weights.sha256 <MAIN>/$E/results/train-side/env/
     cd <MAIN>/$E/results/train-side && grep ' runs/train/model.safetensors$' env/weights.sha256 | shasum -a 256 -c
 
-It must say "OK". After `WORK_DONE` or a failure's marker, the chain writes the manifest as its last act and then removes its lock; `ssh -p <port> root@<host> ls -d /workspace/tr/chain.lock` must find nothing (else `chain_stop.sh`, section 3). Then `touch $O/COPYING` as above if it is not there yet, and the rest, small next to the weights (train-fs1's whole copy was 1.27 GB with its weights, LOG 2026-12-14):
+It must say "OK". After `WORK_DONE` or a failure's marker, the chain writes the manifest as its last act and then removes its lock; `ssh -p <port> root@<host> ls -d /workspace/tr/chain.lock` must find nothing. If the lock is there, look again after a minute; only if it stays and no `main.sh` runs any more, `chain_stop.sh` (section 3). Then `touch $O/COPYING` as above if it is not there yet, and the rest, small next to the weights (train-fs1's whole copy was 1.27 GB with its weights, LOG 2026-12-14):
 
     rsync -av --include 'runs/train/model.safetensors' --exclude '*.safetensors' --exclude 'global_step*' -e "ssh -p <port>" root@<host>:$O/ <MAIN>/$E/results/train-side/
     cd <CODE>/$E/src && <PY> side_train.py copied --run <MAIN>/$E/results/train-side && echo y | vastai destroy instance <ID>

@@ -1441,3 +1441,22 @@ The reading as printed: "the repaired mesh is used, at 500 rays; the side out of
 **Not built yet:** `main.sh` and its sheet. It must run `inputs.sh` before the re-checks, with the overrides file exported, and count the gate's 50 minutes before the training starts. Pending: the feature statistics (the store does not exist yet) and the stop.
 **Cost:** none. No instance exists.
 **Next step.** The owner's yes to side-data-v1 (`RUN-side-data.md`), then its run.
+
+## 2026-12-26 [agent, hear-experiment] (the training's main script and sheet, and the size of the test pass; Mac only)
+**Goal.** Everything free that the training rental needs, before its data exist (hear-planning's order).
+**Built** (#284; a worker built the chain): `RUN-train-side.md`, `src/side_train_blocks/main.sh` and its blocks: set-up, inputs, re-checks, instruction, time guard, training once, checks after it, the weights set aside, the gate, the end. Every miss before the training ends the run before the training is paid for; a missed gate ends it normally with the weights kept. All five `main.sh` now share `src/train_blocks/chain.sh`.
+**The time guard** keeps the gate's 50 min, a reserve of 30 min and 20 min for a training slower than its timed steps: train-fs1's took 905 min where its timed median said 893 (`verified`, its `steps.log`).
+**A gap found and closed:** PLAN item 5 asks for a check of the labels, and no step made it. `side_data.py labels` compares the converted labels of all 1,090 episodes, places and headings, with the converter's rule on the Mac (PLAN note). On the inputs (`verified`): on the 628 walks the rule gives the video's places within 0.01 mm; on the 462 routes they are 0.04 m apart at the largest in the median route and 0.47 m in the worst, which is the released recipe and was so in train-fs1.
+**The size of the test pass** (`src/side_sizing.py`, `results/side-sizing-v1/sizing.json`; a simulation, `speculative`: 77.5 % of walks reach 2 m and the queries per walk are train-fs1's in 40 saved walks). For a true difference of 0.20 between intact and exchanged ears:
+
+| test starts | driving hours | reaches the bar | the bar in both parts, beside and behind | gain over silence too |
+|---|---|---|---|---|
+| 193, one per room | 4.3 to 6.1 | 0.81 | 0.37 | 0.23 |
+| 262, up to two per room | 5.8 to 8.3 | 0.76 to 0.88 | 0.54 to 0.59 | 0.20 to 0.32 |
+
+The ranges of the second line: from two starts of a room that always end alike to two that have nothing in common; the second start of a room is taken from the other part. So a second start hardly helps the bar and helps "beside or behind" clearly.
+**Reviews of #284** (fresh, read-only). At 50f83eba: a true copy after a failed block was refused, so the destroy line could not run; the wait for the upload had no end. At 97e895b1: a killed chain left its block running. At ed67c730: `chain_stop.sh` wrote into a log after the manifest and left the token. All fixed, each with a test.
+**Checked:** `test_side_train` 54 tests, OK, whole chain in dry mode in 19 endings; `test_train_blocks test_targeted test_train_fs1 test_dagger test_side_data test_side_loop test_stope` 207, OK (1 skipped). **Not tested:** installs, the GPU, the real trainer, losses and hydra; in the dry chain they are made up.
+**Pending:** `splits.side.stats_sha256` (needs the store), `machine.stop_hours` (the quote).
+**Cost:** none. No instance exists.
+**Next step.** The owner's yes to side-data-v1, its run, the owner's look at the ten walks, then the training's quote.

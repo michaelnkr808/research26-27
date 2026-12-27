@@ -841,6 +841,9 @@ class Chain(unittest.TestCase):
                     chain.wait(120)
                 if how == signal.SIGKILL:
                     self.assertTrue(block())
+                    tokens = [ws / "tr/dry_hft", ws / "tr/dry_hft2"]
+                    for f in tokens:
+                        f.touch()
                     again = sh("side_train_blocks/main.sh")
                     self.assertEqual(again.returncode, 2, again.stdout)
                     self.assertIn("chain_stop.sh", again.stdout)
@@ -848,11 +851,34 @@ class Chain(unittest.TestCase):
                         ST.main(["copied", "--run", str(o), "--no-weights"])
                     stop = sh("train_blocks/chain_stop.sh")
                     self.assertEqual(stop.returncode, 0, stop.stdout)
+                    self.assertFalse([f for f in tokens if f.exists()])
                 self.assertEqual(block(), [])
                 self.assertFalse((ws / "tr/chain.lock").exists())
                 self.assertTrue(list(o.glob("*_FAILED")))
                 self.assertEqual(ST.not_copied(o, False), [])
                 self.assertIn("no chain is running", sh("train_blocks/chain_stop.sh").stdout)
+
+    def test_the_stop_beside_a_living_chain_leaves_a_copy_that_passes(self):
+        with tempfile.TemporaryDirectory(dir=self.d) as t:
+            ws = Path(t)
+            exp = self.made.rent(ws)
+            o = ws / "tr/out/train-side"
+            o.mkdir(parents=True)
+            for name, text in (("run_name", "train-side"), ("stop_at", "9999999999")):
+                (ws / "tr" / name).write_text(text + "\n")
+            (ws / "tr/chain.lock").mkdir()
+            chain, other = (subprocess.Popen(["bash", "-c", "sleep 300; :", name], stdin=subprocess.DEVNULL) for name in ("main.sh", "endstep.sh"))
+            for p in (chain, other):
+                self.addCleanup(p.wait)
+                self.addCleanup(p.kill)
+            (ws / "tr/chain.lock/main").write_text(f"{chain.pid} main.sh\n")
+            (ws / "tr/chain.lock/block").write_text(f"{other.pid}\n")
+            stop = subprocess.run(["bash", str(exp / "src/train_blocks/chain_stop.sh")], cwd=ws, env=self.environment(ws, exp), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+            self.assertEqual(stop.returncode, 0, stop.stdout + stop.stderr)
+            self.assertIsNotNone(chain.poll())
+            self.assertIsNone(other.poll())
+            self.assertIn("left alone", stop.stdout)
+            self.assertEqual(ST.not_copied(o, False), [])
 
     def test_the_order_of_the_paid_steps(self):
         r = self.runs["every check passes"]
