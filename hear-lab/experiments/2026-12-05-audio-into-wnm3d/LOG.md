@@ -1462,3 +1462,34 @@ The ranges of the second line: from two starts of a room that always end alike t
 **Pending:** `splits.side.stats_sha256` (needs the store), `machine.stop_hours` (the quote).
 **Cost:** none. No instance exists.
 **Next step.** The owner's yes to side-data-v1, its run, the owner's look at the ten walks, then the training's quote.
+
+## 2026-12-27 [agent, hear-experiment] (side-data-v1: the training's sound, features and videos, made on one small rental)
+**Result.** All 1,090 episodes are made, checked and on the Mac: 748 to train on, 162 held out, 180 development walks; 38,060 windows, 76,120 encoder inputs, none failed (`verified`, `results/side-data-v1/data_check.json`). No instance exists.
+**Rental:** the owner's yes, typed in this window (at most 0.32 USD/h, stop 10 h, at most 3.50 USD with traffic). Instance 68269463, offer 65223434, California, RTX 3090 24 GB, Xeon Gold 6330N, 28 effective cores, 0.3130 USD/h with 200 GB. The quoted RTX 4080 was gone; this one was within the limits. Run commit 52d9e475, 27 workers. Created 05:48:17Z, destroyed 09:05:58Z: 3.29 h against 4 to 7 expected. **Cost 1.207 USD** (invoice: GPU 0.866, disk 0.151, download 0.137 for 52.7 GB, upload 0.053 for 13.6 GB; the credit went from 77.537 to 76.330).
+
+| Part | Minutes |
+|---|---|
+| set-up, to SETUP_DONE | 4 |
+| the routes' sound; beside it the encoder's set-up | 9 |
+| GN0 and the rooms | 8 |
+| filming 628 walks | 46 |
+| filming 462 routes | 32 |
+| WNM-3D's converter and the video check | 5 |
+| level and phase | 7 |
+| the encoder's tokens (5,049 s, 0.066 s per window) | 84 |
+| last check, copy, look, destroy | 6 |
+
+**Checks** (`verified`):
+- The sound against the earlier host's, 391 windows: same side 0.985 (at least 0.95), level difference 0.38 dB in the median (at most 1.0).
+- MiDasheng's tokens against stop D's: largest relative gap 3.7e-7 (limit 0.01). It used 4.4 GB of the card when looked at.
+- Video check: 628 of 628 walks pass; eye 4.9e-7 m, heading 0.016 degrees at the largest.
+- The converted labels of all 1,090, on the Mac: none bad; places equal, heading 0.023 degrees at the largest (limit 0.1).
+- The ten walks for the owner play, with sound as long as the picture. I looked at stills of five; nobody has listened yet.
+- The copy equals the machine's manifest, which has the same sha256 on both sides.
+
+**Departure: the pose check failed and the video part was finished by hand.** At 07:28:15Z the check of the 462 routes' poses against stop D's kept files stopped the block (exit 5): 423 files differed. Only one derived value differed, the angle between heading and travel: by at most 1.2e-6 degrees per frame, and 3.3e-13 in the heading gate's maximum. Places, headings, counts and verdicts were equal. hear-planning allowed the block's remaining lines (keys check, converter, video check) by hand with the same thread limits, without filming again; the script is kept with the run (`env/blocks/video_rest.sh`, local). The check now lets this angle differ by 1e-5 degrees and nothing else (#286, merged after a clean review); with it 462 compared, 0 differ (`results/side-look-v1/poses_check_angle.json`). The failed file is kept beside the run, local, because it names episodes. `run.sh` therefore ended with RUN_FAILED although every part was there.
+**Free steps after it, on the Mac:** the id lists made again equal the committed ones (manifest OK). The feature statistics of the new store are `src/train_feature_stats_side.json` (25,488 windows, 748 episodes, no spread near zero); their sha256 is now in `config-train-side.yaml`.
+**Local only:** the store, converted data, videos, the ten walks, the lists, the manifest (it names every episode).
+**Checked:** `python3.11 -m unittest test_side_train test_side_data test_train_blocks test_targeted test_train_fs1 test_dagger test_side_loop test_stope`: 261 tests, OK (1 skipped, needs the machine); the keys check of the training set: 748 converted, none missing.
+**Pending:** `machine.stop_hours` (the training's quote).
+**Next step.** The owner looks at and listens to the ten walks in `results/side-look-v1/` of the main checkout. Then the training's quote, which needs its own yes.

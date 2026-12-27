@@ -1,0 +1,9 @@
+{
+ "what": "MiDasheng's tokens on this machine against stop D's, clips without the hiss",
+ "largest_relative_gap": {
+  "t1__two_ear": 3.7004463705361246e-07,
+  "t1__swapped": 3.7379005972478335e-07
+ },
+ "limit": 0.01,
+ "passes": true
+}
