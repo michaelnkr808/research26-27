@@ -328,3 +328,13 @@
 - **Checks before each submit (verified):** the file equals the sha256 logged at 23:12Z, code check ok, preflight RESULT=ok, server dry run passed, no Job of that name. Count after: 8 GPUs and 4 unfinished Jobs, A100 quota 4 of 4.
 - **Watching:** `~/.cache/vis-lab/tools/wait_jobs.py` on the Mac, one blocking `kubectl wait` per Job and a pod read every 20 minutes.
 - **Next step:** first-minutes check when the pods start; then the next clean Job as each one ends (none-f e41, dinov3-f e41, then seeds 42 and 43 in the same cell order).
+
+## 2026-12-27T05:20Z [agent] Clean dinov3-j e41 is complete; none-j e41 failed at its last shard: the GitHub repository is private, so pods cannot fetch their code. No outcome opened
+- **Complete (verified, kubectl):** dinov3-j e41 at 2026-12-27T04:25:40Z, 4 of 4 shards.
+- **Shards ended (verified, structure only):** none-j-s0-e41-0 (PCIe, 0.77 h, GPU 76.4%); none-j-s0-e41-1 (SXM4, 0.77 h, GPU 81.7%); none-j-s0-e41-3 (PCIe, 0.67 h, GPU 84.4%); dinov3-j-s0-e41-0 (SXM4, 0.89 h, GPU 85.2%); dinov3-j-s0-e41-1 (SXM4, 0.89 h, GPU 78%); dinov3-j-s0-e41-2 (SXM4, 0.88 h, GPU 78.2%); dinov3-j-s0-e41-3 (SXM4, 0.90 h, GPU 79.7%). Each: exit 0, 500 of 500, records equal to the printed sha256, right checkpoint sha, 16 layers, mask and evaluation seed in every row, no double key, no row with an error, env bundle key 9182f8131559.
+- **Failed:** `stacking-encoders-l16-a100-clean-none-j-s0-e41` at 05:17:13Z, `FailedIndexes` 2. Its three pods (2mcl5, 9r2j8, fb96x, all on nautilus-it-gpu07, 05:11 to 05:17Z) ended in the `code` init container, five checkout attempts each: "could not read Username for 'https://github.com'". No rollout ran; shards 0, 1 and 3 are done and saved.
+- **Cause (verified 05:17Z):** the repository michaelnkr808/research26-27 is PRIVATE; without a login its page answers 404 and `git ls-remote` asks for a user name. Pods fetch without a login. The last good checkout was the pod started at 03:37Z on the same node; the repository's `updatedAt` is 04:30:39Z, so it was probably changed then (speculative). Who changed it and why is not known here; not touched.
+- **Reach:** every Job of ours that starts a pod now fails the same way: the other 10 clean Jobs, the 4 LIBERO-Plus Jobs, the none e42 resubmit of the diagnosis, and the L40 bridge none-j's shards 2 and 3, which are still Pending.
+- **Not submitted:** none-f e41 and everything after it. No Job of ours holds an A100.
+- **Saved:** `results/eval-a100/clean/<cell>/`, `<cell>-code/` and `none-j-failed/`; ledger rows for the seven finished shards.
+- **Next step:** the owner decides how pods get the code (repository public again, or the pinned files on our Nautilus volume). none-j e41 is not resubmitted without asking the lead first.

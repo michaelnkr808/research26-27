@@ -825,3 +825,9 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 - **Left:** none e42 shards 2 and 3, both Pending. The Job's deadline is 2026-12-27T02:55Z; a shard runs about one hour, so both make it only if they start by about 01:50Z (speculative). On a miss: the plan of the 20:09Z entry.
 - **Saved:** logs, `code` logs and pod JSONs in `results/clean/none-td10-e42/` and `none-td10-e43/`; ledger rows.
 - **Next step:** the last two shards; the lead recounts when all six are complete.
+
+## 2026-12-27T05:20Z [agent] Clean t_d = 10: none e42 expired with two shards missing; not resubmitted yet; no outcome read
+- **Expired (verified, kubectl):** 2026-12-27T02:55:16Z, `DeadlineExceeded`, uid 4e0fb9c5-2dd2-498f-b290-18862888e45d. Shards 0 and 1 are done and saved, 2 and 3 never got an L4. 22 of 24 shards of the six Jobs are done. The Job object's JSON is saved in `results/clean/none-td10-e42/`.
+- **Resubmit:** the lead settled `--parallel 4` in place of 2 (same shards, seed, code and records files; deadline 42 h). The delete of the expired Job was refused by auto mode, and the owner has been asked in the experiment window. Nothing deleted, nothing submitted.
+- **Also in the way:** the GitHub repository is private now, so a new pod could not fetch its code (sixteen-layer `LOG.md`, same time).
+- **Next step:** the owner's yes for the delete and an answer on the code route, then the one resubmit.
