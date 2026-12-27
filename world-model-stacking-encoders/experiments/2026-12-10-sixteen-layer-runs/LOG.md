@@ -353,3 +353,9 @@
 - **Clean Jobs complete:** dinov3-j-s0-e41, none-j-s0-e41.
 - **Submitted, test-set use logged before any outcome is read:** `stacking-encoders-l16-a100-clean-dinov3-f-s0-e41`, clean LIBERO, 2,000 rollouts, evaluation seed 41, no `--t-d`, checkpoint 1e502b2fbe32, file sha256 45eb06c821e0, uid 5966be58-8f85-484c-b075-c605c1375962, created 2026-12-27T06:39:35Z. Code check, preflight and server dry run passed. Go: the owner's words of 05:48Z.
 - **Count:** 10 GPUs, 4 unfinished Jobs, A100 4 of 4.
+
+## 2026-12-27T09:56Z [agent] 16-layer scoring: 4 of 12 clean Jobs complete; next submitted; no outcome opened
+- **Shards ended (verified, structure only):** none-f-s0-e41-0 (SXM4, 0.78 h, GPU 80.4%); none-f-s0-e41-2 (SXM4, 0.78 h, GPU 75.4%); none-f-s0-e41-3 (SXM4, 0.81 h, GPU 76.5%); dinov3-f-s0-e41-0 (SXM4, 0.87 h, GPU 80.2%); dinov3-f-s0-e41-2 (SXM4, 0.79 h, GPU 80.5%); dinov3-f-s0-e41-3 (SXM4, 0.79 h, GPU 78.3%). Each: exit 0, all declared records there and equal to the printed sha256, right checkpoint sha, 16 layers and the cell's mask in every row, no double key, no row with an error, env bundle key 9182f8131559; clean shards 500 of 500 at the Job's evaluation seed. GPU is the mean over the rollout phase.
+- **Clean Jobs complete:** dinov3-f-s0-e41, dinov3-j-s0-e41, none-f-s0-e41, none-j-s0-e41.
+- **Submitted, test-set use logged before any outcome is read:** `stacking-encoders-l16-a100-clean-none-j-s0-e42`, clean LIBERO, 2,000 rollouts, evaluation seed 42, no `--t-d`, checkpoint e390ff6db21f, file sha256 f3ba6c6fdffe, uid 9486d733-2791-40c6-adf0-6e3b42bab522, created 2026-12-27T09:55:30Z. Code check, preflight and server dry run passed. Go: the owner's words of 05:48Z.
+- **Count:** 8 GPUs, 3 unfinished Jobs, A100 2 of 4.
