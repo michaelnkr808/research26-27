@@ -133,3 +133,5 @@
 side-data-v1/manifest.sha256
 !side-data-v1/env/
 !side-data-v1/env/*.txt
+!side-sizing-v1/
+!side-sizing-v1/sizing.json
