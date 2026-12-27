@@ -103,7 +103,7 @@ After the destroy, on the Mac and free, the converted labels of all 1,090, place
 
 It must say `"passes": true` before the training is quoted; else back to hear-planning.
 
-**Never in the repo:** the videos, the ten walks, the store, the converted data and every list with ids or scenes. InteriorGS's terms forbid passing its rooms on. Committed: `host.json`, `video_check.json`, `encoder_check.json`, `encoder_time.json`, `data_check.json`, `env/*.txt`, after a look for ids, keys and home paths. The manifest names every id and stays local.
+**Never in the repo:** the videos, the ten walks, the store, the converted data and every list with ids or scenes. InteriorGS's terms forbid passing its rooms on. Committed: from `side-look-v1/`, `labels_check.json` and `poses_check_angle.json` (the first run's routes with `stopa_measure.py poses-check` of #286, on the Mac); from `side-data-v1/`, `host.json`, `video_check.json`, `encoder_check.json`, `encoder_time.json`, `data_check.json`, `env/*.txt`, after a look for ids, keys and home paths. The manifest names every id and stays local.
 
 ## 5. What the training reads from it
 

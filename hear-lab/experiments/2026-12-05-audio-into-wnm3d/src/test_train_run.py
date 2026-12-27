@@ -243,7 +243,7 @@ class TestPosesAndKeys(unittest.TestCase):
                        lambda p: first(p).update(heading_vs_travel_deg=None), lambda p: last(p).update(heading_vs_travel_deg=0.0),
                        lambda p: first(p).update(heading_vs_travel_deg=float("nan")), lambda p: last(p).pop("heading_vs_travel_deg"),
                        lambda p: first(p).update(gs_eye=[1.0 + 1e-15, 2.0]), lambda p: gate(p).update(ok=False),
-                       lambda p: gate(p).update(n_gated=2), lambda p: p["frames"].pop(), lambda p: p.update(heading_gate=None),
+                       lambda p: gate(p).update(n_gated=2), lambda p: p["frames"].pop(), lambda p: p.update(heading_gate=None), lambda p: p.update(heading_gate=[gate(p)]),
                        lambda p: (first(p).update(heading_vs_travel_deg=5.000001), last(p).update(gs_eye=[1.5, 2.0 + 1e-12]))):
             self.assertFalse(ok(change))
 

@@ -182,7 +182,7 @@ TRAVEL_ANGLE_LIMIT_DEG = 1e-5
 
 def travel_angle_gap(field: str, a, b) -> float:
     rows = [x if isinstance(x, list) else [x] for x in (a, b)]
-    if not all(isinstance(r, dict) for x in rows for r in x):
+    if type(a) is not type(b) or not all(isinstance(r, dict) for x in rows for r in x):
         return math.inf
     name = TRAVEL_ANGLES[field]
     rest = [[{k: v for k, v in r.items() if k != name} for r in x] for x in rows]
@@ -235,7 +235,7 @@ def cmd_poses_check(a, cfg) -> int:
         if not r["ok"]:
             differ[x] = {k: r[k] for k in ("key_sets_differ", "fields_differ")}
     res = {"check": "field_by_field", "n_ids": len(ids), "missing_exported": missing, "n_compared": len(over),
-           "ignored_fields": list(POSE_FIELDS_IGNORED), "files_differing_per_field": dict(per_field), "differ": differ,
+           "ignored_fields": list(POSE_FIELDS_IGNORED), "travel_angle_limit_deg": TRAVEL_ANGLE_LIMIT_DEG, "files_differing_per_field": dict(per_field), "differ": differ,
            "passed": not missing and not differ}
     write_json(run / "poses_check.json", res)
     print(f"[poses check] {len(ids)} ids; missing {len(missing)}; compared {len(over)} with stop C's export field by field "
