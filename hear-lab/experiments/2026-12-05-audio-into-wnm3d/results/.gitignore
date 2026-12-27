@@ -130,5 +130,6 @@
 !side-data-v1/encoder_check.json
 !side-data-v1/encoder_time.json
 !side-data-v1/data_check.json
+side-data-v1/manifest.sha256
 !side-data-v1/env/
 !side-data-v1/env/*.txt

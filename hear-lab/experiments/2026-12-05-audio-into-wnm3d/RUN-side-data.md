@@ -4,7 +4,7 @@ One small rental that makes everything the training reads, so that the large mac
 
 **Not approved.** The owner says yes to this rental in the experiment window before anything is rented.
 
-On the Mac: `X=hear-lab/experiments`, `E=$X/2026-12-05-audio-into-wnm3d`, `S2=$X/2026-11-26-step2-audio-check`, `<MAIN>` the main checkout, `<COMMIT>` the merged commit, `<CODE>` a detached worktree at it, `<PY>` /opt/homebrew/bin/python3.11, `<ID>` `<host>` `<port>` the instance, `<STOP_AT>` its creation time + 8 h in Unix seconds, `<N>` its effective cores minus 1. Indented lines are commands.
+On the Mac: `X=hear-lab/experiments`, `E=$X/2026-12-05-audio-into-wnm3d`, `S2=$X/2026-11-26-step2-audio-check`, `<MAIN>` the main checkout, `<COMMIT>` the merged commit, `<CODE>` a detached worktree at it, `<PY>` /opt/homebrew/bin/python3.11, `<ID>` `<host>` `<port>` the instance, `<STOP_AT>` its creation time + 10 h in Unix seconds, `<N>` its effective cores minus 1. Indented lines are commands.
 
 ## 0. On the Mac, free
 
@@ -40,9 +40,8 @@ If a line fails, destroy the instance. Then from the Mac:
 
     git -C <CODE> archive <COMMIT> hear-lab/src $E $S2 $X/2026-12-03-encoder-check $X/2026-11-29-scene-generator $X/2026-11-29-midasheng-spatial-bringup $X/2026-12-01-scored-run-10s/clips.yaml $X/2026-11-20-route-a-checks/src | ssh -p <port> root@<host> 'tar -x -C /workspace/mesh/repo'
     rsync -a -e "ssh -p <port>" <MAIN>/$E/results/side-data-inputs/ root@<host>:/workspace/mesh/inputs/
-    ssh -p <port> root@<host> 'umask 077; cat > /dev/shm/hft' < ~/.cache/huggingface/token
 
-The token lies in memory only, for the room files (gated), and is deleted once they are there, or when the run ends in any way. The walks' sound goes up in a second window while the machine sets itself up:
+The walks' sound goes up in a second window while the machine sets itself up:
 
     rsync -a --partial --files-from=<MAIN>/$E/results/side-data-inputs/walks/clips.txt -e "ssh -p <port>" <MAIN>/$E/results/side-probe-v1/windows/repaired-r500-d1/clips/ root@<host>:/workspace/mesh/walk-sound/windows/repaired-r500-d1/clips/
     ssh -p <port> root@<host> 'cd /workspace/mesh/walk-sound/windows/repaired-r500-d1 && cp /workspace/mesh/inputs/walks/windows.jsonl . && cd clips && sha256sum -c --quiet /workspace/mesh/inputs/walks/clips.sha256 && touch /workspace/mesh/walk-sound/UPLOADED'
@@ -53,7 +52,13 @@ Without `UPLOADED` the features wait, until the stop.
 
     cd /workspace/mesh && B=repo/hear-lab/experiments/2026-12-05-audio-into-wnm3d/src
     nohup bash $B/mesh_check_blocks/setup.sh side-data-v1 "test_side_starts test_stopc_paths test_stopc_noise" > setup.log 2>&1 < /dev/null &
-    # when out/SETUP_DONE is there:
+
+When `out/SETUP_DONE` is there, the token goes up from the Mac. It lies in memory only, for the room files (gated), and is deleted once they are there, or when the run ends in any way:
+
+    ssh -p <port> root@<host> 'umask 077; cat > /dev/shm/hft' < ~/.cache/huggingface/token
+
+Then on the machine:
+
     nohup bash $B/side_data_blocks/run.sh <COMMIT> <N> <STOP_AT> > run.log 2>&1 < /dev/null &
 
 A few minutes in, `uptime` must show the cores busy; when `tr/out/side-data-v1/features.log` says "the encoder's tokens", `nvidia-smi` the GPU. The order: the videos and the encoder's set-up run beside the routes' sound; the sound's host check; then the features, once the videos have ended.
@@ -63,7 +68,7 @@ What is checked on the machine, each stopping the part it belongs to:
 - the routes' camera poses against stop D's kept ones (`poses_check.json`);
 - all 628 walks: every pose has its frame, positions, headings and labels follow the walk, and a route sent through our override gives the released collector's own video (`video_check.json`);
 - every id converted once (`keys_check_*.json`);
-- MiDasheng's tokens for two of stop D's clips, without the hiss, against the tokens stop D kept (`encoder_check.json`). The limit, 1 % of a window's token length, is ours: two windows 0.3 s apart differ by about 10 % and the ears exchanged by about 25 %;
+- MiDasheng's tokens for two of stop D's clips, without the hiss, against the tokens stop D kept (`encoder_check.json`). The limit, 1 % of a window's token length, is ours. In stop D's kept tokens two neighbouring windows differ by 10 to 13 % at the median and the ears exchanged by 20 to 25 % (`verified`, LOG entry of this build);
 - the time: the same run gives the seconds per window on this card; if all windows with a tenth added do not fit before the copy, the encoder does not begin (`encoder_time.json`);
 - every id in the store, with as many windows as its video has frames (`data_check.json`).
 
@@ -72,7 +77,7 @@ How it can end:
 - **`RUN_FAILED` without `SOUND_DONE`:** the sound or its host check failed; everything was stopped.
 - **`RUN_FAILED` with `VIDEO_FAILED` or `FEATURES_FAILED`:** that part failed (`env/blocks/video.log`, `encoder.log`, `features.log`); the other was still finished and is good.
 
-After any failure: copy off, destroy, back to hear-planning. No second try on this rental. Every ending deletes the token; the timer stops the machine 20 minutes after it, or at `<STOP_AT>`.
+After any failure: copy off, destroy, back to hear-planning. No second try on this rental. `SETUP_FAILED` comes before the token is on the machine; every ending of `run.sh` deletes it. The timer stops the machine 20 minutes after any of the three, or at `<STOP_AT>`. A download the Hub refuses is tried again up to 12 times, 5.5 minutes apart.
 
 ## 4. Copy off, check, destroy
 
@@ -92,7 +97,7 @@ It must end with "LOOK OK: 10 walks play": every walk is there, decodes to its l
 
 The destroy runs only after "manifest OK" and the ten walks' check. After a failed video part there are no ten walks: then ask hear-planning before the destroy. Then `vastai show instances` must be empty, and the rental gets its row in `../../compute/vastai-rentals.csv`.
 
-**Never in the repo:** the videos, the ten walks, the store, the converted data and every list with ids or scenes. InteriorGS's terms forbid passing its rooms on. Committed: `host.json`, `poses_check.json`, `video_check.json`, `encoder_check.json`, `encoder_time.json`, `data_check.json`, `env/*.txt`, after a look for ids, keys and home paths.
+**Never in the repo:** the videos, the ten walks, the store, the converted data and every list with ids or scenes. InteriorGS's terms forbid passing its rooms on. Committed: `host.json`, `poses_check.json`, `video_check.json`, `encoder_check.json`, `encoder_time.json`, `data_check.json`, `env/*.txt`, after a look for ids, keys and home paths. The manifest names every id and stays local.
 
 ## 5. What the training reads from it
 
@@ -103,10 +108,11 @@ The destroy runs only after "manifest OK" and the ten walks' check. After a fail
 | Part | Hours | From |
 |---|---|---|
 | boot, upload of code, audio set-up | 0.2 | side-probe-v1 (`verified`) |
-| routes' sound, beside the next line | 0.5 | side-probe-v1: 688 episodes in 40 min on 32 cores (`verified`), scaled |
-| GN0's set-up with 203 rooms, videos of 1,090, converter | 1.5 to 2 | set-up 37 min, 462 routes in 31 min on train-fs1's machine (`verified`); more rooms and walks scaled (`speculative`) |
+| the walks' sound from the Mac, 4.2 GB, beside the next lines | about 0.7 | 1.75 to 1.9 MB/s on earlier machines (`verified`) |
+| routes' sound, beside the next line | 0.5 on 32 cores, 1 on 16 | side-probe-v1: 688 episodes in 40 min on 32 cores (`verified`), scaled |
+| GN0's set-up with 203 rooms, videos of 1,090, converter | 2 to 2.5 | set-up 37 to 40 min, 462 routes (49,676 frames) in 31 min on train-fs1's machine (`verified`); 113,074 frames and 203 rooms scaled (`speculative`) |
 | level and phase | 0.1 to 0.2 | 9 min with 8 processes on the Mac, all 38,060 windows (`verified`) |
 | MiDasheng's tokens, 76,120 inputs | 1.2 to 3.7 | 0.058 s each on stop D's A100 (`verified`); **no timing on a small card**, up to three times slower assumed (`speculative`) |
 | copy off, about 7 GB | 0.3 | side-probe-v1: 4.7 GB in 9 min (`verified`) |
 
-**About 4 to 6.5 h, the stop at 8 h.** Downloads about 55 GB (the encoder's 33.5 GB, the rooms about 8 GB, two environments).
+**About 4 to 7 h, the stop at 10 h.** Downloads about 55 GB (the encoder's 33.5 GB, the rooms about 8 GB, two environments). At most 0.40 USD an hour with 200 GB of disk: about 1.60 to 2.80 USD, at the stop 4 USD, and up to 0.60 USD for the traffic (at most 8 USD per TB).

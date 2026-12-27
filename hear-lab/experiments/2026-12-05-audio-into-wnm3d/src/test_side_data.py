@@ -45,10 +45,10 @@ class Folder(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.root, True)
         self.inputs = self.root / "inputs"
         for k, v in SMALL.items():
-            D.write_ids(self.inputs / "lists" / f"{k}.txt", v)
+            put(self.inputs / "lists" / f"{k}.txt", "\n".join(v))
         for s, names in D.SETS.items():
-            D.write_ids(self.inputs / "lists" / f"{s}.txt", [e for n in names for e in SMALL[n]])
-        D.write_ids(self.inputs / "lists" / "routes.txt", SMALL["routes-train"] + SMALL["routes-heldout"])
+            put(self.inputs / "lists" / f"{s}.txt", "\n".join(e for n in names for e in SMALL[n]))
+        put(self.inputs / "lists" / "routes.txt", "\n".join(SMALL["routes-train"] + SMALL["routes-heldout"]))
         put(self.inputs / "gain.json", '{"gain_db": 0.0}')
         patch = mock.patch.object(D, "config", small_config)
         patch.start()
@@ -110,7 +110,7 @@ class TheLayout(Folder):
 
     def test_every_id_once_and_a_route_from_its_new_render(self):
         self.assertEqual(self.layout(), 0)
-        rows = D.jsonl(self.root / "F/windows/main/windows.jsonl")
+        rows = D.C.read_jsonl(self.root / "F/windows/main/windows.jsonl")
         self.assertEqual(list(dict.fromkeys(r["episode_id"] for r in rows)), D.all_ids(self.inputs))
         self.assertEqual(len(rows), 6 * N)
         self.assertEqual({r["run"] for r in rows if r["episode_id"] == "s1_a_1"}, {"routes"})
@@ -131,9 +131,10 @@ class TheLayout(Folder):
 
 
 class TheEncodersCheck(Folder):
-    def go(self, move: float) -> int:
+    def go(self, move: float, ids=("s1_a_1", "s2_a_3")) -> int:
+        shutil.rmtree(self.inputs / "encoder", ignore_errors=True)
         rng = np.random.default_rng(0)
-        for e in CFG["encoder_check"]["episodes"]:
+        for e in ids:
             kept = {k: rng.normal(size=(4, 10, 768)).astype(np.float32) for k in ("t1__two_ear", "t1__swapped")}
             for d, x in ((self.inputs / "encoder/kept", kept), (self.root / "run/features/main/e1", {k: v * np.float32(1 + move) for k, v in kept.items()})):
                 d.mkdir(parents=True, exist_ok=True)
@@ -144,6 +145,17 @@ class TheEncodersCheck(Folder):
         self.assertEqual(self.go(0.001), 0)
         self.assertAlmostEqual(json.loads((self.root / "out.json").read_text())["largest_relative_gap"]["t1__two_ear"], 0.001, places=5)
         self.assertEqual(self.go(0.02), 5)
+
+    def test_one_clip_is_not_enough(self):
+        self.assertEqual(self.go(0.001, ids=("s1_a_1",)), 5)
+
+    def test_the_clips_are_loud_long_and_of_two_scenes(self):
+        rows = lambda e, n, level: [{"episode_id": e, "level_dbfs": level}] * n
+        w = rows("a_a_1", 40, -30.0) + rows("a_a_2", 10, -10.0) + rows("a_a_3", 40, -10.0) + rows("a_a_4", 40, -10.0) + rows("b_a_5", 40, -10.0)
+        ids = ["a_a_1", "a_a_2", "a_a_3", "a_a_4", "b_a_5"]
+        self.assertEqual(D.pick_known(w, ids, CFG["encoder_check"]), ["a_a_3", "b_a_5"])
+        with self.assertRaises(SystemExit):
+            D.pick_known(w, ids[:4], CFG["encoder_check"])
 
     def test_one_window_is_enough_and_another_shape_fails(self):
         a = np.ones((3, 10, 4))
@@ -173,7 +185,7 @@ class TheStore(Folder):
                 self.kept[e, k] = x
         self.assertEqual(self.run_cmd("store", "--inputs", self.inputs, "--features", self.f, "--run", self.run_dir), 0)
         for s in D.SETS:
-            ids = D.ids_of(self.inputs / "lists" / f"{s}.txt")
+            ids = D.TD.read_ids(self.inputs / "lists" / f"{s}.txt")
             put(self.run_dir / "lerobot" / s / "meta/episodes.jsonl", "".join(json.dumps({"episode_index": i, "scene": e.rsplit("_", 1)[0], "trajectory": e.rsplit("_", 1)[1], "length": N}) + "\n" for i, e in enumerate(ids)))
             for i in range(len(ids)):
                 put(self.run_dir / "lerobot" / s / f"videos/chunk-000/x/episode_{i:06d}.mp4")
@@ -260,7 +272,7 @@ class AllWalksVideos(unittest.TestCase):
             ext = np.repeat(np.eye(4)[None], 7, axis=0)
             ext[:, :2, 3] = walk[::3]
             root = self.root / s
-            n = len(D.jsonl(root / "meta/episodes.jsonl")) if (root / "meta/episodes.jsonl").exists() else 0
+            n = len(D.C.read_jsonl(root / "meta/episodes.jsonl")) if (root / "meta/episodes.jsonl").exists() else 0
             put(root / "meta/episodes.jsonl", ((root / "meta/episodes.jsonl").read_text() if n else "") + json.dumps({"episode_index": n, "scene": scene, "trajectory": str(900001 + i), "length": 7}) + "\n")
             (root / "data/chunk-000").mkdir(parents=True, exist_ok=True)
             pq.write_table(pa.table({"observation.camera_extrinsic": [e.reshape(-1).tolist() for e in ext]}), root / "data/chunk-000" / f"episode_{n:06d}.parquet")
@@ -378,7 +390,7 @@ class TheBlocks(unittest.TestCase):
 
     def test_the_features_block(self):
         got = self.names(self.walk("features", "8"))
-        self.assertEqual(got, ["side_data.py layout", "stopd_audio.py", "side_data.py encoder", "side_data.py fits", "stopd_audio.py", "stopd_audio.py", "side_data.py store", "side_data.py check"])
+        self.assertEqual(got, ["side_data.py layout", "stopd_audio.py", "stopd_audio.py", "side_data.py encoder", "side_data.py fits", "stopd_audio.py", "side_data.py store", "side_data.py check"])
 
     def test_without_videos_the_last_check_is_left_out(self):
         put(self.root / "mesh/out/VIDEO_FAILED")
@@ -386,6 +398,44 @@ class TheBlocks(unittest.TestCase):
 
     def test_the_encoder_block_is_the_driving_tests_own(self):
         self.assertEqual(self.names(self.walk("encoder")), ["fetch.py model", "check_pins.py"])
+
+
+class TheRooms(unittest.TestCase):
+    def go(self, hf: str) -> tuple:
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        exp = root / "tr/repo/hear-lab/experiments/2026-12-05-audio-into-wnm3d"
+        shutil.copytree(HERE / "train_blocks", exp / "src/train_blocks")
+        v = exp / "src/train_blocks/vars.sh"
+        text = v.read_text(encoding="utf-8")
+        v.write_text(text.replace("/workspace", str(root)).replace("/dev/shm/hft", str(root / "token")), encoding="utf-8")
+        parquet = text.split("PARQUET_SHA=")[1].split()[0]
+        put(exp / "results/train-inputs-v2/available_ids.txt", "".join(f"s{i}_a_1\n" for i in range(5)))
+        put(exp / "results/train-inputs-v2/manifest.sha256", "x  available_ids.txt\n")
+        for p, line in {"tr/run_name": "r", "tr/stop_at": "9999999999", "token": "t", "gn0/miniconda3/etc/profile.d/conda.sh": "conda() { :; }", "gn0/GN0/x": ""}.items():
+            put(root / p, line + "\n")
+        n = root / "calls"
+        for name, line in {"hf": f'echo x >> {n}; N=$(wc -l < {n} | tr -d " "); while [ $# -gt 0 ]; do [ "$1" = --local-dir ] && D=$2; case $1 in s*_a/*) W="$W $1";; esac; shift; done\n{hf}\nfor f in $W; do mkdir -p $D/$(dirname $f); echo x > $D/$f; done',
+                           "sha256sum": f"[ \"$1\" = -c ] && cat > /dev/null; echo {parquet}", "python3": "exit 0"}.items():
+            put(root / "bin" / name, "#!/bin/bash\n" + line + "\n")
+            (root / "bin" / name).chmod(0o755)
+        env = {**os.environ, "HUB_WAIT_S": "0", "PATH": f"{root / 'bin'}:{os.environ['PATH']}"}
+        env.pop("TRAIN_DRY", None)
+        got = subprocess.run(["bash", str(exp / "src/train_blocks/dl_gn0.sh")], env=env, capture_output=True, text=True, timeout=60)
+        rooms = len(list((root / "gn0/GN0/data/scene_datasets/InteriorGS").glob("*/labels.json")))
+        return got.returncode, (root / "tr/out/r/DL_GN0_DONE").exists(), rooms, got.stdout
+
+    def test_a_refused_call_is_tried_again(self):
+        self.assertEqual(self.go('[ $N = 4 ] && { echo "429 Client Error"; exit 1; }')[:3], (0, True, 5))
+
+    def test_a_call_that_ends_early_without_an_error_is_tried_again(self):
+        self.assertEqual(self.go("[ $N = 4 ] && exit 0")[:3], (0, True, 5))
+
+    def test_a_hub_that_never_answers_fails(self):
+        code, done, _, out = self.go("[ $N -ge 4 ] && exit 1")
+        self.assertNotEqual(code, 0)
+        self.assertFalse(done)
+        self.assertIn("try 12 of 12", out)
 
 
 if __name__ == "__main__":

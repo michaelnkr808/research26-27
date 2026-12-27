@@ -10,7 +10,7 @@ encoder_env() {
   pip install -c $dest/constraints.txt pyyaml==6.0.3 scipy==1.16.3
   pip check
   pip freeze > $O/env/midasheng-pip-freeze.txt
-  python $bringup/src/fetch.py model --dest $dest/model
+  hub python $bringup/src/fetch.py model --dest $dest/model
   python $bringup/src/check_pins.py --model-dir $dest/model > $O/env/model-pins.txt 2>&1
   chk grep -q "pins OK" $O/env/model-pins.txt
   cdeact

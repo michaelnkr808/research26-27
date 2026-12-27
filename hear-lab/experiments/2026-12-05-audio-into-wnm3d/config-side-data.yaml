@@ -23,7 +23,9 @@ features:
   ref_rate_hz: 100.0
 
 encoder_check:
-  episodes: ["0198_840131_34", "0619_841193_271"]
+  episodes: 2
+  least_windows: 30
+  least_dbfs: -25.0
   relative_gap_max: 0.01
 
 video_check:
@@ -38,7 +40,7 @@ look:
   walks: [[60, 1], [75, -1], [90, 1], [105, -1], [90, -1], [120, 1], [135, -1], [150, 1], [135, 1], [150, -1]]
 
 rental:
-  stop_after_create_h: 8
+  stop_after_create_h: 10
   copy_h: 0.75
   encoder_margin: 1.1
   end_grace_min: 20

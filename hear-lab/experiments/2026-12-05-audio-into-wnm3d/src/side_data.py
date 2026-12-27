@@ -15,6 +15,9 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 EXP = HERE.parent
 sys.path.insert(0, str(HERE))
+import stopa_common as C  # noqa: E402
+import train_data as TD  # noqa: E402
+from stopb_lib import scene_of  # noqa: E402
 
 RENDER = Path("windows/repaired-r500-d1")
 SETS = {"train": ("routes-train", "walks-train"), "heldout": ("routes-heldout", "walks-heldout"), "development": ("walks-development",)}
@@ -27,19 +30,6 @@ def config() -> dict:
     return yaml.safe_load((EXP / "config-side-data.yaml").read_text(encoding="utf-8"))
 
 
-def jsonl(p: Path) -> list:
-    return [json.loads(x) for x in Path(p).read_text(encoding="utf-8").splitlines()]
-
-
-def ids_of(p: Path) -> list:
-    return Path(p).read_text(encoding="utf-8").split()
-
-
-def write_ids(p: Path, ids) -> None:
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text("".join(f"{e}\n" for e in ids), encoding="utf-8")
-
-
 def report(p: Path, out: dict) -> int:
     p.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(out, indent=1))
@@ -47,11 +37,7 @@ def report(p: Path, out: dict) -> int:
 
 
 def all_ids(inputs: Path) -> list:
-    return [e for names in SETS.values() for n in names for e in ids_of(inputs / "lists" / f"{n}.txt")]
-
-
-def scene_of(eid: str) -> str:
-    return eid.rsplit("_", 1)[0]
+    return [e for names in SETS.values() for n in names for e in TD.read_ids(inputs / "lists" / f"{n}.txt")]
 
 
 def pick_look(starts: list, asked: list) -> list:
@@ -78,33 +64,45 @@ def annotations(table, routes: list, walks: list, poses: Path, out: Path) -> Non
     pq.write_table(pa.Table.from_pylist(rows), out)
 
 
+def pick_known(windows: list, ids: list, want: dict) -> list:
+    out, by = [], {}
+    for r in windows:
+        by.setdefault(r["episode_id"], []).append(r["level_dbfs"])
+    for e in ids:
+        if len(out) < want["episodes"] and len(by[e]) >= want["least_windows"] and min(by[e]) >= want["least_dbfs"] and scene_of(e) not in {scene_of(x) for x in out}:
+            out.append(e)
+    if len(out) != want["episodes"]:
+        raise SystemExit("too few of stop D's episodes are loud and long enough for the encoder's check")
+    return out
+
+
 def cmd_inputs(a) -> int:
     import pyarrow as pa
     import pyarrow.parquet as pq
     import side_starts as S
     from side_loop import donor_row
     cfg, res, out = config(), a.results, a.out_dir
-    if out.exists():
-        raise SystemExit(f"{out} exists; never overwritten")
+    TD.refuse_existing(out)
+    (out / "lists").mkdir(parents=True)
     walks_in, saved = res / "side-probe-inputs", res / "side-probe-v1"
-    starts = jsonl(walks_in / "starts.jsonl")
+    starts = C.read_jsonl(walks_in / "starts.jsonl")
     lists = {f"walks-{s}": [r["episode_id"] for r in starts if r["set"] == s] for s in ("train", "heldout", "development")}
     for name, f in (("routes-train", "train_ids"), ("routes-heldout", "heldout_ids")):
-        lists[name] = ids_of(res / "train-split-v2-h20" / f"{f}.txt")
+        lists[name] = TD.read_ids(res / "train-split-v2-h20" / f"{f}.txt")
     got = {k: len(v) for k, v in lists.items()}
     if got != cfg["expected"]["ids"]:
         raise SystemExit(f"the lists hold {got}, the config expects {cfg['expected']['ids']}")
     for k, v in lists.items():
-        write_ids(out / "lists" / f"{k}.txt", v)
+        TD.write_ids(out / "lists" / f"{k}.txt", v)
     for k, names in SETS.items():
-        write_ids(out / "lists" / f"{k}.txt", [e for n in names for e in lists[n]])
+        TD.write_ids(out / "lists" / f"{k}.txt", [e for n in names for e in lists[n]])
     routes = lists["routes-train"] + lists["routes-heldout"]
-    write_ids(out / "lists" / "routes.txt", routes)
-    known = [e for e in ids_of(walks_in / "ids.txt") if e not in {r["episode_id"] for r in starts}]
+    TD.write_ids(out / "lists" / "routes.txt", routes)
+    known = [e for e in TD.read_ids(walks_in / "ids.txt") if e not in {r["episode_id"] for r in starts}]
     if len(known) != KNOWN_N:
         raise SystemExit(f"{len(known)} known episodes, not {KNOWN_N}")
     render = known + [e for e in routes if e not in set(known)]
-    write_ids(out / "ids.txt", render)
+    TD.write_ids(out / "ids.txt", render)
     folder = {j[1]: Path(j[2]) for j in S.scan_jobs(res, a.check3)}
     (out / "poses" / "poses").mkdir(parents=True)
     for e in render:
@@ -122,10 +120,10 @@ def cmd_inputs(a) -> int:
     for r in starts:
         shutil.copyfile(walks_in / "poses/poses" / f"{r['episode_id']}.json", out / "walks/poses/poses" / f"{r['episode_id']}.json")
     mine = {r["episode_id"] for r in starts}
-    (out / "walks" / "windows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in jsonl(saved / RENDER / "windows.jsonl") if r["episode_id"] in mine), encoding="utf-8")
+    (out / "walks" / "windows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in C.read_jsonl(saved / RENDER / "windows.jsonl") if r["episode_id"] in mine), encoding="utf-8")
     sums = {Path(x[2]).name: x[0] for x in (l.split("  ", 2) for l in (saved / "manifest.sha256").read_text(encoding="utf-8").splitlines()) if x[2].startswith(f"{RENDER}/clips/")}
     clips = [f"{r['episode_id']}.npy" for r in starts]
-    write_ids(out / "walks" / "clips.txt", clips)
+    TD.write_ids(out / "walks" / "clips.txt", clips)
     (out / "walks" / "clips.sha256").write_text("".join(f"{sums[c]}  {c}\n" for c in clips), encoding="utf-8")
     tables = {s: pq.read_table(res / "gn-matrix-50a68253/InteriorGS" / f"InteriorGS_{s}.parquet") for s in ("train_seen", "test_unseen")}
     split = lambda r: "test_unseen" if r["set"] == "development" else "train_seen"
@@ -143,9 +141,11 @@ def cmd_inputs(a) -> int:
     d, e = out / "encoder", cfg["encoder_check"]
     (d / "windows/main/clips").mkdir(parents=True)
     (d / "kept").mkdir()
-    rows = [r for r in jsonl(res / "stopd-v1/windows/main/windows.jsonl") if r["episode_id"] in e["episodes"]]
+    rows = C.read_jsonl(res / "stopd-v1/windows/main/windows.jsonl")
+    known = pick_known(rows, lists["routes-train"], e)
+    rows = [r for r in rows if r["episode_id"] in known]
     (d / "windows/main/windows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
-    for x in e["episodes"]:
+    for x in known:
         shutil.copyfile(res / "stopd-v1/windows/main/clips" / f"{x}.npy", d / "windows/main/clips" / f"{x}.npy")
         shutil.copyfile(res / "stopd-v1/features/main/e1" / f"{x}.npz", d / "kept" / f"{x}.npz")
     for to in (d, out):
@@ -159,11 +159,11 @@ def cmd_inputs(a) -> int:
 def cmd_layout(a) -> int:
     ids, to, cfg = all_ids(a.inputs), a.out / "windows" / "main", config()
     (to / "clips").mkdir(parents=True)
-    routes = set(ids_of(a.inputs / "lists" / "routes.txt"))
+    routes = set(TD.read_ids(a.inputs / "lists" / "routes.txt"))
     source = {e: a.routes if e in routes else a.walks for e in ids}
     rows = {e: [] for e in ids}
     for run in (a.walks, a.routes):
-        for r in jsonl(run / RENDER / "windows.jsonl"):
+        for r in C.read_jsonl(run / RENDER / "windows.jsonl"):
             if source.get(r["episode_id"]) == run:
                 rows[r["episode_id"]].append(r)
     with (to / "windows.jsonl").open("w", encoding="utf-8") as fh:
@@ -188,12 +188,13 @@ def gap(new: np.ndarray, kept: np.ndarray) -> float:
 
 def cmd_encoder(a) -> int:
     c, worst = config()["encoder_check"], {}
-    for e in c["episodes"]:
-        new, kept = np.load(a.run / "features/main/e1" / f"{e}.npz"), np.load(a.inputs / "encoder/kept" / f"{e}.npz")
+    files = sorted((a.inputs / "encoder/kept").glob("*.npz"))
+    for f in files:
+        new, kept = np.load(a.run / "features/main/e1" / f.name), np.load(f)
         for k in ("t1__two_ear", "t1__swapped"):
             worst[k] = max(worst.get(k, 0.0), gap(new[k], kept[k]))
     return report(a.out, {"what": "MiDasheng's tokens on this machine against stop D's, clips without the hiss", "largest_relative_gap": worst, "limit": c["relative_gap_max"],
-                          "passes": all(v <= c["relative_gap_max"] for v in worst.values())})
+                          "passes": len(files) == c["episodes"] and all(v <= c["relative_gap_max"] for v in worst.values())})
 
 
 def cmd_fits(a) -> int:
@@ -205,7 +206,6 @@ def cmd_fits(a) -> int:
 
 
 def cmd_store(a) -> int:
-    import train_data as TD
     meta, size, n = TD.write_store(a.run / "store", a.features, all_ids(a.inputs), TD.clips_n_kept(a.features))
     TD.write_json(a.run / "store_meta.json", meta)
     print(json.dumps({"files": len(meta), "windows": n, "bytes": size}))
@@ -213,13 +213,12 @@ def cmd_store(a) -> int:
 
 
 def cmd_check(a) -> int:
-    import stopa_common as C
     c, out = config()["expected"], {"sets": {}}
     rows = {e: v["n"] for e, v in json.loads((a.run / "store_meta.json").read_text(encoding="utf-8")).items()}
     ids = all_ids(a.inputs)
     whole = set(rows) == set(ids) and {p.stem for p in (a.run / "store").glob("*.npz")} == set(ids)
     for s in SETS:
-        want = ids_of(a.inputs / "lists" / f"{s}.txt")
+        want = TD.read_ids(a.inputs / "lists" / f"{s}.txt")
         got = {r["key"]: int(r["length"]) for r in C.converted_episodes(a.run / "lerobot" / s / "meta")}
         videos = len(list((a.run / "lerobot" / s / "videos").rglob("*.mp4")))
         out["sets"][s] = {"asked_for": len(want), "converted": len(got), "videos": videos, "frames": sum(got.values()),
