@@ -3,7 +3,9 @@
 "2026-12-26: the source beside or behind", the video check). Runs on the rented machine in GN0's 'bae' environment, from the GN0 root.
 
   python export_walks.py render --config <exp>/config-side-probe.yaml --step2-config <step2>/config.yaml --inputs <dir> --out <dir>
-  python export_walks.py read   --config ... --inputs <dir> --out <dir> --converted <lerobot root>        (writes <out>/video_check.json)
+  python export_walks.py read   --config ... --inputs <dir> --out <dir> --converted <lerobot root> [<root> ...]
+      (writes <out>/video_check.json without ids and <out>/video_walks.jsonl with them)
+  render --exp-config <yaml>: GN0's configuration in place of Step 2's (side_loop.py exp-config), so that walks of every set find their episode
 
 A walk borrows the simulator episode of the route it joins (same scene, same target): only the positions and the first heading are
 replaced. Headings, camera, resampling of time and the video writer stay the released collector's.
@@ -22,8 +24,10 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent.parent / "2026-11-26-step2-audio-check" / "src")]
 
 
-def choose(rows: list, n: int) -> list:
-    """n walks of the training set, half beside and half behind to one side, sides in turn, every one in another scene."""
+def choose(rows: list, n) -> list:
+    """n walks of the training set, half beside and half behind to one side, sides in turn, every one in another scene; "all": every walk of every set, scene by scene."""
+    if n == "all":
+        return sorted(rows, key=lambda r: (r["scene"], r["donor"], r["episode_id"]))
     out, used = [], set()
     for i in range(n):
         part, side = ("beside", "behind to one side")[i % 2], (1, -1)[(i // 2) % 2]
@@ -71,7 +75,7 @@ def cmd_render(a) -> int:
     cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))["video_check"]
     rows = [json.loads(x) for x in (a.inputs / "starts.jsonl").read_text(encoding="utf-8").splitlines()]
     walks = choose(rows, cfg["walks"])
-    config = get_config(yaml.safe_load(a.step2_config.read_text(encoding="utf-8"))["poses"]["exp_config"])
+    config = get_config(str(a.exp_config) if a.exp_config else yaml.safe_load(a.step2_config.read_text(encoding="utf-8"))["poses"]["exp_config"])
     split = load_dataset_split(config)
     by_id = {get_episode_id(e.ref_json): e for e in split.episodes}
     donors = list(dict.fromkeys(w["donor"] for w in walks))
@@ -134,6 +138,7 @@ def cmd_render(a) -> int:
         for w in (w for w in walks if w["donor"] == eid):
             asked = json.loads((a.inputs / "poses/poses" / f"{w['episode_id']}.json").read_text(encoding="utf-8"))
             done[w["episode_id"]] = collect((sc, w["episode_id"].rsplit("_", 1)[1]), asked["world_xy"], w["start_yaw_world_deg"])
+            print(f"[walks] {len(done) - 1} of {len(walks)}", flush=True)
     (a.out / "rendered.json").write_text(json.dumps(done) + "\n", encoding="utf-8")
     write_annotations(walks, a.inputs, a.out / "annotations.parquet")
     return 0
@@ -154,23 +159,31 @@ def write_annotations(walks: list, inputs: Path, path: Path) -> None:
 
 def cmd_read(a) -> int:
     import pyarrow.parquet as pq
+    import stopa_common as C
     import yaml
     limits = yaml.safe_load(a.config.read_text(encoding="utf-8"))["video_check"]
     done = json.loads((a.out / "rendered.json").read_text(encoding="utf-8"))
     rp = done.pop("replay")
     replay = bool(rp["frames"][0] == rp["frames"][1] and rp["median_mad"] <= limits["replay_median_mad"] and rp["max_mad"] <= limits["replay_max_mad"])
-    files = sorted((a.converted / "data").rglob("*.parquet"))
-    order = sorted(done, key=lambda e: (e.rsplit("_", 1)[0], int(e.rsplit("_", 1)[1])))
+    rows = [json.loads(x) for x in (a.inputs / "starts.jsonl").read_text(encoding="utf-8").splitlines()]
+    asked_for = {r["episode_id"] for r in choose(rows, limits["walks"])}
+    files = {}
+    for root in a.converted:
+        for r in C.converted_episodes(root / "meta"):
+            files.setdefault(r["key"], []).append(next((root / "data").rglob(f"episode_{int(r['episode_index']):06d}.parquet")))
     walks = []
-    for i, e in enumerate(order):
+    for e in sorted(done):
         asked = json.loads((a.inputs / "poses/poses" / f"{e}.json").read_text(encoding="utf-8"))
         v = verdict(asked, done[e], limits)
-        if len(files) == len(order):
-            ext = np.array([np.array(m, dtype=float).reshape(4, 4) for m in pq.read_table(files[i])["observation.camera_extrinsic"].to_pylist()])
+        if len(files.get(e, [])) == 1:
+            ext = np.array([np.array(m, dtype=float).reshape(4, 4) for m in pq.read_table(files[e][0])["observation.camera_extrinsic"].to_pylist()])
             v["label_places_m"] = labels_agree(ext, asked)
         v["ok"] = bool(v["ok"] and v.get("label_places_m", math.inf) <= limits["eye_max_m"])
-        walks.append(v)
-    out = {"replay": {**rp, "ok": replay}, "walks": walks, "passes": bool(replay and len(walks) == limits["walks"] and all(w["ok"] for w in walks))}
+        walks.append({"episode_id": e, **v})
+    (a.out / "video_walks.jsonl").write_text("".join(json.dumps(w) + "\n" for w in walks), encoding="utf-8")
+    out = {"replay": {**rp, "ok": replay}, "walks": len(walks), "asked_for": len(asked_for), "fail": sum(not w["ok"] for w in walks),
+           "largest": {k: max((w[k] for w in walks if k in w), default=None) for k in ("eye_m", "eye_gs_m", "yaw_deg", "label_places_m")},
+           "passes": bool(replay and set(done) == asked_for and all(w["ok"] for w in walks))}
     (a.out / "video_check.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(out, indent=1))
     return 0 if out["passes"] else 5
@@ -179,10 +192,14 @@ def cmd_read(a) -> int:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for c, more in {"render": ("step2-config",), "read": ("converted",)}.items():
+    for c in ("render", "read"):
         s = sub.add_parser(c)
-        for k in ("config", "inputs", "out", *more):
+        for k in ("config", "inputs", "out", *(("step2-config",) if c == "render" else ())):
             s.add_argument(f"--{k}", required=True, type=Path)
+        if c == "render":
+            s.add_argument("--exp-config", type=Path)
+        else:
+            s.add_argument("--converted", required=True, type=Path, nargs="+")
     a = ap.parse_args(argv)
     return {"render": cmd_render, "read": cmd_read}[a.cmd](a)
 

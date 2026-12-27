@@ -356,17 +356,12 @@ def cmd_stats(a) -> int:
     return 0
 
 
-def cmd_store(a) -> int:
-    run, stopd = Path(a.run), Path(a.stopd)
-    sdir = run / "store"
+def write_store(sdir: Path, features_run: Path, ids, nk: dict) -> tuple:
     refuse_existing(sdir)
-    train = read_ids(need(run, "train_ids.txt"))
-    held = read_ids(need(run, "heldout_ids.txt"))
-    nk = clips_n_kept(stopd)
     sdir.mkdir()
     meta, total, n_win = {}, 0, 0
-    for e in train + held:
-        p1, p2 = feature_files(stopd, e)
+    for e in ids:
+        p1, p2 = feature_files(features_run, e)
         t, f = np.load(p1), np.load(p2)
         arrays = {"tokens": t["t1__two_ear"], "tokens_swapped": t["t1__swapped"],
                   "feats": f["ild_ipd__two_ear"], "feats_swapped": f["ild_ipd__swapped"]}
@@ -380,6 +375,14 @@ def cmd_store(a) -> int:
         meta[e] = {"n": int(nk[e]), "e1_sha256": sha256_file(p1), "ref_sha256": sha256_file(p2)}
         total += out.stat().st_size
         n_win += nk[e]
+    return meta, total, n_win
+
+
+def cmd_store(a) -> int:
+    run, stopd = Path(a.run), Path(a.stopd)
+    train = read_ids(need(run, "train_ids.txt"))
+    held = read_ids(need(run, "heldout_ids.txt"))
+    meta, total, n_win = write_store(run / "store", stopd, train + held, clips_n_kept(stopd))
     write_json(run / "store_meta.json", meta)
     res = {"n_files": len(meta), "n_windows": n_win, "total_bytes": total, "keys": ["tokens", "tokens_swapped", "feats", "feats_swapped"]}
     update_counts(run, "store", res)

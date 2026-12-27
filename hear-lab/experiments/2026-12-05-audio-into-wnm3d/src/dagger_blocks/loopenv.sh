@@ -1,5 +1,5 @@
 #!/bin/bash
-BLOCK=loopenv KIND=SETUP; source "$(dirname "${BASH_SOURCE[0]}")/../train_blocks/common.sh"; source "$(dirname "${BASH_SOURCE[0]}")/../targeted_blocks/vars.sh"; source "$(dirname "${BASH_SOURCE[0]}")/../trainfs1_blocks/vars.sh"; source "$(dirname "${BASH_SOURCE[0]}")/vars.sh"
+BLOCK=loopenv KIND=SETUP; source "$(dirname "${BASH_SOURCE[0]}")/../train_blocks/common.sh"; source "$(dirname "${BASH_SOURCE[0]}")/../targeted_blocks/vars.sh"; source "$(dirname "${BASH_SOURCE[0]}")/../trainfs1_blocks/vars.sh"; source "$(dirname "${BASH_SOURCE[0]}")/vars.sh"; source "$(dirname "${BASH_SOURCE[0]}")/../train_blocks/encoder_env.sh"
 trap 'rm -f $HFT $HFT2' EXIT
 step "4e the closed loop on the training machine's WNM-3D and GN0: a link gives the bae environment its second name"
 ext ln -sfn $GMC/envs/bae $MF/envs/bae
@@ -38,18 +38,5 @@ if grep -q "not found" $O/env/rlr-ldd.txt; then step "the renderer's library mis
 ( cd $S2/src && python -m unittest test_step2lib ) > $O/env/unit-tests-step2.txt 2>&1
 cdeact
 step "4h the audio encoder (stop E's environment and model)"
-git clone -q https://github.com/xiaomi-research/midashenglm-spatial.git $LOOP/midashenglm-spatial
-git -C $LOOP/midashenglm-spatial checkout -q f314b3455e7fd94c60ad078655a39d69bcd05232
-cact $MF base
-conda create -n midasheng python=3.13.5 -y
-cact $MF midasheng
-pip install -r $LOOP/midashenglm-spatial/requirements.txt
-printf 'torch==2.8.0\ntorchaudio==2.8.0\n' > $LOOP/constraints.txt
-pip install -c $LOOP/constraints.txt pyyaml==6.0.3 scipy==1.16.3
-pip check
-pip freeze > $O/env/midasheng-pip-freeze.txt
-python $BRINGUP/src/fetch.py model --dest $LOOP/model
-python $BRINGUP/src/check_pins.py --model-dir $LOOP/model > $O/env/model-pins.txt 2>&1
-chk grep -q "pins OK" $O/env/model-pins.txt
-cdeact
+encoder_env $MF $LOOP
 touch $O/LOOPENV_DONE; step "the closed loop's environments done"

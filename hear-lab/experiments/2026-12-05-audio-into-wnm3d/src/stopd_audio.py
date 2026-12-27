@@ -498,6 +498,7 @@ def cmd_features(a, cfg) -> int:
         import run_features as rf
         device = a.device or ("cuda" if torch.cuda.is_available() else "cpu")
         runner = rf.E1Runner(xcfg, Path(a.e1_model_dir), device)
+        t_loaded = time.perf_counter()
         g = 10.0 ** (float(gain["gain_db"]) / 20.0)
         nb, bs, nt1 = int(cfgA["n_bins"]), int(cfg["features"]["e1_batch"]), int(cfgA["t1_frames"])
         fpb = int(round(nt1 / float(cfgA["window_s"]) * float(cfgA["bin_s"])))
@@ -524,6 +525,8 @@ def cmd_features(a, cfg) -> int:
         raise SystemExit("--what must be e1 or ref")
     wall = time.perf_counter() - t0
     meta["timing_s"] = {"wall": wall, "per_window_input": wall / max(1, len(rows) * len(inputs))}
+    if a.what == "e1":
+        meta["timing_s"]["per_window_input_loaded"] = (time.perf_counter() - t_loaded) / max(1, len(rows) * len(inputs))
     write_json(odir / "features_meta.json", meta)
     print(f"[features {a.draw} {a.what}] {len(rows)} windows x {len(inputs)} inputs in {wall:.0f} s; failed {len(meta['failed'])}")
     return 0 if not meta["failed"] else 1
