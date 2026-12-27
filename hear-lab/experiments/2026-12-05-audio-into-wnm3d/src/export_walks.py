@@ -157,9 +157,21 @@ def write_annotations(walks: list, inputs: Path, path: Path) -> None:
     pq.write_table(pa.Table.from_pylist(out), path)
 
 
-def cmd_read(a) -> int:
-    import pyarrow.parquet as pq
+def converted_files(roots: list) -> dict:
     import stopa_common as C
+    files = {}
+    for root in roots:
+        for r in C.converted_episodes(root / "meta"):
+            files.setdefault(r["key"], []).append(next((root / "data").rglob(f"episode_{int(r['episode_index']):06d}.parquet")))
+    return files
+
+
+def extrinsics(path: Path) -> np.ndarray:
+    import pyarrow.parquet as pq
+    return np.array([np.array(m, dtype=float).reshape(4, 4) for m in pq.read_table(path)["observation.camera_extrinsic"].to_pylist()])
+
+
+def cmd_read(a) -> int:
     import yaml
     limits = yaml.safe_load(a.config.read_text(encoding="utf-8"))["video_check"]
     done = json.loads((a.out / "rendered.json").read_text(encoding="utf-8"))
@@ -167,17 +179,13 @@ def cmd_read(a) -> int:
     replay = bool(rp["frames"][0] == rp["frames"][1] and rp["median_mad"] <= limits["replay_median_mad"] and rp["max_mad"] <= limits["replay_max_mad"])
     rows = [json.loads(x) for x in (a.inputs / "starts.jsonl").read_text(encoding="utf-8").splitlines()]
     asked_for = {r["episode_id"] for r in choose(rows, limits["walks"])}
-    files = {}
-    for root in a.converted:
-        for r in C.converted_episodes(root / "meta"):
-            files.setdefault(r["key"], []).append(next((root / "data").rglob(f"episode_{int(r['episode_index']):06d}.parquet")))
+    files = converted_files(a.converted)
     walks = []
     for e in sorted(done):
         asked = json.loads((a.inputs / "poses/poses" / f"{e}.json").read_text(encoding="utf-8"))
         v = verdict(asked, done[e], limits)
         if len(files.get(e, [])) == 1:
-            ext = np.array([np.array(m, dtype=float).reshape(4, 4) for m in pq.read_table(files[e][0])["observation.camera_extrinsic"].to_pylist()])
-            v["label_places_m"] = labels_agree(ext, asked)
+            v["label_places_m"] = labels_agree(extrinsics(files[e][0]), asked)
         v["ok"] = bool(v["ok"] and v.get("label_places_m", math.inf) <= limits["eye_max_m"])
         walks.append({"episode_id": e, **v})
     (a.out / "video_walks.jsonl").write_text("".join(json.dumps(w) + "\n" for w in walks), encoding="utf-8")

@@ -66,7 +66,7 @@ A few minutes in, `uptime` must show the cores busy; when `tr/out/side-data-v1/f
 What is checked on the machine, each stopping the part it belongs to:
 - the sound of the 60 known episodes against mesh-check-v1's (`host.json`);
 - the routes' camera poses against stop D's kept ones (`poses_check.json`);
-- all 628 walks: every pose has its frame, positions, headings and labels follow the walk, and a route sent through our override gives the released collector's own video (`video_check.json`);
+- all 628 walks: every pose has its frame, positions and headings follow the walk, the converted labels its places, and a route sent through our override gives the released collector's own video (`video_check.json`);
 - every id converted once (`keys_check_*.json`);
 - MiDasheng's tokens for two of stop D's clips, without the hiss, against the tokens stop D kept (`encoder_check.json`). The limit, 1 % of a window's token length, is ours. In stop D's kept tokens two neighbouring windows differ by 10 to 13 % at the median and the ears exchanged by 20 to 25 % (`verified`, LOG entry of this build);
 - the time: the same run gives the seconds per window on this card; if all windows with a tenth added do not fit before the copy, the encoder does not begin (`encoder_time.json`);
@@ -96,6 +96,12 @@ It must end with "LOOK OK: 10 walks play": every walk is there, decodes to its l
     <PY> <CODE>/$S2/src/make_manifest.py <MAIN>/$E/results/side-data-v1 --check && <PY> -c "import json; assert json.load(open('<MAIN>/$E/results/side-look-v1/look.json'))['passes']" && echo y | vastai destroy instance <ID>
 
 The destroy runs only after "manifest OK" and the ten walks' check. After a failed video part there are no ten walks: then ask hear-planning before the destroy. Then `vastai show instances` must be empty, and the rental gets its row in `../../compute/vastai-rentals.csv`.
+
+After the destroy, on the Mac and free, the converted labels of all 1,090, places and headings, against what WNM-3D's converter must write for each path (its functions rebuilt in `src/teacher_turns.py`; limits 1 mm and 0.1 degrees, the video check's):
+
+    cd <CODE>/$E/src && <PY> side_data.py labels --inputs <MAIN>/$E/results/side-data-inputs --run <MAIN>/$E/results/side-data-v1 --out <MAIN>/$E/results/side-look-v1/labels_check.json
+
+It must say `"passes": true` before the training is quoted; else back to hear-planning.
 
 **Never in the repo:** the videos, the ten walks, the store, the converted data and every list with ids or scenes. InteriorGS's terms forbid passing its rooms on. Committed: `host.json`, `poses_check.json`, `video_check.json`, `encoder_check.json`, `encoder_time.json`, `data_check.json`, `env/*.txt`, after a look for ids, keys and home paths. The manifest names every id and stays local.
 

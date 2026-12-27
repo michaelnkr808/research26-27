@@ -8,7 +8,7 @@ On the Mac: `X=hear-lab/experiments`, `E=$X/2026-12-05-audio-into-wnm3d`, `S2=$X
 
 ## 0. What must be there first (Mac, free)
 
-1. side-data-v1 is copied off and checked (RUN-side-data.md section 4), and the owner has looked at the ten walks and said yes to them.
+1. side-data-v1 is copied off and checked (RUN-side-data.md section 4, its `labels_check.json` says `passes`), and the owner has looked at the ten walks and said yes to them.
 2. The gate's audible steps are counted against the limits, 205 steps and 55 rooms, and the count stands in the PLAN before the training: 461 steps in 131 rooms (`verified`, side-probe-v1, LOG 2026-12-26).
 3. The id lists, which are not in the repo, are made again and must be the committed ones:
 
@@ -68,7 +68,7 @@ The chain waits for that marker for 150 min (`machine.upload_wait_min`; the slow
 
 One chain at a time: a second start of `main.sh` while one runs is refused and changes nothing. If the first was killed and `/workspace/tr/chain.lock` is left, remove that folder first.
 
-**Checked where:** on this machine, every uploaded file by its hash, and every episode's length against its sound. Not checked again here: poses and labels. The data machine did that (side-data-v1; `video_check.json` and `poses_check.json` must say "passes" and "passed"): of all walks, the rendered places and headings against the walk and the places in the converted labels; of the routes, the poses against stop D's. The headings in the converted labels, and the routes' converted labels, were not compared with the poses there; they are the released converter's own. The hashes tie what is here to what was checked there.
+**Checked where:** on this machine, every uploaded file by its hash, and every episode's length against its sound. Not again here: poses and labels. The data machine compared the rendered places and headings of all walks with the walk, and the routes' poses with stop D's (`video_check.json`, `poses_check.json`); the Mac compared the converted labels of all 1,090, places and headings, with the converter's rule (`labels_check.json`, section 0). The hashes tie what is here to what was checked there. On the routes the released converter's places are not exactly the video's: 0.04 m apart at the largest in the median route, 0.47 m in the worst (`verified` on the inputs, Mac, 2026-12-26). That is the release's own recipe and was so in train-fs1; on the walks they agree within 0.01 mm.
 
 **Still downloaded on the machine:** Miniforge, the CUDA toolkit and WNM-3D's Python packages, WNM-3D's code, and its checkpoints, about 52 GB (stage 3 release, two Wan files, the T5 tokenizer, VGGT-Omega; sizes in RUN-train.md, from stop A). **Left out:** GN0 and its environment, the rooms, the released routes' table, the sound engine and MiDasheng.
 

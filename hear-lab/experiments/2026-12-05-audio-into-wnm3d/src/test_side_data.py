@@ -215,6 +215,55 @@ class TheStore(Folder):
         self.assertEqual(self.check(), 5)
 
 
+class TheLabels(Folder):
+    def setUp(self):
+        super().setUp()
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+        import teacher_turns as TT
+        self.pa, self.pq = pa, pq
+        poses = 3 * N - 2
+        for k, s in enumerate(D.SETS):
+            rows, listed = [], []
+            for i, e in enumerate(x for n in D.SETS[s] for x in SMALL[n]):
+                scene, trajectory = e.rsplit("_", 1)
+                bend = np.linspace(0, 0.3 + 0.1 * (i + k), 50)
+                x, y = 2 * np.sin(bend) / 0.3, 2 * (1 - np.cos(bend)) / 0.3
+                rows.append({"scene": scene, "trajectory_id": trajectory, "path_raster_world_x": x.tolist(), "path_raster_world_y": y.tolist(), "start_facing_heading_degrees": 10.0 * i})
+                put(self.inputs / ("walks/poses/poses" if trajectory.startswith("9") else "poses/poses") / f"{e}.json", json.dumps({"n_poses": poses}))
+                self.write(s, i, TT.build_extrinsics(TT.resample_path(np.c_[x, y], poses)[::3], 10.0 * i))
+                listed.append(json.dumps({"episode_index": i, "scene": scene, "trajectory": trajectory, "length": N}))
+            put(self.root / "run/lerobot" / s / "meta/episodes.jsonl", "\n".join(listed) + "\n")
+            (self.inputs / "videos").mkdir(exist_ok=True)
+            pq.write_table(pa.Table.from_pylist(rows), self.inputs / "videos" / f"annotations-{s}.parquet")
+
+    def file(self, s, i) -> Path:
+        return self.root / "run/lerobot" / s / f"data/chunk-000/episode_{i:06d}.parquet"
+
+    def write(self, s, i, ext) -> None:
+        self.file(s, i).parent.mkdir(parents=True, exist_ok=True)
+        self.pq.write_table(self.pa.table({"observation.camera_extrinsic": [m.reshape(-1).tolist() for m in ext]}), self.file(s, i))
+
+    def labels(self) -> tuple:
+        rc = self.run_cmd("labels", "--inputs", self.inputs, "--run", self.root / "run", "--out", self.root / "labels.json")
+        return rc, json.loads((self.root / "labels.json").read_text(encoding="utf-8"))
+
+    def test_what_the_converter_writes_passes(self):
+        rc, out = self.labels()
+        self.assertEqual((rc, out["episodes"], out["bad"]), (0, 6, 0))
+
+    def test_a_moved_place_a_turned_heading_or_a_lost_row_fails(self):
+        good = V.extrinsics(self.file("train", 0))
+        moved, turned = good.copy(), good.copy()
+        moved[4, 0, 3] += 0.01
+        c, s = np.cos(np.radians(1.0)), np.sin(np.radians(1.0))
+        turned[4, :3, :3] = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]]) @ turned[4, :3, :3]
+        for ext in (moved, turned, good[:-1]):
+            self.write("train", 0, ext)
+            rc, out = self.labels()
+            self.assertEqual((rc, out["bad"]), (5, 1))
+
+
 class TheLook(Folder):
     FRAMES = 12
 
