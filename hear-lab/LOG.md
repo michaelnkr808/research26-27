@@ -2276,3 +2276,12 @@ For the design amendment: angle bins fixed before any reading, near straight beh
 - **Claim rule kept (planning).** The full sentence, which also needs intact above audio off, is reached in only 0.17 of cases at 150 starts and 0.33 at 268 for the same effect (`speculative`). So the paper's main question is worded as intact against exchanged, the gain over silence second and possibly left open. The rule is not loosened.
 
 **Next step:** hear-experiment downloads the files, checks the walks on the floor maps and redraws them, searches the price again and rents; #278 is reviewed and merged beside it. Then the probe's reading and the test video go to the lead.
+
+**Forty-sixth addendum, 2026-12-26T23:45Z [agent, lead, planning].** The probe on the new starts says GO, and the next step is split into two rentals. Nothing is rented; credit 77.54 USD.
+
+- **Walks on the simulator's floor maps (PR #279, dc8a3656; the specialist's report):** 371 training, 77 held-out and 180 development starts are left. The test has at most 193 rooms, not the about 268 of the forty-fifth addendum, which was an extrapolation; the chance to pass at a true effect of 0.20 is then about 0.82 (`speculative`). The rule asks for free floor on the turn to both sides, so the paper must say the rooms have open floor both ways.
+- **Probe (PRs #280, #281, 67c7cd84; one rental, 0.24 USD, destroyed):** the side is read at 0.989 [0.982, 0.996] on 628 starts in 199 rooms, ears exchanged 0.014, one channel 0.506. `verified`: planning reran the reader on the saved features and got the committed file byte for byte. A plain louder-ear rule, without a probe, is right on 0.90 of the same starts.
+- **What it does not say:** the side is in the sound, not that WNM-3D uses it. The score is this high because the starts leave out sources near the middle. It says nothing about MiDasheng's tokens.
+- **Nobody has looked at our walks.** The video check passed on numbers for six walks, and those videos were not copied off. So (planning agreed with the specialist's proposal): first a small machine for all sound, features and videos the training needs, with about ten walks copied to the lead's Mac and looked at while nothing is rented; then the training machine. Two quotes, two separate yeses, neither given.
+
+**Next step:** hear-experiment builds the video step for all walks, then sends the small machine's quote; planning asks the lead.
