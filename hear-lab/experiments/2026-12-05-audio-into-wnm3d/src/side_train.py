@@ -1,10 +1,3 @@
-#!/usr/bin/env python3
-"""The training inputs of train-side (PLAN amendments 2026-12-26: "the source beside or behind", item 4; "a hiss in both ears"). Mac only, but for trained.
-
-  side_train.py split --lists <side-data-v1/lists> --out <results/train-split-side-v1> [--copy-to <the committed folder>]    (the ids of both kinds in one split)
-  side_train.py stats --config ../config-train-side.yaml --store <side-data-v1/store>                                        (writes the config's stats file)
-  side_train.py trained --config ... --run <the training's run folder> --out <trained.json>                                  (after training: what it drew, and how)
-"""
 from __future__ import annotations
 
 import argparse
@@ -25,7 +18,6 @@ WALKS = "walks_train_ids.txt"
 
 
 def read_lists(folder: Path) -> dict:
-    """The five id lists, each id in one of them, and no scene both trained on and held out or used for development."""
     out = {k: TD.read_ids(folder / f"{k}.txt") for k in ("routes-train", "walks-train", "routes-heldout", "walks-heldout", "walks-development")}
     ids = [e for v in out.values() for e in v]
     empty = [k for k, v in out.items() if not v]
@@ -65,7 +57,6 @@ def cmd_split(a) -> int:
 
 
 def together(parts: list) -> tuple:
-    """Mean and standard deviation of a mixture that takes each part equally often, from the parts' own."""
     means, stds = (np.array([p[i] for p in parts]) for i in (0, 1))
     mean = means.mean(axis=0)
     return mean, np.sqrt((stds ** 2 + (means - mean) ** 2).mean(axis=0))
@@ -108,7 +99,6 @@ def cmd_stats(a) -> int:
 
 
 def cmd_trained(a) -> int:
-    """Refuses a training that did not draw the two halves over the config's ids, or whose second pass repeated its first."""
     cfg = C.load_config(a.config)
     train, _ = C.train_heldout_ids(cfg)
     walks = C.checked_ids(cfg["sampling"]["half_ids_file"], cfg["sampling"]["half_ids_sha256"], "half ids")
@@ -129,7 +119,7 @@ def cmd_trained(a) -> int:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description="The training inputs of train-side: the split, the feature statistics, and after training what it drew")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, fn, args in (("split", cmd_split, "lists out"), ("stats", cmd_stats, "config store"), ("trained", cmd_trained, "config run out")):
         p = sub.add_parser(name)

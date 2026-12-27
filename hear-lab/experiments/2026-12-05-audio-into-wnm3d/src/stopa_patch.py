@@ -791,12 +791,6 @@ def install_data_hook(mixture_cls, store: AudioStore, drop_rate: float, drop_see
 
 
 def install_half_draw(mixture_cls) -> None:
-    """sampling.mode half_and_half: in training, a batch's rows alternate between the two halves of
-    self._stopa_halves ({"weights": two trajectory weightings, "trajectories": the ids each may draw}), so an even
-    batch holds as many of one as of the other. The row's place in the batch is known because torch's loader hands a
-    dataset with __getitems__ the whole batch's indices; a row asked for in any other way is refused in training. The
-    release's sample_step draws as before, from the half's weights. An odd batch's extra row falls to either half by
-    its first index."""
     if hasattr(mixture_cls, "__getitems__"):
         raise RuntimeError(f"{mixture_cls.__name__} already has __getitems__")
     orig = mixture_cls.sample_step

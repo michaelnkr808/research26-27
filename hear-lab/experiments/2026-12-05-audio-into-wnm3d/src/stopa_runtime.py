@@ -107,8 +107,6 @@ def restriction(cfg: dict, only_env: set | None):
 
 
 def half_weights(weights, keys, first: set, only: set | None) -> list:
-    """half_and_half: the release's weights inside the ids of first and inside the other ids a run may sample, each
-    summing to 1 (reweight's restriction, once per half)."""
     if only is None:
         raise ValueError("half_and_half needs the train ids")
     return [reweight(weights, keys, "as_they_come", None, half) for half in (only & first, only - first)]

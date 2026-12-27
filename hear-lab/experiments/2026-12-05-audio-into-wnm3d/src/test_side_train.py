@@ -1,6 +1,3 @@
-"""Tests of train-side's inputs (PLAN amendments 2026-12-26): the half-and-half draw (Draw), also through torch's own loader (Loader), the training
-hook (Hook), the split and the feature statistics (Inputs), the configs (Configs), the two blocks (Blocks).
-~/.cache/vis-lab/venv-train/bin/python -m unittest test_side_train"""
 from __future__ import annotations
 
 import collections
