@@ -125,7 +125,25 @@ def read_visibility(path) -> dict:
     return {r["episode_id"]: bool(r["visible_start"]) for r in C.read_jsonl(path)}
 
 
+def missing_of_halves(keys, first: set, only: set) -> list:
+    return [(len(half - set(keys)), len(half)) for half in (only & first, only - first)]
+
+
+def check_action_statistics(records: list, want: int, train: set) -> None:
+    whole = {"limit": want, "episodes_in_folder": want, "episodes_used": want}
+    got = [None if r is None else {k: r[k] for k in whole} for r in records]
+    if got != [whole] or len(train) != want:
+        raise RuntimeError(f"the action statistics were made from {got}, not from all {want} episodes ({len(train)} train ids)")
+
+
 # ============================================================================================ hooks
+def on_sharded(module) -> None:
+    if config().get("action_statistics"):
+        import stopa_patch as P
+        P.install_statistics_record(module.ShardedLeRobotSingleActionChunkDatasetInteriorGS)
+        _say("action statistics: made anew in every run, their episodes counted")
+
+
 def on_lerobot(module) -> None:
     import stopa_patch as P
     cfg = config()
@@ -158,12 +176,21 @@ def on_lerobot(module) -> None:
     def __init__(self, *a, **k):
         orig_init(self, *a, **k)
         report, to_check = [], {}
+        out = os.environ.get("OUTPUT_DIR")
+        if cfg.get("action_statistics"):
+            records = [getattr(ds, "_stopa_statistics", None) for ds in self.datasets]
+            if out:
+                C.write_json(Path(out) / "stopa_action_statistics.json", records)
+            check_action_statistics(records, cfg["action_statistics"]["max_episodes"], C.train_heldout_ids(cfg)[0])
+            _say(f"action statistics from all {records[0]['episodes_used']} episodes")
         if first is not None and len(self.datasets) != 1:
             raise RuntimeError(f"half_and_half needs one converted dataset, got {len(self.datasets)}")
         for i, ds in enumerate(self.datasets):
             windows = bool(windows_dir) and DD.is_windows(ds.dataset_path)
             keys = [r["key"] for r in DD.window_rows(ds.dataset_path)] if windows else episode_keys_of(ds)
             before = np.asarray(self._trajectory_sampling_weights[i], dtype=np.float64)
+            if first is not None and any(n for n, _ in missing_of_halves(keys, first, only)):
+                raise RuntimeError(f"half_and_half: episodes of the halves that are not in {ds.dataset_path} (missing, listed): {missing_of_halves(keys, first, only)}")
             halves = half_weights(before, keys, first, only) if first is not None else None
             after = reweight(before, keys, mode, vis, only) if halves is None else (halves[0] + halves[1]) / 2
             self._trajectory_sampling_weights[i] = after
@@ -186,7 +213,6 @@ def on_lerobot(module) -> None:
         if windows_dir:
             report.append(DD.join(self, cfg, windows_dir))
         _say(f"sampling: {report}")
-        out = os.environ.get("OUTPUT_DIR")
         if out:
             C.write_json(Path(out) / "stopa_sampling.json", report)
         if fmt == 2:

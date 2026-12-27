@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import re
 import types
+from pathlib import Path
 from typing import Optional
 
 import numpy as np
@@ -39,6 +40,8 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from stopa_common import KEY_FEATS, KEY_FEATS_SWAPPED, KEY_PRESENT, KEY_SWAPPED, KEY_TOKENS
+
+STATISTICS_FILE = "meta/interiorgs_nav_stats.json"
 
 LORA_PARAM = re.compile(r"\.lora_[AB]\.")
 PEFT_PREFIX = "base_model.model."
@@ -788,6 +791,39 @@ def install_data_hook(mixture_cls, store: AudioStore, drop_rate: float, drop_see
     mixture_cls.__getitem__ = __getitem__
     mixture_cls._stopa_hooked = True
     mixture_cls._stopa_orig_getitem = orig
+
+
+def install_statistics_record(cls) -> None:
+    if "_stopa_statistics_recorded" in cls.__dict__:
+        return
+    load = cls._load_or_compute_statistics
+
+    def _load_or_compute_statistics(self):
+        saved = Path(self.dataset_path) / STATISTICS_FILE
+        if saved.exists():
+            raise RuntimeError(f"{saved} is already there, and it does not say from how many episodes it was made")
+        path_of, actions, now, used = self.get_parquet_path, self._compute_navigation_actions, [None], set()
+
+        def get_parquet_path(episode):
+            now[0] = int(episode)
+            return path_of(episode)
+
+        def compute_navigation_actions(*a, **k):
+            used.add(now[0])
+            return actions(*a, **k)
+
+        self.get_parquet_path, self._compute_navigation_actions = get_parquet_path, compute_navigation_actions
+        try:
+            stats = load(self)
+        finally:
+            del self.get_parquet_path, self._compute_navigation_actions
+            saved.unlink(missing_ok=True)
+        self._stopa_statistics = {"limit": self.max_stats_episodes, "episodes_in_folder": len(self.trajectory_ids), "episodes_used": len(used),
+                                  "action": stats["action"]["nav_delta"]}
+        return stats
+
+    cls._load_or_compute_statistics = _load_or_compute_statistics
+    cls._stopa_statistics_recorded = True
 
 
 def install_half_draw(mixture_cls) -> None:

@@ -1,5 +1,5 @@
 plan_confirmed: 2026-12-05
-amendment_confirmed: 2026-12-07
+amendment_confirmed: 2026-12-26
 run_name: train-side
 model:
   dim: 3072
@@ -74,6 +74,8 @@ sampling:
   visibility_file: null
   half_ids_file: results/train-split-side-v1/walks_train_ids.txt
   half_ids_sha256: 6713bf6c279f51e2af26ffce9a8d728a8b8068f02063888ed4f5df5c800b71cb
+action_statistics:
+  max_episodes: 748
 train:
   learning_rate: 0.0001
   seed: 0
@@ -113,7 +115,7 @@ schedule:
     released_losses: 12
     timed1: 20
     extra_fit: 10
-    m0: 120
+    m0: 0
 machine:
   stop_hours: pending
   grace_after_done_min: 45

@@ -611,6 +611,9 @@ class Harness:
         self.store = P.AudioStore(audio_dir, P.store_format(self.scfg)) if audio_dir else None
         if self.store is not None:
             P.install_data_hook(LR.LeRobotMixtureDataset, self.store, 0.0, 0, with_swapped=True)
+        if self.scfg.get("action_statistics"):
+            from gammanav.vln.data.dataset import lerobot_sharded as LS
+            P.install_statistics_record(LS.ShardedLeRobotSingleActionChunkDatasetInteriorGS)
         kw = {"mixture_kwargs": eval_mixture_kwargs(self.cfg)} if eval_dataset else {}
         self.dataset = instantiate(self.cfg.train_dataset, **kw)
         self.collator = instantiate(self.cfg.data_collator)
