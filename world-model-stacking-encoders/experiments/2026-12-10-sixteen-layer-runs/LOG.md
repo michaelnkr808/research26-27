@@ -317,3 +317,14 @@
 - **What fits at once:** the A100 quota (4, 0 in use) binds: two clean Jobs, or one LIBERO-Plus Job. With our 4 pending pods that is 8 of 16 GPUs; all 16 Jobs together would be 18 of 20.
 - **Saved:** `results/eval-a100/smoke/none-j/` and `none-j-code/`; ledger row. TTL deletes the Job at about 2027-01-02T23:09Z.
 - **Next step:** the owner's yes for the scoring Jobs, which the lead asks for. Clean first; LIBERO-Plus outcomes are read only after all 12 clean passes.
+
+## 2026-12-27T00:22Z [agent] The owner's OK for all 16 scoring Jobs; the first two clean Jobs are submitted
+- **Go:** typed by the owner to the lead and passed on by the lead (2026-12-26 PST): "Yeah, I approve both", for the 12 clean Jobs `stacking-encoders-l16-a100-clean-<cell>-s0-e<41|42|43>` and the 4 LIBERO-Plus Jobs `stacking-encoders-l16-a100-lp-<cell>-s0`. One OK per Job: a failed or expired Job is not resubmitted without asking the lead first; the templates' own pod retries are fine.
+- **Order (lead):** clean first, two Jobs at once, the next when one ends; LIBERO-Plus one at a time, none-j, dinov3-j, none-f, dinov3-f, the first when the clean Jobs no longer need all 4 A100 places. No further LIBERO-Plus Job starts between "12 clean complete" and the lead's word on the clean reading.
+- **Reading:** no clean outcome before all 12 are complete, then `depth_reading.py clean`, its output to the lead unnamed for the recount. No LIBERO-Plus outcome before that reading.
+- **Test-set use, logged before any outcome is read:** clean LIBERO, 2,000 rollouts each, no `--t-d`, training seed 0, 16 layers:
+  - `...-clean-none-j-s0-e41`: evaluation seed 41, checkpoint e390ff6db21f, file sha256 bcca0509814b, uid b82305ff-5b87-4641-91c0-6d6fa043c5b7, created 2026-12-27T00:21:45Z
+  - `...-clean-dinov3-j-s0-e41`: evaluation seed 41, checkpoint a8b5dd779b20, file sha256 d06440bd7b1a, uid 9c404a32-b746-4010-9582-88c7acbbbbc4, created 2026-12-27T00:21:47Z
+- **Checks before each submit (verified):** the file equals the sha256 logged at 23:12Z, code check ok, preflight RESULT=ok, server dry run passed, no Job of that name. Count after: 8 GPUs and 4 unfinished Jobs, A100 quota 4 of 4.
+- **Watching:** `~/.cache/vis-lab/tools/wait_jobs.py` on the Mac, one blocking `kubectl wait` per Job and a pod read every 20 minutes.
+- **Next step:** first-minutes check when the pods start; then the next clean Job as each one ends (none-f e41, dinov3-f e41, then seeds 42 and 43 in the same cell order).
