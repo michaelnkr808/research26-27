@@ -838,3 +838,7 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 - **Submitted (verified, kubectl):** same name, uid 4a0a9d87-db30-4094-8ebf-4b7f62cde513, created 2026-12-27T05:46:55Z, file sha256 6bd79d735298, `--try 1`; it differs from the first file only in `parallelism`, 4 in place of 2 (and the header line that says so). Same checkpoint (b25e63e61d62), evaluation seed 42, t_d 10. Deadline 151,200 s, 2026-12-28T23:46Z. Code check ok, preflight RESULT=ok, server dry run passed.
 - **Expected:** shards 0 and 1 find their 500 records and run no new episode; shards 2 and 3 run.
 - **This was its only resubmit:** another expiry or failure goes to the lead.
+
+## 2026-12-27T13:12Z [agent] none e42 at t_d 10, resubmit: shard 1 found its records and ended; shards 0, 2 and 3 Pending
+- **Shard 1 (verified, pod log):** exit 0 after 0.09 h, no rollout; its log is in `results/clean/none-td10-e42/resubmit/`, outside the reading folder, so the shard is counted once.
+- **Open:** shards 0, 2 and 3 wait for a GPU; the Job's deadline is 2026-12-28T23:46Z. The six t_d 10 passes stay unopened.

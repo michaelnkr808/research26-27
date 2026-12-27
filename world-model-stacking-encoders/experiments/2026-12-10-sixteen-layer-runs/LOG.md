@@ -371,3 +371,7 @@
 - **Clean Jobs complete:** dinov3-f-s0-e41, dinov3-j-s0-e41, dinov3-j-s0-e42, none-f-s0-e41, none-j-s0-e41.
 - **Submitted, test-set use logged before any outcome is read:** `stacking-encoders-l16-a100-clean-none-f-s0-e42`, clean LIBERO, 2,000 rollouts, evaluation seed 42, no `--t-d`, checkpoint a3537c48d885, file sha256 a3a8bbad5738, uid 5a389d98-3a42-4889-a236-f0ab623fbf03, created 2026-12-27T13:12:02Z. Code check, preflight and server dry run passed. Go: the owner's words of 05:48Z.
 - **Count:** 7 GPUs, 4 unfinished Jobs, A100 3 of 4.
+
+## 2026-12-27T13:12Z [agent] L40 bridge none-j: 3 of 4 shards done, outcome not opened
+- **Shard 3 (verified, structure only):** L40, exit 0, 500 of 500, records equal to the printed sha256, checkpoint b25e63e61d62, 8 layers, joint mask, evaluation seed 41, no error row, GPU 68.0% over the rollout phase. Saved in `results/eval/bridge/none-j/`.
+- **Open:** shard 2 is Pending; the Job's deadline is 2026-12-31T16:17Z.
