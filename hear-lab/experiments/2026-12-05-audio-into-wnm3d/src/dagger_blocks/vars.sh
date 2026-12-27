@@ -8,7 +8,6 @@ FS1RUN=$X/results/train-fs1/runs/train
 LISTS=$X/results/dagger-inputs-v1
 DEVIDS=$X/results/evalfs1-inputs/dev_set_ids.txt
 LOOP=$TR/loop
-BRINGUP=$REPO/hear-lab/experiments/2026-11-29-midasheng-spatial-bringup
 RLR=$LOOP/rlr-audio-propagation
 HRTF=$LOOP/hrtf/mit_kemar_normal_pinna.sofa
 SOUND=$TR/inputs/telephone.wav

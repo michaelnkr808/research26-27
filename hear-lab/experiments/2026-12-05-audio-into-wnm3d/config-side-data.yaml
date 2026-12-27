@@ -1,0 +1,48 @@
+plan_confirmed: 2026-12-26
+
+expected:
+  ids: {routes-train: 377, routes-heldout: 85, walks-train: 371, walks-heldout: 77, walks-development: 180}
+  windows: 38060
+  least_windows: 9
+
+audio:
+  video_fps: 10.0
+  source_frame_stride: 3
+  window_s: 10.08
+  window_end: frame_step_end
+  n_bins: 10
+  bin_s: 1.0
+  t1_frames: 252
+  ear_noise_dbfs: -44.0
+
+features:
+  encoder_check_config: ../2026-12-03-encoder-check/config.yaml
+  encoder_check_config_sha256: e24819b001f4398281554592ff564579eea4f7a7daab0a0ff948d526e4f1f79a
+  inputs: [two_ear, swapped]
+  e1_batch: 16
+  ref_rate_hz: 100.0
+
+encoder_check:
+  episodes: 2
+  least_windows: 30
+  least_dbfs: -25.0
+  relative_gap_max: 0.01
+
+video_check:
+  walks: all
+  eye_max_m: 0.001
+  eye_gs_max_m: 0.05
+  yaw_max_deg: 0.1
+  replay_median_mad: 2.0
+  replay_max_mad: 10.0
+
+look:
+  walks: [[60, 1], [75, -1], [90, 1], [105, -1], [90, -1], [120, 1], [135, -1], [150, 1], [135, 1], [150, -1]]
+
+rental:
+  stop_after_create_h: 10
+  copy_h: 0.75
+  encoder_margin: 1.1
+  end_grace_min: 20
+  vastai_cli: "1.11.0"
+  run_name: side-data-v1

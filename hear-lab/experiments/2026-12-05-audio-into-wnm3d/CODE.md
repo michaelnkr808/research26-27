@@ -716,6 +716,18 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 | `config-side-probe.yaml` | the render's settings and the video check's limits |
 | `src/test_side_starts.py` | the tests |
 
+## The training's data with the source beside or behind (PLAN amendment 2026-12-26; `RUN-side-data.md`)
+
+| File | What it does |
+|---|---|
+| `src/side_data.py` | on the Mac `inputs` (what goes up; ids, local) and `look` (the ten walks with their sound, checked before the machine is destroyed); on the machine `layout` (walks and routes in one folder as stop D's), `encoder` (this machine's tokens against stop D's), `fits` (is there time), `store`, `check` |
+| `src/side_data_blocks/` | `run.sh` (the routes' sound, and the order of the rest), `video.sh` (GN0, all videos, the converter), `encoder.sh` (MiDasheng's set-up), `features.sh` (features and store) |
+| `src/train_blocks/encoder_env.sh` | MiDasheng's environment and model, shared with the driving test's `dagger_blocks/loopenv.sh` |
+| `src/export_walks.py` | with `walks: all` and `--exp-config` every walk of every set; `read` finds each walk in one of several converted folders |
+| `src/train_data.py` | `write_store`, the store's writer, now shared |
+| `config-side-data.yaml` | stop D's audio and features with the hiss, the checks' limits, the ten walks |
+| `src/test_side_data.py` | the tests |
+
 ## Heading after 2 m (PLAN amendment 2026-12-25; Mac only)
 
 | File | What it does |
