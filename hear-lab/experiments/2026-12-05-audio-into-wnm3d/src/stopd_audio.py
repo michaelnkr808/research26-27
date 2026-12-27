@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import shutil
 import sys
@@ -175,23 +176,50 @@ def cmd_inputs(a, cfg) -> int:
 POSE_FIELDS_IGNORED = ("render_s", "reset_s", "video")   # the export's own timings and its video's path on that machine
 
 
+TRAVEL_ANGLES = {"frames": "heading_vs_travel_deg", "heading_gate": "max_angle_deg"}
+TRAVEL_ANGLE_LIMIT_DEG = 1e-5
+
+
+def travel_angle_gap(field: str, a, b) -> float:
+    rows = [x if isinstance(x, list) else [x] for x in (a, b)]
+    if not all(isinstance(r, dict) for x in rows for r in x):
+        return math.inf
+    name = TRAVEL_ANGLES[field]
+    rest = [[{k: v for k, v in r.items() if k != name} for r in x] for x in rows]
+    if rest[0] != rest[1] or any((name in r) != (name in s) for r, s in zip(*rows)):
+        return math.inf
+    largest = 0.0
+    for r, s in zip(*rows):
+        x, y = r.get(name), s.get(name)
+        if x == y:
+            continue
+        if not all(type(v) in (int, float) and math.isfinite(v) for v in (x, y)):
+            return math.inf
+        largest = max(largest, abs(x - y))
+    return largest
+
+
 def compare_pose_files(a: dict, b: dict, ignored=POSE_FIELDS_IGNORED) -> dict:
     """One exported pose file against stop C's: the key sets must be identical, and every field other than the ignored
-    ones must be equal exactly (no tolerance). The ignored fields are the export's own seconds spent (render_s,
-    reset_s) and its video's path (video), which differ on every machine (stopd-v1, 2026-12-06: all 200 overlapping
-    files differed in these three fields and in nothing else)."""
+    ones must be equal exactly, but for the angle between heading and travel (TRAVEL_ANGLES: per frame, and its largest
+    in heading_gate), a diagnostic computed from the poses, which may differ by TRAVEL_ANGLE_LIMIT_DEG (side-data-v1,
+    2026-12-27: at most 1.2e-6 degrees on another CPU, every pose equal). The ignored fields are the export's own
+    seconds spent (render_s, reset_s) and its video's path (video), which differ on every machine (stopd-v1, 2026-12-06:
+    all 200 overlapping files differed in these three fields and in nothing else)."""
     if set(a) != set(b):
         return {"ok": False, "key_sets_differ": sorted(set(a) ^ set(b)), "fields_differ": []}
     d = sorted(k for k in a if a[k] != b[k])
-    bad = [k for k in d if k not in ignored]
-    return {"ok": not bad, "key_sets_differ": [], "fields_differ": bad, "ignored_differ": [k for k in d if k in ignored]}
+    gaps = {k: travel_angle_gap(k, a[k], b[k]) for k in d if k in TRAVEL_ANGLES}
+    near = {k: g for k, g in gaps.items() if g <= TRAVEL_ANGLE_LIMIT_DEG}
+    bad = [k for k in d if k not in ignored and k not in near]
+    return {"ok": not bad, "key_sets_differ": [], "fields_differ": bad, "ignored_differ": [k for k in d if k in ignored], "travel_angle_gaps_deg": near}
 
 
 def cmd_poses_check(a, cfg) -> int:
     """Machine, after the export (only when export_n > 0): every id of the main draw has an exported pose file, and every
     id with an uploaded pose (stop C's export, which the noise test rendered from and which reproduced Step 2's clips)
-    has an exported one with the same key set and the same value in every field except render_s, reset_s and video
-    (compare_pose_files; the first version compared whole files by sha256 and failed on those three fields only,
+    has an exported one with the same key set and the same value in every field except render_s, reset_s and video, and
+    but for the last digits of the angle between heading and travel (compare_pose_files; the first version compared whole files by sha256 and failed on those three fields only,
     stopd-v1). Exit 5 on any other difference (RUN-stopd.md stops the run: EXPORT_MISMATCH)."""
     from collections import Counter
     run = Path(a.run)
@@ -203,7 +231,7 @@ def cmd_poses_check(a, cfg) -> int:
     for x in over:
         r = compare_pose_files(json.loads((exp / f"{x}.json").read_text(encoding="utf-8")),
                                json.loads((up / f"{x}.json").read_text(encoding="utf-8")))
-        per_field.update(r["fields_differ"] + r.get("ignored_differ", []))
+        per_field.update(r["fields_differ"] + r.get("ignored_differ", []) + list(r.get("travel_angle_gaps_deg", {})))
         if not r["ok"]:
             differ[x] = {k: r[k] for k in ("key_sets_differ", "fields_differ")}
     res = {"check": "field_by_field", "n_ids": len(ids), "missing_exported": missing, "n_compared": len(over),

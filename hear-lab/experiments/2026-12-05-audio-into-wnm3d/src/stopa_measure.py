@@ -341,7 +341,9 @@ def steps_within(minutes: float, median_s: float) -> int:
 
 
 POSE_KEPT_NOTE = ("stop D's field-by-field pose check (RUN-stopd.md 'Known from stopd-v1', stopd_audio.compare_pose_files): "
-                  "the same key set and the same value in every field except the export's own timings and video path")
+                  "the same key set and the same value in every field except the export's own timings and video path, and but "
+                  "for the angle between heading and travel (heading_vs_travel_deg per frame, max_angle_deg in heading_gate), "
+                  "which may differ by 1e-5 degrees")
 
 
 def poses_check(ids, exported_dir, kept_dir, compare) -> dict:
@@ -350,18 +352,21 @@ def poses_check(ids, exported_dir, kept_dir, compare) -> dict:
     exp, kept = Path(exported_dir) / "poses", Path(kept_dir)
     missing_exported = [x for x in ids if not (exp / f"{x}.json").exists()]
     missing_kept = [x for x in ids if not (kept / f"{x}.json").exists()]
-    differ, n = {}, 0
+    differ, n, angles = {}, 0, {}
     for x in ids:
         if x in missing_exported or x in missing_kept:
             continue
         r = compare(json.loads((exp / f"{x}.json").read_text(encoding="utf-8")),
                     json.loads((kept / f"{x}.json").read_text(encoding="utf-8")))
         n += 1
+        for k, gap in r.get("travel_angle_gaps_deg", {}).items():
+            seen = angles.setdefault(k, {"files": 0, "largest_deg": 0.0})
+            seen.update(files=seen["files"] + 1, largest_deg=max(seen["largest_deg"], gap))
         if not r["ok"]:
             differ[x] = {k: r.get(k) for k in ("key_sets_differ", "fields_differ")}
     return {"check": "field_by_field", "rule": POSE_KEPT_NOTE, "n_ids": len(ids), "n_compared": n,
             "missing_exported": missing_exported, "missing_kept": missing_kept, "differ": differ,
-            "passed": bool(ids) and not missing_exported and not missing_kept and not differ}
+            "travel_angles_within_the_limit": angles, "passed": bool(ids) and not missing_exported and not missing_kept and not differ}
 
 
 ZEROINIT_AMENDED_RULE = (
