@@ -151,5 +151,5 @@ splits:
     heldout_ids_sha256: 5a35a68645d22b14df9d09bd403a6b9eac0c3ec28e0b52faa7f33614b5d811e9
     overfit_ids_sha256: 1c9f9557245caab83f838f5ce4a88d28d31bc9c602cc0bf001365ce7c3c143ab
     stats_file: src/train_feature_stats_side.json
-    stats_sha256: pending
+    stats_sha256: f0e27ad97cc07618736890b23fec6132a58469eb730ec9211bd938ef91d36229
     m0_frames_per_episode: 4

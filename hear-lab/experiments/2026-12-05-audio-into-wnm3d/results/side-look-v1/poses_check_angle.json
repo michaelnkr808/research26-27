@@ -1,0 +1,21 @@
+{
+  "check": "field_by_field",
+  "rule": "stop D's field-by-field pose check (RUN-stopd.md 'Known from stopd-v1', stopd_audio.compare_pose_files): the same key set and the same value in every field except the export's own timings and video path, and but for the angle between heading and travel (heading_vs_travel_deg per frame, max_angle_deg in heading_gate), which may differ by 1e-5 degrees",
+  "n_ids": 462,
+  "n_compared": 462,
+  "missing_exported": [],
+  "missing_kept": [],
+  "differ": {},
+  "travel_angles_within_the_limit": {
+    "frames": {
+      "files": 423,
+      "largest_deg": 1.2074182697257333e-06
+    },
+    "heading_gate": {
+      "files": 33,
+      "largest_deg": 3.290701044988964e-13
+    }
+  },
+  "passed": true,
+  "written_utc": "2026-12-27T07:40:30Z"
+}

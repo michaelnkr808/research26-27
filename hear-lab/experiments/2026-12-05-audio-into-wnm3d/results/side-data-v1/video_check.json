@@ -1,0 +1,21 @@
+{
+ "replay": {
+  "frames": [
+   267,
+   267
+  ],
+  "median_mad": 0.0,
+  "max_mad": 0.0,
+  "ok": true
+ },
+ "walks": 628,
+ "asked_for": 628,
+ "fail": 0,
+ "largest": {
+  "eye_m": 4.850101051812195e-07,
+  "eye_gs_m": 0.0005987958908788962,
+  "yaw_deg": 0.016209623150729158,
+  "label_places_m": 1.639948814050843e-06
+ },
+ "passes": true
+}

@@ -1,0 +1,28 @@
+{
+ "sets": {
+  "train": {
+   "asked_for": 748,
+   "converted": 748,
+   "videos": 748,
+   "frames": 25488,
+   "other_length_than_the_store": 0
+  },
+  "heldout": {
+   "asked_for": 162,
+   "converted": 162,
+   "videos": 162,
+   "frames": 6422,
+   "other_length_than_the_store": 0
+  },
+  "development": {
+   "asked_for": 180,
+   "converted": 180,
+   "videos": 180,
+   "frames": 6150,
+   "other_length_than_the_store": 0
+  }
+ },
+ "ids_in_the_store": 1090,
+ "windows": 38060,
+ "passes": true
+}
