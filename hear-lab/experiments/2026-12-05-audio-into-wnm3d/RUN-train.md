@@ -153,7 +153,7 @@ distinct ids) and its `counts.json` (its "available" count and the list's sha256
 before the export. 5a: `export_poses.py` (Step 2's, as stop D) with videos for the 462 ids of `available_ids.txt` in
 that order, in `bae` from GN0's root, into `/workspace/tr/export` (never copied off); 462 pose files must result. 5b:
 `stopa_measure.py poses-check`: every id's exported pose file against stop D's kept one, field by field
-(`stopd_audio.compare_pose_files`, the export's own timings and video path ignored); any difference or missing file:
+(`stopd_audio.compare_pose_files`: the export's own timings and video path ignored, the angle between heading and travel within 0.00001 degrees since 2026-12-27); any other difference or missing file:
 `EXPORT_MISMATCH`, stop. 5c: WNM-3D's converter (route A check 2 step 5, paths only changed) on the export's videos into
 `data/interiorgs_lerobot_train`; its `[DONE] episodes=462` (the 20 ids under 9 kept frames, which it would drop, are
 already out of the list). 5d: `keys-check` (every id converted once, none more) and `preflight` (every episode the run

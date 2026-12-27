@@ -65,7 +65,7 @@ A few minutes in, `uptime` must show the cores busy; when `tr/out/side-data-v1/f
 
 What is checked on the machine, each stopping the part it belongs to:
 - the sound of the 60 known episodes against mesh-check-v1's (`host.json`);
-- the routes' camera poses against stop D's kept ones (`poses_check.json`);
+- the routes' camera poses against stop D's kept ones (`poses_check.json`): every value equal, but for the angle between heading and travel, a diagnostic computed from the poses, which may differ by 0.00001 degrees between CPUs;
 - all 628 walks: every pose has its frame, positions and headings follow the walk, the converted labels its places, and a route sent through our override gives the released collector's own video (`video_check.json`);
 - every id converted once (`keys_check_*.json`);
 - MiDasheng's tokens for two of stop D's clips, without the hiss, against the tokens stop D kept (`encoder_check.json`). The limit, 1 % of a window's token length, is ours. In stop D's kept tokens two neighbouring windows differ by 10 to 13 % at the median and the ears exchanged by 20 to 25 % (`verified`, LOG entry of this build);
@@ -103,7 +103,7 @@ After the destroy, on the Mac and free, the converted labels of all 1,090, place
 
 It must say `"passes": true` before the training is quoted; else back to hear-planning.
 
-**Never in the repo:** the videos, the ten walks, the store, the converted data and every list with ids or scenes. InteriorGS's terms forbid passing its rooms on. Committed: `host.json`, `poses_check.json`, `video_check.json`, `encoder_check.json`, `encoder_time.json`, `data_check.json`, `env/*.txt`, after a look for ids, keys and home paths. The manifest names every id and stays local.
+**Never in the repo:** the videos, the ten walks, the store, the converted data and every list with ids or scenes. InteriorGS's terms forbid passing its rooms on. Committed: from `side-look-v1/`, `labels_check.json` and `poses_check_angle.json` (the first run's routes with `stopa_measure.py poses-check` of #286, on the Mac); from `side-data-v1/`, `host.json`, `video_check.json`, `encoder_check.json`, `encoder_time.json`, `data_check.json`, `env/*.txt`, after a look for ids, keys and home paths. The manifest names every id and stays local.
 
 ## 5. What the training reads from it
 

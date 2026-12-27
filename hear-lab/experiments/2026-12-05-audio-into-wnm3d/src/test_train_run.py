@@ -226,6 +226,41 @@ class TestPosesAndKeys(unittest.TestCase):
                                    "--out", str(Path(d) / "r2.json")])
             self.assertEqual(rc, 5)
 
+    def test_only_the_travel_angle_may_differ_and_only_in_its_last_digits(self):
+        import copy
+        from stopd_audio import compare_pose_files
+        kept = {"n_poses": 2, "frames": [{"gs_eye": [1.0, 2.0], "heading_vs_travel_deg": 5.0}, {"gs_eye": [1.5, 2.0], "heading_vs_travel_deg": None}],
+                "heading_gate": {"n_gated": 1, "max_angle_deg": 5.0, "ok": True}}
+
+        def ok(change) -> bool:
+            new = copy.deepcopy(kept)
+            change(new)
+            return compare_pose_files(new, kept)["ok"]
+        first, last, gate = (lambda p: p["frames"][0]), (lambda p: p["frames"][1]), (lambda p: p["heading_gate"])
+        self.assertTrue(ok(lambda p: None))
+        self.assertTrue(ok(lambda p: (first(p).update(heading_vs_travel_deg=5.000001), gate(p).update(max_angle_deg=5.000001))))
+        for change in (lambda p: first(p).update(heading_vs_travel_deg=5.0001), lambda p: gate(p).update(max_angle_deg=5.0001),
+                       lambda p: first(p).update(heading_vs_travel_deg=None), lambda p: last(p).update(heading_vs_travel_deg=0.0),
+                       lambda p: first(p).update(heading_vs_travel_deg=float("nan")), lambda p: last(p).pop("heading_vs_travel_deg"),
+                       lambda p: first(p).update(gs_eye=[1.0 + 1e-15, 2.0]), lambda p: gate(p).update(ok=False),
+                       lambda p: gate(p).update(n_gated=2), lambda p: p["frames"].pop(), lambda p: p.update(heading_gate=None), lambda p: p.update(heading_gate=[gate(p)]),
+                       lambda p: (first(p).update(heading_vs_travel_deg=5.000001), last(p).update(gs_eye=[1.5, 2.0 + 1e-12]))):
+            self.assertFalse(ok(change))
+
+    def test_the_report_counts_the_travel_angles(self):
+        from stopd_audio import compare_pose_files
+        with tempfile.TemporaryDirectory() as d:
+            exp, kept = Path(d) / "exp", Path(d) / "kept"
+            (exp / "poses").mkdir(parents=True)
+            kept.mkdir()
+            for x, angle in (("s_1", 5.0), ("s_2", 5.000001)):
+                (exp / "poses" / f"{x}.json").write_text(json.dumps({"frames": [{"heading_vs_travel_deg": angle}]}))
+                (kept / f"{x}.json").write_text(json.dumps({"frames": [{"heading_vs_travel_deg": 5.0}]}))
+            r = M.poses_check(["s_1", "s_2"], exp, kept, compare_pose_files)
+            self.assertTrue(r["passed"])
+            self.assertEqual(r["travel_angles_within_the_limit"]["frames"]["files"], 1)
+            self.assertAlmostEqual(r["travel_angles_within_the_limit"]["frames"]["largest_deg"], 1e-6, places=9)
+
     def test_keys_check(self):
         with tempfile.TemporaryDirectory() as d:
             meta = Path(d) / "meta"
