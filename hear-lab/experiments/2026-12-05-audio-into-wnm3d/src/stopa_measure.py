@@ -1068,7 +1068,13 @@ def cmd_budget(a) -> int:
 def cmd_value(a) -> int:
     """One config value for the block scripts (RUN-train.md); load_config refuses any value left pending."""
     scfg = C.load_config(a.config, allow_pending=a.allow_pending)
-    v = config_value(scfg, a.key)
+    try:
+        v = config_value(scfg, a.key)
+    except KeyError:
+        if a.default is None:
+            raise
+        print(a.default)
+        return 0
     if v == "pending":      # an Unresolved value reads "pending" too; only reachable with --allow-pending (the dry walk; RUN-train.md section 0)
         print("pending")
         return 0
@@ -1302,6 +1308,7 @@ def build_parser() -> argparse.ArgumentParser:
     v = sub.add_parser("value", help="print one config value (the block scripts' only way to read the config)")
     v.add_argument("--config", default=None)
     v.add_argument("--key", required=True, help="dotted, e.g. train.max_steps")
+    v.add_argument("--default", default=None, help="printed when the config has no such key")
     v.add_argument("--path", action="store_true", help="resolve as a path (relative to the experiment folder)")
     v.add_argument("--allow-pending", action="store_true",
                    help="the dry walk only: read the config although owner's values are pending (printed 'pending')")

@@ -446,7 +446,7 @@ class Configs(unittest.TestCase):
         a, b = self.leaves("config-train-side.yaml"), self.leaves("config-train-fs1.yaml")
         diff = {k for k in set(a) | set(b) if a.get(k, "absent") != b.get(k, "absent") and not k.startswith("splits.")}
         self.assertEqual(diff, {"run_name", "audio.ear_noise_dbfs", "audio.features.standardize.weighting", "sampling.mode", "sampling.half_ids_file", "sampling.half_ids_sha256",
-                                "train.split", "machine.stop_hours", "amendment_confirmed", "action_statistics.max_episodes", "schedule.budgets_min.m0"})
+                                "train.split", "machine.stop_hours", "amendment_confirmed", "action_statistics.max_episodes", "schedule.budgets_min.m0", "machine.upload_wait_min"})
         self.assertEqual((a["schedule.budgets_min.m0"], b["schedule.budgets_min.m0"], str(a["amendment_confirmed"])), (0, 120, "2026-12-26"))
         self.assertEqual((a["audio.ear_noise_dbfs"], a["train.max_steps"], a["train.batch"], a["instruction.default_instruction"]), (-44.0, 2200, 12, "Go to the sound."))
         self.assertEqual(a["audio.features.standardize.weighting"], "every_window")
@@ -619,7 +619,7 @@ class Machine:
         self.write(self.exp, "config-side-gate.yaml", gate_config)
 
     def row(self, i, e):
-        return {"episode_index": i, "scene": e.rsplit("_", 1)[0], "trajectory": e.rsplit("_", 1)[1], "length": self.FRAMES}
+        return {"episode_index": i, "scene": e.rsplit("_", 1)[0], "trajectory": e.rsplit("_", 1)[1], "length": self.FRAMES, "tasks": ["Go to the chair."]}
 
     def python(self, script, *args):
         r = subprocess.run([sys.executable, str(self.exp / "src" / script), *map(str, args)], capture_output=True, text=True, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
@@ -679,6 +679,26 @@ def left_statistics(exp):
     (exp / "results/side-data-v1/lerobot/train/meta/interiorgs_nav_stats.json").write_text("{}")
 
 
+def no_own_instruction(exp):
+    f = exp / "results/side-data-v1/lerobot/heldout/meta/episodes.jsonl"
+    f.write_text(f.read_text().replace("Go to the chair.", "Go to the sound."))
+    Machine.manifest(exp)
+
+
+def upload_missing(exp):
+    next(p for p in exp.parents if p.name == "tr").joinpath("UPLOAD_DONE").unlink()
+
+
+def upload_never(exp):
+    upload_missing(exp)
+    edit_config(CONFIG.name, lambda c: c["machine"].update(upload_wait_min=0))(exp)
+
+
+def upload_late_without_a_limit(exp):
+    upload_missing(exp)
+    edit_config(CONFIG.name, lambda c: c["machine"].pop("upload_wait_min"))(exp)
+
+
 def few_steps(exp):
     f = exp / "results/side-gate-v1/steps.jsonl"
     f.write_text("".join(x + "\n" for x in f.read_text().splitlines()[:204]))
@@ -691,6 +711,10 @@ SCENARIOS = {
     "the stop is pending": ("", STOP("pending"), 30, "", [], "RUN_FAILED", ["still pending"]),
     "the feature statistics are pending": ("", edit_config(CONFIG.name, lambda c: c["splits"]["side"].update(stats_sha256="pending")), 30, "", [], "RUN_FAILED", ["still pending"]),
     "a file did not arrive whole": ("", missing_file(f"store/{Machine.DEVELOPMENT[3]}.npz"), 30, "", upto("setup_check"), "SETUP_FAILED", []),
+    "the upload never arrives": ("", upload_never, 30, "", upto("setup_check"), "SETUP_FAILED", ["the upload has not arrived within 0 min"]),
+    "the upload arrives late": ("", upload_missing, 30, "", ALL, "WORK_DONE", ["GATE PASS"]),
+    "the upload arrives late and no limit is set": ("", upload_late_without_a_limit, 30, "", ALL, "WORK_DONE", ["GATE PASS"]),
+    "no held-out episode has its own instruction": ("", no_own_instruction, 30, "", upto("inputs"), "RUN_FAILED", ["one sample for the instruction's check"]),
     "a walk is missing from the folder": ("", missing_walk, 30, "", upto("inputs"), "RUN_FAILED", ["missing 1, extra 0, duplicates 0; passed False"]),
     "saved statistics lie in the folder": ("", left_statistics, 30, "", upto("inputs"), "RUN_FAILED", ["saved action statistics lie in"]),
     "the inputs' check dies without a word": ("", None, 30, "side_inputs", upto("inputs"), "RUN_FAILED", ["without a marker"]),
@@ -724,14 +748,31 @@ class Chain(unittest.TestCase):
             change(exp)
         env = {k: v for k, v in os.environ.items() if not k.startswith(("TRAIN_", "TARGETED_", "FS1_", "WNM_", "STOPA_", "DATALOADER_"))}
         env.update(HOME=str(ws / "home"), TRAIN_DRY="1", TRAIN_DRY_ROOT=str(ws), TRAIN_DRY_PY=sys.executable, TRAIN_DRY_FAKE=str(exp / "src/side_train_fake.py"), TRAIN_DRY_DIE=die,
-                   SIDE_DRY_SCENE=scene, PYTHONDONTWRITEBYTECODE="1")
+                   SIDE_DRY_SCENE=scene, UPLOAD_POLL_S="1", PYTHONDONTWRITEBYTECODE="1")
         sh = lambda *a: subprocess.run(["bash", *map(str, a)], cwd=ws, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=900)
         t = sh(exp / "src/train_blocks/timer.sh", "train-side", int(time.time()), hours, 2700)
-        m = sh(exp / "src/side_train_blocks/main.sh")
-        again = sh(exp / "src/side_train_blocks/main.sh", "train") if label in ("no time for the training and the gate", "the training fails") else None
         o = ws / "tr/out/train-side"
+        with ThreadPoolExecutor(1) as one:
+            first, second, waited = one.submit(sh, exp / "src/side_train_blocks/main.sh"), None, None
+            if label == "every check passes":
+                cls.until(first, lambda: "main block recheck" in (o / "steps.log").read_text(encoding="utf-8"))
+                second = sh(exp / "src/side_train_blocks/main.sh")
+            if label.startswith("the upload arrives late"):
+                cls.until(first, lambda: "4c the uploaded inputs" in (o / "steps.log").read_text(encoding="utf-8"))
+                time.sleep(3)
+                waited = "main block inputs" not in (o / "steps.log").read_text(encoding="utf-8")
+                (ws / "tr/UPLOAD_DONE").touch()
+            m = first.result()
+        again = sh(exp / "src/side_train_blocks/main.sh", "train") if label in ("no time for the training and the gate", "the training fails") else None
         lines = [x.split("\t") for x in (ws / "tr/dry.log").read_text(encoding="utf-8").splitlines() if x.startswith("DRY\t")]
-        return types.SimpleNamespace(ws=ws, exp=exp, o=o, timer=t, main=m, again=again, steps=(o / "steps.log").read_text(encoding="utf-8"), lines=lines, flat=[" ".join(x[3:]) for x in lines])
+        return types.SimpleNamespace(ws=ws, exp=exp, o=o, timer=t, main=m, again=again, second=second, waited=waited, steps=(o / "steps.log").read_text(encoding="utf-8"), lines=lines, flat=[" ".join(x[3:]) for x in lines])
+
+    @staticmethod
+    def until(first, there):
+        while not there():
+            if first.done():
+                raise AssertionError(first.result().stdout)
+            time.sleep(0.2)
 
     def launches(self, r, name=""):
         return [x for x in r.lines if "scripts/train/wnm_3d_stage2.sh" in x and any(a.startswith("OUTPUT_DIR=") and a.endswith(f"/runs/{name}" if name else "") for a in x)]
@@ -750,6 +791,27 @@ class Chain(unittest.TestCase):
                     self.assertIn(x, r.steps)
                 self.assertLessEqual(len(self.launches(r, "train")), 1)
                 self.assertEqual(bool(self.launches(r, "train")), "train" in blocks)
+                self.assertFalse((r.ws / "tr/chain.lock").exists())
+                self.assertFalse((r.ws / "tr/dry_hft").exists())
+                self.assertIn(r.waited, (None, True))
+
+    def test_a_second_start_beside_a_running_chain_changes_nothing(self):
+        r = self.runs["every check passes"]
+        self.assertEqual(r.second.returncode, 2, r.second.stdout)
+        self.assertIn("a chain is running", r.second.stdout)
+        with tempfile.TemporaryDirectory(dir=self.d) as t:
+            ws = Path(t)
+            exp = self.made.rent(ws)
+            (ws / "tr/out/train-side").mkdir(parents=True)
+            (ws / "tr/chain.lock").mkdir()
+            for name, text in (("run_name", "train-side"), ("stop_at", "9999999999")):
+                (ws / "tr" / name).write_text(text + "\n")
+            STOP("pending")(exp)
+            env = dict(os.environ, TRAIN_DRY="1", TRAIN_DRY_ROOT=str(ws), TRAIN_DRY_PY=sys.executable)
+            m = subprocess.run(["bash", str(exp / "src/side_train_blocks/main.sh")], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            self.assertEqual(m.returncode, 2, m.stdout + m.stderr)
+            self.assertEqual([p for p in (ws / "tr/out/train-side").rglob("*") if p.is_file()], [])
+            self.assertTrue((ws / "tr/chain.lock").is_dir() and (ws / "tr/dry_hft").exists())
 
     def test_the_order_of_the_paid_steps(self):
         r = self.runs["every check passes"]
@@ -811,11 +873,38 @@ class Chain(unittest.TestCase):
                 self.assertEqual((r.o / "GATE_FAILED").exists(), "NOT READ" in gate["result"])
                 self.assertNotIn("_1_9", json.dumps(gate))
 
+    @staticmethod
+    def not_fetched(folder, names):
+        return [n for n in names if n.endswith(".safetensors") and Path(folder).name != "train"]
+
+    def test_every_end_can_be_copied_off_and_checked(self):
+        for label, (*_, end, _) in SCENARIOS.items():
+            with self.subTest(label), tempfile.TemporaryDirectory(dir=self.d) as t:
+                copy = Path(t) / "copy"
+                shutil.copytree(self.runs[label].o, copy, ignore=self.not_fetched)
+                self.assertEqual(ST.not_copied(copy, False), [])
+                said = io.StringIO()
+                with contextlib.redirect_stdout(said):
+                    self.assertEqual(ST.main(["copied", "--run", str(copy), "--no-weights"]), 0)
+                if end != "WORK_DONE":
+                    self.assertIn(end, said.getvalue())
+                    with self.assertRaisesRegex(SystemExit, "no trained weights"):
+                        ST.main(["copied", "--run", str(copy)])
+                for f in [copy / "steps.log", copy / end, *sorted((copy / "blocks").glob("*.log"))[-1:]]:
+                    kept = f.read_bytes()
+                    for damage in (lambda: f.write_bytes(kept + b"x"), f.unlink):
+                        damage()
+                        with self.assertRaisesRegex(SystemExit, "do not destroy"):
+                            ST.main(["copied", "--run", str(copy), "--no-weights"])
+                    f.write_bytes(kept)
+                (copy / "manifest.sha256").unlink()
+                with self.assertRaisesRegex(SystemExit, "no manifest"):
+                    ST.main(["copied", "--run", str(copy), "--no-weights"])
+
     def test_the_machine_is_only_destroyed_after_a_whole_copy(self):
-        leave = lambda folder, names: [n for n in names if n.endswith(".safetensors") and Path(folder).name != "train"]
         with tempfile.TemporaryDirectory(dir=self.d) as t:
             copy = Path(t) / "copy"
-            shutil.copytree(self.runs["every check passes"].o, copy, ignore=leave)
+            shutil.copytree(self.runs["every check passes"].o, copy, ignore=self.not_fetched)
             said = io.StringIO()
             with contextlib.redirect_stdout(said):
                 self.assertEqual(ST.main(["copied", "--run", str(copy)]), 0)

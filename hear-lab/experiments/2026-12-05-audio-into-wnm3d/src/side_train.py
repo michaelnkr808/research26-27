@@ -19,7 +19,6 @@ HELDOUT_SHARE = 0.20
 WEIGHTINGS = ("every_window", "halves_alike")
 RUN_FILES = {"weights": "model.safetensors", "metadata": "experiment_cfg/metadata.json", "conf": "experiment_cfg/conf.yaml", "model_config": "config.json"}
 NORMALIZATION = "action_normalization.json"
-STILL_WRITTEN = {"steps.log", "endstep.log", "WORK_DONE", "COPYING", "blocks/main.log", "blocks/finish.log"}
 
 
 def read_lists(folder: Path) -> dict:
@@ -180,10 +179,12 @@ def not_copied(run: Path, weights: bool) -> list:
     C.add_path(C.EXP.parent / "2026-11-26-step2-audio-check/src")
     import make_manifest as MM
     kept, bad = "runs/train/model.safetensors", []
+    if not (run / MM.NAME).is_file():
+        return [f"no {MM.NAME}"]
     for x in MM.check(run):
         what, _, name = x.removeprefix("not ").partition(" ")
         left = what == "missing" and name != kept and (name.endswith(".safetensors") or "global_step" in name)
-        if not left and not (what != "missing" and (name in STILL_WRITTEN or name.endswith("_FAILED"))):
+        if not left and name != "COPYING" and not (name == "endstep.log" and what == "differs"):
             bad.append(x)
     if not weights:
         return bad
@@ -200,8 +201,8 @@ def cmd_copied(a) -> int:
     bad = not_copied(a.run, not a.no_weights)
     if bad:
         raise SystemExit("REFUSED, do not destroy the machine: " + "; ".join(bad))
-    gate, ended = a.run / "gate.txt", a.run / "ENDED"
-    print("COPIED OFF " + ("without trained weights" if a.no_weights else "with the trained weights") + ": " + (gate if gate.is_file() else ended if ended.is_file() else a.run / "manifest.sha256").read_text(encoding="utf-8").splitlines()[0])
+    says = [f.read_text(encoding="utf-8").strip() for f in (a.run / "gate.txt", a.run / "ENDED") if f.is_file()] + sorted(f.name for f in a.run.glob("*_FAILED"))
+    print(f"COPIED OFF {'without' if a.no_weights else 'with the'} trained weights: " + "; ".join(says))
     return 0
 
 

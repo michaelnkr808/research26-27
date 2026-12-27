@@ -121,6 +121,7 @@ machine:
   grace_after_done_min: 45
   gpu_check_after_min: 5
   gpu_check_min_util: 50
+  upload_wait_min: 150
 instruction:
   always_use_default_instruction: true
   default_instruction: Go to the sound.

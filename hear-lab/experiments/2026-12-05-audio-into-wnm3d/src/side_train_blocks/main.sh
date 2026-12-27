@@ -15,7 +15,7 @@ script_of() {
     *) echo $B/$1.sh ;;
   esac
 }
+source $TB/chain.sh
 is_side_cfg
 nothing_pending $CFG $TCFG
-source $TB/chain.sh
 run_chain "${1:-setup}"

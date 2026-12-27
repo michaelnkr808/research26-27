@@ -222,6 +222,12 @@ def cmd_sentence(a) -> int:
     return 0
 
 
+def cmd_own_instruction(a) -> int:
+    heldout_sample(a.data_root, a.ids, expected_instruction(load_yaml(a.config)))
+    print("[own instruction] a held-out episode has its own instruction, for the check after the training")
+    return 0
+
+
 def cmd_overrides(a) -> int:
     print("\n".join(config_overrides(load_yaml(a.config))))
     return 0
@@ -282,6 +288,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--config", required=True)
     o = sub.add_parser("overrides")
     o.add_argument("--config", required=True)
+    n = sub.add_parser("own-instruction")
+    n.add_argument("--config", required=True)
+    n.add_argument("--data-root", required=True)
+    n.add_argument("--ids", required=True)
     d = sub.add_parser("config-diff")
     d.add_argument("--config", required=True)
     d.add_argument("--base", required=True)
@@ -314,7 +324,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     a = build_parser().parse_args(argv)
-    return {"sentence": cmd_sentence, "overrides": cmd_overrides, "config-diff": cmd_config_diff,
+    return {"sentence": cmd_sentence, "overrides": cmd_overrides, "own-instruction": cmd_own_instruction, "config-diff": cmd_config_diff,
             "composed": cmd_composed, "saved": cmd_saved, "summary": cmd_summary, "guard": cmd_guard,
             "beside-check": cmd_beside_check}[a.cmd](a)
 

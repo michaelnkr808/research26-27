@@ -14,6 +14,7 @@ python stopa_measure.py preflight --config $CFG --audio-dir $STORE --data-root $
 step "what is read after the training: the held-out folder (one sample for the instruction's check) and the development walks with their audio (the gate)"
 DEV=$(tval targeted.data_dir --path); IDS=$(tval targeted.episodes_file --path)
 python stopa_measure.py keys-check --data-root $FS1_HELD_DATA --ids $(val train.heldout_ids_file --path) --out $O/heldout_keys_check.json | tee -a $O/steps.log
+fs1py own-instruction --config $CFG --data-root $FS1_HELD_DATA --ids $(val train.heldout_ids_file --path) | tee -a $O/steps.log
 python stopa_measure.py keys-check --data-root $DEV --ids $IDS --out $O/gate_keys_check.json | tee -a $O/steps.log
 python stopa_measure.py preflight --config $CFG --audio-dir $STORE --data-root $DEV --ids-file $IDS --out $O/gate_preflight.json | tee -a $O/steps.log
 fs1py overrides --config $CFG > $OVR

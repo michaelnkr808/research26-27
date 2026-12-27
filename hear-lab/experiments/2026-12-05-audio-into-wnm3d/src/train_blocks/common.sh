@@ -4,8 +4,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/vars.sh"
 O=$TR/out/$(cat $TR/run_name); STOP_AT=$(cat $TR/stop_at)
 mkdir -p $O/blocks $O/env
 set -Eeuo pipefail
-# on any failure: drop the token (setup only), write the manifest of what exists, then the marker the timer watches
-trap 'rc=$?; echo "$(date -u +%FT%TZ) $BLOCK FAILED (exit $rc) at line $LINENO: $BASH_COMMAND" | tee -a $O/steps.log; if [ "$BLOCK" = setup ]; then rm -f $HFT; fi; python3 $S2/src/make_manifest.py $O || true; touch $O/${KIND}_FAILED' ERR
+# on any failure: drop the token (setup only), write the marker the timer watches, then the manifest of what exists
+trap 'rc=$?; echo "$(date -u +%FT%TZ) $BLOCK FAILED (exit $rc) at line $LINENO: $BASH_COMMAND" | tee -a $O/steps.log; if [ "$BLOCK" = setup ]; then rm -f $HFT; fi; touch $O/${KIND}_FAILED; python3 $S2/src/make_manifest.py $O > /dev/null || true' ERR
 step() { echo "$(date -u +%FT%TZ) $BLOCK $*" | tee -a $O/steps.log; }
 
 # ---------------------------------------------------------------- dry mode (TRAIN_DRY=1): every external command logged

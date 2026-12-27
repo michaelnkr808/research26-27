@@ -1,3 +1,17 @@
+LOCK=$TR/chain.lock
+mkdir $LOCK || { echo "$LOCK is there: a chain is running, and this one is not started. If no main.sh runs any more, remove the folder"; exit 2; }
+CHAIN_DONE=0
+end_chain() {
+  local rc=$?
+  trap - EXIT ERR
+  set +e
+  [ $CHAIN_DONE = 1 ] || rm -f $HFT ${HFT2:-}
+  kill_tree $BGPIDS
+  python3 $S2/src/make_manifest.py $O > /dev/null
+  rmdir $LOCK
+  exit $rc
+}
+trap end_chain EXIT
 run_block() {
   local mk; mk=$(done_marker $1); rm -f $O/$mk
   step "block $1"
@@ -18,10 +32,10 @@ run_chain() {
     if [ -f $O/ENDED ] && [ $b != finish ]; then continue; fi
     run_block $b || {
       rc=$?
-      [ -z "${HFT2:-}" ] || rm -f $HFT2
       chain_failed || { touch $O/RUN_FAILED; step "block $b exited $rc without a marker: RUN_FAILED written"; }
       step "block $b failed (exit $rc): see blocks/$b.log and the *_FAILED marker; chain stopped"; exit 1
     }
   done
   step "chain done"
+  CHAIN_DONE=1
 }

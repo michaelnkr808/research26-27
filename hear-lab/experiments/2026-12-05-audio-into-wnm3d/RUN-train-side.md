@@ -58,11 +58,17 @@ The code, the lists, the gate's steps, the token (in memory only; the set-up del
     rsync -av --include '*.txt' --exclude '*' -e "ssh -p <port>" <CODE>/$E/results/train-split-side-v1/ root@<host>:$R/results/train-split-side-v1/
     rsync -av -e "ssh -p <port>" <MAIN>/$E/results/side-gate-v1/steps.jsonl root@<host>:$R/results/side-gate-v1/
     ssh -p <port> root@<host> 'umask 077 && cat > /dev/shm/hft' < ~/.cache/huggingface/token
-    ssh -p <port> root@<host> "nohup bash $R/src/side_train_blocks/main.sh > $O/blocks/main.log 2>&1 < /dev/null &"
+    ssh -p <port> root@<host> "nohup bash $R/src/side_train_blocks/main.sh >> $O/blocks/main.log 2>&1 < /dev/null &"
 
 While it sets itself up, the store, the converted data and the lists, about 3.3 GB (RUN-side-data.md section 5), in one command, so that the marker the chain waits for cannot be forgotten:
 
     rsync -a --partial -e "ssh -p <port>" <MAIN>/$E/results/side-data-v1/store <MAIN>/$E/results/side-data-v1/lerobot <MAIN>/$E/results/side-data-v1/lists <MAIN>/$E/results/side-data-v1/manifest.sha256 root@<host>:$R/results/side-data-v1/ && ssh -p <port> root@<host> touch /workspace/tr/UPLOAD_DONE
+
+The chain waits for that marker for 150 min (`machine.upload_wait_min`; the slow case in section 6 is 110), counted from the end of the set-up; then it ends with `SETUP_FAILED` and the timer stops the machine after the grace. If the rsync breaks off, run the same line again: it goes on with what is missing. If the wait has already ended, put `COPYING` there, finish the upload, then remove `SETUP_FAILED` and `COPYING` and start `main.sh setup_check` with the start line above. The guard still decides whether the training fits.
+
+One chain at a time: a second start of `main.sh` while one runs is refused and changes nothing. If the first was killed and `/workspace/tr/chain.lock` is left, remove that folder first.
+
+**Checked where:** on this machine, every uploaded file by its hash, and every episode's length against its sound. Not checked again here: poses and labels. The data machine did that (side-data-v1; `video_check.json` and `poses_check.json` must say "passes" and "passed"): of all walks, the rendered places and headings against the walk and the places in the converted labels; of the routes, the poses against stop D's. The headings in the converted labels, and the routes' converted labels, were not compared with the poses there; they are the released converter's own. The hashes tie what is here to what was checked there.
 
 **Still downloaded on the machine:** Miniforge, the CUDA toolkit and WNM-3D's Python packages, WNM-3D's code, and its checkpoints, about 52 GB (stage 3 release, two Wan files, the T5 tokenizer, VGGT-Omega; sizes in RUN-train.md, from stop A). **Left out:** GN0 and its environment, the rooms, the released routes' table, the sound engine and MiDasheng.
 
@@ -70,10 +76,10 @@ While it sets itself up, the store, the converted data and the lists, about 3.3 
 
 | Block | What it does | A miss | What it costs by then |
 |---|---|---|---|
-| start | no value pending in the two configs | `RUN_FAILED`, nothing begun | a few minutes and the grace |
+| start | no value pending in the two configs | `RUN_FAILED`, nothing begun, the token deleted | a few minutes and the grace |
 | `setup` | the one environment and the checkpoints; the token deleted | `SETUP_FAILED` | under 1 h |
-| `setup_check` | waits for the upload; every uploaded file and the lists by hash; the unit tests with the machine's torch | `SETUP_FAILED` | about 1 h |
-| `inputs` | the run's name; the gate's list by hash; every training walk and route converted once, none more, each as long as its sound; the same for the held-out and development folders; no saved action statistics in the training folder; the overrides, read back from the composed configuration | `RUN_FAILED` | about 1 h |
+| `setup_check` | waits for the upload; every uploaded file and the lists by hash; the unit tests with the machine's torch | `SETUP_FAILED`; also if the upload has not arrived after 150 min | about 1 h; without the upload about 4 h with the grace |
+| `inputs` | the run's name; the gate's list by hash; every training walk and route converted once, none more, each as long as its sound; the same for the held-out (without the sound) and development folders; a held-out episode with its own instruction, which `instr_post` needs; no saved action statistics in the training folder; the overrides, read back from the composed configuration | `RUN_FAILED` | about 1 h |
 | `recheck` | zero-init, batch 12 fits, the timed steps, the overfit on 8 episodes | `RECHECK_FAILED` | about 3 h |
 | `instr_pre` | the instruction and the statistics' limit in every configuration so far | `RUN_FAILED` | about 3 h |
 | `guard` | 2,200 steps at this machine's timed median + 20 min overrun + the gate's 50 min + 30 min reserve fit before the stop | no training: `ENDED`, then `finish` and `WORK_DONE` | about 3 h |
@@ -99,17 +105,18 @@ One look a few minutes into the set-up, the re-checks and the training: `nvidia-
 From `ASIDE_DONE` on, also while the gate still runs, **the weights first**, about 1.25 GB (RUN-train.md):
 
     ssh -p <port> root@<host> "touch $O/COPYING; ls /dev/shm/hft 2>/dev/null && echo TOKEN STILL THERE"
-    mkdir -p <MAIN>/$E/results/train-side
-    rsync -avR -e "ssh -p <port>" root@<host>:$O/./runs/train/model.safetensors root@<host>:$O/./env/weights.sha256 <MAIN>/$E/results/train-side/
+    mkdir -p <MAIN>/$E/results/train-side/runs/train <MAIN>/$E/results/train-side/env
+    rsync -av --partial -e "ssh -p <port>" root@<host>:$O/runs/train/model.safetensors <MAIN>/$E/results/train-side/runs/train/
+    rsync -av -e "ssh -p <port>" root@<host>:$O/env/weights.sha256 <MAIN>/$E/results/train-side/env/
     cd <MAIN>/$E/results/train-side && grep ' runs/train/model.safetensors$' env/weights.sha256 | shasum -a 256 -c
 
-It must say "OK". After `WORK_DONE` the rest, small next to the weights (train-fs1's whole copy was 1.27 GB with its weights, LOG 2026-12-14):
+It must say "OK". After `WORK_DONE` or a failure's marker, the chain writes the manifest as its last act and then removes its lock; `ssh -p <port> root@<host> ls -d /workspace/tr/chain.lock` must find nothing. Then `touch $O/COPYING` as above if it is not there yet, and the rest, small next to the weights (train-fs1's whole copy was 1.27 GB with its weights, LOG 2026-12-14):
 
     rsync -av --include 'runs/train/model.safetensors' --exclude '*.safetensors' --exclude 'global_step*' -e "ssh -p <port>" root@<host>:$O/ <MAIN>/$E/results/train-side/
     cd <CODE>/$E/src && <PY> side_train.py copied --run <MAIN>/$E/results/train-side && echo y | vastai destroy instance <ID>
     vastai show instances
 
-The destroy runs only after "COPIED OFF with the trained weights": every file of the manifest is there and unchanged but the intermediate weights, and the weights and their files are the ones the training wrote. After an end without a training, `copied` refuses; add `--no-weights`, once `ENDED` or the failure's marker has been read. `vastai show instances` must be empty, and the rental gets its row in `../../compute/vastai-rentals.csv`.
+The destroy runs only after "COPIED OFF with the trained weights": every file of the manifest is there and unchanged but the intermediate weights, and the weights and their files are the ones the training wrote. After an end without weights set aside, `copied` refuses; add `--no-weights`, once `ENDED` or the failure's marker has been read. The rest of the check stays the same, after a failed block too. `vastai show instances` must be empty, and the rental gets its row in `../../compute/vastai-rentals.csv`.
 
 **Never in the repo:** the lists, the store, the converted data, the weights and the losses, which name episodes. To commit after a look for ids, keys and home paths: `gate.json`, `trained.json`, `fits.json`, `composed.json`, `guard.txt`.
 

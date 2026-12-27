@@ -8,7 +8,11 @@ SPL=$(val train.split); SHARE=$(val train.heldout_share); H_TR=$(val train.train
 H_OF=$(val overfit.episodes_sha256); H_ST=$(val audio.features.standardize.stats_sha256); FPE=$(val m0.frames_per_episode)
 step "4b the resolved split: train.split $SPL, held-out share $SHARE; train ids $H_TR; held-out ids $H_HO; overfit ids $H_OF; S2 stats $H_ST; M0 frames per id $FPE"
 step "4c the uploaded inputs (section 3b) against the committed manifests"
-until [ -f $TR/UPLOAD_DONE ]; do sleep 30; done
+WAIT=$(val machine.upload_wait_min --default none); BEGAN=$(date +%s)
+until [ -f $TR/UPLOAD_DONE ]; do
+  if [ $WAIT != none ] && [ $(( $(date +%s) - BEGAN )) -ge $(( WAIT * 60 )) ]; then step "the upload has not arrived within $WAIT min (machine.upload_wait_min)"; false; fi
+  sleep ${UPLOAD_POLL_S:-30}
+done
 SPLIT=$(dirname "$(val train.train_ids_file --path)")
 if [ -n "${INPUT_PARTS:-}" ]; then
   awk -v parts="$INPUT_PARTS" 'BEGIN {n = split(parts, p, " "); for (i = 1; i <= n; i++) want[p[i]]} {split($3, d, "/"); if (d[1] in want) print $1 "  " $3}' $INPUTS/manifest.sha256 > $O/env/inputs-wanted.sha256
