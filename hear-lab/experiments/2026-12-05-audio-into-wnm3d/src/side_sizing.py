@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-"""Chance that the driving test passes, and its hours, by the number of test starts (simulation, no result of a model on these starts).
-
-Run: python3.11 side_sizing.py --results <results> --out <results/side-sizing-v1/sizing.json>
-"""
 from __future__ import annotations
 
 import argparse
@@ -19,6 +15,7 @@ import walk_cap as W
 
 ROOMS, ROOMS_WITH_TWO = 193, 69
 QUERY_S, EPISODE_S, CONDITIONS = 9.2, 3.7, 3
+WHAT = "Chance that the driving test passes, and its hours, by the number of test starts (simulation, no result of a model on these starts)"
 SIZES = {"one per room": (ROOMS, 0), "up to two per room": (ROOMS, ROOMS_WITH_TWO), "150 rooms": (150, 0)}
 
 
@@ -43,7 +40,6 @@ def saved_walks(res: Path) -> dict:
 
 
 def lower(x, room, rooms: int, keep=None):
-    """Mean of x over the kept starts and its normal 95 % lower bound with rooms as the unit."""
     keep = np.ones_like(x) if keep is None else keep.astype(float)
     n = keep.sum(1)
     mean = (x * keep).sum(1) / n
@@ -55,9 +51,9 @@ def lower(x, room, rooms: int, keep=None):
 
 
 def chances(size: tuple, effect: float, reach: float, alike: float, draws: int, seed: int = 0) -> dict:
-    """alike: the share of rooms whose two starts always end the same way."""
     rooms, second = size
     room = np.r_[np.arange(rooms), np.arange(second)]
+    behind = np.r_[np.arange(rooms) % 2, 1 - np.arange(second) % 2] == 1
     g = np.random.default_rng(seed)
     r, t = g.random((3, draws, len(room))), g.random((3, draws, len(room)))
     same = g.random((draws, second)) < alike
@@ -69,7 +65,8 @@ def chances(size: tuple, effect: float, reach: float, alike: float, draws: int, 
     mean, low = lower(ears, room, rooms)
     bar = (mean >= H.BAR - 1e-12) & (low > 0) & (lower(ears, room, rooms, reached[0] & reached[1])[1] > 0)
     full = bar & (lower(sound, room, rooms)[1] > 0) & (lower(sound, room, rooms, reached[0] & reached[2])[1] > 0)
-    return {"bar": round(float(bar.mean()), 2), "full_sentence": round(float(full.mean()), 2)}
+    parts = np.all([lower(ears, room, rooms, np.broadcast_to(p, ears.shape))[1] > 0 for p in (behind, ~behind)], axis=0)
+    return {k: round(float(v.mean()), 2) for k, v in (("bar", bar), ("bar_in_both_parts", bar & parts), ("gain_over_silence_too", full), ("gain_over_silence_too_in_both_parts", full & parts))}
 
 
 def hours(starts: int, queries: float) -> float:
@@ -84,11 +81,11 @@ def sizing(walks: dict, draws: int) -> dict:
         out[name] = {"rooms": size[0], "starts": n, "loop_hours": {k: hours(n, w["mean_queries"]) for k, w in walks.items()},
                      "chances": {f"effect_{d}": {f"alike_{a}": chances(size, d, reach, a, draws) for a in ((0.0, 0.5, 1.0) if size[1] else (0.0,))}
                                  for d in (0.0, 0.10, 0.15, 0.20, 0.30)}}
-    return {"what": __doc__.splitlines()[0], "reach_2_m": reach, "saved_walks": walks, "draws": draws, "sizes": out}
+    return {"what": WHAT, "alike": "the share of rooms whose two starts always end the same way", "parts": "beside and behind to one side, half of the starts each", "reach_2_m": reach, "saved_walks": walks, "draws": draws, "sizes": out}
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=WHAT)
     ap.add_argument("--results", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--draws", type=int, default=10000)
