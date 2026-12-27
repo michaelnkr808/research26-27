@@ -1994,6 +1994,8 @@ It is not a tuning choice: the range from those 512 is within 2.5 % of the range
 
 **Note, 2026-12-26 (hear-experiment): where poses and labels are checked.** Item 5 says the poses and labels of all walks are checked again on the training machine before training. They are checked before that machine is rented instead: the poses on the data machine, the converted labels of all walks and routes, places and headings, on the Mac (`side_data.py labels`). The training machine checks every file by its hash against what was checked there. No check is dropped.
 
+**Note, 2026-12-26 (hear-planning; no output of the new model exists): what is said about the two parts.** Item 2 stands: the bar is read on all starts together, and "beside or behind" is said only if each part's lower bound of intact minus exchanged is above 0. Added: if only one part shows it, the sentence names that part **and says that the other is not shown** (`side_loop.py` prints it so).
+
 ### 2026-12-26: the gate on the development walks
 
 **In short:** the check between training and the driving test (item 7 of "the source beside or behind" above) is read on the development walks instead of the held-out ones. Fourteen rooms would miss a real effect about one time in three; the development starts lie in 155. Agreed by hear-planning on 2026-12-26, before any sound of these starts exists and before any output of the new model. Everything here is geometry and a simulation; no model has been run.
