@@ -1989,7 +1989,7 @@ Changes:
 
 **Not decided here:** a microphone noise (#266), the retraining's quote, the test starts. Code: `src/side_starts.py`, `src/side_walks.py`, `src/side_probe.py`, `src/side_gate.py`, `src/export_walks.py`, `src/side_probe_blocks/`.
 
-**Note, 2026-12-26 (hear-planning): all 748 training episodes set the scaling of the actions,** as every training episode did in train-fs1. This departs from the release's default, the first 512.
+**Note, 2026-12-26 (hear-planning): all 748 training episodes set the scaling of the actions,** as every training episode did in train-fs1; there the 85 held-out ones did too, because they lay in the same folder, here only the training ones do. This departs from the release's default, the first 512.
 It is not a tuning choice: the range from those 512 is within 2.5 % of the range from all 748 in every channel (the review of #283).
 
 ### 2026-12-26: the gate on the development walks

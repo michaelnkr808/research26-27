@@ -498,8 +498,7 @@ class Blocks(Tmp):
         self.assertEqual(rc, 0, out)
         self.assertTrue((o / "TRAINED_OK").exists() and (o / "TRAIN_DONE").exists())
         self.assertIn(["side_train.py", "trained"], [c[:2] for c in calls])
-        first = lambda x: next(i for i, l in enumerate(self.lines) if x in l)   # noqa: E731
-        order = [first(x) for x in ("stopa_measure.py keys-check", "stopa_measure.py preflight", "side_train.py overrides", "DRY_RUN=true", "side_train.py composed", f"OUTPUT_DIR={o}/runs/train", "side_train.py trained")]
+        order = [next(i for i, l in enumerate(self.lines) if x in l) for x in ("stopa_measure.py keys-check", "stopa_measure.py preflight", "side_train.py overrides", "DRY_RUN=true", "side_train.py composed", f"OUTPUT_DIR={o}/runs/train", "side_train.py trained")]
         self.assertEqual(order, sorted(order))
         self.assertIn("train-split-side-v1/train_ids.txt", self.lines[order[0]])
         self.assertIn("side-data-v1/store", self.lines[order[1]])

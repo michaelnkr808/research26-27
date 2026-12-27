@@ -14,7 +14,7 @@ python stopa_measure.py preflight --config $CFG --audio-dir $STORE --data-root $
 grc=0; python stopa_measure.py budget --config $TCFG --step losses --stop-at $STOP_AT > $O/losses_guard.txt 2>&1 || grc=$?
 cat $O/losses_guard.txt >> $O/steps.log
 [ $grc -eq 0 ] || { step "TIME: the gate's losses do not fit before the stop (losses_guard.txt): not started"; false; }
-step "dry run of the released launcher with the two overrides (the configuration the measurement rebuilds)"
+step "dry run of the released launcher with the overrides (the configuration the measurement rebuilds)"
 need_dir $WNM
 ( cd $WNM && export WNM_OVERRIDES_FILE=$OVR && source $TB/launch_env.sh && ext env DRY_RUN=true PER_DEVICE_BS=1 MAX_STEPS=60 OUTPUT_DIR=$O/runs/dryrun-targeted bash scripts/train/wnm_3d_stage2.sh ${HYDRA_EXTRA[@]+"${HYDRA_EXTRA[@]}"} ) > $TDRY 2>&1
 python $FS1PY composed --wnm3d-root $WNM --dry-run-log $TDRY --config $CFG --out $O/instruction_targeted.json | tee -a $O/steps.log

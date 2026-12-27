@@ -1431,3 +1431,13 @@ The reading as printed: "the repaired mesh is used, at 500 rays; the side out of
 **Not checked:** GN0's collector on all walks (six passed in side-probe-v1), MiDasheng on a small card: neither its time nor its memory there is known.
 **Cost:** none. No instance exists.
 **Next step.** The quote to hear-planning; the owner's yes in the experiment window; then the rental.
+
+## 2026-12-26 [agent, hear-experiment] (the training side of the source beside or behind: half of every batch from the walks; Mac only)
+**Goal.** Item 4 of PLAN amendment "the source beside or behind": every batch of 12 holds 6 walks and 6 of train-fs1's routes. A worker built it (#283).
+**Built:** the draw (`stopa_patch.install_half_draw`), the split, the feature statistics from the new store, `config-train-side.yaml`, the gate's settings and blocks (`src/side_train_blocks/`). Before anything is paid for, `inputs.sh` checks that every training episode is in the folder, once and as long as its sound.
+**Action scaling** (hear-planning's decision, PLAN note): made from all 748 training episodes, counted and refused otherwise. The gate and the driving test must decode with this run's own statistics, checked by hash; eval-fs1-r2 was void for the lack of that.
+**Checked:** `python3.11 -m unittest test_side_train test_side_data test_train_blocks test_targeted test_train_fs1 test_side_loop test_stope test_dagger`: 246 tests, OK (1 skipped, needs the machine).
+**Review of #283** (fresh, read-only; findings at f1d995bb, clean at b2956d16): it ran the draw on the text of the release's own class with the real id lists and made-up lengths: every full one among 7,158 batches held 6 and 6. Its two must-fixes are fixed: the folder was only checked after the training, and two gaps were written down instead of closed.
+**Not built yet:** `main.sh` and its sheet. It must run `inputs.sh` before the re-checks, with the overrides file exported, and count the gate's 50 minutes before the training starts. Pending: the feature statistics (the store does not exist yet) and the stop.
+**Cost:** none. No instance exists.
+**Next step.** The owner's yes to side-data-v1 (`RUN-side-data.md`), then its run.
