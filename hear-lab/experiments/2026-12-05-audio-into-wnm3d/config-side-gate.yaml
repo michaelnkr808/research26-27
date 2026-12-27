@@ -1,6 +1,14 @@
 plan_confirmed: 2026-12-26
+train_config: config-train-side.yaml
 
 targeted:
+  steps_file: results/side-gate-v1/steps.jsonl
+  steps_sha256: 68040b52efbf5dc103f2b135eb6fc72b49f16e45d260d0459741379f49f430c3
+  episodes_file: results/side-data-v1/lists/walks-development.txt
+  data_dir: results/side-data-v1/lerobot/development
+  index_mode: eval
+  transforms: train
+  conditions: [intact, swapped]
   required: [intact, swapped]
   primary_set: development
   control_set: null
@@ -12,3 +20,8 @@ targeted:
     resamples: 10000
     seed: 20261207
     level: 0.95
+
+schedule:
+  reserve_min: 30
+  budgets_min:
+    losses: 50

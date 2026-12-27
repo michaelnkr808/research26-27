@@ -59,6 +59,9 @@ server:
     model_config:
       file: pending
       sha256: pending
+    record:
+      file: pending
+      sha256: pending
     accepted_paths:
     - file: conf
       key: transforms.10.tokenizer_path

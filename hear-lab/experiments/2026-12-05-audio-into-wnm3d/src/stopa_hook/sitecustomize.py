@@ -13,7 +13,8 @@ import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _SRC = os.path.dirname(_HERE)
-_TARGETS = {"gammanav.vln.experiment.base": "on_base", "gammanav.vln.data.dataset.lerobot": "on_lerobot"}
+_TARGETS = {"gammanav.vln.experiment.base": "on_base", "gammanav.vln.data.dataset.lerobot": "on_lerobot",
+            "gammanav.vln.data.dataset.lerobot_sharded": "on_sharded"}
 
 
 class _Loader:

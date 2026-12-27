@@ -17,7 +17,7 @@ S2=$REPO/hear-lab/experiments/2026-11-26-step2-audio-check
 CFG=$X/${TRAIN_CFG_NAME:-config-train.yaml}
 # the dry walk may point at a temporary copy with the owner's values set (dry mode only; test_train_blocks.py)
 if [ "${TRAIN_DRY:-0}" = 1 ] && [ -n "${TRAIN_DRY_CFG:-}" ]; then CFG=$TRAIN_DRY_CFG; fi
-INPUTS=$X/results/train-inputs-v2              # the store and the id lists, uploaded into the archive's folder (section 3)
+INPUTS=$X/results/${TRAIN_INPUTS_NAME:-train-inputs-v2}   # the store and the id lists, uploaded into the archive's folder (section 3)
 STORE=$INPUTS/store
 KEPT=$TR/inputs/stopd                           # stop D's kept pose files: $KEPT/export/poses/<id>.json (section 3)
 EXPORT=$TR/export                               # this machine's pose export and videos (not copied off: InteriorGS-derived)

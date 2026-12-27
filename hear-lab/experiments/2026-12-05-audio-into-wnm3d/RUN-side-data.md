@@ -4,7 +4,7 @@ One small rental that makes everything the training reads, so that the large mac
 
 **Not approved.** The owner says yes to this rental in the experiment window before anything is rented.
 
-On the Mac: `X=hear-lab/experiments`, `E=$X/2026-12-05-audio-into-wnm3d`, `S2=$X/2026-11-26-step2-audio-check`, `<MAIN>` the main checkout, `<COMMIT>` the merged commit, `<CODE>` a detached worktree at it, `<PY>` /opt/homebrew/bin/python3.11, `<ID>` `<host>` `<port>` the instance, `<STOP_AT>` its creation time + 10 h in Unix seconds, `<N>` its effective cores minus 1. Indented lines are commands.
+On the Mac: `X=hear-lab/experiments`, `E=$X/2026-12-05-audio-into-wnm3d`, `S2=$X/2026-11-26-step2-audio-check`, `<MAIN>` the main checkout, `<COMMIT>` the merged commit, `<CODE>` a detached worktree at it, `<PY>` /opt/homebrew/bin/python3.11, `<ID>` `<host>` `<port>` the instance, `<STOP_AT>` its creation time + 10 h in Unix seconds (earlier on a dearer machine, section 6), `<N>` its effective cores minus 1. Indented lines are commands.
 
 ## 0. On the Mac, free
 
@@ -115,4 +115,4 @@ The destroy runs only after "manifest OK" and the ten walks' check. After a fail
 | MiDasheng's tokens, 76,120 inputs | 1.2 to 3.7 | 0.058 s each on stop D's A100 (`verified`); **no timing on a small card**, up to three times slower assumed (`speculative`) |
 | copy off, about 7 GB | 0.3 | side-probe-v1: 4.7 GB in 9 min (`verified`) |
 
-**About 4 to 7 h, the stop at 10 h.** Downloads about 55 GB (the encoder's 33.5 GB, the rooms about 8 GB, two environments). At most 0.40 USD an hour with 200 GB of disk: about 1.60 to 2.80 USD, at the stop 4 USD, and up to 0.60 USD for the traffic (at most 8 USD per TB).
+**About 4 to 7 h, the stop at 10 h.** Downloads about 55 GB (the encoder's 33.5 GB, the rooms about 8 GB, two environments). **At most 0.32 USD an hour with 200 GB of disk, and at most 3.50 USD in all, traffic included.** If 10 h at the machine's price plus its traffic come to more, the stop is earlier: `<STOP_AT>` = creation + (3.50 - traffic) / price hours. Quoted 2026-12-26: an RTX 4080 with 32 cores at 0.279 USD an hour and about 0.27 USD of traffic, so about 1.40 to 2.20 USD. Search again just before renting.

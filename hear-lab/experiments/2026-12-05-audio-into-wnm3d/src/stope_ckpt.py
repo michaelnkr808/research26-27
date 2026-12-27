@@ -115,7 +115,19 @@ def trained_files(tw, base) -> dict:
             raise RuntimeError(f"variant T needs server.trained_weights.{k} with a file and its sha256, has {e!r}")
         out[k] = {"file": str(f if Path(f).is_absolute() else Path(base) / f), "sha256": s}
     out["accepted_paths"] = accepted_pairs(tw)
+    if tw.get("record") is not None:
+        check_record(tw, base)
     return out
+
+
+def check_record(tw: dict, base) -> None:
+    e = tw["record"]
+    if not isinstance(e, dict) or e.get("file") in (None, "", "pending") or len(str(e.get("sha256"))) != 64:
+        raise RuntimeError(f"variant T needs server.trained_weights.record with a file and its sha256, has {e!r}")
+    want = json.loads(read_pinned({"file": str(Path(base) / e["file"]), "sha256": e["sha256"]}))["files_sha256"]
+    have = {"weights": tw.get("sha256"), **{k: tw[k]["sha256"] for k in KINDS}}
+    if have != want:
+        raise RuntimeError(f"server.trained_weights: {sorted(k for k in have if have[k] != want.get(k))} are not the files of the training run on record")
 
 
 def read_pinned(entry: dict) -> bytes:

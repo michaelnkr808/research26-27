@@ -106,6 +106,12 @@ def restriction(cfg: dict, only_env: set | None):
     return set(train), held
 
 
+def half_weights(weights, keys, first: set, only: set | None) -> list:
+    if only is None:
+        raise ValueError("half_and_half needs the train ids")
+    return [reweight(weights, keys, "as_they_come", None, half) for half in (only & first, only - first)]
+
+
 def sampled_keys(keys, weights) -> list:
     return [k for k, w in zip(keys, weights) if w > 0]
 
@@ -119,7 +125,25 @@ def read_visibility(path) -> dict:
     return {r["episode_id"]: bool(r["visible_start"]) for r in C.read_jsonl(path)}
 
 
+def missing_of_halves(keys, first: set, only: set) -> list:
+    return [(len(half - set(keys)), len(half)) for half in (only & first, only - first)]
+
+
+def check_action_statistics(records: list, want: int, train: set) -> None:
+    whole = {"limit": want, "episodes_in_folder": want, "episodes_used": want}
+    got = [None if r is None else {k: r[k] for k in whole} for r in records]
+    if got != [whole] or len(train) != want:
+        raise RuntimeError(f"the action statistics were made from {got}, not from all {want} episodes ({len(train)} train ids)")
+
+
 # ============================================================================================ hooks
+def on_sharded(module) -> None:
+    if config().get("action_statistics"):
+        import stopa_patch as P
+        P.install_statistics_record(module.ShardedLeRobotSingleActionChunkDatasetInteriorGS)
+        _say("action statistics: made anew in every run, their episodes counted")
+
+
 def on_lerobot(module) -> None:
     import stopa_patch as P
     cfg = config()
@@ -143,16 +167,32 @@ def on_lerobot(module) -> None:
     P.install_data_hook(cls, DD.TwoStores(store) if windows_dir else store, float(cfg["audio"]["drop_rate"]),
                         int(cfg["audio"]["drop_seed"]), heldout=held)
     vis = read_visibility(cfg["sampling"]["visibility_file"]) if mode == "rebalance_visibility" else None
+    first = None
+    if mode == "half_and_half":
+        first = C.checked_ids(cfg["sampling"]["half_ids_file"], cfg["sampling"]["half_ids_sha256"], "half ids")
+        P.install_half_draw(cls)
     orig_init = cls.__init__
 
     def __init__(self, *a, **k):
         orig_init(self, *a, **k)
         report, to_check = [], {}
+        out = os.environ.get("OUTPUT_DIR")
+        if cfg.get("action_statistics"):
+            records = [getattr(ds, "_stopa_statistics", None) for ds in self.datasets]
+            if out:
+                C.write_json(Path(out) / "stopa_action_statistics.json", records)
+            check_action_statistics(records, cfg["action_statistics"]["max_episodes"], C.train_heldout_ids(cfg)[0])
+            _say(f"action statistics from all {records[0]['episodes_used']} episodes")
+        if first is not None and len(self.datasets) != 1:
+            raise RuntimeError(f"half_and_half needs one converted dataset, got {len(self.datasets)}")
         for i, ds in enumerate(self.datasets):
             windows = bool(windows_dir) and DD.is_windows(ds.dataset_path)
             keys = [r["key"] for r in DD.window_rows(ds.dataset_path)] if windows else episode_keys_of(ds)
             before = np.asarray(self._trajectory_sampling_weights[i], dtype=np.float64)
-            after = reweight(before, keys, mode, vis, only)
+            if first is not None and any(n for n, _ in missing_of_halves(keys, first, only)):
+                raise RuntimeError(f"half_and_half: episodes of the halves that are not in {ds.dataset_path} (missing, listed): {missing_of_halves(keys, first, only)}")
+            halves = half_weights(before, keys, first, only) if first is not None else None
+            after = reweight(before, keys, mode, vis, only) if halves is None else (halves[0] + halves[1]) / 2
             self._trajectory_sampling_weights[i] = after
             sampled = sampled_keys(keys, after)
             if held is not None and set(sampled) & held:
@@ -166,10 +206,13 @@ def on_lerobot(module) -> None:
                            "only": (sorted(only) if only_env is not None else len(only)) if only else None})
             if held is not None:
                 report[-1]["n_heldout_named"] = len(held)
+            if halves is not None:
+                names = [int(t) for t in ds.trajectory_ids]
+                self._stopa_halves = {"weights": halves, "trajectories": [set(sampled_keys(names, h)) for h in halves]}
+                report[-1]["n_sampled_by_half"] = [len(t) for t in self._stopa_halves["trajectories"]]
         if windows_dir:
             report.append(DD.join(self, cfg, windows_dir))
         _say(f"sampling: {report}")
-        out = os.environ.get("OUTPUT_DIR")
         if out:
             C.write_json(Path(out) / "stopa_sampling.json", report)
         if fmt == 2:

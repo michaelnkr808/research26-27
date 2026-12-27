@@ -1,0 +1,154 @@
+plan_confirmed: 2026-12-05
+amendment_confirmed: 2026-12-26
+run_name: train-side
+model:
+  dim: 3072
+  num_heads: 24
+  num_layers: 30
+lora:
+  rank: 128
+  alpha: 128
+  init: kaiming
+  targets:
+  - self_attn.q
+  - self_attn.k
+  - self_attn.v
+  - self_attn.o
+  - cross_attn.q
+  - cross_attn.k
+  - cross_attn.v
+  - cross_attn.o
+  expected_n_modules: 240
+train_released_lora_extras: false
+audio:
+  order_file: src/stopa_episode_order.txt
+  order_sha256: 9828f7e984997d6a1e5cdd6da988e48c6f825cc326b9c38712c42d26bb33fca9
+  video_fps: 10.0
+  source_frame_stride: 3
+  window_s: 10.08
+  window_end: frame_step_end
+  t1_frames: 252
+  n_tokens: 10
+  frames_per_token: 25
+  feature_dim: 768
+  gain:
+    gain_db: -13.395361248929643
+    gain_file: results/stopd-v1/gain.json
+    gain_file_sha256: 62d1159788cedb9e16fc53aaacbbd9cf71314aaf21faf3fd8d93820d20e1e4e4
+  ear_noise_dbfs: -44.0
+  drop_rate: 0.1
+  drop_seed: 20261205
+  render_workers: 16
+  projector:
+    hidden: null
+  features:
+    dim: 192
+    n_tokens: 10
+    projector:
+      hidden: null
+    standardize:
+      stats_file: from_split
+      stats_sha256: from_split
+      min_std: 1.0e-08
+      weighting: every_window
+  store:
+    dir: null
+    format: 2
+  cross_attn:
+    qk_norm: true
+    zero_init_output: true
+    blocks:
+    - 0
+    - 3
+    - 6
+    - 9
+    - 12
+    - 15
+    - 18
+    - 21
+    - 24
+    - 27
+    - 29
+sampling:
+  mode: half_and_half
+  visibility_file: null
+  half_ids_file: results/train-split-side-v1/walks_train_ids.txt
+  half_ids_sha256: 6713bf6c279f51e2af26ffce9a8d728a8b8068f02063888ed4f5df5c800b71cb
+action_statistics:
+  max_episodes: 748
+train:
+  learning_rate: 0.0001
+  seed: 0
+  batch: 12
+  max_steps: 2200
+  split: side
+  heldout_share: from_split
+  train_ids_file: from_split
+  train_ids_sha256: from_split
+  heldout_ids_file: from_split
+  heldout_ids_sha256: from_split
+  save_trainable_only: true
+  threads: 8
+  dataloader_workers: 4
+  fit_batches:
+  - 1
+  - 2
+  - 4
+  - 8
+  - 12
+  fit_steps: 3
+  timed_warmup: 10
+  timed_steps: 50
+overfit:
+  episodes_file: split
+  cap_minutes: 30
+  per_episode_eval: 8
+measure:
+  param_dtype: bfloat16
+  seed: 1234
+  zeroinit_batch: 2
+  zeroinit_noise_factor: 2.0
+schedule:
+  reserve_min: 30
+  timed_cap_min: 35
+  budgets_min:
+    released_losses: 12
+    timed1: 20
+    extra_fit: 10
+    m0: 0
+machine:
+  stop_hours: pending
+  grace_after_done_min: 45
+  gpu_check_after_min: 5
+  gpu_check_min_util: 50
+instruction:
+  always_use_default_instruction: true
+  default_instruction: Go to the sound.
+save:
+  every_steps: 160
+  keep_last: 2
+m0:
+  frames_per_episode: from_split
+  noise_draws: 1
+  conditions:
+  - intact
+  - swapped
+  - 'off'
+  - feats_zeroed
+  - t1_zeroed
+  pick: even
+  max_scan: 200000
+  bootstrap:
+    resamples: 10000
+    seed: 20261207
+    level: 0.95
+splits:
+  side:
+    heldout_share: 0.2
+    dir: results/train-split-side-v1
+    train_ids_sha256: 72840d7a2f5ff4c39c4a63546f0e5dba677e6a67b861553343f1ad86c581ed74
+    heldout_ids_sha256: 5a35a68645d22b14df9d09bd403a6b9eac0c3ec28e0b52faa7f33614b5d811e9
+    overfit_ids_sha256: 1c9f9557245caab83f838f5ce4a88d28d31bc9c602cc0bf001365ce7c3c143ab
+    stats_file: src/train_feature_stats_side.json
+    stats_sha256: pending
+    m0_frames_per_episode: 4
