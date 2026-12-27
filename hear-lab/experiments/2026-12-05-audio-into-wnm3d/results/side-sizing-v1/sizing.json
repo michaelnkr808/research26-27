@@ -1,0 +1,179 @@
+{
+ "what": "Chance that the driving test passes, and its hours, by the number of test starts (simulation, no result of a model on these starts).",
+ "reach_2_m": 0.775,
+ "saved_walks": {
+  "a0": {
+   "walks": 30,
+   "reach_2_m": 24,
+   "mean_queries": 3.7333333333333334
+  },
+  "b1": {
+   "walks": 10,
+   "reach_2_m": 7,
+   "mean_queries": 2.5
+  }
+ },
+ "draws": 10000,
+ "sizes": {
+  "one per room": {
+   "rooms": 193,
+   "starts": 193,
+   "loop_hours": {
+    "a0": 6.1,
+    "b1": 4.3
+   },
+   "chances": {
+    "effect_0.0": {
+     "alike_0.0": {
+      "bar": 0.01,
+      "full_sentence": 0.0
+     }
+    },
+    "effect_0.1": {
+     "alike_0.0": {
+      "bar": 0.24,
+      "full_sentence": 0.04
+     }
+    },
+    "effect_0.15": {
+     "alike_0.0": {
+      "bar": 0.53,
+      "full_sentence": 0.11
+     }
+    },
+    "effect_0.2": {
+     "alike_0.0": {
+      "bar": 0.81,
+      "full_sentence": 0.23
+     }
+    },
+    "effect_0.3": {
+     "alike_0.0": {
+      "bar": 0.99,
+      "full_sentence": 0.54
+     }
+    }
+   }
+  },
+  "up to two per room": {
+   "rooms": 193,
+   "starts": 262,
+   "loop_hours": {
+    "a0": 8.3,
+    "b1": 5.8
+   },
+   "chances": {
+    "effect_0.0": {
+     "alike_0.0": {
+      "bar": 0.01,
+      "full_sentence": 0.0
+     },
+     "alike_0.5": {
+      "bar": 0.01,
+      "full_sentence": 0.0
+     },
+     "alike_1.0": {
+      "bar": 0.01,
+      "full_sentence": 0.0
+     }
+    },
+    "effect_0.1": {
+     "alike_0.0": {
+      "bar": 0.24,
+      "full_sentence": 0.05
+     },
+     "alike_0.5": {
+      "bar": 0.23,
+      "full_sentence": 0.04
+     },
+     "alike_1.0": {
+      "bar": 0.21,
+      "full_sentence": 0.03
+     }
+    },
+    "effect_0.15": {
+     "alike_0.0": {
+      "bar": 0.59,
+      "full_sentence": 0.16
+     },
+     "alike_0.5": {
+      "bar": 0.54,
+      "full_sentence": 0.12
+     },
+     "alike_1.0": {
+      "bar": 0.48,
+      "full_sentence": 0.1
+     }
+    },
+    "effect_0.2": {
+     "alike_0.0": {
+      "bar": 0.88,
+      "full_sentence": 0.32
+     },
+     "alike_0.5": {
+      "bar": 0.83,
+      "full_sentence": 0.26
+     },
+     "alike_1.0": {
+      "bar": 0.76,
+      "full_sentence": 0.2
+     }
+    },
+    "effect_0.3": {
+     "alike_0.0": {
+      "bar": 1.0,
+      "full_sentence": 0.69
+     },
+     "alike_0.5": {
+      "bar": 1.0,
+      "full_sentence": 0.57
+     },
+     "alike_1.0": {
+      "bar": 0.99,
+      "full_sentence": 0.48
+     }
+    }
+   }
+  },
+  "150 rooms": {
+   "rooms": 150,
+   "starts": 150,
+   "loop_hours": {
+    "a0": 4.8,
+    "b1": 3.3
+   },
+   "chances": {
+    "effect_0.0": {
+     "alike_0.0": {
+      "bar": 0.01,
+      "full_sentence": 0.0
+     }
+    },
+    "effect_0.1": {
+     "alike_0.0": {
+      "bar": 0.19,
+      "full_sentence": 0.03
+     }
+    },
+    "effect_0.15": {
+     "alike_0.0": {
+      "bar": 0.44,
+      "full_sentence": 0.08
+     }
+    },
+    "effect_0.2": {
+     "alike_0.0": {
+      "bar": 0.71,
+      "full_sentence": 0.17
+     }
+    },
+    "effect_0.3": {
+     "alike_0.0": {
+      "bar": 0.98,
+      "full_sentence": 0.43
+     }
+    }
+   }
+  }
+ }
+}
