@@ -790,6 +790,50 @@ def install_data_hook(mixture_cls, store: AudioStore, drop_rate: float, drop_see
     mixture_cls._stopa_orig_getitem = orig
 
 
+def install_half_draw(mixture_cls) -> None:
+    """sampling.mode half_and_half: in training, a batch's rows alternate between the two halves of
+    self._stopa_halves ({"weights": two trajectory weightings, "trajectories": the ids each may draw}), so an even
+    batch holds as many of one as of the other. The row's place in the batch is known because torch's loader hands a
+    dataset with __getitems__ the whole batch's indices; a row asked for in any other way is refused in training. The
+    release's sample_step draws as before, from the half's weights. An odd batch's extra row falls to either half by
+    its first index."""
+    if hasattr(mixture_cls, "__getitems__"):
+        raise RuntimeError(f"{mixture_cls.__name__} already has __getitems__")
+    orig = mixture_cls.sample_step
+
+    def sample_step(self, index):
+        halves = getattr(self, "_stopa_halves", None)
+        if halves is None or not getattr(self, "training", False):
+            return orig(self, index)
+        half = getattr(self, "_stopa_half", None)
+        if half is None:
+            raise RuntimeError("half_and_half: a training row was asked for outside a batch, so its half is not known")
+        both = self._trajectory_sampling_weights
+        self._trajectory_sampling_weights = [halves["weights"][half]]
+        try:
+            out = orig(self, index)
+        finally:
+            self._trajectory_sampling_weights = both
+        if int(out[1]) not in halves["trajectories"][half]:
+            raise RuntimeError(f"half_and_half: trajectory {out[1]} was drawn, not of half {half}")
+        return out
+
+    def __getitems__(self, indices):
+        if not getattr(self, "training", False):
+            return [self[i] for i in indices]
+        rows = []
+        try:
+            for place, i in enumerate(indices):
+                self._stopa_half = (int(indices[0]) + place) % 2
+                rows.append(self[i])
+        finally:
+            self._stopa_half = None
+        return rows
+
+    mixture_cls.sample_step = sample_step
+    mixture_cls.__getitems__ = __getitems__
+
+
 def rebalance_by_visibility(weights, visible) -> np.ndarray:
     """Sampling switch 'rebalance_visibility' (ours, pending the owner): scale trajectory sampling weights so that
     visible-start and not-visible-start episodes each get half of the probability, keeping the release's relative

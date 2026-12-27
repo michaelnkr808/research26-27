@@ -106,6 +106,14 @@ def restriction(cfg: dict, only_env: set | None):
     return set(train), held
 
 
+def half_weights(weights, keys, first: set, only: set | None) -> list:
+    """half_and_half: the release's weights inside the ids of first and inside the other ids a run may sample, each
+    summing to 1 (reweight's restriction, once per half)."""
+    if only is None:
+        raise ValueError("half_and_half needs the train ids")
+    return [reweight(weights, keys, "as_they_come", None, half) for half in (only & first, only - first)]
+
+
 def sampled_keys(keys, weights) -> list:
     return [k for k, w in zip(keys, weights) if w > 0]
 
@@ -143,16 +151,23 @@ def on_lerobot(module) -> None:
     P.install_data_hook(cls, DD.TwoStores(store) if windows_dir else store, float(cfg["audio"]["drop_rate"]),
                         int(cfg["audio"]["drop_seed"]), heldout=held)
     vis = read_visibility(cfg["sampling"]["visibility_file"]) if mode == "rebalance_visibility" else None
+    first = None
+    if mode == "half_and_half":
+        first = C.checked_ids(cfg["sampling"]["half_ids_file"], cfg["sampling"]["half_ids_sha256"], "half ids")
+        P.install_half_draw(cls)
     orig_init = cls.__init__
 
     def __init__(self, *a, **k):
         orig_init(self, *a, **k)
         report, to_check = [], {}
+        if first is not None and len(self.datasets) != 1:
+            raise RuntimeError(f"half_and_half needs one converted dataset, got {len(self.datasets)}")
         for i, ds in enumerate(self.datasets):
             windows = bool(windows_dir) and DD.is_windows(ds.dataset_path)
             keys = [r["key"] for r in DD.window_rows(ds.dataset_path)] if windows else episode_keys_of(ds)
             before = np.asarray(self._trajectory_sampling_weights[i], dtype=np.float64)
-            after = reweight(before, keys, mode, vis, only)
+            halves = half_weights(before, keys, first, only) if first is not None else None
+            after = reweight(before, keys, mode, vis, only) if halves is None else (halves[0] + halves[1]) / 2
             self._trajectory_sampling_weights[i] = after
             sampled = sampled_keys(keys, after)
             if held is not None and set(sampled) & held:
@@ -166,6 +181,10 @@ def on_lerobot(module) -> None:
                            "only": (sorted(only) if only_env is not None else len(only)) if only else None})
             if held is not None:
                 report[-1]["n_heldout_named"] = len(held)
+            if halves is not None:
+                names = [int(t) for t in ds.trajectory_ids]
+                self._stopa_halves = {"weights": halves, "trajectories": [set(sampled_keys(names, h)) for h in halves]}
+                report[-1]["n_sampled_by_half"] = [len(t) for t in self._stopa_halves["trajectories"]]
         if windows_dir:
             report.append(DD.join(self, cfg, windows_dir))
         _say(f"sampling: {report}")

@@ -1,0 +1,29 @@
+{
+ "splitrun": {
+  "heldout_share": 0.2,
+  "rule": "train-fs1's split of the scenes; its routes and the walks of the draw in force together, sorted",
+  "train": {
+   "episodes": 748,
+   "routes": 377,
+   "walks": 371,
+   "scenes": 58
+  },
+  "heldout": {
+   "episodes": 162,
+   "routes": 85,
+   "walks": 77,
+   "scenes": 14
+  },
+  "development_walks": 180,
+  "overfit": {
+   "n": 8,
+   "walks": 4,
+   "scenes": 8,
+   "rule": "train_data.overfit_pick on the sorted train ids"
+  },
+  "train_ids_sha256": "72840d7a2f5ff4c39c4a63546f0e5dba677e6a67b861553343f1ad86c581ed74",
+  "heldout_ids_sha256": "5a35a68645d22b14df9d09bd403a6b9eac0c3ec28e0b52faa7f33614b5d811e9",
+  "overfit_ids_sha256": "1c9f9557245caab83f838f5ce4a88d28d31bc9c602cc0bf001365ce7c3c143ab",
+  "walks_train_ids_sha256": "6713bf6c279f51e2af26ffce9a8d728a8b8068f02063888ed4f5df5c800b71cb"
+ }
+}

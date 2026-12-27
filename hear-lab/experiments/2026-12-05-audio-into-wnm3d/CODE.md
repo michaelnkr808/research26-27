@@ -750,3 +750,21 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 | `src/side_probe.py`, `src/side_loop.py`, `src/side_gate.py` | "audible" means louder than the hiss; the probe hears it (`--clean` for the score beside); `side_gate.py --windows --steps-out` lists the gate's audible steps |
 | `src/ear_noise_trial.py` | what the hiss covers and does to the side probe on mesh-check-v1's saved clips; wrote `results/ear-noise-v1/trial.json` at 802a3100 (no ids) |
 | `src/test_ear_noise.py` | the tests |
+
+## Training on the walks beside the routes: train-side (PLAN amendments 2026-12-26; built on the Mac, not run on a machine)
+
+| File | What it does |
+|---|---|
+| `src/stopa_patch.py` `install_half_draw`, `src/stopa_runtime.py` `half_weights` | `sampling.mode: half_and_half`: every full batch of 12 holds 6 rows from `sampling.half_ids_file` (the walks) and 6 from the other train ids (the routes), the release's own weights kept within each half. The other modes are as before |
+| `src/side_train.py` | `split` (the ids of both kinds in one split), `stats` (the feature statistics of the new store), `trained` (after training: the draw, the batch, fresh draws in every pass) |
+| `config-train-side.yaml` | config-train-fs1.yaml with the hiss, the split, the draw and the statistics; a test lists what differs. `stats_sha256` and `machine.stop_hours` are still `pending` |
+| `results/train-split-side-v1/` | the split's counts and sha256 (no ids): 377 routes and 371 walks to train on, 85 and 77 held out |
+| `config-side-gate.yaml` | now also the steps' list and its sha256, the development folder, how the losses are taken and their time |
+| `src/side_train_blocks/` | `train.sh` (the release's `DATALOADER_PERSISTENT_WORKERS=false`, as the DAgger run, then train-v1's block and `trained`), `gate.sh` (the losses on the development walks and their reading). No `main.sh` yet |
+| `src/train_blocks/vars.sh` | the store's folder comes from `TRAIN_INPUTS_NAME` when it is set |
+| `src/test_side_train.py` | the tests |
+
+**How a batch gets its halves.** The release draws each row by itself from the row's index, and the indices of a batch are a shuffle, so weights alone give 6 and 6 only on average. Torch's loader hands a dataset that has `__getitems__` the whole batch's indices; ours goes through them in turn, one half after the other, and the release's `sample_step` draws each row from that half's weights. No file of the release is changed. A training row asked for outside a batch, or drawn from the wrong half, stops the run.
+Tested with torch's own loader (two workers, shuffled, two passes) on a made-up dataset that draws as our notes describe the release's (`verified`). **Not tested on the release's class:** WNM-3D's code is not on the Mac. That its trainer loads by index and in batches is read from train-fs1's log (16,715 rows, 1,393 batches of 12; `inferred`); the fit run at batch 12 is the first real test.
+**Weighting of the feature statistics** (`audio.features.standardize.weighting`): `every_window` counts each training window once, as train-fs1 did; `halves_alike` gives walks and routes half each, as the draw does. By the walks' lengths the two kinds hold about 12,320 and 13,168 windows, so the two weightings lie close together (counted, not run on the real store).
+**Open: the release's action statistics** are computed over at most 512 episodes (`max_stats_episodes` in train-fs1's saved conf.yaml, `verified`); this folder has 748, train-fs1's had 462. Which 512 it takes is not known here.
