@@ -746,7 +746,7 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 | `src/stope_run.sh --walk-cap` | arms the cap (T with `--exp-config` only). With `--subset-of` the starts keep their place in the whole list, so a resumed one hears the same sound |
 | `src/stope_server.py` | each query's row now holds the action head's noise seed |
 | `src/heading_2m.py` | `contrast` names the condition it compares with; the 2 m and the 8 queries now come from `walk_cap.py` |
-| `src/side_sizing.py` | for the training's quote: chance that the test pass reaches the bar and the full sentence, and its driving hours, at one start per room, up to two, and 150 rooms, with rooms as the unit; writes `results/side-sizing-v1/sizing.json` (no ids) |
+| `src/side_sizing.py` | for the training's quote: chance that the test pass reaches the bar, does so in both parts (beside, behind), and gains over silence too, and its driving hours, at one start per room, up to two, and 150 rooms, with rooms as the unit; writes `results/side-sizing-v1/sizing.json` (no ids) |
 | `src/test_side_sizing.py` | the tests |
 | `src/stall_recount.py` | the note "backing up is not walking": how many of train-fs1's walks reach 2 m without the metres of a stall recovery; writes `results/heading-2m-v1/recovery.json` (no ids) |
 | `src/stope_client.py` | a frame's row now says whether a stall recovery moved the robot on from it |

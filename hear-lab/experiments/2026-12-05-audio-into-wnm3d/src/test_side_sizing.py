@@ -10,7 +10,13 @@ class Sizing(unittest.TestCase):
     def test_one_start_per_room_is_the_merged_guard(self):
         got = Z.chances((150, 0), 0.2, 0.775, 0.0, 20000)
         self.assertAlmostEqual(got["bar"], H.guard(150, (0.775, 0.775), 0.2)["bar_and_pairs"], delta=0.02)
-        self.assertLess(got["full_sentence"], got["bar"])
+        self.assertLess(got["gain_over_silence_too"], got["bar"])
+
+    def test_both_parts_ask_for_more(self):
+        got = Z.chances((150, 0), 0.2, 0.775, 0.0, 5000)
+        self.assertLess(got["bar_in_both_parts"], got["bar"])
+        self.assertLess(got["gain_over_silence_too_in_both_parts"], got["gain_over_silence_too"])
+        self.assertGreater(Z.chances((150, 0), 0.6, 0.775, 0.0, 5000)["bar_in_both_parts"], 0.95)
 
     def test_no_effect_rarely_passes(self):
         self.assertLess(Z.chances((193, 69), 0.0, 0.775, 0.5, 5000)["bar"], 0.03)
