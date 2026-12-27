@@ -375,3 +375,9 @@
 ## 2026-12-27T13:12Z [agent] L40 bridge none-j: 3 of 4 shards done, outcome not opened
 - **Shard 3 (verified, structure only):** L40, exit 0, 500 of 500, records equal to the printed sha256, checkpoint b25e63e61d62, 8 layers, joint mask, evaluation seed 41, no error row, GPU 68.0% over the rollout phase. Saved in `results/eval/bridge/none-j/`.
 - **Open:** shard 2 is Pending; the Job's deadline is 2026-12-31T16:17Z.
+
+## 2026-12-27T13:23Z [agent] 16-layer scoring: 6 of 12 clean Jobs complete; next submitted; no outcome opened
+- **Shards ended (verified, structure only):** none-j-s0-e42-3 (SXM4, 0.79 h, GPU 83.4%). Each: exit 0, all declared records there and equal to the printed sha256, right checkpoint sha, 16 layers and the cell's mask in every row, no double key, no row with an error, env bundle key 9182f8131559; clean shards 500 of 500 at the Job's evaluation seed. GPU is the mean over the rollout phase.
+- **Clean Jobs complete:** dinov3-f-s0-e41, dinov3-j-s0-e41, dinov3-j-s0-e42, none-f-s0-e41, none-j-s0-e41, none-j-s0-e42.
+- **Submitted, test-set use logged before any outcome is read:** `stacking-encoders-l16-a100-clean-dinov3-f-s0-e42`, clean LIBERO, 2,000 rollouts, evaluation seed 42, no `--t-d`, checkpoint 1e502b2fbe32, file sha256 f0326268ac5f, uid 80d4401a-32af-4d05-9972-186fa7348b48, created 2026-12-27T13:23:03Z. Code check, preflight and server dry run passed. Go: the owner's words of 05:48Z.
+- **Count:** 8 GPUs, 4 unfinished Jobs, A100 4 of 4.
