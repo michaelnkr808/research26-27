@@ -71,7 +71,7 @@ fi
 [ $bad -eq 0 ] || touch $W/out/FEATURES_FAILED
 cp $E/config-side-data.yaml $R/env/config-side-data.yaml.txt
 du -sh $R/* $WS/gn0 $W/miniconda3 $W/encoder > $R/env/sizes.txt 2>&1 || true
-[ ! -f $W/out/VIDEO_FAILED ] && [ ! -f $W/out/FEATURES_FAILED ]
+if [ -f $W/out/VIDEO_FAILED ] || [ -f $W/out/FEATURES_FAILED ]; then exit 3; fi
 mkdir -p $R/env/blocks; cp -r $O/env/. $R/env/; cp $O/*.log $O/*_DONE $R/env/blocks/
 step "done"
 python3 $MK $R

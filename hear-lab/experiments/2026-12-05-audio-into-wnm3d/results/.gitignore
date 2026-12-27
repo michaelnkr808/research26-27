@@ -123,3 +123,12 @@
 !side-probe-v1/clean/read.json
 !side-probe-v1/env/
 !side-probe-v1/env/*.txt
+!side-data-v1/
+!side-data-v1/host.json
+!side-data-v1/poses_check.json
+!side-data-v1/video_check.json
+!side-data-v1/encoder_check.json
+!side-data-v1/encoder_time.json
+!side-data-v1/data_check.json
+!side-data-v1/env/
+!side-data-v1/env/*.txt

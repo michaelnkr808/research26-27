@@ -35,10 +35,10 @@ video_check:
   replay_max_mad: 10.0
 
 look:
-  walks: [[60, 1], [75, -1], [90, 1], [105, -1], [90, -1], [120, 1], [135, -1], [150, 1], [120, -1], [150, -1]]
+  walks: [[60, 1], [75, -1], [90, 1], [105, -1], [90, -1], [120, 1], [135, -1], [150, 1], [135, 1], [150, -1]]
 
 rental:
-  stop_after_create_h: pending
+  stop_after_create_h: 8
   copy_h: 0.75
   encoder_margin: 1.1
   end_grace_min: 20
