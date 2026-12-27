@@ -299,7 +299,7 @@ class TheMachine(unittest.TestCase):
         w, o = root / "mesh", root / "tr/out/side-data-v1"
         exp = w / "repo/hear-lab/experiments/2026-12-05-audio-into-wnm3d"
         block = lambda name, text: f"echo {name} >> {root}/order; mkdir -p {o}/env; echo x > {o}/env/{name}.txt; {text or 'true'} || exit 7; touch {o}/{name.upper()}_DONE\n"
-        files = {w / "out/SETUP_DONE": "", w / "out/side-data-v1/env/x": "", w / "inputs/donors/available_ids.txt": "a\n", root / "token": "t",
+        files = {w / "out/SETUP_DONE": "", w / "out/side-data-v1/env/x": "", w / "inputs/donors/available_ids.txt": "a\n", w / "inputs/lists/train.txt": "a\n", root / "token": "t",
                  w / "miniconda3/etc/profile.d/conda.sh": "conda() { :; }\n", exp / "config-side-data.yaml": "",
                  root / "bin/python": f'#!/bin/bash\n[ "$2" = host ] && exit {host}\nexit 0\n', root / "bin/python3": '#!/bin/bash\nls $2/env/blocks > $2/at-manifest\nexit 0\n',
                  root / "bin/apt-get": "#!/bin/bash\n", root / "bin/nvidia-smi": "#!/bin/bash\n",
@@ -311,6 +311,7 @@ class TheMachine(unittest.TestCase):
         subprocess.run(["bash", str(HERE / "side_data_blocks/run.sh"), *args], env=env, check=False, capture_output=True, timeout=60)
         self.assertFalse((root / "token").exists())
         at = w / "out/side-data-v1/at-manifest"
+        self.assertEqual((w / "out/side-data-v1/lists/train.txt").exists(), len(args) == 3)
         order = (root / "order").read_text().split() if (root / "order").exists() else []
         return {p.name for p in (w / "out").iterdir() if p.is_file()} - {"SETUP_DONE"}, at.read_text().split() if at.exists() else [], order
 

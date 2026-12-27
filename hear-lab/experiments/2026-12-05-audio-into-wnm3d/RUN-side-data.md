@@ -96,7 +96,7 @@ The destroy runs only after "manifest OK" and the ten walks' check. After a fail
 
 ## 5. What the training reads from it
 
-`store/<id>.npz` (1,090: tokens, tokens_swapped, feats, feats_swapped, one row per kept frame) and `lerobot/{train,heldout,development}` (748, 162 and 180 episodes), with the lists of `side-data-inputs/lists/`. To the large machine go the store and the converted data, about 3.3 GB.
+`store/<id>.npz` (1,090: tokens, tokens_swapped, feats, feats_swapped, one row per kept frame) and `lerobot/{train,heldout,development}` (748, 162 and 180 episodes), with the lists in `lists/`. To the large machine go the store and the converted data, about 3.3 GB.
 
 ## 6. Time and cost
 

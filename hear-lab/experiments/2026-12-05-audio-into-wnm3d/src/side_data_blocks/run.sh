@@ -40,7 +40,7 @@ beside() {
 mkdir -p $O/env $E/results/train-inputs-v2
 [ -e $TR/repo ] || ln -s $W/repo $TR/repo
 echo $NAME > $TR/run_name; echo $STOP > $TR/stop_at
-cp $IN/donors/* $E/results/train-inputs-v2/
+cp $IN/donors/* $E/results/train-inputs-v2/; cp -r $IN/lists $R/
 DEBIAN_FRONTEND=noninteractive apt-get install -y libgl1 libglib2.0-0 rsync > $R/env/apt.txt
 nvidia-smi > $R/env/nvidia-smi.txt
 step "the videos and the encoder's set-up, beside the sound"
