@@ -108,7 +108,7 @@ The destroy runs only after "manifest OK" and the ten walks' check. After a fail
 | Part | Hours | From |
 |---|---|---|
 | boot, upload of code, audio set-up | 0.2 | side-probe-v1 (`verified`) |
-| the walks' sound from the Mac, 4.2 GB, beside the next lines | about 0.7 | 1.75 to 1.9 MB/s on earlier machines (`verified`) |
+| the walks' sound from the Mac, 4.2 GB, beside the next lines | 0.7 to 2.3 | 1.75 MB/s (LOG) and 0.5 MB/s (scored-run-10s LOG) on earlier machines (`verified`) |
 | routes' sound, beside the next line | 0.5 on 32 cores, 1 on 16 | side-probe-v1: 688 episodes in 40 min on 32 cores (`verified`), scaled |
 | GN0's set-up with 203 rooms, videos of 1,090, converter | 2 to 2.5 | set-up 37 to 40 min, 462 routes (49,676 frames) in 31 min on train-fs1's machine (`verified`); 113,074 frames and 203 rooms scaled (`speculative`) |
 | level and phase | 0.1 to 0.2 | 9 min with 8 processes on the Mac, all 38,060 windows (`verified`) |

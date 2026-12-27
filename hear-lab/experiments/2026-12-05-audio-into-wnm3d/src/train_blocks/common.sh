@@ -65,9 +65,10 @@ cconda() { set +u; conda "$@"; set -u; }
 caps() { export OMP_NUM_THREADS=$1 MKL_NUM_THREADS=$1 OPENBLAS_NUM_THREADS=$1 NUMEXPR_NUM_THREADS=$1 RAYON_NUM_THREADS=$1 OPENCV_FOR_THREADS_NUM=$1; }
 ulimit -n 65536 2>/dev/null || ulimit -n 8192 2>/dev/null || true   # stop D's reading stopped at 1024 open files
 hub() {
-  local n
+  local n log=$O/env/hub-$BLOCK.log
   for n in $(seq 12); do
-    if "$@"; then return 0; fi
+    if "$@" 2>&1 | tee $log; then return 0; fi
+    if grep -qE '40[13] Client Error|GatedRepoError|LocalTokenNotFoundError' $log; then step "the Hub does not let this token in: not tried again"; return 1; fi
     step "the Hub refused or broke off, try $n of 12"
     [ $n = 12 ] || sleep ${HUB_WAIT_S:-330}
   done

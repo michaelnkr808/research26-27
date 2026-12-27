@@ -6,9 +6,13 @@ cact $GMC bae
 need_dir $GN0
 cd $GN0
 step "4f the parquet and the scenes of the $N_IDS ids"
-hub hf download TeleEmbodied/GN-Matrix InteriorGS/InteriorGS_train_seen.parquet --repo-type dataset --revision $GNM_REV --local-dir data/datasets/GN_Matrix
-sha256sum data/datasets/GN_Matrix/InteriorGS/InteriorGS_train_seen.parquet > $O/env/parquet.sha256
-chk grep -q $PARQUET_SHA $O/env/parquet.sha256
+chk test -s $HFT
+fetch_parquet() {
+  hf download TeleEmbodied/GN-Matrix InteriorGS/InteriorGS_train_seen.parquet --repo-type dataset --revision $GNM_REV --local-dir data/datasets/GN_Matrix || return 1
+  sha256sum data/datasets/GN_Matrix/InteriorGS/InteriorGS_train_seen.parquet > $O/env/parquet.sha256 || return 1
+  chk grep -q $PARQUET_SHA $O/env/parquet.sha256
+}
+hub fetch_parquet
 # the id list arrived in section 3a (before setup); checked against the committed manifest before it is used
 ( cd $INPUTS && grep '  available_ids.txt$' manifest.sha256 | sha256sum -c --quiet )
 cap "" cut -d_ -f1,2 $INPUTS/available_ids.txt | sort -u > $GW/scenes.txt

@@ -415,8 +415,8 @@ class TheRooms(unittest.TestCase):
         for p, line in {"tr/run_name": "r", "tr/stop_at": "9999999999", "token": "t", "gn0/miniconda3/etc/profile.d/conda.sh": "conda() { :; }", "gn0/GN0/x": ""}.items():
             put(root / p, line + "\n")
         n = root / "calls"
-        for name, line in {"hf": f'echo x >> {n}; N=$(wc -l < {n} | tr -d " "); while [ $# -gt 0 ]; do [ "$1" = --local-dir ] && D=$2; case $1 in s*_a/*) W="$W $1";; esac; shift; done\n{hf}\nfor f in $W; do mkdir -p $D/$(dirname $f); echo x > $D/$f; done',
-                           "sha256sum": f"[ \"$1\" = -c ] && cat > /dev/null; echo {parquet}", "python3": "exit 0"}.items():
+        for name, line in {"hf": f'echo x >> {n}; N=$(wc -l < {n} | tr -d " "); while [ $# -gt 0 ]; do [ "$1" = --local-dir ] && D=$2; case $1 in s*_a/*|*.parquet) W="$W $1";; esac; shift; done\n{hf}\nfor f in $W; do mkdir -p $D/$(dirname $f); echo x > $D/$f; done',
+                           "sha256sum": f"if [ \"$1\" = -c ]; then cat > /dev/null; else [ -s $1 ] || exit 1; fi; echo {parquet}", "python3": "exit 0"}.items():
             put(root / "bin" / name, "#!/bin/bash\n" + line + "\n")
             (root / "bin" / name).chmod(0o755)
         env = {**os.environ, "HUB_WAIT_S": "0", "PATH": f"{root / 'bin'}:{os.environ['PATH']}"}
@@ -430,6 +430,15 @@ class TheRooms(unittest.TestCase):
 
     def test_a_call_that_ends_early_without_an_error_is_tried_again(self):
         self.assertEqual(self.go("[ $N = 4 ] && exit 0")[:3], (0, True, 5))
+
+    def test_the_first_file_is_tried_again_too(self):
+        self.assertEqual(self.go("[ $N = 1 ] && exit 0")[:3], (0, True, 5))
+
+    def test_a_refused_token_is_not_tried_again(self):
+        code, done, _, out = self.go('[ $N -ge 2 ] && { echo "401 Client Error"; exit 1; }')
+        self.assertNotEqual(code, 0)
+        self.assertFalse(done)
+        self.assertNotIn("of 12", out)
 
     def test_a_hub_that_never_answers_fails(self):
         code, done, _, out = self.go("[ $N -ge 4 ] && exit 1")
