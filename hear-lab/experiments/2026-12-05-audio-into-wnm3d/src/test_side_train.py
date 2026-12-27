@@ -754,7 +754,7 @@ class Chain(unittest.TestCase):
     def test_the_order_of_the_paid_steps(self):
         r = self.runs["every check passes"]
         order = ["keys-check --data-root " + str(r.ws / "WNM-3D/data"), "runs/dryrun-inputs", "side_train.py composed", "stopa_measure.py zeroinit", "runs/fit12", "runs/timed", "runs/overfit", "instruction.py composed",
-                 "stopa_measure.py budget --config " + str(r.exp / "config-side-gate.yaml") + " --step losses --plus-steps 2200", f"OUTPUT_DIR={r.o}/runs/train ", "instruction.py saved --conf " + str(r.o / "runs/train"),
+                 "stopa_measure.py budget --config " + str(r.exp / "config-side-gate.yaml") + " --step losses --step training_overrun --plus-steps 2200", f"OUTPUT_DIR={r.o}/runs/train ", "instruction.py saved --conf " + str(r.o / "runs/train"),
                  "side_train.py trained", "side_train.py aside", "side_train.py decode", "stopa_measure.py losses --config", "targeted_read.py", "side_train.py reading", "make_manifest.py " + str(r.o)]
         at = [next(i for i, l in enumerate(r.flat) if x in l + " ") for x in order[:-4]]
         at += [max(i for i, l in enumerate(r.flat) if x in l + " ") for x in order[-4:]]
@@ -785,10 +785,10 @@ class Chain(unittest.TestCase):
 
     def test_the_guard_counts_the_gate(self):
         r = self.runs["no time for the training and the gate"]
-        said = re.search(r"SKIP losses: (\d+) min to the stop, needs (\d+)", r.steps)
+        said = re.search(r"SKIP losses\+training_overrun: (\d+) min to the stop, needs (\d+)", r.steps)
         left, need = map(int, said.groups())
-        self.assertEqual(need, round(2200 * SF.STEP_S / 60 + 50))
-        self.assertTrue(need - 50 + 30 < left < need + 30)
+        self.assertEqual(need, round(2200 * SF.STEP_S / 60 + 20 + 50))
+        self.assertTrue(need - 70 + 30 < left < need + 30)
         self.assertTrue((r.o / "ENDED").exists())
         self.assertEqual(r.again.returncode, 2)
         self.assertIn("not started again", r.again.stdout)
