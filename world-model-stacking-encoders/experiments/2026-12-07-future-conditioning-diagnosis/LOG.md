@@ -842,3 +842,7 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 ## 2026-12-27T13:12Z [agent] none e42 at t_d 10, resubmit: shard 1 found its records and ended; shards 0, 2 and 3 Pending
 - **Shard 1 (verified, pod log):** exit 0 after 0.09 h, no rollout; its log is in `results/clean/none-td10-e42/resubmit/`, outside the reading folder, so the shard is counted once.
 - **Open:** shards 0, 2 and 3 wait for a GPU; the Job's deadline is 2026-12-28T23:46Z. The six t_d 10 passes stay unopened.
+
+## 2026-12-27T23:57Z [agent] none e42 at t_d 10, resubmit: shards 0 and 1 done, shards 2 and 3 Pending
+- **Shard 0 (verified, Job status and Prometheus):** index 0 is complete; the pod ran 6.5 minutes on nautilus-it-gpu06 and ended Completed at 2026-12-27T13:51:07Z. It was removed from the cluster before its log was saved; by whom is not known here. The run was too short for a rollout pass, so it found its records as shard 1 did (inferred, no log). Nothing is lost for the reading: the log of the pod that ran the 500 episodes was saved on 2026-12-26.
+- **Open:** shards 2 and 3 wait for a GPU; the Job's deadline is 2026-12-28T23:46Z. The six t_d 10 passes stay unopened.
