@@ -3,12 +3,6 @@ export TRAIN_CFG_NAME=config-train-dagger.yaml FS1_CFG_NAME=config-train-dagger.
 BLOCK=main KIND=RUN; source "$(dirname "${BASH_SOURCE[0]}")/../train_blocks/common.sh"; source "$(dirname "${BASH_SOURCE[0]}")/../targeted_blocks/vars.sh"; source "$(dirname "${BASH_SOURCE[0]}")/../trainfs1_blocks/vars.sh"; source "$(dirname "${BASH_SOURCE[0]}")/vars.sh"
 export WNM_OVERRIDES_FILE=$OVR
 BLOCKS="setup setup_check loopenv dcheck a0 data recheck instr_pre collect_guard collect train_guard train instr_post trained aside tdata gate a1 openloop finish"
-START=${1:-setup}
-case " $BLOCKS " in *" $START "*) ;; *) step "unknown start block '$START' (one of: $BLOCKS)"; exit 2 ;; esac
-if ls $O/*_FAILED >/dev/null 2>&1; then
-  step "a *_FAILED marker exists ($(ls $O/*_FAILED | xargs -n1 basename | tr '\n' ' ')): read it, remove it, then start again"; exit 2
-fi
-if [ -f $O/ENDED ]; then step "this run has ended ($(cat $O/ENDED)); it is not started again"; exit 2; fi
 unset STOPA_WINDOWS_DIR DATALOADER_PERSISTENT_WORKERS
 done_marker() {
   case $1 in
@@ -29,22 +23,5 @@ script_of() {
     *) echo $B/$1.sh ;;
   esac
 }
-run_block() {
-  local mk; mk=$(done_marker $1); rm -f $O/$mk
-  step "block $1"
-  bash $(script_of $1) > $O/blocks/$1.log 2>&1 || return $?
-  [ -f $O/$mk ] || { step "block $1 ended without $mk"; return 99; }
-}
-go=0
-for b in $BLOCKS; do
-  [ "$b" = "$START" ] && go=1
-  [ $go = 1 ] || continue
-  if [ -f $O/ENDED ] && [ $b != finish ]; then continue; fi
-  run_block $b || {
-    rc=$?
-    rm -f $HFT2
-    ls $O/*_FAILED >/dev/null 2>&1 || { touch $O/RUN_FAILED; step "block $b exited $rc without a marker: RUN_FAILED written"; }
-    step "block $b failed (exit $rc): see blocks/$b.log and the *_FAILED marker; chain stopped"; exit 1
-  }
-done
-step "chain done"
+source $TB/chain.sh
+run_chain "${1:-setup}"

@@ -23,6 +23,7 @@ EXPECTED_PATHS = (
     ("transform_interiorgs", "transforms", 10),
     ("transforms", "interiorgs", "transforms", 10),
 )
+LIMIT = ("train_dataset", "dataset_kwargs", "max_stats_episodes")
 ALLOWED_DIFF = ("run_name", "instruction", "machine.stop_hours")
 FORBIDDEN_CHARS = "'\"\\$`\n\r"
 
@@ -49,6 +50,15 @@ def expected_instruction(cfg: dict) -> str:
 
 def override_lines(sentence: str) -> list:
     return [f"{NODE}.{SWITCH}=true", f"{NODE}.{SENTENCE}='{sentence}'"]
+
+
+def statistics_lines(cfg: dict) -> list:
+    st = cfg.get("action_statistics")
+    return [f"{dotted(LIMIT)}={st['max_episodes']}"] if st else []
+
+
+def config_overrides(cfg: dict) -> list:
+    return override_lines(expected_instruction(cfg)) + statistics_lines(cfg)
 
 
 def find_transforms(tree, path=()) -> list:
@@ -124,8 +134,8 @@ def config_diff(cfg: dict, base: dict) -> dict:
             "allowed": list(ALLOWED_DIFF)}
 
 
-def overrides_present(overrides: list, sentence: str) -> dict:
-    want = override_lines(sentence)
+def overrides_present(overrides: list, sentence: str, more: list = ()) -> dict:
+    want = override_lines(sentence) + list(more)
     missing = [w for w in want if w not in list(overrides)]
     return {"passed": not missing, "wanted": want, "missing": missing}
 
@@ -213,8 +223,7 @@ def cmd_sentence(a) -> int:
 
 
 def cmd_overrides(a) -> int:
-    for line in override_lines(expected_instruction(load_yaml(a.config))):
-        print(line)
+    print("\n".join(config_overrides(load_yaml(a.config))))
     return 0
 
 
@@ -227,10 +236,11 @@ def cmd_config_diff(a) -> int:
 def cmd_composed(a) -> int:
     import stopa_measure as SM
     from omegaconf import OmegaConf
-    sentence = expected_instruction(load_yaml(a.config))
+    config = load_yaml(a.config)
+    sentence = expected_instruction(config)
     cfg, overrides = SM.compose(a.wnm3d_root, a.dry_run_log)
     rep = check_tree(OmegaConf.to_container(cfg, resolve=True), sentence)
-    rep["overrides"] = overrides_present(overrides, sentence)
+    rep["overrides"] = overrides_present(overrides, sentence, statistics_lines(config))
     rep["dry_run_log"] = str(a.dry_run_log)
     rep["passed"] = rep["passed"] and rep["overrides"]["passed"]
     write_report(a.out, rep)
@@ -246,7 +256,8 @@ def cmd_saved(a) -> int:
 
 def cmd_summary(a) -> int:
     s = json.loads(Path(a.summary).read_text(encoding="utf-8"))
-    rep = overrides_present(s.get("overrides") or [], expected_instruction(load_yaml(a.config)))
+    config = load_yaml(a.config)
+    rep = overrides_present(s.get("overrides") or [], expected_instruction(config), statistics_lines(config))
     rep["summary"] = str(a.summary)
     return verdict("summary", rep)
 

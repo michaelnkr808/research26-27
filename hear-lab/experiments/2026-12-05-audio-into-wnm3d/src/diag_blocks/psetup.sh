@@ -27,7 +27,7 @@ echo "$(tval train_config_sha256)  $X/config-train.yaml" | sha256sum -c --quiet
 echo "$TCFG_SHA  $TCFG" | sha256sum -c --quiet
 fs1py config-diff --config $CFG --base $X/config-train.yaml --out $O/config_diff.json | tee -a $O/steps.log
 fs1py overrides --config $CFG > $OVR
-[ "$(count_lines $OVR)" = 2 ]
+overrides_ok
 cact $MF wnm_3d
 ( cd $X/src && python -m unittest test_sampler_diag.Arms test_sampler_diag.Reader test_targeted.TestMeasureHelpers ) > $O/env/unit-tests-diag.txt 2>&1
 cdeact

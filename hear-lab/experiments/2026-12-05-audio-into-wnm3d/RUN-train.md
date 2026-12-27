@@ -128,8 +128,8 @@ an existing report after the export), `recheck` and `train` (a trial refuses an 
 there is copy off and destroy.
 
 **A Hugging Face 429 (or another download failure)** shows as `SETUP_FAILED` with the error in `blocks/dl_wnm.log` or
-`blocks/dl_gn0.log` (env_wnm's and env_gn0's logs hold their `dl_*` output). `dl_gn0` first tries again by itself, up to 12 times,
-5.5 minutes apart (about an hour), unless the Hub refuses the token; `dl_wnm` fails at once. Within the grace
+`blocks/dl_gn0.log` (env_wnm's and env_gn0's logs hold their `dl_*` output). Both first try again by themselves, up to 12 times,
+5.5 minutes apart (about an hour), unless the Hub refuses the token. Within the grace
 (`machine.grace_after_done_min`):
 
     ssh -p <port> root@<host> touch $O/COPYING                                  # holds the timer (never past the hard stop)

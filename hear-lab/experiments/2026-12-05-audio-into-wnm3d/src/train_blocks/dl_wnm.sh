@@ -1,17 +1,17 @@
 #!/bin/bash
-# Section 4a, the downloads of env_wnm (route A check 2 step 4: the train_seen parquet, the stage 3 release, Wan and
+# Section 4a, the downloads of env_wnm (route A check 2 step 4: the train_seen parquet unless WNM_PARQUET=0, the stage 3 release, Wan and
 # T5 files, VGGT-Omega) and their checks. Re-runnable: hf download resumes and skips complete files (the 429 recovery,
 # RUN-train.md section 4). Needs the token in tmpfs.
 BLOCK=dl_wnm KIND=SETUP; source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 cact $MF wnm_3d
 step "4b downloads (route A check 2 step 4)"
 mkdir -p $WNM/checkpoints $GNM_DIR
-hf download TeleEmbodied/GN-Matrix InteriorGS/InteriorGS_train_seen.parquet --repo-type dataset --revision $GNM_REV --local-dir $GNM_DIR
-hf download TeleEmbodied/WNM-3D --include "wnm_3d_stage3_release/**" --local-dir $WNM/checkpoints --revision $STAGE3_REV
-hf download Wan-AI/Wan2.2-TI2V-5B models_t5_umt5-xxl-enc-bf16.pth Wan2.2_VAE.pth --revision $WAN22_REV --local-dir $WNM/checkpoints/Wan2.2-TI2V-5B
-hf download Wan-AI/Wan2.1-I2V-14B-480P models_clip_open-clip-xlm-roberta-large-vit-huge-14.pth --revision $WAN21_REV --local-dir $WNM/checkpoints/Wan2.1-I2V-14B-480P
-hf download google/umt5-xxl tokenizer_config.json tokenizer.json spiece.model special_tokens_map.json config.json --revision $UMT5_REV --local-dir $WNM/checkpoints/umt5-xxl
-HF_TOKEN="$(cat $HFT)" hf download facebook/VGGT-Omega vggt_omega_1b_512.pt --revision $VGGT_REV --local-dir $WNM/checkpoints
+[ "${WNM_PARQUET:-1}" = 0 ] || hub hf download TeleEmbodied/GN-Matrix InteriorGS/InteriorGS_train_seen.parquet --repo-type dataset --revision $GNM_REV --local-dir $GNM_DIR
+hub hf download TeleEmbodied/WNM-3D --include "wnm_3d_stage3_release/**" --local-dir $WNM/checkpoints --revision $STAGE3_REV
+hub hf download Wan-AI/Wan2.2-TI2V-5B models_t5_umt5-xxl-enc-bf16.pth Wan2.2_VAE.pth --revision $WAN22_REV --local-dir $WNM/checkpoints/Wan2.2-TI2V-5B
+hub hf download Wan-AI/Wan2.1-I2V-14B-480P models_clip_open-clip-xlm-roberta-large-vit-huge-14.pth --revision $WAN21_REV --local-dir $WNM/checkpoints/Wan2.1-I2V-14B-480P
+hub hf download google/umt5-xxl tokenizer_config.json tokenizer.json spiece.model special_tokens_map.json config.json --revision $UMT5_REV --local-dir $WNM/checkpoints/umt5-xxl
+HF_TOKEN="$(cat $HFT)" hub hf download facebook/VGGT-Omega vggt_omega_1b_512.pt --revision $VGGT_REV --local-dir $WNM/checkpoints
 cat > $O/env/downloads.sha256 <<'EOF'
 e0e0ff763ed8bb6b855782e10f1577d676bc7abce2df0e46cea5d340a05963a5  wnm_3d_stage3_release/model-00001-of-00006.safetensors
 3dd6a6ed2735b920badc8b58864ac567f921b5e1ab537f9c755e35e6c65ebd8c  wnm_3d_stage3_release/model-00002-of-00006.safetensors
