@@ -6,12 +6,15 @@ import io
 import json
 import os
 import re
+import signal
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
 import types
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -19,7 +22,11 @@ import numpy as np
 import torch
 import yaml
 
+import dagger_dryrun as DD
+import sampler_dryrun as SD
 import side_train as ST
+import side_train_fake as SF
+import stopa_measure as SM
 import stopa_common as C
 import stopa_patch as P
 import stopa_runtime as R
@@ -29,6 +36,7 @@ HERE = Path(__file__).resolve().parent
 EXP = HERE.parent
 CONFIG = EXP / "config-train-side.yaml"
 BLOCKS = HERE / "side_train_blocks"
+I = ST.I
 WALKS, ROUTES, HELD = [f"0001_1_90000{k}" for k in range(3)], [f"000{s}_1_{s}" for s in (1, 2, 3, 4)], ["0009_1_1", "0009_1_900009"]
 ORDER = [WALKS[0], ROUTES[0], HELD[0], WALKS[1], ROUTES[1], ROUTES[2], WALKS[2], HELD[1], ROUTES[3]]
 LENGTHS = [10, 40, 25, 30, 12, 20, 15, 9, 33]
@@ -390,7 +398,7 @@ class Inputs(Tmp):
         self.assertIn("6 of 3 walks and 6 of 4 routes", self.quiet(*self.trained()))
         self.assertEqual(json.loads((self.d / "t.json").read_text())["action_statistics"]["episodes_used"], 7)
         off = dict(Q, q99=[0.61, 0.6, 0.8])
-        for bad, says in ((dict(used=6), "not made from all 7"), (dict(limit=512), "not made from all 7"), (dict(saved=off), "q99"), (dict(norm=off), "q99"), (dict(halves=(3, 3)), "draw"), (dict(mode="as_they_come"), "draw"), (dict(kept="true"), "second pass"), (dict(batch=8), "batch")):
+        for bad, says in ((dict(used=6), "not from all 7"), (dict(limit=512), "not from all 7"), (dict(saved=off), "q99"), (dict(norm=off), "q99"), (dict(halves=(3, 3)), "draw"), (dict(mode="as_they_come"), "draw"), (dict(kept="true"), "second pass"), (dict(batch=8), "batch")):
             with self.assertRaisesRegex(SystemExit, says):
                 ST.main([str(x) for x in self.trained(**bad)])
 
@@ -420,7 +428,7 @@ class Inputs(Tmp):
         import test_train_fs1 as F1
         cfg = C.load_config(self.config(stats_sha="0" * 64))
         tree = F1.tree_with(F1.set_sentence(F1.TRANSFORM))
-        lines = self.quiet("overrides", "--config", self.d / "c.yaml").split("\n")[:-1]
+        lines = I.config_overrides(cfg)
         self.assertEqual(lines, F1.WANT + ["train_dataset.dataset_kwargs.max_stats_episodes=7"])
         self.assertFalse(ST.composed(tree, lines, cfg)["passed"])
         tree["train_dataset"]["dataset_kwargs"] = {"max_stats_episodes": 512}
@@ -439,16 +447,24 @@ class Configs(unittest.TestCase):
         a, b = self.leaves("config-train-side.yaml"), self.leaves("config-train-fs1.yaml")
         diff = {k for k in set(a) | set(b) if a.get(k, "absent") != b.get(k, "absent") and not k.startswith("splits.")}
         self.assertEqual(diff, {"run_name", "audio.ear_noise_dbfs", "audio.features.standardize.weighting", "sampling.mode", "sampling.half_ids_file", "sampling.half_ids_sha256",
-                                "train.split", "machine.stop_hours", "amendment_confirmed", "action_statistics.max_episodes", "schedule.budgets_min.m0"})
+                                "train.split", "machine.stop_hours", "amendment_confirmed", "action_statistics.max_episodes", "schedule.budgets_min.m0", "machine.upload_wait_min"})
         self.assertEqual((a["schedule.budgets_min.m0"], b["schedule.budgets_min.m0"], str(a["amendment_confirmed"])), (0, 120, "2026-12-26"))
         self.assertEqual((a["audio.ear_noise_dbfs"], a["train.max_steps"], a["train.batch"], a["instruction.default_instruction"]), (-44.0, 2200, 12, "Go to the sound."))
         self.assertEqual(a["audio.features.standardize.weighting"], "every_window")
 
-    def test_what_is_pending_is_refused(self):
-        with self.assertRaisesRegex(SystemExit, "pending"):
-            C.load_config(CONFIG)
-        c = C.load_config(CONFIG, allow_pending=True)
-        self.assertEqual(set(C.pending_values(c)), {"machine.stop_hours", "splits.side.stats_sha256", "audio.features.standardize.stats_sha256"})
+    def test_a_pending_value_is_refused(self):
+        c = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+        c["splits"]["side"]["stats_sha256"], c["machine"]["stop_hours"] = "0" * 64, 30
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "c.yaml"
+            p.write_text(yaml.safe_dump(c), encoding="utf-8")
+            C.load_config(p)
+            for table, key in ((c["splits"]["side"], "stats_sha256"), (c["machine"], "stop_hours")):
+                kept, table[key] = table[key], "pending"
+                p.write_text(yaml.safe_dump(c), encoding="utf-8")
+                with self.assertRaisesRegex(SystemExit, "pending"):
+                    C.load_config(p)
+                table[key] = kept
 
     def test_the_split_on_record_is_the_configs(self):
         c = C.load_config(CONFIG, allow_pending=True)
@@ -474,98 +490,513 @@ class Configs(unittest.TestCase):
         self.assertEqual(len(t["steps_sha256"]), 64)
 
 
+class Statistics(Tmp):
+    def test_a_measure_compares_what_it_applies_with_the_config(self):
+        cfg = C.load_config(self.config(stats_sha="0" * 64))
+        whole = {"limit": 7, "episodes_in_folder": 7, "episodes_used": 7}
+        data = lambda *recs: types.SimpleNamespace(datasets=[types.SimpleNamespace(_stopa_statistics=r) for r in recs])
+        own, gate = types.SimpleNamespace(), types.SimpleNamespace(data_root="dev", metadata=str(self.d / "run/experiment_cfg/metadata.json"), pick="listed")
+        SM.check_statistics(cfg, data(whole), own)
+        for bad in (dict(whole, episodes_used=6), dict(whole, limit=512), dict(whole, episodes_in_folder=8), None):
+            with self.assertRaisesRegex(RuntimeError, "not from all 7"):
+                SM.check_statistics(cfg, data(bad), own)
+        Inputs.trained(self)
+        development = data({"limit": 7, "episodes_in_folder": 3, "episodes_used": 3})
+        SM.check_statistics(cfg, development, gate)
+        for a in (types.SimpleNamespace(data_root="dev", metadata=None), types.SimpleNamespace(**{**vars(gate), "pick": "even"})):
+            with self.assertRaisesRegex(RuntimeError, "not the training folder"):
+                SM.check_statistics(cfg, development, a)
+        Inputs.trained(self, used=6)
+        with self.assertRaisesRegex(RuntimeError, "not from all 7"):
+            SM.check_statistics(cfg, development, gate)
+        Inputs.trained(self, saved=dict(Q, q01=[-0.5, -0.6, -0.9]))
+        with self.assertRaisesRegex(RuntimeError, "q01"):
+            SM.check_statistics(cfg, development, gate)
+        SM.check_statistics({}, data(None), own)
+
+    def test_the_overrides_come_from_the_config(self):
+        import test_train_fs1 as F1
+        for name, lines in (("config-train-fs1.yaml", F1.WANT), ("config-train-dagger.yaml", F1.WANT), (CONFIG.name, F1.WANT + ["train_dataset.dataset_kwargs.max_stats_episodes=748"])):
+            cfg = I.load_yaml(EXP / name)
+            self.assertEqual(I.config_overrides(cfg), lines)
+            check = lambda text: subprocess.run(["bash", "-c", f'fs1py() {{ "{sys.executable}" "{HERE}/trainfs1_blocks/instruction.py" "$@"; }}; step() {{ echo "$*"; }}; B=; O=; X=; TR="$2"; WNM=; DATA_NAME=; eval "$(grep "^overrides_ok" "{HERE}/trainfs1_blocks/vars.sh")"; CFG="$1"; OVR="$2/o"; FS1_CFG_NAME=c; overrides_ok',
+                                                 "_", str(EXP / name), str(self.d)], capture_output=True, text=True).returncode
+            for text, ok in (("\n".join(lines) + "\n", True), ("\n".join(lines[:-1]) + "\n", False), ("\n".join(lines + ["a=b"]) + "\n", False), ("\n".join(lines[:-1] + ["a=b"]) + "\n", False)):
+                (self.d / "o").write_text(text)
+                self.assertEqual(check(text) == 0, ok, (name, text))
+            self.assertTrue(I.overrides_present(lines, F1.SENT, I.statistics_lines(cfg))["passed"])
+        self.assertFalse(I.overrides_present(F1.WANT, F1.SENT, I.statistics_lines(cfg))["passed"])
+
+
 class Blocks(Tmp):
-    def dry(self, name, before=None, **env):
-        import test_train_blocks as B
-        tr = self.d / "tr"
-        tr.mkdir()
-        data = self.d / "WNM-3D" / "data" / "interiorgs_lerobot_train"
-        if before:
-            data.parent.mkdir(parents=True)
-            before(data)
-        cfg = yaml.safe_load(CONFIG.read_text())
-        cfg["splits"]["side"]["stats_sha256"], cfg["machine"]["stop_hours"] = "0" * 64, 30
-        (self.d / CONFIG.name).write_text(yaml.safe_dump(cfg, sort_keys=False))
-        (tr / "run_name").write_text("train-side")
-        (tr / "stop_at").write_text(str(int(time.time()) + 90000))
-        (tr / "fs1_overrides.txt").write_text("a=b\nc=d\n")
-        r = B.run([BLOCKS / f"{name}.sh"], B.dry_env(self.d, self.d / CONFIG.name, **env))
-        self.lines = [" ".join(x[3:]) for x in B.dry_lines(self.d)] if (tr / "dry.log").exists() else []
-        return r.returncode, r.stdout.decode(), [x[4:] for x in B.dry_lines(self.d) if x[3] == "python"] if self.lines else [], tr / "out" / "train-side"
-
-    def test_the_training_block(self):
-        rc, out, calls, o = self.dry("train")
-        self.assertEqual(rc, 0, out)
-        self.assertTrue((o / "TRAINED_OK").exists() and (o / "TRAIN_DONE").exists())
-        self.assertIn(["side_train.py", "trained"], [c[:2] for c in calls])
-        order = [next(i for i, l in enumerate(self.lines) if x in l) for x in ("stopa_measure.py keys-check", "stopa_measure.py preflight", "side_train.py overrides", "DRY_RUN=true", "side_train.py composed", f"OUTPUT_DIR={o}/runs/train", "side_train.py trained")]
-        self.assertEqual(order, sorted(order))
-        self.assertIn("train-split-side-v1/train_ids.txt", self.lines[order[0]])
-        self.assertIn("side-data-v1/store", self.lines[order[1]])
-        self.assertTrue(all("train_dataset.dataset_kwargs.max_stats_episodes=748" in self.lines[i] for i in (order[3], order[5])))
-        link = self.d / "WNM-3D" / "data" / "interiorgs_lerobot_train"
-        self.assertTrue(os.readlink(link).endswith("results/side-data-v1/lerobot/train"))
-        self.assertEqual((self.d / "tr" / "fs1_overrides.txt").read_text().count("\n"), 3)
-
-    def nothing_trained(self, rc, out, o, says):
-        self.assertNotEqual(rc, 0)
-        self.assertIn(says, out)
-        self.assertFalse([l for l in self.lines if "/runs/train" in l])
-        self.assertTrue((o / "RUN_FAILED").exists())
-        self.assertFalse((o / "TRAIN_DONE").exists() or (o / "TRAINED_OK").exists())
-
-    def test_something_else_in_the_training_folders_place_stops_before_the_training(self):
-        rc, out, _, o = self.dry("train", before=lambda p: p.mkdir())
-        self.nothing_trained(rc, out, o, "is not the link to")
-
-    def test_a_link_to_another_folder_stops_before_the_training(self):
-        rc, out, _, o = self.dry("train", before=lambda p: p.symlink_to(self.d))
-        self.nothing_trained(rc, out, o, "is a link to something other")
-
-    def test_a_check_that_ends_stops_before_the_training(self):
-        rc, out, _, o = self.dry("train", TRAIN_DRY_DIE="side_inputs")
-        self.nothing_trained(rc, out, o, "ended without a word")
-
     def test_a_folder_with_a_walk_missing_is_refused(self):
-        import stopa_measure as SM
         self.split()
         for rows, rc in ((TRAINED, 0), (TRAINED[1:], 7), (list(zip(ORDER, LENGTHS)), 7)):
             root = self.folder(self.d / "keys", rows)
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(SM.main(["keys-check", "--data-root", str(root), "--ids", str(self.d / "split" / "train_ids.txt"), "--out", str(self.d / "k.json")]), rc)
 
-    def test_the_folder_is_linked_once_and_refused_with_saved_statistics(self):
+    def test_the_folder_is_linked_once_and_refused_otherwise(self):
         root = self.folder(self.d / "made", TRAINED)
-        place = lambda: subprocess.run(["bash", "-c", f'X=x; step() {{ echo "$*"; }}; source "{BLOCKS}/vars.sh"; place_folder "$1" "$2"', "_", str(root), str(self.d / "w" / "data")], capture_output=True, text=True)
-        self.assertEqual([place().returncode, place().returncode], [0, 0])
+        place = lambda to: subprocess.run(["bash", "-c", f'X=x; step() {{ echo "$*"; }}; source "{BLOCKS}/vars.sh"; place_folder "$1" "$2"', "_", str(root), str(to)], capture_output=True, text=True)
+        self.assertEqual([place(self.d / "w" / "data").returncode for _ in range(2)], [0, 0])
         self.assertEqual(os.readlink(self.d / "w" / "data"), str(root))
+        (self.d / "w" / "other").symlink_to(self.d)
+        for to, says in ((self.d / "made", "is not the link to"), (self.d / "w" / "other", "is a link to something other")):
+            r = place(to)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn(says, r.stdout)
         (root / P.STATISTICS_FILE).write_text("{}")
-        r = place()
+        r = place(self.d / "w" / "data")
         self.assertEqual(r.returncode, 1)
         self.assertIn("saved action statistics", r.stdout)
-        self.assertIn("export WNM_OVERRIDES_FILE=$OVR DATALOADER_PERSISTENT_WORKERS=false", (BLOCKS / "train.sh").read_text())
 
-    def test_the_gate_block_reads_the_development_folder_and_the_new_store(self):
-        import stopa_measure as SM
-        import targeted_read as T
-        rc, out, calls, o = self.dry("gate")
-        self.assertEqual(rc, 0, out)
-        self.assertTrue((o / "GATE_DONE").exists())
-        got = {c[1]: SM.build_parser().parse_args(c[1:]) for c in calls if c[0] == "stopa_measure.py"}
-        l = got["losses"]
-        self.assertTrue(l.data_root.endswith("side-data-v1/lerobot/development") and l.audio_dir.endswith("side-data-v1/store"))
-        self.assertEqual((l.pick, l.conditions, l.index_mode, l.listed_transforms), ("listed", "intact,swapped", "eval", "train"))
-        self.assertTrue(l.metadata.endswith("runs/train/experiment_cfg/metadata.json") and l.weights.endswith("runs/train/model.safetensors"))
-        self.assertEqual(got["preflight"].data_root, [l.data_root])
-        self.assertEqual([c[1] for c in calls if c[0] == "side_train.py"], ["decode", "decode"])
-        self.assertIn("--summary", calls[[c[0] for c in calls].index("targeted_read.py") - 1])
-        read = T.build_parser().parse_args(next(c for c in calls if c[0] == "targeted_read.py")[1:])
-        self.assertTrue(read.config.endswith("config-side-gate.yaml"))
+    def test_a_pending_value_is_found_without_python(self):
+        text = CONFIG.read_text(encoding="utf-8")
+        for t, rc in (("a: 1\nb: impending\n", 0), ("a: pending\n", 1), ("a:\n  b: 'pending'\n", 1), ("a: [x]\nc: pending  # the owner's\n", 1), ("a:\n- pending\n", 1)):
+            (self.d / "c.yaml").write_text(t)
+            r = subprocess.run(["bash", "-c", f'X=x; O="$1"; step() {{ echo "$*"; }}; source "{BLOCKS}/vars.sh"; nothing_pending "$1/c.yaml"', "_", str(self.d)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, rc, t)
+        self.assertIn("schedule:", text)
+
+    def test_the_gates_sentence(self):
+        read = lambda step: {"primary_set": "development", "development": {"n_samples": 461, "n_scenes": 131, "intact_minus_swapped": {"step": step, "reading": "words", "interval": {}}}}
+        for got, says in ((ST.gate_result(read(5), None), "GATE PASS, reading 5"), (ST.gate_result(read(1), None), "GATE MISS, reading 1"),
+                          (ST.gate_result({"unreadable": "unreadable: 3 steps"}, None), "GATE UNREADABLE"), (ST.gate_result(None, 7), "GATE NOT READ: its measurement ended early, exit 7")):
+            self.assertIn(says, got["result"])
+        with self.assertRaises(SystemExit):
+            ST.main(["reading", "--out", str(self.d / "g.json")])
 
     def test_the_scripts_parse_and_hold_no_comments(self):
-        for f in sorted(BLOCKS.glob("*.sh")):
+        for f in sorted(BLOCKS.glob("*.sh")) + [HERE / "train_blocks" / "chain.sh"]:
             self.assertEqual(subprocess.run(["bash", "-n", str(f)]).returncode, 0)
             self.assertFalse([x for x in f.read_text().splitlines()[1:] if x.lstrip().startswith("#")])
+
+
+class Machine:
+    TRAIN_WALKS, TRAIN_ROUTES = [f"000{k}_1_90000{k}" for k in range(1, 6)], [f"000{k}_1_{k}" for k in range(1, 7)]
+    HELD_ROUTES, HELD_WALKS, DEVELOPMENT = ["0009_1_1"], ["0009_1_900009"], [f"{1000 + k}_1_900001" for k in range(60)]
+    FRAMES, STEPS = 9, 4
+
+    def __init__(self, base: Path):
+        SD.commit_files(base / "commit")
+        self.commit = base / "commit"
+        self.exp = self.commit / "hear-lab/experiments" / SD.NAME
+        data = self.exp / "results/side-data-v1"
+        ids = {"routes-train": self.TRAIN_ROUTES, "walks-train": self.TRAIN_WALKS, "routes-heldout": self.HELD_ROUTES, "walks-heldout": self.HELD_WALKS, "walks-development": self.DEVELOPMENT}
+        for d in ("lists", "store", "features", "videos"):
+            (data / d).mkdir(parents=True, exist_ok=True)
+        for k, v in ids.items():
+            TD.write_ids(data / "lists" / f"{k}.txt", v)
+        for part, names in (("train", ids["routes-train"] + ids["walks-train"]), ("heldout", ids["routes-heldout"] + ids["walks-heldout"]), ("development", self.DEVELOPMENT)):
+            (data / "lerobot" / part / "meta").mkdir(parents=True)
+            (data / "lerobot" / part / "meta/episodes.jsonl").write_text("".join(json.dumps(self.row(i, e)) + "\n" for i, e in enumerate(sorted(names))))
+        rng = np.random.default_rng(1)
+        everyone = [e for v in ids.values() for e in v]
+        for e in everyone:
+            f, t = rng.normal(size=(self.FRAMES, 10, 192)).astype(np.float32).round(1), np.zeros((self.FRAMES, 10, 768), np.float32)
+            np.savez_compressed(data / "store" / f"{e}.npz", tokens=t, tokens_swapped=t, feats=f, feats_swapped=-f)
+        config = yaml.safe_load((self.exp / CONFIG.name).read_text(encoding="utf-8"))
+        C.write_json(data / "features/ref.json", {"ear_noise_dbfs": config["audio"]["ear_noise_dbfs"], "gain_db": config["audio"]["gain"]["gain_db"]})
+        C.write_json(data / "store_meta.json", {e: {"n": self.FRAMES} for e in everyone})
+        (data / "videos/not-uploaded.mp4").write_text("x")
+        self.manifest(self.exp)
+        (data / "videos/not-uploaded.mp4").unlink()
+        gate = self.exp / "results/side-gate-v1/steps.jsonl"
+        gate.parent.mkdir()
+        gate.write_text("".join(json.dumps({"set": "development", "episode": e, "scene": e.rsplit("_", 1)[0], "step": k, "part": "beside"}) + "\n" for e in self.DEVELOPMENT for k in range(self.STEPS)))
+        shutil.rmtree(self.exp / "results/train-split-side-v1")
+        self.python("side_train.py", "split", "--lists", data / "lists", "--out", self.exp / "results/train-split-side-v1")
+        split = json.loads((self.exp / "results/train-split-side-v1/counts.json").read_text())["splitrun"]
+        config["splits"]["side"].update({k: split[k] for k in ("train_ids_sha256", "heldout_ids_sha256", "overfit_ids_sha256")})
+        config["sampling"]["half_ids_sha256"], config["action_statistics"]["max_episodes"] = split["walks_train_ids_sha256"], split["train"]["episodes"]
+        self.write(self.exp, CONFIG.name, config)
+        (self.exp / config["splits"]["side"]["stats_file"]).unlink(missing_ok=True)
+        self.python("side_train.py", "stats", "--config", self.exp / CONFIG.name, "--data", data)
+        config["splits"]["side"]["stats_sha256"], config["machine"]["stop_hours"] = C.sha256_file(self.exp / config["splits"]["side"]["stats_file"]), 30
+        self.write(self.exp, CONFIG.name, config)
+        gate_config = yaml.safe_load((self.exp / "config-side-gate.yaml").read_text(encoding="utf-8"))
+        gate_config["targeted"]["steps_sha256"] = C.sha256_file(gate)
+        self.write(self.exp, "config-side-gate.yaml", gate_config)
+
+    def row(self, i, e):
+        return {"episode_index": i, "scene": e.rsplit("_", 1)[0], "trajectory": e.rsplit("_", 1)[1], "length": self.FRAMES, "tasks": ["Go to the chair."]}
+
+    def python(self, script, *args):
+        r = subprocess.run([sys.executable, str(self.exp / "src" / script), *map(str, args)], capture_output=True, text=True, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        if r.returncode:
+            raise AssertionError(r.stdout + r.stderr)
+
+    @staticmethod
+    def write(exp, name, config):
+        (exp / name).write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+
+    @staticmethod
+    def manifest(exp):
+        subprocess.run([sys.executable, str(exp.parent / "2026-11-26-step2-audio-check/src/make_manifest.py"), str(exp / "results/side-data-v1")], check=True, capture_output=True)
+
+    def rent(self, ws: Path) -> Path:
+        repo = ws / "tr/repo"
+        (repo / "hear-lab/experiments").mkdir(parents=True)
+        for d in [Path("hear-lab/src"), *(p.relative_to(self.commit) for p in (self.commit / "hear-lab/experiments").iterdir())]:
+            if d.name == SD.NAME:
+                shutil.copytree(self.commit / d, repo / d)
+            else:
+                (repo / d).symlink_to(self.commit / d)
+        tr = ws / "tr"
+        (tr / "dry_environ").write_bytes(b"CONTAINER_ID=123\0CONTAINER_API_KEY=not-a-key\0")
+        (tr / "dry_hft").write_text("not-a-token")
+        (tr / "UPLOAD_DONE").touch()
+        (ws / "home").mkdir()
+        return repo / "hear-lab/experiments" / SD.NAME
+
+
+ALL = ["setup", "setup_check", "inputs", "recheck", "instr_pre", "guard", "train", "instr_post", "trained", "aside", "gate", "finish"]
+
+
+def upto(block):
+    return ALL[:ALL.index(block) + 1]
+
+
+def edit_config(name, change):
+    def do(exp):
+        c = yaml.safe_load((exp / name).read_text(encoding="utf-8"))
+        change(c)
+        Machine.write(exp, name, c)
+    return do
+
+
+def missing_walk(exp):
+    f = exp / "results/side-data-v1/lerobot/train/meta/episodes.jsonl"
+    f.write_text("".join(x + "\n" for x in f.read_text().splitlines() if Machine.TRAIN_WALKS[0].rsplit("_", 1)[1] not in x))
+    Machine.manifest(exp)
+
+
+def missing_file(part):
+    return lambda exp: (exp / "results/side-data-v1" / part).unlink()
+
+
+def left_statistics(exp):
+    (exp / "results/side-data-v1/lerobot/train/meta/interiorgs_nav_stats.json").write_text("{}")
+
+
+def no_own_instruction(exp):
+    f = exp / "results/side-data-v1/lerobot/heldout/meta/episodes.jsonl"
+    f.write_text(f.read_text().replace("Go to the chair.", "Go to the sound."))
+    Machine.manifest(exp)
+
+
+def upload_missing(exp):
+    next(p for p in exp.parents if p.name == "tr").joinpath("UPLOAD_DONE").unlink()
+
+
+def upload_never(exp):
+    upload_missing(exp)
+    edit_config(CONFIG.name, lambda c: c["machine"].update(upload_wait_min=0))(exp)
+
+
+def upload_late_without_a_limit(exp):
+    upload_missing(exp)
+    edit_config(CONFIG.name, lambda c: c["machine"].pop("upload_wait_min"))(exp)
+
+
+def few_steps(exp):
+    f = exp / "results/side-gate-v1/steps.jsonl"
+    f.write_text("".join(x + "\n" for x in f.read_text().splitlines()[:204]))
+    edit_config("config-side-gate.yaml", lambda c: c["targeted"].update(steps_sha256=C.sha256_file(f)))(exp)
+
+
+STOP = lambda h: edit_config(CONFIG.name, lambda c: c["machine"].update(stop_hours=h))
+SCENARIOS = {
+    "every check passes": ("", None, 30, "", ALL, "WORK_DONE", ["GATE PASS, reading 5", "OUTCOME: trained"]),
+    "the stop is pending": ("", STOP("pending"), 30, "", [], "RUN_FAILED", ["still pending"]),
+    "the feature statistics are pending": ("", edit_config(CONFIG.name, lambda c: c["splits"]["side"].update(stats_sha256="pending")), 30, "", [], "RUN_FAILED", ["still pending"]),
+    "a file did not arrive whole": ("", missing_file(f"store/{Machine.DEVELOPMENT[3]}.npz"), 30, "", upto("setup_check"), "SETUP_FAILED", []),
+    "the upload never arrives": ("", upload_never, 30, "", upto("setup_check"), "SETUP_FAILED", ["the upload has not arrived within 0 min"]),
+    "the upload arrives late": ("", upload_missing, 30, "", ALL, "WORK_DONE", ["GATE PASS"]),
+    "the upload arrives late and no limit is set": ("", upload_late_without_a_limit, 30, "", ALL, "WORK_DONE", ["GATE PASS"]),
+    "no held-out episode has its own instruction": ("", no_own_instruction, 30, "", upto("inputs"), "RUN_FAILED", ["one sample for the instruction's check"]),
+    "a walk is missing from the folder": ("", missing_walk, 30, "", upto("inputs"), "RUN_FAILED", ["missing 1, extra 0, duplicates 0; passed False"]),
+    "saved statistics lie in the folder": ("", left_statistics, 30, "", upto("inputs"), "RUN_FAILED", ["saved action statistics lie in"]),
+    "the inputs' check dies without a word": ("", None, 30, "side_inputs", upto("inputs"), "RUN_FAILED", ["without a marker"]),
+    "another run's name": ("", edit_config(CONFIG.name, lambda c: c.update(run_name="other")), 30, "", upto("inputs"), "RUN_FAILED", ["is not this machine's run"]),
+    "no time for the training and the gate": ("", STOP(14), 14, "", upto("guard") + ["finish"], "WORK_DONE", ["TIME: SKIP losses", "OUTCOME: no training was started"]),
+    "the training fails": ("training_fails", None, 30, "", upto("train"), "RUN_FAILED", ["training exit 1"]),
+    "the training drew from the routes alone": ("routes_only", None, 30, "", upto("trained"), "RUN_FAILED", ["after training. RULE"]),
+    "the gate misses": ("gate_misses", None, 30, "", ALL, "WORK_DONE", ["GATE MISS, reading 2", "no driving test is asked for by default"]),
+    "the gate's list is too short": ("", few_steps, 30, "", ALL, "WORK_DONE", ["GATE UNREADABLE: unreadable: 204 steps"]),
+    "the gate's measurement fails": ("gate_crashes", None, 30, "", ALL, "WORK_DONE", ["GATE NOT READ", "OUTCOME: trained"]),
+    "the gate dies without a word": ("", None, 30, "gate_read", ALL, "WORK_DONE", ["GATE NOT READ"]),
+}
+
+
+class Chain(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        t = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(t.cleanup)
+        cls.d = Path(t.name).resolve()
+        cls.made = Machine(cls.d)
+        with ThreadPoolExecutor(5) as pool:
+            cls.runs = dict(zip(SCENARIOS, pool.map(cls.walk, SCENARIOS)))
+
+    @staticmethod
+    def environment(ws, exp, scene="", die=""):
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("TRAIN_", "TARGETED_", "FS1_", "WNM_", "STOPA_", "DATALOADER_"))}
+        env.update(HOME=str(ws / "home"), TRAIN_DRY="1", TRAIN_DRY_ROOT=str(ws), TRAIN_DRY_PY=sys.executable, TRAIN_DRY_FAKE=str(exp / "src/side_train_fake.py"), TRAIN_DRY_DIE=die,
+                   SIDE_DRY_SCENE=scene, UPLOAD_POLL_S="1", PYTHONDONTWRITEBYTECODE="1")
+        return env
+
+    @classmethod
+    def walk(cls, label):
+        scene, change, hours, die, *_ = SCENARIOS[label]
+        ws = cls.d / re.sub(r"\W+", "-", label)
+        exp = cls.made.rent(ws)
+        if change:
+            change(exp)
+        env = cls.environment(ws, exp, scene, die)
+        sh = lambda *a: subprocess.run(["bash", *map(str, a)], cwd=ws, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=900)
+        t = sh(exp / "src/train_blocks/timer.sh", "train-side", int(time.time()), hours, 2700)
+        o = ws / "tr/out/train-side"
+        with ThreadPoolExecutor(1) as one:
+            first, second, waited = one.submit(sh, exp / "src/side_train_blocks/main.sh"), None, None
+            if label == "every check passes":
+                cls.until(first, lambda: "main block recheck" in (o / "steps.log").read_text(encoding="utf-8"))
+                second = sh(exp / "src/side_train_blocks/main.sh")
+            if label.startswith("the upload arrives late"):
+                cls.until(first, lambda: "4c the uploaded inputs" in (o / "steps.log").read_text(encoding="utf-8"))
+                time.sleep(3)
+                waited = "main block inputs" not in (o / "steps.log").read_text(encoding="utf-8")
+                (ws / "tr/UPLOAD_DONE").touch()
+            m = first.result()
+        again = sh(exp / "src/side_train_blocks/main.sh", "train") if label in ("no time for the training and the gate", "the training fails") else None
+        lines = [x.split("\t") for x in (ws / "tr/dry.log").read_text(encoding="utf-8").splitlines() if x.startswith("DRY\t")]
+        return types.SimpleNamespace(ws=ws, exp=exp, o=o, timer=t, main=m, again=again, second=second, waited=waited, steps=(o / "steps.log").read_text(encoding="utf-8"), lines=lines, flat=[" ".join(x[3:]) for x in lines])
+
+    @staticmethod
+    def until(first, there):
+        while not there():
+            if first.done():
+                raise AssertionError(first.result().stdout)
+            time.sleep(0.2)
+
+    def launches(self, r, name=""):
+        return [x for x in r.lines if "scripts/train/wnm_3d_stage2.sh" in x and any(a.startswith("OUTPUT_DIR=") and a.endswith(f"/runs/{name}" if name else "") for a in x)]
+
+    def test_every_way_it_can_go(self):
+        for label, (_, _, _, _, blocks, end, says) in SCENARIOS.items():
+            r = self.runs[label]
+            with self.subTest(label):
+                logs = "\n".join(f"{f.name}: " + "\n".join(f.read_text(errors="replace").splitlines()[-8:]) for f in sorted((r.o / "blocks").glob("*.log")))
+                self.assertEqual(r.timer.returncode, 0, r.timer.stdout)
+                self.assertEqual(re.findall(r"main block (\w+)$", r.steps, re.M), blocks, r.main.stdout[-1500:] + logs)
+                self.assertEqual(r.main.returncode, 0 if end == "WORK_DONE" else 1)
+                ends = [m for m in ("WORK_DONE", "RUN_FAILED", "SETUP_FAILED", "RECHECK_FAILED") if (r.o / m).exists()]
+                self.assertEqual(ends, [end], logs)
+                for x in says:
+                    self.assertIn(x, r.steps)
+                self.assertLessEqual(len(self.launches(r, "train")), 1)
+                self.assertEqual(bool(self.launches(r, "train")), "train" in blocks)
+                self.assertFalse((r.ws / "tr/chain.lock").exists())
+                self.assertFalse((r.ws / "tr/dry_hft").exists())
+                self.assertIn(r.waited, (None, True))
+
+    def test_a_second_start_beside_a_running_chain_changes_nothing(self):
+        r = self.runs["every check passes"]
+        self.assertEqual(r.second.returncode, 2, r.second.stdout)
+        self.assertIn("a chain is running", r.second.stdout)
+        with tempfile.TemporaryDirectory(dir=self.d) as t:
+            ws = Path(t)
+            exp = self.made.rent(ws)
+            (ws / "tr/out/train-side").mkdir(parents=True)
+            (ws / "tr/chain.lock").mkdir()
+            for name, text in (("run_name", "train-side"), ("stop_at", "9999999999")):
+                (ws / "tr" / name).write_text(text + "\n")
+            STOP("pending")(exp)
+            env = dict(os.environ, TRAIN_DRY="1", TRAIN_DRY_ROOT=str(ws), TRAIN_DRY_PY=sys.executable)
+            m = subprocess.run(["bash", str(exp / "src/side_train_blocks/main.sh")], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            self.assertEqual(m.returncode, 2, m.stdout + m.stderr)
+            self.assertEqual([p for p in (ws / "tr/out/train-side").rglob("*") if p.is_file()], [])
+            self.assertTrue((ws / "tr/chain.lock").is_dir() and (ws / "tr/dry_hft").exists())
+
+    def test_a_killed_chain_leaves_nothing_running(self):
+        for how in (signal.SIGTERM, signal.SIGKILL):
+            with self.subTest(how.name), tempfile.TemporaryDirectory(dir=self.d) as t:
+                ws = Path(t)
+                exp = self.made.rent(ws)
+                upload_missing(exp)
+                env, o = self.environment(ws, exp), ws / "tr/out/train-side"
+                sh = lambda f, *a: subprocess.run(["bash", str(exp / "src" / f), *map(str, a)], cwd=ws, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=300)
+                sh("train_blocks/timer.sh", "train-side", int(time.time()), 30, 2700)
+                block = lambda: subprocess.run(["pgrep", "-f", str(exp / "src/train_blocks/setup_check.sh")], capture_output=True, text=True).stdout.split()
+                with open(ws / "main.log", "w", encoding="utf-8") as log:
+                    chain = subprocess.Popen(["bash", str(exp / "src/side_train_blocks/main.sh")], cwd=ws, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+                    self.addCleanup(chain.kill)
+                    for _ in range(600):
+                        if (o / "steps.log").is_file() and "4c the uploaded inputs" in (o / "steps.log").read_text(encoding="utf-8"):
+                            break
+                        time.sleep(0.2)
+                    self.assertTrue(block())
+                    chain.send_signal(how)
+                    chain.wait(120)
+                if how == signal.SIGKILL:
+                    self.assertTrue(block())
+                    tokens = [ws / "tr/dry_hft", ws / "tr/dry_hft2"]
+                    for f in tokens:
+                        f.touch()
+                    again = sh("side_train_blocks/main.sh")
+                    self.assertEqual(again.returncode, 2, again.stdout)
+                    self.assertIn("chain_stop.sh", again.stdout)
+                    with self.assertRaisesRegex(SystemExit, "still running"):
+                        ST.main(["copied", "--run", str(o), "--no-weights"])
+                    stop = sh("train_blocks/chain_stop.sh")
+                    self.assertEqual(stop.returncode, 0, stop.stdout)
+                    self.assertFalse([f for f in tokens if f.exists()])
+                self.assertEqual(block(), [])
+                self.assertFalse((ws / "tr/chain.lock").exists())
+                self.assertTrue(list(o.glob("*_FAILED")))
+                self.assertEqual(ST.not_copied(o, False), [])
+                self.assertIn("no chain is running", sh("train_blocks/chain_stop.sh").stdout)
+
+    def test_the_stop_beside_a_living_chain_leaves_a_copy_that_passes(self):
+        with tempfile.TemporaryDirectory(dir=self.d) as t:
+            ws = Path(t)
+            exp = self.made.rent(ws)
+            o = ws / "tr/out/train-side"
+            o.mkdir(parents=True)
+            for name, text in (("run_name", "train-side"), ("stop_at", "9999999999")):
+                (ws / "tr" / name).write_text(text + "\n")
+            (ws / "tr/chain.lock").mkdir()
+            chain, other = (subprocess.Popen(["bash", "-c", "sleep 300; :", name], stdin=subprocess.DEVNULL) for name in ("main.sh", "endstep.sh"))
+            for p in (chain, other):
+                self.addCleanup(p.wait)
+                self.addCleanup(p.kill)
+            (ws / "tr/chain.lock/main").write_text(f"{chain.pid} main.sh\n")
+            (ws / "tr/chain.lock/block").write_text(f"{other.pid}\n")
+            stop = subprocess.run(["bash", str(exp / "src/train_blocks/chain_stop.sh")], cwd=ws, env=self.environment(ws, exp), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+            self.assertEqual(stop.returncode, 0, stop.stdout + stop.stderr)
+            self.assertIsNotNone(chain.poll())
+            self.assertIsNone(other.poll())
+            self.assertIn("left alone", stop.stdout)
+            self.assertEqual(ST.not_copied(o, False), [])
+
+    def test_the_order_of_the_paid_steps(self):
+        r = self.runs["every check passes"]
+        order = ["keys-check --data-root " + str(r.ws / "WNM-3D/data"), "runs/dryrun-inputs", "side_train.py composed", "stopa_measure.py zeroinit", "runs/fit12", "runs/timed", "runs/overfit", "instruction.py composed",
+                 "stopa_measure.py budget --config " + str(r.exp / "config-side-gate.yaml") + " --step losses --step training_overrun --plus-steps 2200", f"OUTPUT_DIR={r.o}/runs/train ", "instruction.py saved --conf " + str(r.o / "runs/train"),
+                 "side_train.py trained", "side_train.py aside", "side_train.py decode", "stopa_measure.py losses --config", "targeted_read.py", "side_train.py reading", "make_manifest.py " + str(r.o)]
+        at = [next(i for i, l in enumerate(r.flat) if x in l + " ") for x in order[:-4]]
+        at += [max(i for i, l in enumerate(r.flat) if x in l + " ") for x in order[-4:]]
+        self.assertEqual(at, sorted(at), list(zip(order, at)))
+
+    def test_every_launch_gets_the_configs_overrides(self):
+        r = self.runs["every check passes"]
+        lines = I.config_overrides(I.load_yaml(r.exp / CONFIG.name))
+        self.assertEqual(len(lines), 3)
+        for name in ("dryrun-inputs", "dryrun", "fit12", "timed", "overfit", "train", "dryrun-targeted"):
+            (x,) = self.launches(r, name)
+            self.assertEqual(x[x.index("scripts/train/wnm_3d_stage2.sh") + 1:], lines)
+        self.assertEqual(json.loads((r.o / "trained.json").read_text())["action_statistics"]["episodes_used"], 11)
+
+    def test_nothing_is_set_up_or_fetched_for_sound_or_video(self):
+        r = self.runs["every check passes"]
+        fetched = [x[5] for x in r.lines if x[3:5] == ["hf", "download"]]
+        self.assertEqual(sorted(fetched), ["TeleEmbodied/WNM-3D", "Wan-AI/Wan2.1-I2V-14B-480P", "Wan-AI/Wan2.2-TI2V-5B", "facebook/VGGT-Omega", "google/umt5-xxl"])
+        self.assertFalse([l for l in r.flat if re.search(r"miniconda|gsplat|export_poses|convert_interiorgs|MiDasheng", l, re.I)])
+        self.assertFalse((r.ws / "tr/dry_hft").exists())
+        self.assertFalse((r.exp / "results/side-data-v1/videos/not-uploaded.mp4").exists())
+
+    def test_a_pending_value_starts_nothing(self):
+        for label in ("the stop is pending", "the feature statistics are pending"):
+            r = self.runs[label]
+            self.assertFalse([l for l in r.lines if l[1] == "main" and not ("make_manifest.py" in " ".join(l))])
+            self.assertFalse(self.launches(r))
+
+    def test_the_guard_counts_the_gate(self):
+        r = self.runs["no time for the training and the gate"]
+        said = re.search(r"SKIP losses\+training_overrun: (\d+) min to the stop, needs (\d+)", r.steps)
+        left, need = map(int, said.groups())
+        self.assertEqual(need, round(2200 * SF.STEP_S / 60 + 20 + 50))
+        self.assertTrue(need - 70 + 30 < left < need + 30)
+        self.assertTrue((r.o / "ENDED").exists())
+        self.assertEqual(r.again.returncode, 2)
+        self.assertIn("not started again", r.again.stdout)
+
+    def test_a_failed_training_is_not_started_again(self):
+        r = self.runs["the training fails"]
+        self.assertEqual(r.again.returncode, 2)
+        self.assertEqual(len(self.launches(r, "train")), 1)
+        self.assertFalse((r.o / "gate.json").exists())
+
+    def test_the_weights_are_kept_whatever_the_gate_says(self):
+        for label, (*_, blocks, _, _) in ((k, v) for k, v in SCENARIOS.items() if "aside" in v[4]):
+            r = self.runs[label]
+            with self.subTest(label):
+                check = subprocess.run(["shasum", "-a", "256", "-c", "env/weights.sha256"], cwd=r.o, capture_output=True, text=True)
+                self.assertEqual((check.returncode, check.stdout.count(": OK")), (0, 6), check.stdout + check.stderr)
+                self.assertFalse(os.access(r.o / "runs/train/model.safetensors", os.W_OK))
+                gate = json.loads((r.o / "gate.json").read_text())
+                self.assertTrue(gate["result"].startswith("GATE"))
+                self.assertEqual((r.o / "GATE_FAILED").exists(), "NOT READ" in gate["result"])
+                self.assertNotIn("_1_9", json.dumps(gate))
+
+    @staticmethod
+    def not_fetched(folder, names):
+        return [n for n in names if n.endswith(".safetensors") and Path(folder).name != "train"]
+
+    def test_every_end_can_be_copied_off_and_checked(self):
+        for label, (*_, end, _) in SCENARIOS.items():
+            with self.subTest(label), tempfile.TemporaryDirectory(dir=self.d) as t:
+                copy = Path(t) / "copy"
+                shutil.copytree(self.runs[label].o, copy, ignore=self.not_fetched)
+                self.assertEqual(ST.not_copied(copy, False), [])
+                said = io.StringIO()
+                with contextlib.redirect_stdout(said):
+                    self.assertEqual(ST.main(["copied", "--run", str(copy), "--no-weights"]), 0)
+                if end != "WORK_DONE":
+                    self.assertIn(end, said.getvalue())
+                    with self.assertRaisesRegex(SystemExit, "no trained weights"):
+                        ST.main(["copied", "--run", str(copy)])
+                for f in [copy / "steps.log", copy / end, *sorted((copy / "blocks").glob("*.log"))[-1:]]:
+                    kept = f.read_bytes()
+                    for damage in (lambda: f.write_bytes(kept + b"x"), f.unlink):
+                        damage()
+                        with self.assertRaisesRegex(SystemExit, "do not destroy"):
+                            ST.main(["copied", "--run", str(copy), "--no-weights"])
+                    f.write_bytes(kept)
+                (copy / "manifest.sha256").unlink()
+                with self.assertRaisesRegex(SystemExit, "no manifest"):
+                    ST.main(["copied", "--run", str(copy), "--no-weights"])
+
+    def test_the_machine_is_only_destroyed_after_a_whole_copy(self):
+        with tempfile.TemporaryDirectory(dir=self.d) as t:
+            copy = Path(t) / "copy"
+            shutil.copytree(self.runs["every check passes"].o, copy, ignore=self.not_fetched)
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                self.assertEqual(ST.main(["copied", "--run", str(copy)]), 0)
+            self.assertIn("with the trained weights: GATE PASS", said.getvalue())
+            for name in ("runs/train/model.safetensors", "gate.json", "runs/train/stopa_sampling.json"):
+                f = copy / name
+                kept = f.read_bytes()
+                f.chmod(0o644)
+                for damage in (lambda: f.write_bytes(kept + b"x"), f.unlink):
+                    damage()
+                    with self.assertRaisesRegex(SystemExit, "do not destroy"):
+                        ST.main(["copied", "--run", str(copy)])
+                f.write_bytes(kept)
+            self.assertEqual(ST.not_copied(copy, True), [])
+        ended = self.runs["no time for the training and the gate"].o
+        with self.assertRaisesRegex(SystemExit, "no trained weights"):
+            ST.main(["copied", "--run", str(ended)])
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(ST.main(["copied", "--run", str(ended), "--no-weights"]), 0)
+
+    def test_every_python_line_parses(self):
+        for label in ("every check passes", "no time for the training and the gate"):
+            n, bad = DD.python_lines(self.runs[label].ws)
+            self.assertEqual(bad, [])
+            self.assertGreater(n, 20)
 
 
 if __name__ == "__main__":

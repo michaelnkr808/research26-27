@@ -32,3 +32,20 @@ fs1py() {
   fi
 }
 is_fs1_cfg() { [ "$(basename "$CFG")" = $FS1_CFG_NAME ] || { step "the blocks read $CFG, not $FS1_CFG_NAME (start the chain with trainfs1_blocks/main.sh)"; false; }; }
+run_name_ok() {
+  local rn; rn=$(val run_name)
+  [ "$rn" = "$(cat $TR/run_name)" ] || { step "run_name $rn of $FS1_CFG_NAME is not this machine's run $(cat $TR/run_name)"; false; }
+}
+overrides_ok() { fs1py overrides --config $CFG | cmp - $OVR || { step "the overrides file $OVR does not hold the lines of $FS1_CFG_NAME and no other"; false; }; }
+real() { if [ "$DRY" = 1 ]; then dlog python "$@"; "${TRAIN_DRY_PY:?}" "$@"; else python "$@"; fi; }
+end_here() { step "$1"; echo "$1" > $O/ENDED; }
+fits_or_end() {
+  local name=$1 rc=0 line; shift
+  real stopa_measure.py budget "$@" --stop-at $STOP_AT > $O/$name.txt 2>&1 || rc=$?
+  line=$(tail -n 1 $O/$name.txt)
+  case $rc in
+    0) step "$line" ;;
+    1) case "$line" in SKIP*) end_here "TIME: $line" ;; *) step "$line"; false ;; esac ;;
+    *) step "$line"; false ;;
+  esac
+}

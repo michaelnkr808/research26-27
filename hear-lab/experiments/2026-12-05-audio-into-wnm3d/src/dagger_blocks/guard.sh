@@ -8,11 +8,5 @@ case $G in collect_guard) STEPS="--step collection --step collection_check $STEP
 MAXS=$(val train.max_steps)
 step "time. RULE: what is left to the end of A1 (without check B), with $MAXS training steps at $TIMED_RUN's median, and the reserve must fit before the stop; else the run ends here"
 made fits --out $O/fits.json
-rc=0; real stopa_measure.py budget --config $CHK $STEPS --plus-steps $MAXS --fits $O/fits.json --run $TIMED_RUN --stop-at $STOP_AT > $O/$G.txt 2>&1 || rc=$?
-LINE=$(tail -n 1 $O/$G.txt)
-case $rc in
-  0) step "$LINE" ;;
-  1) case "$LINE" in SKIP*) end_here "TIME: $LINE" ;; *) step "$LINE"; false ;; esac ;;
-  *) step "$LINE"; false ;;
-esac
+fits_or_end $G --config $CHK $STEPS --plus-steps $MAXS --fits $O/fits.json --run $TIMED_RUN
 if [ $G = collect_guard ]; then touch $O/COLLECT_GUARD_DONE; else touch $O/TRAIN_GUARD_DONE; fi

@@ -1,8 +1,7 @@
 #!/bin/bash
 BLOCK=dcheck KIND=SETUP; source "$(dirname "${BASH_SOURCE[0]}")/../train_blocks/common.sh"; source "$(dirname "${BASH_SOURCE[0]}")/../targeted_blocks/vars.sh"; source "$(dirname "${BASH_SOURCE[0]}")/../trainfs1_blocks/vars.sh"; source "$(dirname "${BASH_SOURCE[0]}")/vars.sh"
 is_dagger_cfg
-RN=$(val run_name)
-[ "$RN" = "$(cat $TR/run_name)" ] || { step "run_name $RN of config-train-dagger.yaml is not this machine's run $(cat $TR/run_name)"; false; }
+run_name_ok
 cact $MF wnm_3d
 cd $X/src
 step "4i the configs and lists on record"
@@ -10,7 +9,7 @@ echo "$TCFG_SHA  $TCFG" | sha256sum -c --quiet
 echo "$(tval targeted.steps_sha256)  $(tval targeted.steps_file --path)" | sha256sum -c --quiet
 real dagger_machine.py inputs --config $CFG --base $X/config-train-fs1.yaml --rooms $ROOMS --eval-config $X/config-eval-fs1.yaml --checks $CHK --out $O/env/inputs.json | tee -a $O/steps.log
 fs1py overrides --config $CFG > $OVR
-[ "$(count_lines $OVR)" = 2 ] || { step "the overrides file $OVR does not hold two lines"; false; }
+overrides_ok
 cdeact
 cact $MF bae
 python dagger_machine.py upstream --config $ROOMS --wnm-root $WNM --gn0-root $GN0 | tee -a $O/steps.log

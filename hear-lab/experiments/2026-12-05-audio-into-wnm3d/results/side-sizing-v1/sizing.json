@@ -1,0 +1,231 @@
+{
+ "what": "Chance that the driving test passes, and its hours, by the number of test starts (simulation, no result of a model on these starts)",
+ "alike": "the share of rooms whose two starts always end the same way",
+ "parts": "beside and behind to one side, half of the starts each",
+ "reach_2_m": 0.775,
+ "saved_walks": {
+  "a0": {
+   "walks": 30,
+   "reach_2_m": 24,
+   "mean_queries": 3.7333333333333334
+  },
+  "b1": {
+   "walks": 10,
+   "reach_2_m": 7,
+   "mean_queries": 2.5
+  }
+ },
+ "draws": 10000,
+ "sizes": {
+  "one per room": {
+   "rooms": 193,
+   "starts": 193,
+   "loop_hours": {
+    "a0": 6.1,
+    "b1": 4.3
+   },
+   "chances": {
+    "effect_0.0": {
+     "alike_0.0": {
+      "bar": 0.01,
+      "bar_in_both_parts": 0.0,
+      "gain_over_silence_too": 0.0,
+      "gain_over_silence_too_in_both_parts": 0.0
+     }
+    },
+    "effect_0.1": {
+     "alike_0.0": {
+      "bar": 0.24,
+      "bar_in_both_parts": 0.04,
+      "gain_over_silence_too": 0.04,
+      "gain_over_silence_too_in_both_parts": 0.01
+     }
+    },
+    "effect_0.15": {
+     "alike_0.0": {
+      "bar": 0.53,
+      "bar_in_both_parts": 0.15,
+      "gain_over_silence_too": 0.11,
+      "gain_over_silence_too_in_both_parts": 0.05
+     }
+    },
+    "effect_0.2": {
+     "alike_0.0": {
+      "bar": 0.81,
+      "bar_in_both_parts": 0.37,
+      "gain_over_silence_too": 0.23,
+      "gain_over_silence_too_in_both_parts": 0.14
+     }
+    },
+    "effect_0.3": {
+     "alike_0.0": {
+      "bar": 0.99,
+      "bar_in_both_parts": 0.85,
+      "gain_over_silence_too": 0.54,
+      "gain_over_silence_too_in_both_parts": 0.5
+     }
+    }
+   }
+  },
+  "up to two per room": {
+   "rooms": 193,
+   "starts": 262,
+   "loop_hours": {
+    "a0": 8.3,
+    "b1": 5.8
+   },
+   "chances": {
+    "effect_0.0": {
+     "alike_0.0": {
+      "bar": 0.01,
+      "bar_in_both_parts": 0.0,
+      "gain_over_silence_too": 0.0,
+      "gain_over_silence_too_in_both_parts": 0.0
+     },
+     "alike_0.5": {
+      "bar": 0.01,
+      "bar_in_both_parts": 0.0,
+      "gain_over_silence_too": 0.0,
+      "gain_over_silence_too_in_both_parts": 0.0
+     },
+     "alike_1.0": {
+      "bar": 0.01,
+      "bar_in_both_parts": 0.0,
+      "gain_over_silence_too": 0.0,
+      "gain_over_silence_too_in_both_parts": 0.0
+     }
+    },
+    "effect_0.1": {
+     "alike_0.0": {
+      "bar": 0.24,
+      "bar_in_both_parts": 0.06,
+      "gain_over_silence_too": 0.05,
+      "gain_over_silence_too_in_both_parts": 0.02
+     },
+     "alike_0.5": {
+      "bar": 0.23,
+      "bar_in_both_parts": 0.09,
+      "gain_over_silence_too": 0.04,
+      "gain_over_silence_too_in_both_parts": 0.02
+     },
+     "alike_1.0": {
+      "bar": 0.21,
+      "bar_in_both_parts": 0.11,
+      "gain_over_silence_too": 0.03,
+      "gain_over_silence_too_in_both_parts": 0.02
+     }
+    },
+    "effect_0.15": {
+     "alike_0.0": {
+      "bar": 0.59,
+      "bar_in_both_parts": 0.24,
+      "gain_over_silence_too": 0.16,
+      "gain_over_silence_too_in_both_parts": 0.08
+     },
+     "alike_0.5": {
+      "bar": 0.54,
+      "bar_in_both_parts": 0.28,
+      "gain_over_silence_too": 0.12,
+      "gain_over_silence_too_in_both_parts": 0.08
+     },
+     "alike_1.0": {
+      "bar": 0.48,
+      "bar_in_both_parts": 0.3,
+      "gain_over_silence_too": 0.1,
+      "gain_over_silence_too_in_both_parts": 0.07
+     }
+    },
+    "effect_0.2": {
+     "alike_0.0": {
+      "bar": 0.88,
+      "bar_in_both_parts": 0.54,
+      "gain_over_silence_too": 0.32,
+      "gain_over_silence_too_in_both_parts": 0.24
+     },
+     "alike_0.5": {
+      "bar": 0.83,
+      "bar_in_both_parts": 0.56,
+      "gain_over_silence_too": 0.26,
+      "gain_over_silence_too_in_both_parts": 0.21
+     },
+     "alike_1.0": {
+      "bar": 0.76,
+      "bar_in_both_parts": 0.59,
+      "gain_over_silence_too": 0.2,
+      "gain_over_silence_too_in_both_parts": 0.17
+     }
+    },
+    "effect_0.3": {
+     "alike_0.0": {
+      "bar": 1.0,
+      "bar_in_both_parts": 0.95,
+      "gain_over_silence_too": 0.69,
+      "gain_over_silence_too_in_both_parts": 0.67
+     },
+     "alike_0.5": {
+      "bar": 1.0,
+      "bar_in_both_parts": 0.95,
+      "gain_over_silence_too": 0.57,
+      "gain_over_silence_too_in_both_parts": 0.56
+     },
+     "alike_1.0": {
+      "bar": 0.99,
+      "bar_in_both_parts": 0.95,
+      "gain_over_silence_too": 0.48,
+      "gain_over_silence_too_in_both_parts": 0.47
+     }
+    }
+   }
+  },
+  "150 rooms": {
+   "rooms": 150,
+   "starts": 150,
+   "loop_hours": {
+    "a0": 4.8,
+    "b1": 3.3
+   },
+   "chances": {
+    "effect_0.0": {
+     "alike_0.0": {
+      "bar": 0.01,
+      "bar_in_both_parts": 0.0,
+      "gain_over_silence_too": 0.0,
+      "gain_over_silence_too_in_both_parts": 0.0
+     }
+    },
+    "effect_0.1": {
+     "alike_0.0": {
+      "bar": 0.19,
+      "bar_in_both_parts": 0.03,
+      "gain_over_silence_too": 0.03,
+      "gain_over_silence_too_in_both_parts": 0.01
+     }
+    },
+    "effect_0.15": {
+     "alike_0.0": {
+      "bar": 0.44,
+      "bar_in_both_parts": 0.1,
+      "gain_over_silence_too": 0.08,
+      "gain_over_silence_too_in_both_parts": 0.03
+     }
+    },
+    "effect_0.2": {
+     "alike_0.0": {
+      "bar": 0.71,
+      "bar_in_both_parts": 0.26,
+      "gain_over_silence_too": 0.17,
+      "gain_over_silence_too_in_both_parts": 0.09
+     }
+    },
+    "effect_0.3": {
+     "alike_0.0": {
+      "bar": 0.98,
+      "bar_in_both_parts": 0.72,
+      "gain_over_silence_too": 0.43,
+      "gain_over_silence_too_in_both_parts": 0.37
+     }
+    }
+   }
+  }
+ }
+}

@@ -23,6 +23,7 @@ EXPECTED_PATHS = (
     ("transform_interiorgs", "transforms", 10),
     ("transforms", "interiorgs", "transforms", 10),
 )
+LIMIT = ("train_dataset", "dataset_kwargs", "max_stats_episodes")
 ALLOWED_DIFF = ("run_name", "instruction", "machine.stop_hours")
 FORBIDDEN_CHARS = "'\"\\$`\n\r"
 
@@ -49,6 +50,15 @@ def expected_instruction(cfg: dict) -> str:
 
 def override_lines(sentence: str) -> list:
     return [f"{NODE}.{SWITCH}=true", f"{NODE}.{SENTENCE}='{sentence}'"]
+
+
+def statistics_lines(cfg: dict) -> list:
+    st = cfg.get("action_statistics")
+    return [f"{dotted(LIMIT)}={st['max_episodes']}"] if st else []
+
+
+def config_overrides(cfg: dict) -> list:
+    return override_lines(expected_instruction(cfg)) + statistics_lines(cfg)
 
 
 def find_transforms(tree, path=()) -> list:
@@ -124,8 +134,8 @@ def config_diff(cfg: dict, base: dict) -> dict:
             "allowed": list(ALLOWED_DIFF)}
 
 
-def overrides_present(overrides: list, sentence: str) -> dict:
-    want = override_lines(sentence)
+def overrides_present(overrides: list, sentence: str, more: list = ()) -> dict:
+    want = override_lines(sentence) + list(more)
     missing = [w for w in want if w not in list(overrides)]
     return {"passed": not missing, "wanted": want, "missing": missing}
 
@@ -212,9 +222,14 @@ def cmd_sentence(a) -> int:
     return 0
 
 
+def cmd_own_instruction(a) -> int:
+    heldout_sample(a.data_root, a.ids, expected_instruction(load_yaml(a.config)))
+    print("[own instruction] a held-out episode has its own instruction, for the check after the training")
+    return 0
+
+
 def cmd_overrides(a) -> int:
-    for line in override_lines(expected_instruction(load_yaml(a.config))):
-        print(line)
+    print("\n".join(config_overrides(load_yaml(a.config))))
     return 0
 
 
@@ -227,10 +242,11 @@ def cmd_config_diff(a) -> int:
 def cmd_composed(a) -> int:
     import stopa_measure as SM
     from omegaconf import OmegaConf
-    sentence = expected_instruction(load_yaml(a.config))
+    config = load_yaml(a.config)
+    sentence = expected_instruction(config)
     cfg, overrides = SM.compose(a.wnm3d_root, a.dry_run_log)
     rep = check_tree(OmegaConf.to_container(cfg, resolve=True), sentence)
-    rep["overrides"] = overrides_present(overrides, sentence)
+    rep["overrides"] = overrides_present(overrides, sentence, statistics_lines(config))
     rep["dry_run_log"] = str(a.dry_run_log)
     rep["passed"] = rep["passed"] and rep["overrides"]["passed"]
     write_report(a.out, rep)
@@ -246,7 +262,8 @@ def cmd_saved(a) -> int:
 
 def cmd_summary(a) -> int:
     s = json.loads(Path(a.summary).read_text(encoding="utf-8"))
-    rep = overrides_present(s.get("overrides") or [], expected_instruction(load_yaml(a.config)))
+    config = load_yaml(a.config)
+    rep = overrides_present(s.get("overrides") or [], expected_instruction(config), statistics_lines(config))
     rep["summary"] = str(a.summary)
     return verdict("summary", rep)
 
@@ -271,6 +288,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--config", required=True)
     o = sub.add_parser("overrides")
     o.add_argument("--config", required=True)
+    n = sub.add_parser("own-instruction")
+    n.add_argument("--config", required=True)
+    n.add_argument("--data-root", required=True)
+    n.add_argument("--ids", required=True)
     d = sub.add_parser("config-diff")
     d.add_argument("--config", required=True)
     d.add_argument("--base", required=True)
@@ -303,7 +324,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     a = build_parser().parse_args(argv)
-    return {"sentence": cmd_sentence, "overrides": cmd_overrides, "config-diff": cmd_config_diff,
+    return {"sentence": cmd_sentence, "overrides": cmd_overrides, "own-instruction": cmd_own_instruction, "config-diff": cmd_config_diff,
             "composed": cmd_composed, "saved": cmd_saved, "summary": cmd_summary, "guard": cmd_guard,
             "beside-check": cmd_beside_check}[a.cmd](a)
 

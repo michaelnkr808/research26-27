@@ -228,6 +228,33 @@ def cmd_check(a) -> int:
     return report(a.out, out)
 
 
+def label_gaps(written: np.ndarray, row: dict, poses: int) -> tuple:
+    from teacher_turns import build_extrinsics, resample_path
+    want = build_extrinsics(resample_path(np.c_[row["path_raster_world_x"], row["path_raster_world_y"]], poses)[::3], row["start_facing_heading_degrees"])
+    if written.shape != want.shape:
+        return math.inf, math.inf
+    turn = np.einsum("nij,nij->n", written[:, :3, :3], want[:, :3, :3])
+    return float(np.linalg.norm(written[:, :2, 3] - want[:, :2, 3], axis=1).max()), float(np.degrees(np.arccos(np.clip((turn - 1) / 2, -1, 1))).max())
+
+
+def cmd_labels(a) -> int:
+    import pyarrow.parquet as pq
+    from export_walks import converted_files, extrinsics
+    limits, gaps, bad = config()["video_check"], {}, []
+    for s in SETS:
+        files = converted_files([a.run / "lerobot" / s])
+        for row in pq.read_table(a.inputs / "videos" / f"annotations-{s}.parquet").to_pylist():
+            e = C.episode_key(row["scene"], row["trajectory_id"])
+            folder = next(f for f in ("walks/poses/poses", "poses/poses") if (a.inputs / f / f"{e}.json").is_file())
+            poses = json.loads((a.inputs / folder / f"{e}.json").read_text(encoding="utf-8"))["n_poses"]
+            gaps[e] = label_gaps(extrinsics(files[e][0]), row, poses) if len(files.get(e, [])) == 1 else (math.inf, math.inf)
+            if not (gaps[e][0] <= limits["eye_max_m"] and gaps[e][1] <= limits["yaw_max_deg"]):
+                bad.append(e)
+    known = [g for g in gaps.values() if math.isfinite(g[0])]
+    return report(a.out, {"episodes": len(gaps), "bad": len(bad), "missing_or_of_another_length": len(gaps) - len(known), "largest_place_m": max((g[0] for g in known), default=None), "largest_heading_deg": max((g[1] for g in known), default=None),
+                          "passes": bool(not bad and set(gaps) == set(all_ids(a.inputs)))})
+
+
 def heard_sound(clip: np.ndarray, eid: str, frames: int, cfg: dict, gain_db: float) -> np.ndarray:
     import stopd_audio as D
     import stopd_lib as lib
@@ -278,14 +305,14 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Sound, features and videos for the training with the source beside or behind, made on one small machine (RUN-side-data.md)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for c, keys in {"inputs": ("results", "check3", "out-dir"), "layout": ("inputs", "walks", "routes", "out"), "encoder": ("inputs", "run", "out"), "fits": ("meta", "out"), "store": ("inputs", "features", "run"),
-                    "check": ("inputs", "run", "out"), "look": ("inputs", "run", "clips", "out")}.items():
+                    "check": ("inputs", "run", "out"), "labels": ("inputs", "run", "out"), "look": ("inputs", "run", "clips", "out")}.items():
         s = sub.add_parser(c)
         for k in keys:
             s.add_argument(f"--{k}", required=True, type=Path)
         if c == "fits":
             s.add_argument("--stop-at", required=True, type=int)
     a = ap.parse_args(argv)
-    return {"inputs": cmd_inputs, "layout": cmd_layout, "encoder": cmd_encoder, "fits": cmd_fits, "store": cmd_store, "check": cmd_check, "look": cmd_look}[a.cmd](a)
+    return {"inputs": cmd_inputs, "layout": cmd_layout, "encoder": cmd_encoder, "fits": cmd_fits, "store": cmd_store, "check": cmd_check, "labels": cmd_labels, "look": cmd_look}[a.cmd](a)
 
 
 if __name__ == "__main__":

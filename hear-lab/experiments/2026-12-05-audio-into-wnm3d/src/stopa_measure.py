@@ -562,6 +562,30 @@ def apply_training_metadata(H, path) -> dict:
     return rep
 
 
+def trained_statistics(run: Path, want: int, train: set) -> dict:
+    import stopa_runtime as R
+    rec = json.loads((Path(run) / "stopa_action_statistics.json").read_text(encoding="utf-8"))
+    R.check_action_statistics(rec, want, train)
+    saved = json.loads((Path(run) / "experiment_cfg" / "metadata.json").read_text(encoding="utf-8"))["interiorgs"]["statistics"]["action"]["nav_delta"]
+    for k in ("q01", "q99"):
+        if not np.allclose(saved[k], rec[0]["action"][k], rtol=1e-6, atol=0):
+            raise RuntimeError(f"the run's saved {k} of the actions is not the one it was trained with")
+    return rec[0]
+
+
+def check_statistics(scfg: dict, dataset, a) -> None:
+    if not scfg.get("action_statistics"):
+        return
+    import stopa_runtime as R
+    want, (train, _) = scfg["action_statistics"]["max_episodes"], C.train_heldout_ids(scfg)
+    if getattr(a, "metadata", None) and getattr(a, "pick", "listed") == "listed":
+        trained_statistics(Path(a.metadata).parents[1], want, train)
+    elif getattr(a, "data_root", None):
+        raise RuntimeError(f"{a.data_root} is not the training folder: its own action statistics are not the training's, and no --metadata of the training is given")
+    else:
+        R.check_action_statistics([getattr(ds, "_stopa_statistics", None) for ds in dataset.datasets], want, train)
+
+
 def set_transform_mode(H, mode) -> None:
     if mode is None:
         return
@@ -616,6 +640,7 @@ class Harness:
             P.install_statistics_record(LS.ShardedLeRobotSingleActionChunkDatasetInteriorGS)
         kw = {"mixture_kwargs": eval_mixture_kwargs(self.cfg)} if eval_dataset else {}
         self.dataset = instantiate(self.cfg.train_dataset, **kw)
+        check_statistics(self.scfg, self.dataset, a)
         self.collator = instantiate(self.cfg.data_collator)
 
     def key_of(self, index):
@@ -1043,7 +1068,13 @@ def cmd_budget(a) -> int:
 def cmd_value(a) -> int:
     """One config value for the block scripts (RUN-train.md); load_config refuses any value left pending."""
     scfg = C.load_config(a.config, allow_pending=a.allow_pending)
-    v = config_value(scfg, a.key)
+    try:
+        v = config_value(scfg, a.key)
+    except KeyError:
+        if a.default is None:
+            raise
+        print(a.default)
+        return 0
     if v == "pending":      # an Unresolved value reads "pending" too; only reachable with --allow-pending (the dry walk; RUN-train.md section 0)
         print("pending")
         return 0
@@ -1277,6 +1308,7 @@ def build_parser() -> argparse.ArgumentParser:
     v = sub.add_parser("value", help="print one config value (the block scripts' only way to read the config)")
     v.add_argument("--config", default=None)
     v.add_argument("--key", required=True, help="dotted, e.g. train.max_steps")
+    v.add_argument("--default", default=None, help="printed when the config has no such key")
     v.add_argument("--path", action="store_true", help="resolve as a path (relative to the experiment folder)")
     v.add_argument("--allow-pending", action="store_true",
                    help="the dry walk only: read the config although owner's values are pending (printed 'pending')")

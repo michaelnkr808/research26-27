@@ -23,11 +23,12 @@ KEPT=$TR/inputs/stopd                           # stop D's kept pose files: $KEP
 EXPORT=$TR/export                               # this machine's pose export and videos (not copied off: InteriorGS-derived)
 VCLI=$TR/vastcli                                # the vastai CLI for the timer (stop A's 2a)
 HFT=/dev/shm/hft                                # the Hugging Face token, tmpfs only (section 3a), deleted after setup
+HFT2=/dev/shm/hft2
 ENVIRON=/proc/1/environ                         # the container's start-up environment (CONTAINER_ID, CONTAINER_API_KEY)
 VKEY=$HOME/.config/vastai/vast_api_key          # mode 600; the CLI reads it by itself
 HF_TOKEN_FILES="$HOME/.cache/huggingface/token $HOME/.cache/huggingface/stored_tokens"   # must not exist after setup
 if [ "${TRAIN_DRY:-0}" = 1 ]; then
-  HFT=$TR/dry_hft; ENVIRON=$TR/dry_environ; VKEY=$TR/dry_vast_api_key; HF_TOKEN_FILES="$TR/dry_hf_token"
+  HFT=$TR/dry_hft; HFT2=$TR/dry_hft2; ENVIRON=$TR/dry_environ; VKEY=$TR/dry_vast_api_key; HF_TOKEN_FILES="$TR/dry_hf_token"
 fi
 
 # --- WNM-3D (route A check 2 RUN.md steps 2, 4, 5; stop A's pins, RUN-stopa.md 4a)

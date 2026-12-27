@@ -4,8 +4,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/vars.sh"
 O=$TR/out/$(cat $TR/run_name); STOP_AT=$(cat $TR/stop_at)
 mkdir -p $O/blocks $O/env
 set -Eeuo pipefail
-# on any failure: drop the token (setup only), write the manifest of what exists, then the marker the timer watches
-trap 'rc=$?; echo "$(date -u +%FT%TZ) $BLOCK FAILED (exit $rc) at line $LINENO: $BASH_COMMAND" | tee -a $O/steps.log; if [ "$BLOCK" = setup ]; then rm -f $HFT; fi; python3 $S2/src/make_manifest.py $O || true; touch $O/${KIND}_FAILED' ERR
+# on any failure: drop the token (setup only), write the marker the timer watches, then the manifest of what exists
+trap 'rc=$?; echo "$(date -u +%FT%TZ) $BLOCK FAILED (exit $rc) at line $LINENO: $BASH_COMMAND" | tee -a $O/steps.log; if [ "$BLOCK" = setup ]; then rm -f $HFT; fi; touch $O/${KIND}_FAILED; python3 $S2/src/make_manifest.py $O > /dev/null || true' ERR
 step() { echo "$(date -u +%FT%TZ) $BLOCK $*" | tee -a $O/steps.log; }
 
 # ---------------------------------------------------------------- dry mode (TRAIN_DRY=1): every external command logged
@@ -15,10 +15,11 @@ dlog() {   # one write per line, so background stubs (nvidia-smi in trial.sh) ca
   for a in "$@"; do line="$line"$'\t'"$a"; done
   printf '%s\n' "$line" >> $TR/dry.log
 }
+dry_fake() { [ -z "${TRAIN_DRY_FAKE:-}" ] || "${TRAIN_DRY_PY:?}" "$TRAIN_DRY_FAKE" "$@"; }
 if [ "$DRY" = 1 ]; then
   conda() { dlog conda "$@"; }
-  python() { dlog python "$@"; }
-  python3() { dlog python3 "$@"; }
+  python() { dlog python "$@"; dry_fake python "$@"; }
+  python3() { dlog python3 "$@"; dry_fake python "$@"; }
   pip() { dlog pip "$@"; }
   hf() { dlog hf "$@"; }
   vastai() { dlog vastai "$@"; }
@@ -29,9 +30,9 @@ if [ "$DRY" = 1 ]; then
   wget() { dlog wget "$@"; }
   curl() { dlog curl "$@"; }
   git() { dlog git "$@"; }
-  sha256sum() { dlog sha256sum "$@"; [ -t 0 ] || cat > /dev/null; }   # drains a pipe (no SIGPIPE upstream)
+  sha256sum() { dlog sha256sum "$@"; [ -z "${TRAIN_DRY_FAKE:-}" ] || { dry_fake sha256sum "$@"; return; }; [ -t 0 ] || cat > /dev/null; }   # drains a pipe (no SIGPIPE upstream)
   nohup() { dlog nohup "$@"; }
-  stdbuf() { dlog stdbuf "$@"; }
+  stdbuf() { dlog stdbuf "$@"; [ -z "${TRAIN_DRY_FAKE:-}" ] || { shift; "$@"; }; }
   lscpu() { dlog lscpu "$@"; }
   free() { dlog free "$@"; }
   df() { dlog df "$@"; }
@@ -39,7 +40,7 @@ if [ "$DRY" = 1 ]; then
   timeout() { dlog timeout "$@"; }
 fi
 # an external command called by path or through bash/env (dry: logged, not run)
-ext() { if [ "$DRY" = 1 ]; then dlog "$@"; else "$@"; fi; }
+ext() { if [ "$DRY" = 1 ]; then dlog "$@"; dry_fake "$@"; else "$@"; fi; }
 # a check on a file the machine's commands write (dry: logged, passes)
 chk() { if [ "$DRY" = 1 ]; then dlog chk "$@"; else "$@"; fi; }
 # one config value (stopa_measure.py value, which refuses a value left pending). Dry: the call is logged and the value

@@ -17,8 +17,8 @@ import instruction as I
 
 HELDOUT_SHARE = 0.20
 WEIGHTINGS = ("every_window", "halves_alike")
-LIMIT = ("train_dataset", "dataset_kwargs", "max_stats_episodes")
 RUN_FILES = {"weights": "model.safetensors", "metadata": "experiment_cfg/metadata.json", "conf": "experiment_cfg/conf.yaml", "model_config": "config.json"}
+NORMALIZATION = "action_normalization.json"
 
 
 def read_lists(folder: Path) -> dict:
@@ -112,17 +112,8 @@ def cmd_stats(a) -> int:
     return 0
 
 
-def override_lines(cfg: dict) -> list:
-    return I.override_lines(I.expected_instruction(cfg)) + [f"{I.dotted(LIMIT)}={cfg['action_statistics']['max_episodes']}"]
-
-
-def cmd_overrides(a) -> int:
-    print("\n".join(override_lines(C.load_config(a.config))))
-    return 0
-
-
 def composed(tree: dict, overrides: list, cfg: dict) -> dict:
-    limit, want = I.node_at(tree, LIMIT), override_lines(cfg)
+    limit, want = I.node_at(tree, I.LIMIT), I.config_overrides(cfg)
     rep = {"max_stats_episodes": limit, "wanted": cfg["action_statistics"]["max_episodes"], "overrides_missing": [w for w in want if w not in overrides],
            "instruction": I.check_tree(tree, I.expected_instruction(cfg))}
     rep["passed"] = limit == rep["wanted"] and not rep["overrides_missing"] and rep["instruction"]["passed"]
@@ -140,24 +131,98 @@ def cmd_composed(a) -> int:
 
 
 def run_statistics(run: Path, cfg: dict, conf: dict) -> dict:
+    import stopa_measure as SM
     want = cfg["action_statistics"]["max_episodes"]
-    rec = json.loads((run / "stopa_action_statistics.json").read_text(encoding="utf-8"))
-    whole = [want] * 4
-    if len(rec) != 1 or [I.node_at(conf, LIMIT)] + [rec[0][k] for k in ("limit", "episodes_in_folder", "episodes_used")] != whole:
-        raise SystemExit(f"REFUSED: the action statistics were not made from all {want} episodes: {[{k: v for k, v in r.items() if k != 'action'} for r in rec]}")
-    saved = json.loads((run / RUN_FILES["metadata"]).read_text(encoding="utf-8"))["interiorgs"]["statistics"]["action"]["nav_delta"]
-    norm = json.loads((run / "action_normalization.json").read_text(encoding="utf-8"))
+    if I.node_at(conf, I.LIMIT) != want:
+        raise SystemExit(f"REFUSED: the action statistics were not from all {want} episodes: the run's limit is {I.node_at(conf, I.LIMIT)}")
+    try:
+        rec = SM.trained_statistics(run, want, C.train_heldout_ids(cfg)[0])
+    except RuntimeError as exc:
+        raise SystemExit(f"REFUSED: {exc}")
+    norm = json.loads((run / NORMALIZATION).read_text(encoding="utf-8"))
     for k in ("q01", "q99"):
-        if not all(np.allclose(x[k], rec[0]["action"][k], rtol=1e-6, atol=0) for x in (saved, norm)):
+        if not np.allclose(norm[k], rec["action"][k], rtol=1e-6, atol=0):
             raise SystemExit(f"REFUSED: the run's saved {k} of the actions is not the one it was trained with")
-    return rec[0]
+    return rec
+
+
+def files_on_record(trained: Path, run: Path) -> dict:
+    rec = json.loads(trained.read_text(encoding="utf-8"))["files_sha256"]
+    bad = [k for k, f in RUN_FILES.items() if C.sha256_file(run / f) != rec[k]]
+    if bad:
+        raise SystemExit(f"REFUSED: {bad} are not the files of the training run on record")
+    return rec
+
+
+def cmd_aside(a) -> int:
+    rec = files_on_record(a.trained, a.run)
+    files = [(rec[k], a.run / f) for k, f in RUN_FILES.items()] + [(C.sha256_file(p), p) for p in (a.run / NORMALIZATION, a.trained)]
+    a.out.write_text("".join(f"{sha}  {f.relative_to(a.root)}\n" for sha, f in files), encoding="utf-8")
+    for _, f in files:
+        f.chmod(0o444)
+    print(f"{len(files)} files of the training listed by hash and made read-only")
+    return 0
+
+
+def gate_result(read: dict | None, code: int | None) -> dict:
+    if read is None:
+        return {"result": f"GATE NOT READ: its measurement ended early, exit {code} (blocks/gate_read.log)"}
+    if "unreadable" in read:
+        return {"result": f"GATE UNREADABLE: {read['unreadable']}"}
+    d = read[read["primary_set"]]
+    r = d["intact_minus_swapped"]
+    return {"result": f"GATE {'PASS' if r['step'] == 5 else 'MISS'}, reading {r['step']}: {r['reading']}", "step": r["step"], "interval": r["interval"],
+            "n_samples": d["n_samples"], "n_scenes": d["n_scenes"]}
+
+
+def not_copied(run: Path, weights: bool) -> list:
+    C.add_path(C.EXP.parent / "2026-11-26-step2-audio-check/src")
+    import make_manifest as MM
+    kept, bad = "runs/train/model.safetensors", []
+    if not (run / "WORK_DONE").is_file() and not list(run.glob("*_FAILED")):
+        return ["neither WORK_DONE nor a failure's marker: the chain is still running or was killed (chain_stop.sh)"]
+    if not (run / MM.NAME).is_file():
+        return [f"no {MM.NAME}"]
+    for x in MM.check(run):
+        what, _, name = x.removeprefix("not ").partition(" ")
+        left = what == "missing" and name != kept and (name.endswith(".safetensors") or "global_step" in name)
+        if not left and name != "COPYING" and not (name == "endstep.log" and what == "differs"):
+            bad.append(x)
+    if not weights:
+        return bad
+    listed = run / "env/weights.sha256"
+    if not listed.is_file():
+        return bad + ["no env/weights.sha256: no trained weights were set aside"]
+    files = dict(reversed(x.split("  ", 1)) for x in listed.read_text(encoding="utf-8").splitlines())
+    if kept not in files:
+        bad.append(f"env/weights.sha256 does not name {kept}")
+    return bad + [f"not the training's: {f}" for f, sha in files.items() if not (run / f).is_file() or C.sha256_file(run / f) != sha]
+
+
+def cmd_copied(a) -> int:
+    bad = not_copied(a.run, not a.no_weights)
+    if bad:
+        raise SystemExit("REFUSED, do not destroy the machine: " + "; ".join(bad))
+    says = [f.read_text(encoding="utf-8").strip() for f in (a.run / "gate.txt", a.run / "ENDED") if f.is_file()] + sorted(f.name for f in a.run.glob("*_FAILED"))
+    print(f"COPIED OFF {'without' if a.no_weights else 'with the'} trained weights: " + "; ".join(says))
+    return 0
+
+
+def cmd_reading(a) -> int:
+    if (a.read is None) == (a.exit is None):
+        raise SystemExit("give --read or --exit")
+    res = gate_result(json.loads(a.read.read_text(encoding="utf-8")) if a.read else None, a.exit)
+    res["then"] = ("the driving test may be asked for" if res.get("step") == 5 else
+                   "no driving test is asked for by default; the owner gets the result the same day and may still ask for it")
+    C.write_json(a.out, res)
+    line = f"{res['result']}; {res['then']}"
+    a.out.with_suffix(".txt").write_text(line + "\n", encoding="utf-8")
+    print(line)
+    return 0
 
 
 def cmd_decode(a) -> int:
-    rec = json.loads(a.trained.read_text(encoding="utf-8"))["files_sha256"]
-    bad = [k for k, f in RUN_FILES.items() if C.sha256_file(a.run / f) != rec[k]]
-    if bad:
-        raise SystemExit(f"REFUSED: {bad} are not the files of the training run on record")
+    rec = files_on_record(a.trained, a.run)
     if a.summary:
         s = json.loads(a.summary.read_text(encoding="utf-8"))
         got = {"weights": s["weights"]["sha256"], "metadata": s["listed"]["metadata"]["sha256"]}
@@ -190,16 +255,21 @@ def cmd_trained(a) -> int:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="The training inputs of train-side: the split, the feature statistics, the overrides, and after training what it drew and what it is decoded with")
+    ap = argparse.ArgumentParser(description="The training inputs of train-side: the split, the feature statistics, the composed overrides; after training what it drew, its files set aside, what it is decoded with, and the gate's result")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name, fn, args in (("split", cmd_split, "lists out"), ("stats", cmd_stats, "config data"), ("overrides", cmd_overrides, "config"),
-                           ("composed", cmd_composed, "config wnm3d-root dry-run-log out"), ("trained", cmd_trained, "config run out"), ("decode", cmd_decode, "trained run")):
+    for name, fn, args in (("split", cmd_split, "lists out"), ("stats", cmd_stats, "config data"),
+                           ("composed", cmd_composed, "config wnm3d-root dry-run-log out"), ("trained", cmd_trained, "config run out"), ("aside", cmd_aside, "trained run root out"), ("decode", cmd_decode, "trained run"), ("reading", cmd_reading, "out"), ("copied", cmd_copied, "run")):
         p = sub.add_parser(name)
         p.set_defaults(fn=fn)
         for x in args.split():
             p.add_argument(f"--{x}", type=Path, required=True)
         if name == "split":
             p.add_argument("--copy-to", type=Path)
+        if name == "copied":
+            p.add_argument("--no-weights", action="store_true")
+        if name == "reading":
+            p.add_argument("--read", type=Path)
+            p.add_argument("--exit", type=int)
         if name == "decode":
             p.add_argument("--summary", type=Path)
     a = ap.parse_args(argv)

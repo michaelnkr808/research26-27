@@ -25,3 +25,4 @@ schedule:
   reserve_min: 30
   budgets_min:
     losses: 50
+    training_overrun: 20
