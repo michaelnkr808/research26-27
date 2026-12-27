@@ -249,7 +249,7 @@ def where(parts: dict) -> str:
     above = [p for p in parts if parts[p]["starts"] and parts[p]["intact_minus_exchanged"]["lo"] > 0]
     if not above:
         return "over all starts together, in no part alone"
-    return "beside or behind to one side" if len(above) == len(PARTS) else above[0]
+    return "beside or behind to one side" if len(above) == len(PARTS) else "; ".join(above + [f"{p}: not shown" for p in PARTS if p not in above])
 
 
 def claim(main: dict, off: dict, place: str, n: int) -> str:

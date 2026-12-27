@@ -246,7 +246,7 @@ class Reading(Tmp):
 
     def test_one_part_alone_is_named(self):
         r = self.whole(lambda i: self.LEFT, lambda i: (self.RIGHT, self.LEFT)[i % 2], lambda i: self.RIGHT)[2]
-        self.assertIn("(beside)", r["claim"])
+        self.assertIn("(beside; behind to one side: not shown)", r["claim"])
         r = SL.where({p: {"starts": 5, "intact_minus_exchanged": {"lo": 0.0}} for p in SL.PARTS})
         self.assertIn("in no part alone", r)
 

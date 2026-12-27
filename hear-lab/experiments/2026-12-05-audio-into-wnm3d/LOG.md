@@ -1457,6 +1457,8 @@ The reading as printed: "the repaired mesh is used, at 500 rays; the side out of
 The ranges of the second line: from two starts of a room that always end alike to two that have nothing in common; the second start of a room is taken from the other part. So a second start hardly helps the bar and helps "beside or behind" clearly.
 **Reviews of #284** (fresh, read-only). At 50f83eba: a true copy after a failed block was refused, so the destroy line could not run; the wait for the upload had no end. At 97e895b1: a killed chain left its block running. At ed67c730: `chain_stop.sh` wrote into a log after the manifest and left the token. All fixed, each with a test.
 **Checked:** `test_side_train` 54 tests, OK, whole chain in dry mode in 19 endings; `test_train_blocks test_targeted test_train_fs1 test_dagger test_side_data test_side_loop test_stope` 207, OK (1 skipped). **Not tested:** installs, the GPU, the real trainer, losses and hydra; in the dry chain they are made up.
+**The sheet's dry run, after the merge of #284** (Mac, 2026-12-27 04:57Z): the lines of `RUN-train-side.md` in order, without the unit tests, against a stand-in machine with small made-up data and a made-up trainer: timer, upload, chain, weights first, the hash, the rest, `copied`, the destroy line. All ran, exit 0.
+**The two parts** (hear-planning, PLAN note): if only beside or only behind is shown, the printed claim now also says that the other is not.
 **Pending:** `splits.side.stats_sha256` (needs the store), `machine.stop_hours` (the quote).
 **Cost:** none. No instance exists.
 **Next step.** The owner's yes to side-data-v1, its run, the owner's look at the ten walks, then the training's quote.
