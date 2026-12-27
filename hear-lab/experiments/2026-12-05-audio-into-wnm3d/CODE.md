@@ -720,7 +720,7 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 
 | File | What it does |
 |---|---|
-| `src/side_data.py` | on the Mac `inputs` (what goes up; ids, local) and `look` (the ten walks with their sound, checked before the machine is destroyed); on the machine `layout` (walks and routes in one folder as stop D's), `encoder` (this machine's tokens against stop D's), `fits` (is there time), `store`, `check` |
+| `src/side_data.py` | on the Mac `inputs` (what goes up; ids, local) and `look` (the ten walks with their sound, checked before the machine is destroyed), and `labels` (what the converter wrote for every walk and route, places and headings, against its own rule); on the machine `layout` (walks and routes in one folder as stop D's), `encoder` (this machine's tokens against stop D's), `fits` (is there time), `store`, `check` |
 | `src/side_data_blocks/` | `run.sh` (the routes' sound, and the order of the rest), `video.sh` (GN0, all videos, the converter), `encoder.sh` (MiDasheng's set-up), `features.sh` (features and store) |
 | `src/train_blocks/encoder_env.sh` | MiDasheng's environment and model, shared with the driving test's `dagger_blocks/loopenv.sh` |
 | `src/export_walks.py` | with `walks: all` and `--exp-config` every walk of every set; `read` finds each walk in one of several converted folders |
