@@ -76,7 +76,7 @@ While it sets itself up, the store, the converted data and the lists, about 3.3 
 | `inputs` | the run's name; the gate's list by hash; every training walk and route converted once, none more, each as long as its sound; the same for the held-out and development folders; no saved action statistics in the training folder; the overrides, read back from the composed configuration | `RUN_FAILED` | about 1 h |
 | `recheck` | zero-init, batch 12 fits, the timed steps, the overfit on 8 episodes | `RECHECK_FAILED` | about 3 h |
 | `instr_pre` | the instruction and the statistics' limit in every configuration so far | `RUN_FAILED` | about 3 h |
-| `guard` | 2,200 steps at this machine's timed median + the gate's 50 min + 30 min reserve fit before the stop | no training: `ENDED`, then `finish` and `WORK_DONE` | about 3 h |
+| `guard` | 2,200 steps at this machine's timed median + 20 min overrun + the gate's 50 min + 30 min reserve fit before the stop | no training: `ENDED`, then `finish` and `WORK_DONE` | about 3 h |
 | `train` | the training, once | `RUN_FAILED` | up to the whole training |
 | `instr_post` | the instruction as saved with the weights | `RUN_FAILED` | the whole training |
 | `trained` | half walks and half routes in every batch, afresh in every pass; the action statistics from all 748 | `RUN_FAILED` | the whole training |
@@ -88,7 +88,7 @@ The hours are sums from section 6 (`speculative`); the money is pending the quot
 
 - **Before the training** every miss ends the run, so the training is not paid for.
 - **The gate:** only reading 5 lets the driving test be asked for by default. After a miss, or if it is unreadable or was not read, no driving test is asked for by default; the owner gets the result the same day and may still ask for it. The weights are kept in every case.
-- **The guard counts with the timed median.** If the training then runs slower, the gate's own guard may find too little time left: "GATE NOT READ".
+- **The guard counts with the timed median and 20 min on top.** train-fs1's training took 905 min where its timed median said 893 (24.34 s a step; its `steps.log`, `verified`). If it runs over by more, the gate's own guard may find too little time left: "GATE NOT READ".
 - **A failure in `train`, `instr_post`, `trained` or `aside`:** copy off with the weights if there are any, then to hear-planning before the destroy.
 - The timer stops the machine 45 min after `WORK_DONE` or a failure, unless `COPYING` is there, and at the stop in any case.
 
@@ -128,6 +128,6 @@ The destroy runs only after "COPIED OFF with the trained weights": every file of
 | `finish`, copy-off | 10 | side-probe-v1: 4.7 GB in 9 min (LOG 2026-12-26); rounded up |
 | **Together** | **1,131, about 19 h**, or up to about 1,190 with the slow upload | `speculative` |
 
-**The stop is pending the owner's yes.** With these times the guard is reached about 2.7 h after the create, or 3.8 h with the slow upload, and needs 985 min (905 + 50 + 30) from there: a stop under about 19.2 h, or 20.2 h, ends the run without a training. A slower machine needs more: each second a step adds 37 min.
+**The stop is pending the owner's yes.** With these times the guard is reached about 2.7 h after the create, or 3.8 h with the slow upload, and needs 993 min (893 at the timed median + 20 + 50 + 30) from there: a stop under about 19.3 h, or 20.3 h, ends the run without a training. A slower machine needs more: each second a step adds 37 min.
 
 **The price is pending the quote.** For comparison, train-fs1's machine cost 1.042 USD an hour with 200 GB of disk (LOG 2026-12-14). The quote names the gate as its own item, tells the owner that it is read in the development rooms, and adds the traffic: about 52 GB of checkpoints and the environments, whose size was not measured. The disk: train-fs1's 200 GB held one environment and the 462 rooms' videos more than is needed here.
