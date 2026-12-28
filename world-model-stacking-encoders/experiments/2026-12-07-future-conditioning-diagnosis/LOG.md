@@ -867,3 +867,8 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 - **Spread:** dinov3 at t_d 10 is 85.70 / 65.85 / 80.25 on clean; pass 42 is also its lowest on LIBERO-Plus (49.970 / 34.536 / 40.718). Its clean gap G rests much on that pass: per pass 6.850 / 24.250 / 13.850.
 - **Not run:** t_d 5 and 8, and the pair at t_d 1 (each waits on its own go).
 - **Next step:** the README by reviewed pull request.
+
+## 2026-12-28T12:20Z [agent] README merged (PR #288): Part A no case, Part B case B1
+- **Review:** clean at 641de2eb2975, no must-fix; its six optional points taken in 9781974a6532, no number changed. Tests all ok; the reader's rerun is byte-equal to `analysis/part-a-reading-2026-12-28.txt`.
+- **Not run:** t_d 5 and 8 on clean LIBERO, and the pair (t_d 1, and clean passes 42 and 43 at t_d 10). Each needs its own go.
+- **Next step:** none here for this session; what follows is the lead's and the owner's.
