@@ -2298,3 +2298,14 @@ For the design amendment: angle bins fixed before any reading, near straight beh
 - **Test size:** the specialist and planning recommend up to two starts per room (262 in 193 rooms). It hardly moves the main bar and raises the chance to show both parts, beside and behind, from 0.37 to 0.54 to 0.59 at a true effect of 0.20; a gain over silence would still most likely not be shown (0.20 to 0.32). `Speculative`; the lead chooses with the training quote.
 
 **Next step:** the lead looks at the ten walks; then hear-experiment takes the price again and planning asks for the training rental.
+
+**Forty-eighth addendum, 2026-12-28T21:58Z [agent, lead, planning].** The lead looked at two of the ten walks, found a real flaw in the endings, and keeps the walks. No rental is approved; nothing new was run on paid compute.
+
+- **The look (planning window).** The lead on numbers 01 and 02: "one is wrong. It faces away from the sound at the end. 2 goes towards the sound." Planning said the other eight need no look, recommended keeping the walks, and asked whether to keep them and have the day's training price checked. The answer: "yes sure".
+- **The lead is right about 01** (`verified`, planning, from the saved windows of `side-data-v1` and its inputs): the source starts 60 degrees to the left, comes into view, and is 178 degrees off, almost straight behind, at the last frame. The robot passes it at 1.2 m and ends 1.6 m away. Hearing this matches the geometry, so sound and picture agree there.
+- **Why:** only the first turn is ours. The rest is the GN-Matrix route, which ends near the object and need not face it. Planning's earlier check covered the start of each walk, not its end.
+- **How common** (`verified`, planning's scratch scripts; hear-experiment recounts for its own note): the source is more than 90 degrees off at the last window in 52 of 371 training walks, 8 of 77 held out and 23 of 180 development, and in 56 of 377 training routes and 18 of 85 held out. Windows of the training walks with the source beyond 90 degrees after it had been within 43: 209 of 12,320.
+- **What it does to the question:** at 2 m all 628 walks lie on the source's side of the start heading, so the main reading's part of the walk is right in every one. That the endings matter little for that reading is reasoning, not a test (`speculative`).
+- **Limit on the claim, new:** nothing is claimed about the model stopping at the source or facing it. Cutting the endings was the alternative; it means rebuilding part of the data and losing examples of stopping.
+
+**Next step:** hear-experiment adds a dated note to the experiment's `PLAN.md` by reviewed pull request and searches the training price (search only); planning brings the lead the quote, which needs its own yes in the hear-experiment window.
