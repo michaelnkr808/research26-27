@@ -1,0 +1,54 @@
+[one training seed per checkpoint; a lead, not a finding]
+Part A: t_d sweep on the joint-mask checkpoints (PLAN Reading rule; printed values rounded to 3 decimals, compared unrounded)
+clean c-radiov4         t_d  1: pass 41 77.250 (1545/2000, missing 0), pass 42 79.250 (1585/2000, missing 0), pass 43 73.500 (1470/2000, missing 0); mean 76.667; checkpoint /mnt/runs/runs/pairings-c-radiov4-s0
+clean c-radiov4         t_d 10: pass 41 76.650 (1533/2000, missing 0), pass 42 83.650 (1673/2000, missing 0), pass 43 84.850 (1697/2000, missing 0); mean 81.717; checkpoint /mnt/runs/runs/pairings-c-radiov4-s0
+clean dinov3            t_d  1: pass 41 83.600 (1672/2000, missing 0), pass 42 79.250 (1585/2000, missing 0), pass 43 80.800 (1616/2000, missing 0); mean 81.217; checkpoint /mnt/runs/runs/pairings-dinov3-s0
+clean dinov3            t_d 10: pass 41 85.700 (1714/2000, missing 0), pass 42 65.850 (1317/2000, missing 0), pass 43 80.250 (1605/2000, missing 0); mean 77.267; checkpoint /mnt/runs/runs/pairings-dinov3-s0
+clean none              t_d  1: pass 41 91.650 (1833/2000, missing 0), pass 42 87.200 (1744/2000, missing 0), pass 43 87.800 (1756/2000, missing 0); mean 88.883; checkpoint /mnt/proxy/runs/baseline-none-s0
+clean none              t_d 10: pass 41 92.550 (1851/2000, missing 0), pass 42 90.100 (1802/2000, missing 0), pass 43 94.100 (1882/2000, missing 0); mean 92.250; checkpoint /mnt/proxy/runs/baseline-none-s0
+lp    c-radiov4         t_d  1: pass 41 39.472 (3959/10030, missing 0), pass 42 45.344 (4548/10030, missing 0), pass 43 41.635 (4176/10030, missing 0); mean 42.150; checkpoint /mnt/runs/runs/pairings-c-radiov4-s0
+lp    c-radiov4         t_d 10: pass 41 43.559 (4369/10030, missing 0), pass 42 44.277 (4441/10030, missing 0), pass 43 45.982 (4612/10030, missing 0); mean 44.606; checkpoint /mnt/runs/runs/pairings-c-radiov4-s0
+lp    dinov3            t_d  1: pass 41 43.529 (4366/10030, missing 0), pass 42 47.647 (4779/10030, missing 0), pass 43 45.773 (4591/10030, missing 0); mean 45.650; checkpoint /mnt/runs/runs/pairings-dinov3-s0
+lp    dinov3            t_d 10: pass 41 49.970 (5012/10030, missing 0), pass 42 34.536 (3464/10030, missing 0), pass 43 40.718 (4084/10030, missing 0); mean 41.741; checkpoint /mnt/runs/runs/pairings-dinov3-s0
+lp    dinov3+c-radiov4  t_d 10: pass 41 47.827 (4797/10030, missing 0), pass 42 42.672 (4280/10030, missing 0), pass 43 36.740 (3685/10030, missing 0); mean 42.413; checkpoint /mnt/runs/runs/pairings-dinov3-c-radiov4-s0
+lp    none              t_d  1: pass 41 50.638 (5079/10030, missing 0), pass 42 53.031 (5319/10030, missing 0), pass 43 49.551 (4970/10030, missing 0); mean 51.073; checkpoint /mnt/proxy/runs/baseline-none-s0
+lp    none              t_d 10: pass 41 50.229 (5038/10030, missing 0), pass 42 48.136 (4828/10030, missing 0), pass 43 54.128 (5429/10030, missing 0); mean 50.831; checkpoint /mnt/proxy/runs/baseline-none-s0
+lp: baseline N1 = P(none, 1) - P(none, 10) = 0.243 'about the same', 'passes disagree' (per pass 0.409 / 4.895 / -4.576)
+lp dinov3: G 9.089, D1 5.424, R1 3.908, d_k 7.109 / 5.384 / 3.779 (bands ['high', 'high', 'middle']), zone 'stays', 'passes disagree' [baseline changed by t_d = 1]
+lp c-radiov4: G 6.225, D1 8.923, R1 -2.456, d_k 11.167 / 7.687 / 7.916 (bands ['high', 'high', 'high']), zone 'stays', 'widens' [baseline changed by t_d = 1]
+clean: baseline N1 = P(none, 1) - P(none, 10) = -3.367 'lower at t_d = 1', 'passes disagree' (per pass -0.900 / -2.900 / -6.300)
+clean dinov3: G 14.983, D1 7.667, R1 3.950, d_k 8.050 / 7.950 / 7.000 (bands ['high', 'high', 'middle']), zone 'stays', 'passes disagree' [baseline changed by t_d = 1]
+clean c-radiov4: G 10.533, D1 12.217, R1 -5.050, d_k 14.400 / 7.950 / 14.300 (bands ['high', 'high', 'high']), zone 'stays' [baseline changed by t_d = 1]
+validity gate (clean P(none, 1) >= 90.0): FAILED
+case: no case: validity gate failed, clean P(none, 1) below 90.0 ('baseline changed by t_d = 1')
+Also reported (descriptive, no zone): clean P(c, t_d) along t_d with the held sigma; D(e, t_d) = P(none, t_d) - P(e, t_d)
+  clean none: t_d 1 (held sigma 1.000) 88.883; t_d 10 (held sigma none held (step 10 reads 0.357)) 92.250
+  clean dinov3: t_d 1 (held sigma 1.000) 81.217; t_d 10 (held sigma none held (step 10 reads 0.357)) 77.267
+  clean c-radiov4: t_d 1 (held sigma 1.000) 76.667; t_d 10 (held sigma none held (step 10 reads 0.357)) 81.717
+  clean D(dinov3, t_d): t_d 1 7.667; t_d 10 14.983
+  clean D(c-radiov4, t_d): t_d 1 12.217; t_d 10 10.533
+  clean c-radiov4 t_d 1 pass 41 by suite: libero_10 294/500; libero_goal 362/500; libero_object 489/500; libero_spatial 400/500
+  clean c-radiov4 t_d 1 pass 42 by suite: libero_10 255/500; libero_goal 415/500; libero_object 485/500; libero_spatial 430/500
+  clean c-radiov4 t_d 1 pass 43 by suite: libero_10 250/500; libero_goal 415/500; libero_object 358/500; libero_spatial 447/500
+  clean c-radiov4 t_d 10 pass 41 by suite: libero_10 336/500; libero_goal 339/500; libero_object 468/500; libero_spatial 390/500
+  clean c-radiov4 t_d 10 pass 42 by suite: libero_10 374/500; libero_goal 415/500; libero_object 472/500; libero_spatial 412/500
+  clean c-radiov4 t_d 10 pass 43 by suite: libero_10 338/500; libero_goal 441/500; libero_object 464/500; libero_spatial 454/500
+  clean dinov3 t_d 1 pass 41 by suite: libero_10 323/500; libero_goal 410/500; libero_object 488/500; libero_spatial 451/500
+  clean dinov3 t_d 1 pass 42 by suite: libero_10 281/500; libero_goal 385/500; libero_object 491/500; libero_spatial 428/500
+  clean dinov3 t_d 1 pass 43 by suite: libero_10 275/500; libero_goal 416/500; libero_object 457/500; libero_spatial 468/500
+  clean dinov3 t_d 10 pass 41 by suite: libero_10 353/500; libero_goal 458/500; libero_object 430/500; libero_spatial 473/500
+  clean dinov3 t_d 10 pass 42 by suite: libero_10 287/500; libero_goal 331/500; libero_object 362/500; libero_spatial 337/500
+  clean dinov3 t_d 10 pass 43 by suite: libero_10 282/500; libero_goal 444/500; libero_object 456/500; libero_spatial 423/500
+  clean none t_d 1 pass 41 by suite: libero_10 404/500; libero_goal 466/500; libero_object 499/500; libero_spatial 464/500
+  clean none t_d 1 pass 42 by suite: libero_10 387/500; libero_goal 410/500; libero_object 493/500; libero_spatial 454/500
+  clean none t_d 1 pass 43 by suite: libero_10 399/500; libero_goal 414/500; libero_object 477/500; libero_spatial 466/500
+  clean none t_d 10 pass 41 by suite: libero_10 426/500; libero_goal 471/500; libero_object 489/500; libero_spatial 465/500
+  clean none t_d 10 pass 42 by suite: libero_10 397/500; libero_goal 462/500; libero_object 488/500; libero_spatial 455/500
+  clean none t_d 10 pass 43 by suite: libero_10 434/500; libero_goal 463/500; libero_object 495/500; libero_spatial 490/500
+  lp c-radiov4 t_d 1 by category (three passes pooled): Background Textures 967/3228 = 29.957; Camera Viewpoints 1016/4797 = 21.180; Language Instructions 2279/4611 = 49.425; Light Conditions 1940/3426 = 56.626; Objects Layout 2650/4575 = 57.923; Robot Initial States 1816/4650 = 39.054; Sensor Noise 2015/4803 = 41.953
+  lp c-radiov4 t_d 10 by category (three passes pooled): Background Textures 1072/3228 = 33.209; Camera Viewpoints 1177/4797 = 24.536; Language Instructions 2384/4611 = 51.702; Light Conditions 2040/3426 = 59.545; Objects Layout 2756/4575 = 60.240; Robot Initial States 1989/4650 = 42.774; Sensor Noise 2004/4803 = 41.724
+  lp dinov3 t_d 1 by category (three passes pooled): Background Textures 1132/3228 = 35.068; Camera Viewpoints 1216/4797 = 25.349; Language Instructions 2523/4611 = 54.717; Light Conditions 2188/3426 = 63.865; Objects Layout 2788/4575 = 60.940; Robot Initial States 1856/4650 = 39.914; Sensor Noise 2033/4803 = 42.328
+  lp dinov3 t_d 10 by category (three passes pooled): Background Textures 1031/3228 = 31.939; Camera Viewpoints 1038/4797 = 21.639; Language Instructions 2197/4611 = 47.647; Light Conditions 2151/3426 = 62.785; Objects Layout 2495/4575 = 54.536; Robot Initial States 1794/4650 = 38.581; Sensor Noise 1854/4803 = 38.601
+  lp dinov3+c-radiov4 t_d 10 by category (three passes pooled): Background Textures 923/3228 = 28.594; Camera Viewpoints 1073/4797 = 22.368; Language Instructions 1964/4611 = 42.594; Light Conditions 2261/3426 = 65.995; Objects Layout 2594/4575 = 56.699; Robot Initial States 1894/4650 = 40.731; Sensor Noise 2053/4803 = 42.744
+  lp none t_d 1 by category (three passes pooled): Background Textures 692/3228 = 21.437; Camera Viewpoints 1268/4797 = 26.433; Language Instructions 3167/4611 = 68.684; Light Conditions 2346/3426 = 68.476; Objects Layout 3218/4575 = 70.339; Robot Initial States 2648/4650 = 56.946; Sensor Noise 2029/4803 = 42.244
+  lp none t_d 10 by category (three passes pooled): Background Textures 664/3228 = 20.570; Camera Viewpoints 1255/4797 = 26.162; Language Instructions 3212/4611 = 69.660; Light Conditions 2363/3426 = 68.973; Objects Layout 3301/4575 = 72.153; Robot Initial States 2658/4650 = 57.161; Sensor Noise 1842/4803 = 38.351
