@@ -402,3 +402,9 @@
 - **Not affected (verified by reading):** number of environments, 1 thread per simulator process, seeds and starting noise per call, step limits, job order.
 - **Effect on outcomes (speculative, not tested):** last digits of an action may change, so single episodes may flip.
 - **If the request must change later:** pin `--torch-threads` in the pod script and change every cell and seed of the comparison together.
+
+## 2026-12-28T10:13Z [agent] 16-layer scoring: 8 of 12 clean Jobs complete; next submitted; no outcome opened
+- **Shards ended (verified, structure only):** none-f-s0-e42-2 (PCIe, 0.70 h, GPU 79.4%); none-f-s0-e42-3 (SXM4, 0.83 h, GPU 75.1%); none-j-s0-e43-0 (PCIe, 0.67 h, GPU 84.8%). Each: exit 0, all declared records there and equal to the printed sha256, right checkpoint sha, 16 layers and the cell's mask in every row, no double key, no row with an error, env bundle key 9182f8131559; clean shards 500 of 500 at the Job's evaluation seed. GPU is the mean over the rollout phase.
+- **Clean Jobs complete:** dinov3-f-s0-e41, dinov3-f-s0-e42, dinov3-j-s0-e41, dinov3-j-s0-e42, none-f-s0-e41, none-f-s0-e42, none-j-s0-e41, none-j-s0-e42.
+- **Submitted, test-set use logged before any outcome is read:** `stacking-encoders-l16-a100-clean-dinov3-j-s0-e43`, clean LIBERO, 2,000 rollouts, evaluation seed 43, no `--t-d`, checkpoint a8b5dd779b20, file sha256 fd2f9839b62b, uid 40ac846a-a287-4ff2-ac20-c85e71e7022e, created 2026-12-28T10:13:58Z. Code check, preflight and server dry run passed. Go: the owner's words of 05:48Z.
+- **Count:** 6 GPUs, 4 unfinished Jobs, A100 4 of 4.
