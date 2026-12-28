@@ -394,3 +394,11 @@
 - **Since 14:13Z (verified):** 115 pods of other namespaces started on those 8 nodes, 97 with a request under 4 CPU. In 751 minute samples a card was free in 63; free with room for 4 CPU and 36Gi in 1, for 4 CPU and 26Gi in 1, for 3 CPU and 30Gi in 1, for 2 CPU and 30Gi in 5. The sampling misses gaps under a minute.
 - **Our use (verified, clean shards):** CPU about 2.2 on average, 3.2 at the 5-minute peak, no throttling; memory rss at most 22.9 GiB.
 - **Not proposed:** 2 CPU (limit 2.4 would throttle the peaks; effect unmeasured) and the us-central nodes (42 more 80 GB cards, also full; `_standards/08` keeps compute in the storage's region). The files stay as they are.
+
+## 2026-12-28T02:51Z [agent] The pod's CPU limit is a scoring setting: do not change it within the comparison; the 2-CPU trial is dropped
+- **Decision (lead):** no 2-CPU trial for none-j e43; every scoring file stays at 4 CPU (limit 4.8). A setting that differs in one cell or one seed is not worth a thin queueing gain. Nothing was deleted or resubmitted.
+- **Threads (verified, read in `src/rollout.py` at 6cd1ad341621):** `--torch-threads` defaults to `pod_cpus()` (lines 443 and 840), the cgroup quota rounded down, and `eval_clean_pod.sh` does not set the flag. Limit 4.8 gives 4 threads in the main process; limit 2.4 would give 2.
+- **Batching (verified, same file, line 722):** an inference batch runs when every busy simulator waits, or once the oldest request has waited `gather_s` (default 0.05 s). Slower simulators can change how requests are grouped; the grouping depends on wall time at 4 CPU too.
+- **Not affected (verified by reading):** number of environments, 1 thread per simulator process, seeds and starting noise per call, step limits, job order.
+- **Effect on outcomes (speculative, not tested):** last digits of an action may change, so single episodes may flip.
+- **If the request must change later:** pin `--torch-threads` in the pod script and change every cell and seed of the comparison together.
