@@ -850,3 +850,8 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 ## 2026-12-28T10:14Z [agent] none e42 at t_d 10: 3 of 4 shards done, shard 3 Pending, outcome not opened
 - **Shard 2 (verified, structure only):** exit 0, 500 of 500, records equal to the printed sha256, checkpoint b25e63e61d62, t_d 10 and evaluation seed 42 in every row, no error row, GPU 86.9% over the rollout phase. Saved in `results/clean/none-td10-e42/`.
 - **Open:** shard 3 waits for a GPU and needs about 1.1 h; the Job's deadline is 2026-12-28T23:46Z. This was its one resubmit.
+
+## 2026-12-28T12:12Z [agent] All six t_d 10 clean passes are complete, 24 of 24 shards; none opened
+- **none e42 (verified, kubectl):** complete at 2026-12-28T12:12:30Z, before its deadline. Shard 3: exit 0, 500 of 500, records equal to the printed sha256, checkpoint b25e63e61d62, t_d 10 and evaluation seed 42 in every row, no error row, GPU 91.3% over the rollout phase.
+- **Reading folders:** `results/clean/<none|dinov3|c-radiov4>-td10-e<42|43>/`, four pod logs each. The two reruns of finished none e42 shards are not in them: shard 1's log is in `none-td10-e42/resubmit/`, shard 0's was not saved.
+- **Next step:** the lead recounts; no outcome is read before that.
