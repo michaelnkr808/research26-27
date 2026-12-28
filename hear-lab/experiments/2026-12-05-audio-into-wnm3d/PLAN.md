@@ -2132,3 +2132,41 @@ In return the gate is read in rooms that neither our training nor the released m
 **A limit the paper states:** the rule keeps only places with open floor on both sides of the robot, and so rooms that have such places. The result speaks about those, not about narrow corridors or crowded rooms.
 
 **Whose is what.** The floor maps are InteriorGS's, the free cells and the margin GN-Bench-Tools'. Asking them of both turns and of the first 2 m is ours. Code: `src/side_floor.py`, `src/side_walks.py inputs --floor`.
+
+### 2026-12-28: how the walks end (the owner's look at the ten walks; they stay as they are)
+
+**In short:** most walks do not end facing the source, and some end with it behind the robot. The owner saw it, and the walks are kept. So this training supports no claim that the model learns to stop at the source or to face it. The main reading, the heading after 2 m, is unchanged. Written after side-data-v1 and before any training; Mac only, nothing rented, no rental approved.
+
+**The look.** The owner watched and listened to the first two of the ten walks (planning window, relayed by hear-planning, 2026-12-28): "one is wrong. It faces away from the sound at the end. 2 goes towards the sound." hear-planning told them the other eight need no look, recommended keeping the walks as they are, and asked whether to keep them and have the price checked. The answer: "yes sure". So nothing is trimmed and nothing is made again.
+
+**They are right about the first one.** The source starts 60 degrees to the left, comes into view, is closest at 1.21 m and lies 178 degrees off at the last window, 1.64 m away. **Why:** only the start of a walk is ours, an arc that turns toward the source and joins a GN-Matrix route. The rest is that route, and it ends near the object, not facing it. GN-Matrix's own routes end the same way.
+
+**How often** (`verified`, counted from the windows and poses of side-data-v1 by hear-planning and again by hear-experiment with separate code; "in view" means within 43 degrees of the heading, "past" means more than 90 degrees off after having been in view):
+
+| set | episodes | source more than 90 degrees off at the last window | windows | windows past the source | episodes with such windows |
+|---|---|---|---|---|---|
+| walks, training | 371 | 52 | 12,320 | 209 | 62 |
+| walks, held out | 77 | 8 | 2,875 | 25 | 11 |
+| walks, development | 180 | 23 | 6,150 | 130 | 29 |
+| routes, training | 377 | 56 | 13,168 | 266 | 60 |
+| routes, held out | 85 | 18 | 3,547 | 66 | 20 |
+
+At 2 m walked, all 628 walks are on the source's side of the starting heading.
+
+**What it means for the main reading.**
+- **The heading after 2 m** is read before the ending matters: the loop is cut at 2 m or 8 queries, and in the training walks 2 of the 209 windows past the source lie in the first 2 m.
+- **Does "source behind" teach two things?** Hardly. With the source 90 to 160 degrees off, the walk's next 8 steps lead to its side in all 706 training windows where it has not been in view yet, and in 84 of 112 where it has (windows whose next steps cover less than 0.3 m are left out). In the routes it is 229 of 279 and 135 of 179.
+- That the endings have only a small effect on the main reading is reasoning from these counts, **not a test**. No training without them is run.
+
+**What it means for the gate.** The 461 steps are the first 4 of a walk, before the source is in view, so none is past it. But the action loss covers the next 32 steps. In 46 of the 461 (19 walks, 18 rooms, 33 of the 46 beside) that stretch reaches past the source; it is never in the first block, and it is 174 of the 13,130 label steps, 1.3 %. Both conditions are scored against the same label, so it cannot favour one of them by itself; it can blur the difference a little (reasoning, not a test). **The gate, its steps and its limits stay as they are.**
+
+**Beside the gate, without a bar** (agreed by hear-planning, 2026-12-28, before the training): the same difference, intact minus exchanged with its interval over rooms, on the other 415 steps in 121 rooms, 180 of them beside. **No decision rests on it,** whatever it shows and whether or not it agrees with the gate. The list is fixed now: every step of the 461 whose next 32 steps hold no place where the source is past, made by `src/side_gate_beside.py list`. It names rooms, so it stays local; its sha256 is a16be7f2fe23175d857b0423a031cbcc42d2203906bc18091830f6597a8dc36e, which stands in `config-side-gate.yaml` (`beside_the_gate`), and `read` refuses any other list. It is read on the Mac from the gate's saved losses, so the rental does nothing more.
+
+**The limit this sets:** no claim that the model learns to stop at the source or to face it, from this training or its driving tests. How the walks end is described, no more.
+
+### 2026-12-28: the training is approved, and the test pass takes 262 starts (the owner's words in the experiment window; written before the rental and before any model runs on a test start)
+
+**The owner:** "Yes, rent one A100 in Poland for the training at about $1.27 an hour, stop after 23 hours, spend at most $31. Plan the final test with 262 starts."
+
+- **The training** (`RUN-train-side.md`): one rental, one try, the stop 23 h after the create (`machine.stop_hours`), at most 31 USD with traffic. It covers no driving test: the development drive and the test pass are each a rental with its own quote and yes.
+- **The size of the test pass is fixed:** 262 starts, up to two per room, a room's second start taken from the other part (beside or behind). The room is the unit of the interval, not the start (`results/side-sizing-v1/sizing.json`). 262 is the count from geometry before the turn limit; if some drop out when the starts are drawn, the number left is what is driven, and it is reported.
