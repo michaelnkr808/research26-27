@@ -2,7 +2,7 @@
 
 One rental of a large machine that only trains and then reads the gate on the development walks. The driving test is a rental of its own (`RUN-side-loop.md`). Sound, features and converted videos all come from the Mac (side-data-v1), so nothing is rendered or encoded here. Plan: PLAN amendments "2026-12-26: the source beside or behind" and "2026-12-26: the gate on the development walks". Values: `config-train-side.yaml` and `config-side-gate.yaml`. Code: `src/side_train_blocks/` on top of the earlier trainings' blocks (CODE.md, "Training on the walks beside the routes").
 
-**Not approved.** The owner says yes to this rental in the experiment window, on a quote, before anything is rented. One try: nothing starts the training a second time, and a second try is a new decision of the owner's.
+**Approved by the owner on 2026-12-28** (their words: PLAN, the amendment of that day): one A100 SXM4 80 GB in Poland at about 1.27 USD an hour, the stop at 23 h, at most 31 USD. One rental, one try: nothing starts the training a second time, and a second try is a new decision of the owner's.
 
 On the Mac: `X=hear-lab/experiments`, `E=$X/2026-12-05-audio-into-wnm3d`, `S2=$X/2026-11-26-step2-audio-check`, `<MAIN>` the main checkout, `<COMMIT>` the merged commit, `<CODE>` a detached worktree at it, `<PY>` /opt/homebrew/bin/python3.11, `<ID>` `<host>` `<port>` the instance. On the machine: `O=/workspace/tr/out/train-side`, `R=/workspace/tr/repo/$E`. Set `X`, `E`, `S2`, `O` and `R` in the Mac's shell first. Indented lines are commands.
 
@@ -32,7 +32,7 @@ On the Mac: `X=hear-lab/experiments`, `E=$X/2026-12-05-audio-into-wnm3d`, `S2=$X
 
 ## 1. Machine
 
-As train-fs1's: one A100 SXM4 80 GB, at least 32 cores, at least 64 GB RAM, CUDA 12.9 or newer in the driver, reliability at least 0.99, 200 GB disk, image `nvidia/cuda:12.9.1-devel-ubuntu22.04`. `vastai show user` must say HEAR Lab. The first three lines must print a number of hours and 2700 before anything bills:
+As train-fs1's: one A100 SXM4 80 GB, at least 32 cores, at least 64 GB RAM, CUDA 12.9 or newer in the driver, reliability at least 0.99, 200 GB disk, in Poland and at most 1.30 USD an hour with the disk (the price is searched again right before the create; hear-planning, 2026-12-28), image `nvidia/cuda:12.9.1-devel-ubuntu22.04`. `vastai show user` must say HEAR Lab. The first three lines must print a number of hours and 2700 before anything bills:
 
     HOURS=$(<PY> <CODE>/$E/src/stopa_measure.py value --config <CODE>/$E/config-train-side.yaml --key machine.stop_hours)
     GRACE_S=$(( $(<PY> <CODE>/$E/src/stopa_measure.py value --config <CODE>/$E/config-train-side.yaml --key machine.grace_after_done_min) * 60 ))
@@ -141,4 +141,4 @@ The destroy runs only after "COPIED OFF with the trained weights": every file of
 
 **The stop is 23 h after the create** (the owner, 2026-12-28). With these times the guard is reached about 2.7 h after the create, or 3.8 h with the slow upload, and needs 993 min (893 at the timed median + 20 + 50 + 30) from there: a stop under about 19.3 h, or 20.3 h, ends the run without a training. A slower machine needs more: each second a step adds 37 min.
 
-**The price** (the owner's yes, 2026-12-28): one A100 SXM4 80 GB in Poland at about 1.27 USD an hour with 200 GB of disk, 13.65 USD per TB of traffic, about 17 to 20 h, 23 to 27 USD expected (`speculative`), **at most 31 USD**. For comparison, train-fs1's machine cost 1.042 USD an hour with 200 GB of disk (LOG 2026-12-14). The quote names the gate as its own item, tells the owner that it is read in the development rooms, and adds the traffic: about 52 GB of checkpoints and the environments, whose size was not measured. The disk: train-fs1's 200 GB held one environment and the 462 rooms' videos more than is needed here.
+**The price** (the owner's yes, 2026-12-28): one A100 SXM4 80 GB in Poland at about 1.27 USD an hour with 200 GB of disk, 13.65 USD per TB of traffic, about 17 to 20 h, 23 to 27 USD expected (`speculative`), **at most 31 USD**: 23 h take 29.2, which leaves 1.8 for traffic, of which 1.05 to 1.40 is expected. The timer stops the machine; its disk bills about 0.10 USD an hour until the destroy, so the copy-off follows at once. For comparison, train-fs1's machine cost 1.042 USD an hour with 200 GB of disk (LOG 2026-12-14). The quote names the gate as its own item, tells the owner that it is read in the development rooms, and adds the traffic: about 52 GB of checkpoints and the environments, whose size was not measured. The disk: train-fs1's 200 GB held one environment and the 462 rooms' videos more than is needed here.
