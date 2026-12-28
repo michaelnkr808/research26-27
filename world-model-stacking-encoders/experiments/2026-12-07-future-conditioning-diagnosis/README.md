@@ -2,7 +2,7 @@
 
 **Question (PLAN "Question"):** why do the DINOv3 and C-RADIOv4 models score below the no-encoder model (`none`) when the action part may read the imagined future? Part A: is the gap still there when the future the action part reads is pure noise (t_d = 1)? Part B: do the encoder models imagine the picture part of the future worse than `none`?
 
-**Status (2026-12-28):** the required cells of Part A and all of Part B are done and read. **Part A claims no case:** the validity gate failed, because `none` at t_d = 1 averages 88.883 on clean LIBERO, under the bar of 90.0. **Part B gives case B1.** One training seed per checkpoint: a lead, not a finding. Planned and not run: t_d = 5 and 8 on clean LIBERO, and the pair at t_d = 1. No Job of this experiment is running.
+**Status (2026-12-28):** the required cells of Part A and all of Part B are done and read. **Part A claims no case:** the validity gate failed, because `none` at t_d = 1 averages 88.883 on clean LIBERO, under the bar of 90.0. In that event the PLAN reports the baseline instead: `none` is "lower at t_d = 1" on clean LIBERO (-3.367) and "about the same" on LIBERO-Plus (+0.243), both with "passes disagree". **Part B gives case B1.** One training seed per checkpoint: a lead, not a finding. Planned and not run: t_d = 5 and 8 on clean LIBERO, and the pair (its t_d = 1 passes and its clean passes 42 and 43 at t_d = 10). No Job of this experiment is running.
 
 See `PLAN.md` for the design and the reading rule fixed before any run, `RUN.md` for the steps, `LOG.md` for the record of every Job.
 
@@ -17,7 +17,7 @@ The model imagines the future in ten clean-up steps. At t_d = 10 the action part
 
 ## Part A reading (verified: the script's output, unedited)
 
-`analysis/part_a_reading.py` (sha256 `8f9e7cc3c00f`), run once on 2026-12-28 on one final pod log per shard. Rates are success rates in percent: clean LIBERO over 2,000 rollouts per pass, LIBERO-Plus over 10,030. Differences are in percentage points. Passes 41, 42 and 43 are three evaluation seeds of the same trained model. The full output, with the per-suite and per-category rates, is `analysis/part-a-reading-2026-12-28.txt` (sha256 `2961abd01f1f`).
+`analysis/part_a_reading.py` (sha256 `8f9e7cc3c00f`), run once on 2026-12-28 on one final log per shard (a pod log, except three C-RADIOv4 shards read back from the volume, see "Data notes"). Rates are success rates in percent: clean LIBERO over 2,000 rollouts per pass, LIBERO-Plus over 10,030. Differences are in percentage points. Passes 41, 42 and 43 are three evaluation seeds of the same trained model. The full output, with the per-suite and per-category rates, is `analysis/part-a-reading-2026-12-28.txt` (sha256 `9acf1fec5742`).
 
 ```
 [one training seed per checkpoint; a lead, not a finding]
@@ -45,7 +45,7 @@ validity gate (clean P(none, 1) >= 90.0): FAILED
 case: no case: validity gate failed, clean P(none, 1) below 90.0 ('baseline changed by t_d = 1')
 ```
 
-The planning lead's own count of the six new clean t_d = 10 passes and its arithmetic for the clean lines, made before this run, equal the script's (relayed, 2026-12-28). It counted the t_d = 1 cells when each was complete (direction `LOG.md`, 2026-12-19 and 2026-12-25; `results/lp/<config>-td1/recount-lead-*.txt`).
+The planning lead's own count of the six new clean t_d = 10 passes and its arithmetic for the clean lines, made before this run, equal the script's (relayed, 2026-12-28). It counted the t_d = 1 cells when each was complete (clean: direction `LOG.md`, 2026-12-25; LIBERO-Plus: `results/lp/<config>-td1/recount-lead-*.txt`, `none` 2026-12-11, `dinov3` 2026-12-14, `c-radiov4` 2026-12-19).
 
 **How to read the lines (PLAN "Statistic", "Reading rule").** G is the gap to `none` at t_d = 10, D1 the gap at t_d = 1, R1 how far the encoder model itself moved, N1 how far `none` moved, d_k the gap at t_d = 1 pass by pass. "stays" means D1 is at least half of G. "widens" means D1 is at least G + 2.0. "passes disagree" means the three passes do not fall in one band. Because the gate failed, every zone carries the mark "baseline changed by t_d = 1" and supports no case.
 
@@ -64,6 +64,8 @@ rho is the encoder model's error on the VAE (picture) channels of the imagined f
 | c-radiov4 | 1.1993 [1.1828, 1.2181] | 1.1814 [1.1637, 1.2009] | worse, worse; excess carries over |
 | dinov3+c-radiov4 (descriptive) | 1.2067 [1.1900, 1.2249] | 1.1875 [1.1709, 1.2057] | none given |
 
+The errors on the encoder channels are in `LOG.md`, same entry; rho by window position and by suite is in `results/partb/result.json` (not in git).
+
 **Case B1:** the encoder models imagine the picture worse whatever the action part may read. The first-frame encoder models imagine it worse too and still act at or above `none`, so a worse picture does not by itself harm acting (PLAN, case B1). One training seed per checkpoint.
 
 ## Also reported, descriptive only (no zone, no decision made from it)
@@ -79,7 +81,7 @@ rho is the encoder model's error on the VAE (picture) channels of the imagined f
 ## Limits
 
 - **No Part A case.** The gate was fixed before any run. The outcome neither supports nor rules out that the cleaned-up future carries the harm.
-- **One training seed per checkpoint,** and one `none` run per mask carries every comparison (`STANDARDS.md`, the override row for this experiment). Training-seed noise is not measured. No claim that one configuration beats another.
+- **One training seed per checkpoint** (`STANDARDS.md`, the override row for this experiment), and one `none` run per mask carries every comparison (PLAN "Limits"). Training-seed noise is not measured. No claim that one configuration beats another.
 - **The edges are our own and uncalibrated** (2.0 points, half the gap; 1.05 and 1.10 in Part B).
 - **t_d = 1 does not remove the future positions,** it fills them with noise. It cannot say whether reading them at all does harm.
 - **Not Zhou et al.'s model:** 8 layers, and encoder channels beside the picture channels. No number here is compared with theirs.
