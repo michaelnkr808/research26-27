@@ -117,7 +117,7 @@ schedule:
     extra_fit: 10
     m0: 0
 machine:
-  stop_hours: pending
+  stop_hours: 23
   grace_after_done_min: 45
   gpu_check_after_min: 5
   gpu_check_min_util: 50

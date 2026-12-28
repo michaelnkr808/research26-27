@@ -21,6 +21,10 @@ targeted:
     seed: 20261207
     level: 0.95
 
+beside_the_gate:
+  steps_file: results/side-gate-v1/steps_not_past.jsonl
+  steps_sha256: a16be7f2fe23175d857b0423a031cbcc42d2203906bc18091830f6597a8dc36e
+
 schedule:
   reserve_min: 30
   budgets_min:

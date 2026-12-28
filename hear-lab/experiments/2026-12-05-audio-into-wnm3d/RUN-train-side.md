@@ -2,7 +2,7 @@
 
 One rental of a large machine that only trains and then reads the gate on the development walks. The driving test is a rental of its own (`RUN-side-loop.md`). Sound, features and converted videos all come from the Mac (side-data-v1), so nothing is rendered or encoded here. Plan: PLAN amendments "2026-12-26: the source beside or behind" and "2026-12-26: the gate on the development walks". Values: `config-train-side.yaml` and `config-side-gate.yaml`. Code: `src/side_train_blocks/` on top of the earlier trainings' blocks (CODE.md, "Training on the walks beside the routes").
 
-**Not approved.** The owner says yes to this rental in the experiment window, on a quote, before anything is rented. One try: nothing starts the training a second time, and a second try is a new decision of the owner's.
+**Approved by the owner on 2026-12-28** (their words: PLAN, the amendment of that day): one A100 SXM4 80 GB in Poland at about 1.27 USD an hour, the stop at 23 h, at most 31 USD. One rental, one try: nothing starts the training a second time, and a second try is a new decision of the owner's.
 
 On the Mac: `X=hear-lab/experiments`, `E=$X/2026-12-05-audio-into-wnm3d`, `S2=$X/2026-11-26-step2-audio-check`, `<MAIN>` the main checkout, `<COMMIT>` the merged commit, `<CODE>` a detached worktree at it, `<PY>` /opt/homebrew/bin/python3.11, `<ID>` `<host>` `<port>` the instance. On the machine: `O=/workspace/tr/out/train-side`, `R=/workspace/tr/repo/$E`. Set `X`, `E`, `S2`, `O` and `R` in the Mac's shell first. Indented lines are commands.
 
@@ -32,7 +32,7 @@ On the Mac: `X=hear-lab/experiments`, `E=$X/2026-12-05-audio-into-wnm3d`, `S2=$X
 
 ## 1. Machine
 
-As train-fs1's: one A100 SXM4 80 GB, at least 32 cores, at least 64 GB RAM, CUDA 12.9 or newer in the driver, reliability at least 0.99, 200 GB disk, image `nvidia/cuda:12.9.1-devel-ubuntu22.04`. `vastai show user` must say HEAR Lab. The first three lines must print a number of hours and 2700 before anything bills:
+As train-fs1's: one A100 SXM4 80 GB, at least 32 cores, at least 64 GB RAM, CUDA 12.9 or newer in the driver, reliability at least 0.99, 200 GB disk, in Poland and at most 1.28 USD an hour with the disk, so that 23 h and the traffic stay under 31 USD (the price is searched again right before the create), image `nvidia/cuda:12.9.1-devel-ubuntu22.04`. `vastai show user` must say HEAR Lab. The first three lines must print a number of hours and 2700 before anything bills:
 
     HOURS=$(<PY> <CODE>/$E/src/stopa_measure.py value --config <CODE>/$E/config-train-side.yaml --key machine.stop_hours)
     GRACE_S=$(( $(<PY> <CODE>/$E/src/stopa_measure.py value --config <CODE>/$E/config-train-side.yaml --key machine.grace_after_done_min) * 60 ))
@@ -90,7 +90,7 @@ One chain at a time: a second start of `main.sh` while one runs is refused and c
 | `gate` | the losses on the development walks and their reading | goes on: `gate.json` says PASS, MISS, UNREADABLE or NOT READ | nothing more is spent |
 | `finish` | the manifest, `WORK_DONE` | `RUN_FAILED` | |
 
-The hours are sums from section 6 (`speculative`); the money is pending the quote. The gate's 50 min and the reserve come from `config-side-gate.yaml`.
+The hours are sums from section 6 (`speculative`); the money is in "The price" there. The gate's 50 min and the reserve come from `config-side-gate.yaml`.
 
 - **Before the training** every miss ends the run, so the training is not paid for.
 - **The gate:** only reading 5 lets the driving test be asked for by default. After a miss, or if it is unreadable or was not read, no driving test is asked for by default; the owner gets the result the same day and may still ask for it. The weights are kept in every case.
@@ -116,6 +116,10 @@ It must say "OK". After `WORK_DONE` or a failure's marker, the chain writes the 
     cd <CODE>/$E/src && <PY> side_train.py copied --run <MAIN>/$E/results/train-side && echo y | vastai destroy instance <ID>
     vastai show instances
 
+Then the reading beside the gate, without a bar and with no decision on it (PLAN 2026-12-28), if the gate was read:
+
+    cd <CODE>/$E/src && <PY> side_gate_beside.py read --losses <MAIN>/$E/results/train-side/targeted/losses.jsonl --listed <MAIN>/$E/results/side-gate-v1/steps_not_past.jsonl --config ../config-side-gate.yaml --out <MAIN>/$E/results/train-side/targeted/beside.json
+
 The destroy runs only after "COPIED OFF with the trained weights": every file of the manifest is there and unchanged but the intermediate weights, and the weights and their files are the ones the training wrote. After an end without weights set aside, `copied` refuses; add `--no-weights`, once `ENDED` or the failure's marker has been read. The rest of the check stays the same, after a failed block too. If it names a `..._FAILED` file as not listed, that marker came with an earlier copy and is no longer on the machine: remove it on the Mac and check again. `vastai show instances` must be empty, and the rental gets its row in `../../compute/vastai-rentals.csv`.
 
 **Never in the repo:** the lists, the store, the converted data, the weights and the losses, which name episodes. To commit after a look for ids, keys and home paths: `gate.json`, `trained.json`, `fits.json`, `composed.json`, `guard.txt`.
@@ -135,6 +139,6 @@ The destroy runs only after "COPIED OFF with the trained weights": every file of
 | `finish`, copy-off | 10 | side-probe-v1: 4.7 GB in 9 min (LOG 2026-12-26); rounded up |
 | **Together** | **1,131, about 19 h**, or up to about 1,190 with the slow upload | `speculative` |
 
-**The stop is pending the owner's yes.** With these times the guard is reached about 2.7 h after the create, or 3.8 h with the slow upload, and needs 993 min (893 at the timed median + 20 + 50 + 30) from there: a stop under about 19.3 h, or 20.3 h, ends the run without a training. A slower machine needs more: each second a step adds 37 min.
+**The stop is 23 h after the create** (the owner, 2026-12-28). With these times the guard is reached about 2.7 h after the create, or 3.8 h with the slow upload, and needs 993 min (893 at the timed median + 20 + 50 + 30) from there: a stop under about 19.3 h, or 20.3 h, ends the run without a training. A slower machine needs more: each second a step adds 37 min.
 
-**The price is pending the quote.** For comparison, train-fs1's machine cost 1.042 USD an hour with 200 GB of disk (LOG 2026-12-14). The quote names the gate as its own item, tells the owner that it is read in the development rooms, and adds the traffic: about 52 GB of checkpoints and the environments, whose size was not measured. The disk: train-fs1's 200 GB held one environment and the 462 rooms' videos more than is needed here.
+**The price** (the owner's yes, 2026-12-28): one A100 SXM4 80 GB in Poland at about 1.27 USD an hour with 200 GB of disk, 13.65 USD per TB of traffic, about 17 to 20 h, 23 to 27 USD expected (`speculative`), **at most 31 USD**: 23 h take 29.2, which leaves 1.8 for traffic, of which 1.05 to 1.40 is expected (`speculative`, from the 77 to 101 GB of earlier runs). The timer stops the machine; its disk bills about 0.10 USD an hour (0.0963 on this provider's machine for eval-fs1-r3, `../../compute/vastai-rentals.csv`) until the destroy, so the copy-off follows at once. For comparison, train-fs1's machine cost 1.042 USD an hour with 200 GB of disk (LOG 2026-12-14). The quote names the gate as its own item, tells the owner that it is read in the development rooms, and adds the traffic: about 52 GB of checkpoints and the environments, whose size was not measured. The disk: train-fs1's 200 GB held one environment and the 462 rooms' videos more than is needed here.
