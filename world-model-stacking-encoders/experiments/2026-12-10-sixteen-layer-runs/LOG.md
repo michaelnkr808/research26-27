@@ -421,3 +421,9 @@
 - **Edges:** Hc_8 / 2 = 7.558, Gc_8 / 2 = 7.492, VAE-only edge Uc_8 - 2 = -0.133. One training seed.
 - **Script:** no change needed. `depth_reading.py clean` takes the passes with `--clean8 none-j=DIR --clean8 dinov3-j=DIR`; the folders are `results/clean8/none-j/` and `results/clean8/dinov3-j/` (8 pod logs each, copies). `test_depth_reading.py`: all ok.
 - **State:** 8 of 12 clean 16-layer Jobs complete; no 16-layer clean outcome opened, no `clean-report.json` exists.
+
+## 2026-12-28T13:23Z [agent] 16-layer scoring: 9 of 12 clean Jobs complete; next submitted; no outcome opened
+- **Shards ended (verified, structure only):** none-j-s0-e43-1 (SXM4, 0.76 h, GPU 78.1%); none-j-s0-e43-3 (PCIe, 0.67 h, GPU 83.5%); dinov3-j-s0-e43-1 (PCIe, 0.76 h, GPU 87.4%). Each: exit 0, all declared records there and equal to the printed sha256, right checkpoint sha, 16 layers and the cell's mask in every row, no double key, no row with an error, env bundle key 9182f8131559; clean shards 500 of 500 at the Job's evaluation seed. GPU is the mean over the rollout phase.
+- **Clean Jobs complete:** dinov3-f-s0-e41, dinov3-f-s0-e42, dinov3-j-s0-e41, dinov3-j-s0-e42, none-f-s0-e41, none-f-s0-e42, none-j-s0-e41, none-j-s0-e42, none-j-s0-e43.
+- **Submitted, test-set use logged before any outcome is read:** `stacking-encoders-l16-a100-clean-none-f-s0-e43`, clean LIBERO, 2,000 rollouts, evaluation seed 43, no `--t-d`, checkpoint a3537c48d885, file sha256 e35808e59da4, uid dbe11b16-4357-4f11-b1b2-830ce5f43768, created 2026-12-28T13:23:02Z. Code check, preflight and server dry run passed. Go: the owner's words of 05:48Z.
+- **Count:** 5 GPUs, 3 unfinished Jobs, A100 4 of 4.
