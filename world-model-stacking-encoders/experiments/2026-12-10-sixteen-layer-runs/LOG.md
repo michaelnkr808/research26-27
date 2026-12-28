@@ -387,3 +387,10 @@
 - **Clean Jobs complete:** dinov3-f-s0-e41, dinov3-f-s0-e42, dinov3-j-s0-e41, dinov3-j-s0-e42, none-f-s0-e41, none-j-s0-e41, none-j-s0-e42.
 - **Submitted, test-set use logged before any outcome is read:** `stacking-encoders-l16-a100-clean-none-j-s0-e43`, clean LIBERO, 2,000 rollouts, evaluation seed 43, no `--t-d`, checkpoint e390ff6db21f, file sha256 ab203ea0cd55, uid f26788dc-88c8-48b4-b339-7940505ddf99, created 2026-12-27T23:56:36Z. Code check, preflight and server dry run passed. Go: the owner's words of 05:48Z.
 - **Count:** 7 GPUs, 4 unfinished Jobs, A100 4 of 4.
+
+## 2026-12-28T02:50Z [agent] Why the A100 pods wait: no usable free card, and little CPU left when one frees; read-only, nothing changed
+- **Asked by the lead.** Pending: none-f e42 shards 2 and 3 (since 2026-12-27T14:13Z and 14:37Z), none-j e43 shards 0 and 1 (since 23:56Z).
+- **Now (verified, public Prometheus and the pods' scheduling conditions):** the 8 A100s that look free are on reserved nodes (rci-nrp-gpu-07, csu-tide, 4; pas.macc, nrp-llm, 4). Our rules match 8 open us-west nodes with 52 cards, all requested. Scheduler: 8 Insufficient nvidia.com/a100, 8 Insufficient cpu, 4 Insufficient memory.
+- **Since 14:13Z (verified):** 115 pods of other namespaces started on those 8 nodes, 97 with a request under 4 CPU. In 751 minute samples a card was free in 63; free with room for 4 CPU and 36Gi in 1, for 4 CPU and 26Gi in 1, for 3 CPU and 30Gi in 1, for 2 CPU and 30Gi in 5. The sampling misses gaps under a minute.
+- **Our use (verified, clean shards):** CPU about 2.2 on average, 3.2 at the 5-minute peak, no throttling; memory rss at most 22.9 GiB.
+- **Not proposed:** 2 CPU (limit 2.4 would throttle the peaks; effect unmeasured) and the us-central nodes (42 more 80 GB cards, also full; `_standards/08` keeps compute in the storage's region). The files stay as they are.
