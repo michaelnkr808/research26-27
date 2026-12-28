@@ -413,3 +413,11 @@
 - **Shards ended (verified, structure only):** none-j-s0-e43-2 (SXM4, 0.76 h, GPU 79.5%); dinov3-j-s0-e43-0 (SXM4, 1.02 h, GPU 72.5%). Each: exit 0, all declared records there and equal to the printed sha256, right checkpoint sha, 16 layers and the cell's mask in every row, no double key, no row with an error, env bundle key 9182f8131559; clean shards 500 of 500 at the Job's evaluation seed. GPU is the mean over the rollout phase.
 - **Clean Jobs complete:** dinov3-f-s0-e41, dinov3-f-s0-e42, dinov3-j-s0-e41, dinov3-j-s0-e42, none-f-s0-e41, none-f-s0-e42, none-j-s0-e41, none-j-s0-e42.
 - **Count:** 5 GPUs, 3 unfinished Jobs, A100 4 of 4.
+
+## 2026-12-28T12:15Z [agent] The clean 8-layer reference is the three-pass one; its edges, written before any 16-layer clean outcome is opened
+- **Which values (PLAN line 75):** the joint-mask passes 42 and 43 of both 8-layer checkpoints exist (diagnosis, t_d 10, recounted by the lead today), so the clean reading uses the three-pass means: pass 41 from stage 2, passes 42 and 43 from the diagnosis. The pass-41-only fallback is not used.
+- **The two checkpoints (verified, `depth_reading.py`'s own `tally` on the pod logs, 2,000 of 2,000 each):** none 1802 and 1882 (90.100, 94.100), dinov3 1317 and 1605 (65.850, 80.250); equal to the lead's recount.
+- **8 layers, clean (verified, same script; passes 41 / 42 / 43):** Gc_8 14.983 (6.850 / 24.250 / 13.850), Fc_8 -0.133 (-1.100 / 2.850 / -2.150), Hc_8 15.117 (7.950 / 21.400 / 16.000), Uc_8 1.867 (0.850 / -0.750 / 5.500).
+- **Edges:** Hc_8 / 2 = 7.558, Gc_8 / 2 = 7.492, VAE-only edge Uc_8 - 2 = -0.133. One training seed.
+- **Script:** no change needed. `depth_reading.py clean` takes the passes with `--clean8 none-j=DIR --clean8 dinov3-j=DIR`; the folders are `results/clean8/none-j/` and `results/clean8/dinov3-j/` (8 pod logs each, copies). `test_depth_reading.py`: all ok.
+- **State:** 8 of 12 clean 16-layer Jobs complete; no 16-layer clean outcome opened, no `clean-report.json` exists.
