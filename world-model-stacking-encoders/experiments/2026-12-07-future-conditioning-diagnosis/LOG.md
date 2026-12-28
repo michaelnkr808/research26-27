@@ -855,3 +855,15 @@ Verified lines are read from the pod log saved as `results/partb-dryrun/stacking
 - **none e42 (verified, kubectl):** complete at 2026-12-28T12:12:30Z, before its deadline. Shard 3: exit 0, 500 of 500, records equal to the printed sha256, checkpoint b25e63e61d62, t_d 10 and evaluation seed 42 in every row, no error row, GPU 91.3% over the rollout phase.
 - **Reading folders:** `results/clean/<none|dinov3|c-radiov4>-td10-e<42|43>/`, four pod logs each. The two reruns of finished none e42 shards are not in them: shard 1's log is in `none-td10-e42/resubmit/`, shard 0's was not saved.
 - **Next step:** the lead recounts; no outcome is read before that.
+
+## 2026-12-28T12:16Z [agent] Part A read with `part_a_reading.py`: the validity gate failed, so no case; both encoders still trail on clean LIBERO at t_d = 1
+- **Go:** the lead recounted the six t_d 10 passes and released them (2026-12-28). One training seed per checkpoint: a lead, not a finding.
+- **Run (verified):** `part_a_reading.py` (sha256 8f9e7cc3c00f), its test script all ok, `--results results/reading-2026-12-28`: one final pod log per shard, copied from `results/lp` and `results/clean` (three killed first attempts of none on LIBERO-Plus left out; shards printed by two pods had the same records sha256), clean pass 41 at t_d 10 from the stage 1 and stage 2 folders. Pins of the four checkpoints in its `PINS.json`. Output: `part-a-reading.txt` and `.json` there.
+- **Clean, successes of 2,000 (passes 41 / 42 / 43), no rollout missing:** none t_d 1 1833 / 1744 / 1756 (mean 88.883), t_d 10 1851 / 1802 / 1882 (92.250); dinov3 1672 / 1585 / 1616 (81.217), 1714 / 1317 / 1605 (77.267); c-radiov4 1545 / 1585 / 1470 (76.667), 1533 / 1673 / 1697 (81.717). Equal to the lead's recount.
+- **Validity gate:** 88.883 < 90.0, FAILED. No case is claimed; every zone carries "baseline changed by t_d = 1".
+- **Clean baseline:** N1 -3.367, "lower at t_d = 1", "passes disagree" (-0.900 / -2.900 / -6.300).
+- **Clean zones:** dinov3 G 14.983, D1 7.667, R1 +3.950, edge 7.492: "stays", by 0.175 points, "passes disagree" (d 8.050 / 7.950 / 7.000); c-radiov4 G 10.533, D1 12.217, R1 -5.050: "stays", passes agree (14.400 / 7.950 / 14.300), under the "widens" edge 12.533.
+- **LIBERO-Plus zones, same run (cells read on 2026-12-14 and 2026-12-19):** N1 +0.243; dinov3 G 9.089, D1 5.424: "stays", "passes disagree"; c-radiov4 G 6.225, D1 8.923: "stays", "widens".
+- **Spread:** dinov3 at t_d 10 is 85.70 / 65.85 / 80.25 on clean; pass 42 is also its lowest on LIBERO-Plus (49.970 / 34.536 / 40.718). Its clean gap G rests much on that pass: per pass 6.850 / 24.250 / 13.850.
+- **Not run:** t_d 5 and 8, and the pair at t_d 1 (each waits on its own go).
+- **Next step:** the README by reviewed pull request.
