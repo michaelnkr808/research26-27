@@ -454,3 +454,12 @@
 - **Shards ended (verified, structure only):** dinov3-j-s0-e43-2 (SXM4, 0.86 h, GPU 86.8%). Each: exit 0, all declared records there and equal to the printed sha256, right checkpoint sha, 16 layers and the cell's mask in every row, no double key, no row with an error, env bundle key 9182f8131559; clean shards 500 of 500 at the Job's evaluation seed. GPU is the mean over the rollout phase.
 - **Clean Jobs complete:** dinov3-f-s0-e41, dinov3-f-s0-e42, dinov3-f-s0-e43, dinov3-j-s0-e41, dinov3-j-s0-e42, dinov3-j-s0-e43, none-f-s0-e41, none-f-s0-e42, none-f-s0-e43, none-j-s0-e41, none-j-s0-e42, none-j-s0-e43.
 - **Count:** 4 GPUs, 1 unfinished Jobs, A100 4 of 4.
+
+## 2026-12-29T09:54Z [agent] Clean reading at 16 layers: zone "partly shrinks", gate passed; no case until LIBERO-Plus
+- **Order kept:** the lead recounted the 12 passes from the 48 logs first; then `depth_reading.py clean` (sha256 895290195c17) ran once. Its first report is `analysis/clean-report.json` (sha256 1afbc82a48bd), its output `analysis/clean-reading-2026-12-29.txt`. All 12 success counts and the contrasts equal the lead's.
+- **Verified, one training seed, three evaluation passes each:** `none-j` 97.050, `none-f` 95.083, `dinov3-j` 93.533, `dinov3-f` 95.533. Gate: both `none` models over 90.0.
+- **Contrasts, 16 layers (per pass 41 / 42 / 43), 8 layers after:** H 3.967 (2.900 / 6.850 / 2.150), 15.117; G 3.517 (1.350 / 6.550 / 2.650), 14.983; F -0.450 (-1.550 / -0.300 / 0.500), -0.133; U 1.967 (1.500 / 2.250 / 2.150), 1.867.
+- **Zone:** H lies between 2.0 and half of the 8-layer H (7.558) in the mean and in each pass: "partly shrinks". U: "about the same", "passes disagree"; it is the check, not the reading.
+- **Limits:** one training seed per model; rates near the ceiling squeeze every gap (failures under J 2.95% against 6.47% at 16 layers, 7.75% against 22.73% at 8 layers); A100 is a new card type, bridged (MATCHES).
+- **Not claimed:** any case of the PLAN. That needs LIBERO-Plus, of which no outcome is opened.
+- **Next step:** README by reviewed PR; LIBERO-Plus `none-j` goes on.
