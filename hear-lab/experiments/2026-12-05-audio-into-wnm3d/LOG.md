@@ -1495,3 +1495,42 @@ The parts add up to 201 minutes against 198 rented: the converter and the video 
 **Checked:** `python3.11 -m unittest test_side_train test_side_data test_train_blocks test_targeted test_train_fs1 test_dagger test_side_loop test_stope`: 261 tests, OK (1 skipped, needs the machine); the keys check of the training set: 748 converted, none missing.
 **Pending:** `machine.stop_hours` (the training's quote).
 **Next step.** The owner looks at and listens to the ten walks in `results/side-look-v1/` of the main checkout. Then the training's quote, which needs its own yes.
+
+## 2026-12-29 [agent, hear-experiment] (train-side: the model trained on the walks beside the routes; the gate on the development walks: PASS)
+**Result.** The 2,200 steps are done and the pre-written gate printed "GATE PASS, reading 5: at decision steps the model uses the sound's direction (open loop, development rooms that neither our run nor the released model trained on, before the source is in the picture)" (`verified`, `results/train-side/gate.json`). By the rule the development driving test may now be asked for; it needs its own quote and the owner's yes, and nothing is started for it. No instance exists.
+
+**The gate** (PLAN 2026-12-26; action loss, intact minus ears exchanged, 95 % interval over rooms):
+
+| Reading | Steps | Rooms | Mean | Interval |
+|---|---|---|---|---|
+| the gate | 461 | 131 | -0.00525 | [-0.00685, -0.00380] |
+| without the most influential step | 460 | 130 | -0.00495 | [-0.00642, -0.00364] |
+| beside it, no bar: the label does not reach past the source (PLAN 2026-12-28) | 415 | 121 | -0.00517 | [-0.00684, -0.00369] |
+
+- All 131 means with one room left out are below 0. The mean is below 0 in 103 of the 131 rooms and the difference in 0.735 of the steps (`verified`).
+- The effect is uneven: the median step differs by only -0.00043, so a part of the steps carries the mean. The most influential one is 5.9 % of the sum (`verified`).
+- Mean action loss 0.0034 intact and 0.0086 exchanged. By the walk's window, described after the fact with no bar: -0.0095 at the start (180 steps), -0.0025 at the later ones (281) (`verified` as arithmetic on the saved losses).
+- Post hoc, no bar, by where the source is at the walk's start: behind to one side -0.00537 [-0.00723, -0.00381] (248 steps, 47 rooms), beside -0.00510 [-0.00767, -0.00294] (213 steps, 97 rooms) (`verified`). hear-planning's own recount from the raw losses matches the gate, the 415 steps and both parts.
+- **What it does not show:** whether the robot heads toward the sound when it drives. The gate is open loop, on our own walks, with one telephone ring and sources well off the middle. train-fs1 also passed an open-loop gate, on sound since found to be mostly near-silent, and no closed-loop reading of it stands. No claim about stopping at the source or facing it (PLAN 2026-12-28).
+
+**Rental:** the owner's yes of 2026-12-28 (PLAN). Instance 68627578, offer 53645767, machine 152249, Poland, A100 SXM4 80 GB, 1.2696 USD/h with 200 GB. Run commit e3c96fee (#289). Created 2026-12-28T22:27:25Z, destroyed 2026-12-29T14:53:16Z: 16.43 h of the 23 allowed. **Cost 21.677 USD** of at most 31 (invoice, read again after the destroy: GPU 19.268, disk 1.582, download 0.791 for 59.3 GB, upload 0.036 for 2.7 GB; equal to the credit's change, 76.316 to 54.639).
+
+| Part | Minutes |
+|---|---|
+| create to the chain's start | 2 |
+| set-up, its check, the inputs | 27 |
+| the re-checks (zero-init, fit, 60 timed steps, overfit) | 102 |
+| the training, 2,200 steps | 807 |
+| the gate | 46 |
+| last copy, check, destroy | 1 |
+
+**Checks** (`verified`):
+- Re-checks passed; in the overfit one the action loss is lower with intact ears on 8 of 8 episodes. The instruction checks passed before and after the training.
+- 21.793 s a step in the timed run. The guard needed 869 minutes and 30 of reserve, 1,249 were left. The GPU's use was 97.1 % on average over the first 60 readings.
+- Every full batch held 6 of the 371 walks and 6 of the 377 routes; the action statistics come from all 748 episodes. The gate ran with this training's own weights and statistics, by hash.
+- `side_train.py copied` said "COPIED OFF with the trained weights" before the destroy.
+
+**Two points on how it was rented.** The quoted machine 152337 had no free card, so the same provider's sister machine 152249 was taken; it fits the owner's words, and hear-planning agreed. The full unit tests ran on 099c730e; e3c96fee differs from it only in PLAN, README and the sheet, so in the fresh worktree only two test modules, the lists' hashes and the keys check ran before the create. hear-planning was told.
+**Not kept:** 3 of the 173 files in the machine's manifest went with it: the overfit check's weights and the two intermediate saves at steps 1,920 and 2,080. The final weights and the other files are on the Mac and equal by hash.
+**Local only:** the weights (sha256 344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8), the losses, the manifest and the lists, in `results/train-side/` of the main checkout.
+**Next step.** The quote for the development driving test (`RUN-side-loop.md`), then the owner's own yes for it.

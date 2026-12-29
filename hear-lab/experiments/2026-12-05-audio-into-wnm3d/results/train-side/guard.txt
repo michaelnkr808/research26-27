@@ -1,0 +1,1 @@
+RUN losses+training_overrun: 1249 min to the stop, needs 869 (with 2200 steps at 21.793 s) + reserve 30

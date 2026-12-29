@@ -2,7 +2,7 @@
 
 One rental of a large machine that only trains and then reads the gate on the development walks. The driving test is a rental of its own (`RUN-side-loop.md`). Sound, features and converted videos all come from the Mac (side-data-v1), so nothing is rendered or encoded here. Plan: PLAN amendments "2026-12-26: the source beside or behind" and "2026-12-26: the gate on the development walks". Values: `config-train-side.yaml` and `config-side-gate.yaml`. Code: `src/side_train_blocks/` on top of the earlier trainings' blocks (CODE.md, "Training on the walks beside the routes").
 
-**Approved by the owner on 2026-12-28** (their words: PLAN, the amendment of that day): one A100 SXM4 80 GB in Poland at about 1.27 USD an hour, the stop at 23 h, at most 31 USD. One rental, one try: nothing starts the training a second time, and a second try is a new decision of the owner's.
+**Approved by the owner on 2026-12-28** (their words: PLAN, the amendment of that day): one A100 SXM4 80 GB in Poland at about 1.27 USD an hour, the stop at 23 h, at most 31 USD. One rental, one try: nothing starts the training a second time, and a second try is a new decision of the owner's. **Used on 2026-12-28/29:** trained, gate passed, destroyed (LOG 2026-12-29).
 
 On the Mac: `X=hear-lab/experiments`, `E=$X/2026-12-05-audio-into-wnm3d`, `S2=$X/2026-11-26-step2-audio-check`, `<MAIN>` the main checkout, `<COMMIT>` the merged commit, `<CODE>` a detached worktree at it, `<PY>` /opt/homebrew/bin/python3.11, `<ID>` `<host>` `<port>` the instance. On the machine: `O=/workspace/tr/out/train-side`, `R=/workspace/tr/repo/$E`. Set `X`, `E`, `S2`, `O` and `R` in the Mac's shell first. Indented lines are commands.
 
