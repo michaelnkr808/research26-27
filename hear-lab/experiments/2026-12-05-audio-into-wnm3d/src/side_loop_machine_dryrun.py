@@ -31,7 +31,7 @@ RUN, HOURS = "side-loop-v1", 10
 UPLOADS = ["evalfs1-inputs", "side-loop-inputs-v1", *(f"train-side/runs/train/{f}" for f in
            ("model.safetensors", "config.json", "experiment_cfg/metadata.json", "experiment_cfg/conf.yaml"))]
 ALL = ["setup", "loopenv", "check", "recheck", "plumbing", "drive", "finish"]
-FILLED = {"plan_confirmed": "2026-12-29", "machine": "dry-run", "disk_gb": 1, "quote_usd": 1.0, "stop_after_create_h": HOURS}
+PENDING = {k: "pending" for k in ("plan_confirmed", "machine", "disk_gb", "quote_usd", "stop_after_create_h")}
 
 
 def upto(block: str, ended: bool = False) -> list:
@@ -129,7 +129,7 @@ def fake_drive(argv, scene: str) -> int:
 FAKES = {"pass": fake_pass, "drive": fake_drive, "scenes": DD.fake_scenes, "hostcheck": lambda argv, scene: 4 if scene == "host" else 0}
 
 
-def machine(base: Path, main: Path, filled: dict, scene: str = "") -> Path:
+def machine(base: Path, main: Path, changed: dict, scene: str = "") -> Path:
     ws = base / "workspace"
     SD.commit_files(ws / "tr/repo")
     x = ws / "tr/repo/hear-lab/experiments" / SD.NAME
@@ -144,7 +144,7 @@ def machine(base: Path, main: Path, filled: dict, scene: str = "") -> Path:
             dst.symlink_to(src)
     c = x / "config-eval-side.yaml"
     text = c.read_text(encoding="utf-8")
-    for k, v in filled.items():
+    for k, v in changed.items():
         text, n = re.subn(rf"(?m)^( *{k}: ).*$", lambda m, v=v: m.group(1) + str(v), text)
         assert n == 1, k
     w = x / "results/train-side/runs/train/model.safetensors"
@@ -201,10 +201,10 @@ def main_run(a) -> int:
     say("saved episodes of another model and a made-up world stand in for every pass: no number below is a result")
     scratch = Path(tempfile.mkdtemp(prefix="side-loop-dryrun-"))
 
-    def start(label, scene, filled=FILLED, hours=HOURS):
+    def start(label, scene, changed={}, hours=HOURS):
         base = scratch / re.sub(r"\W+", "-", label)
         base.mkdir()
-        ws = machine(base, main, filled, scene)
+        ws = machine(base, main, changed, scene)
         t = shell(ws, ["train_blocks/timer.sh", RUN, int(time.time()), hours, 2700], scene, main)
         return ws, ws / "tr/out" / RUN, t
 
@@ -249,9 +249,9 @@ def main_run(a) -> int:
             again = shell(ws, ["side_loop_blocks/main.sh", "drive"], scene, main)
             report(f"{label}, started again", again.returncode == 2, "refused" if again.returncode == 2 else "NOT REFUSED", out, again.stdout)
     if not a.only:
-        ws, out, t = start("the stop time left pending", "", {}, "pending")
+        ws, out, t = start("the stop time left pending", "", PENDING, "pending")
         report("the stop time left pending: timer.sh", t.returncode != 0 and "REFUSED" in t.stdout, "refused, so the instance is destroyed", out, t.stdout)
-        ws, out, t = start("the config left pending", "", {})
+        ws, out, t = start("the config left pending", "", PENDING)
         m = shell(ws, ["side_loop_blocks/main.sh"], "", main)
         report("the config left pending: the chain", m.returncode != 0 and not re.search(r"main block", (out / "steps.log").read_text(encoding="utf-8")), "refused before any set-up", out, m.stdout)
     say("")
