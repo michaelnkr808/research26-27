@@ -2205,3 +2205,11 @@ So, in the development drive and in the test pass alike:
 **4. The starts** (`src/side_loop.py starts`, local files; `verified`): **180 of the 180 drawn development starts are audible,** in 131 rooms; 116 beside, 64 behind to one side; none is left out. Audible means that the clean sound of the first query's window, and of its newest second, is louder than the hiss (above -57.4 dBFS). The order is fixed (seed 20261226). `ids.txt` sha256 `772873f2fc57671ac99914bd9741277a37f0a03845381ad10db197378cf3aaa2`. None of the plumbing check's 10 ids is a start.
 
 **5. The time guards.** The drive begins only if 342 minutes (the upper end of the sizing, 5.7 h, `speculative`) and 30 of reserve are left before the stop. After the first full pass the other two must fit at the speed so far, with the same reserve, or the run ends there. One or two conditions alone are not read.
+
+### 2026-12-29: the development drive is approved (the owner's words in the experiment window; written before the rental)
+
+**The owner:** "Yes, rent one A100 for the practice driving test, in Poland at about $1.29 an hour, or a matching machine at no more than $1.30 if that one is gone. Stop after 10 hours, spend at most $14.50."
+
+- **One rental** (`RUN-side-loop.md`): the stop 10 h after the create, at most 14.50 USD with traffic. The test pass is a rental with its own quote and yes.
+- **The machine:** the quoted offer (machine 152337) is gone from the search of 2026-12-29T21:25Z. The same provider's machine 152249 in Poland is offered with the same card and 32 cores, reliability 0.998, at 1.294 USD/h with 250 GB. It is the one the training ran on.
+- Nothing in the measure, the bar or the rules moves.
