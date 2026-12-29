@@ -2,7 +2,7 @@
 
 The closed loop of PLAN amendment "2026-12-26: the source beside or behind" (items 7 to 9), read by the bar of "2026-12-25: heading after 2 m": every start is driven with ears intact, ears exchanged and audio off, until the robot has walked 2 m or answered 8 queries. Code: `src/side_loop.py`, `src/walk_cap.py`, `src/side_loop_blocks/passes.sh`; values: `config-eval-side.yaml`; the services, the client and the server are eval-fs1's.
 
-**Not approved.** The rental needs its own quote and the owner's own yes. Until then `plan_confirmed` and the four values of `rental` in `config-eval-side.yaml` stay `pending`, and `timer.sh` and the chain refuse to start. Rules: PLAN amendments of 2026-12-25, 2026-12-26 and "2026-12-29: before the development drive". This drive is a check, not the confirming reading; that is the test pass.
+**Approved by the owner on 2026-12-29 for one rental** (their words: PLAN "2026-12-29: the development drive is approved"): one A100 in Poland at about 1.29 USD/h, or a matching one at no more than 1.30 if that one is gone, both with the 250 GB disk, the stop 10 h after the create, at most 14.50 USD. Ten hours at 1.294 and about 1.40 of traffic make about 14.35, and nothing in the code holds the 14.50: read the offer's download price before the create, copy off and destroy before the stop, and after a stop start nothing again if it would pass 14.50. Going past it is the owner's word alone: ask them at once and tell hear-planning, because the stopped disk with the files on it bills about 0.12 USD/h too. A second rental, and the test pass, need their own quote and yes. `timer.sh` and the chain refuse to start while a value in `config-eval-side.yaml` is `pending`. Rules: PLAN amendments of 2026-12-25, 2026-12-26 and "2026-12-29: before the development drive". This drive is a check, not the confirming reading; that is the test pass.
 
 On the Mac: `X=hear-lab/experiments`, `E=$X/2026-12-05-audio-into-wnm3d`, `S2=$X/2026-11-26-step2-audio-check`, `<MAIN>` the main checkout, `<COMMIT>` the merged commit, `<CODE>` a detached worktree at it, `<PY>` /opt/homebrew/bin/python3.11, `<ID>` `<host>` `<port>` the instance. On the machine: `O=/workspace/tr/out/side-loop-v1`, `R=/workspace/tr/repo/$E`. Set `X`, `E`, `S2`, `O` and `R` in the Mac's shell first. Indented lines are commands.
 
@@ -16,7 +16,7 @@ On the Mac: `X=hear-lab/experiments`, `E=$X/2026-12-05-audio-into-wnm3d`, `S2=$X
 
 The third and fourth are done (2026-12-29; counts in the PLAN) and refuse to overwrite. The folder holds ids and stays local. The first must end with OK, the two dry runs with DRY RUN PASSED. The last one walks the whole chain and every way it can end (`results/side-loop-dryrun/machine-dryrun-mac.txt`).
 
-After the owner's yes their date goes to `plan_confirmed`, and the machine, disk, price and stop to `rental`, by a small PR; that merge is `<COMMIT>`.
+The owner's date stands in `plan_confirmed`, and the machine, disk, price and stop in `rental`; the merge that put them there is `<COMMIT>`.
 
 ## 2. The machine, the timer, the upload
 

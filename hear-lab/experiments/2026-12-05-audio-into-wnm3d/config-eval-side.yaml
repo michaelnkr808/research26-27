@@ -1,4 +1,4 @@
-plan_confirmed: pending
+plan_confirmed: '2026-12-29'
 episodes:
   candidates_file: results/side-loop-inputs-v1/ids.txt
   candidates_sha256: 772873f2fc57671ac99914bd9741277a37f0a03845381ad10db197378cf3aaa2
@@ -144,10 +144,10 @@ timing:
   host_check_h: [0.05, 0.1]
   copy_off_h: [0.2, 0.3]
 rental:
-  machine: pending
-  disk_gb: pending
-  quote_usd: pending
-  stop_after_create_h: pending
+  machine: "A100 SXM4 80 GB, Poland, 32 cores (machine 152249), or a matching one at no more than 1.30 USD/h with the 250 GB disk if that one is gone"
+  disk_gb: 250
+  quote_usd: 14.5
+  stop_after_create_h: 10
   end_grace_min: 45
   upload_wait_min: 90
   run_name: side-loop-v1
