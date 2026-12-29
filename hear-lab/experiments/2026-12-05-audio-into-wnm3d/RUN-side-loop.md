@@ -62,9 +62,9 @@ The training's record and the features' statistics are in the repo and come with
 | `drive` | the time guard, then `passes.sh` | `ENDED`, nothing is read |
 | `finish` | `OUTCOME` in `steps.log`, the manifest, `WORK_DONE` | `RUN_FAILED` |
 
-**Starting again.** After `ENDED` a second start is refused. If only the upload was late, finish it with `COPYING` in `$O`, touch `UPLOAD_DONE`, remove `SETUP_FAILED` and `COPYING`, and start `main.sh check` with the start line above; if `check` had already come to the host check, also remove `$O/hostcheck`, `$O/hostcheck_ids.txt` and `$O/env/scenes_checked.json` first. A download the Hub refused: RUN-train.md section 4. Every other failure goes to hear-planning before anything is started again.
+**Starting again.** After `ENDED` a second start is refused. Only a late upload is started again without asking: put `COPYING` in `$O`, finish the upload, touch `UPLOAD_DONE`, remove `SETUP_FAILED` and `COPYING`, and start `main.sh check` with the start line above. If `check` had already come to the host check, first remove `$O/hostcheck`, `$O/hostcheck_ids.txt`, `$O/host_check.json` and `$O/env/scenes_checked.json`. With a stop of 10 h, `check` must be running again by 2.9 h after the create, or the time guard refuses the drive after the recheck and the plumbing pass are paid. Every other failure, a download the Hub still refuses after its 12 tries included, goes to hear-planning before anything is started again.
 
- The timer stops the machine 45 min after `WORK_DONE` or a failure, unless `COPYING` is there, and at the stop in any case.
+The timer stops the machine 45 min after `WORK_DONE` or a failure, unless `COPYING` is there, and at the stop in any case.
 
 `passes.sh` drives the first 4 starts, checks them, then all starts intact, exchanged and off, each checked when it ends, and reads the three together. The client stops at a start that fails: that start is tried once more, and if it fails again it is set aside (`$O/drive/<condition>.aside`), the rest is driven on, and it is left out of all three conditions. Each try is one more load of the server.
 
