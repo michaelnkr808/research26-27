@@ -2309,3 +2309,13 @@ For the design amendment: angle bins fixed before any reading, near straight beh
 - **Limit on the claim, new:** nothing is claimed about the model stopping at the source or facing it. Cutting the endings was the alternative; it means rebuilding part of the data and losing examples of stopping.
 
 **Next step:** hear-experiment adds a dated note to the experiment's `PLAN.md` by reviewed pull request and searches the training price (search only); planning brings the lead the quote, which needs its own yes in the hear-experiment window.
+
+**Forty-ninth addendum, 2026-12-29T14:54Z [agent, lead, planning].** The one retraining is done and its gate passed. Nothing is rented; credit 54.65 USD.
+
+- **Approval.** The lead typed in the hear-experiment window (its report): "Yes, rent one A100 in Poland for the training at about $1.27 an hour, stop after 23 hours, spend at most $31. Plan the final test with 262 starts." So the test size is 262. That yes is used up.
+- **The run (`train-side`, PR #289, run commit e3c96fee; the specialist's report):** Vast 68627578, 2,200 steps, the checks before and after passed, destroyed 2026-12-29T14:53:16Z, about 21.66 USD of credit (settled figure in the experiment's `LOG.md`).
+- **The gate: PASS, reading 5** (`verified`: planning recounted it from the saved losses with a script of its own). In development rooms not used in training, before the source is in the picture, the action loss is lower with the ears as they are than exchanged: mean -0.00525, 95 % interval over rooms [-0.00685, -0.00380], 461 steps, 131 rooms, 103 of the rooms below 0. Reported beside it without a bar, the 415 steps whose label does not reach past the source: -0.00517 [-0.00684, -0.00369].
+- **What it does not say.** It is open loop: the model is scored on the teacher's steps and does not drive. Audio off was not part of the gate, so nothing is known about a gain over silence. The median step moves far less than the mean (-0.00043), so a part of the steps carries it. An earlier model, train-fs1, also passed a gate of this kind, on other steps and the faulty mesh, and then stopped early when it drove.
+- **Files:** `results/train-side/` in the main checkout. The final weights match the manifest by hash; the overfit check's weights and two intermediate saves were not copied off.
+
+**Next step:** hear-experiment records the run by reviewed pull request and prepares the development drive's quote; planning brings it to the lead, who decides.
