@@ -137,3 +137,13 @@ side-data-v1/manifest.sha256
 !side-look-v1/labels_check.json
 !side-sizing-v1/
 !side-sizing-v1/sizing.json
+!train-side/
+!train-side/gate.json
+!train-side/trained.json
+!train-side/fits.json
+!train-side/composed.json
+!train-side/guard.txt
+!train-side/targeted/
+!train-side/targeted/beside.json
+train-side/manifest.sha256
+train-side/targeted/summary.json

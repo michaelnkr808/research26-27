@@ -1,0 +1,13 @@
+{
+  "what": "beside the gate, no bar, no decision rests on it: intact minus ears exchanged, action loss, only the steps whose label does not reach past the source",
+  "intact_minus_swapped": {
+    "mean": -0.005167296153236551,
+    "lo": -0.006838295037383317,
+    "hi": -0.0036877969532074294,
+    "n_samples": 415,
+    "n_scenes": 121,
+    "resamples": 10000,
+    "level": 0.95,
+    "seed": 20261207
+  }
+}
