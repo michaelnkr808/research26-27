@@ -463,3 +463,10 @@
 - **Limits:** one training seed per model; rates near the ceiling squeeze every gap (failures under J 2.95% against 6.47% at 16 layers, 7.75% against 22.73% at 8 layers); A100 is a new card type, bridged (MATCHES).
 - **Not claimed:** any case of the PLAN. That needs LIBERO-Plus, of which no outcome is opened.
 - **Next step:** README by reviewed PR; LIBERO-Plus `none-j` goes on.
+
+## 2026-12-29T09:59Z [agent] README merged (PR #290): the clean LIBERO reading, no case
+- **Review:** clean at a2a8525dcfd6, with its own recount of the 48 logs equal to ours; its optional points taken in 2da3b67f1a93.
+- **Split of the extra loss (arithmetic on the three-pass means):** joint against first-frame mask, `dinov3` -2.000 and `none` +1.967 at 16 layers; -13.250 and +1.867 at 8. So about half of H at 16 layers comes from the `none` side.
+- **Narrow:** pass 43 (H 2.150) is over the 2.0 edge by three rollouts of 2,000.
+- **Correction:** `analysis/clean-report.json` and the output file reached main in e3483c7b, a minute after the entry above that names them, not with it.
+- **Next step:** LIBERO-Plus `none-j` goes on; its GPU use is checked at the end of its first shard.
