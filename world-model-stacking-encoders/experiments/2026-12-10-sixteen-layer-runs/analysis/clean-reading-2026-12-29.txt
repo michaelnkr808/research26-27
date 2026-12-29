@@ -1,0 +1,23 @@
+bridge, 8 layers on A100 80 GB, 4 environments, none-j: pass 41 92.650 (1853/2000, missing 0) [one training seed: a lead, not a finding]
+bridge none-j: 0.100 against pass 41 on the L4 (92.550) [one training seed: a lead, not a finding]
+bridge, 8 layers on A100 80 GB, 4 environments, none-f: pass 41 91.400 (1828/2000, missing 0) [one training seed: a lead, not a finding]
+bridge none-f: -0.300 against pass 41 on the L4 (91.700) [one training seed: a lead, not a finding]
+bridge, 8 layers on A100 80 GB, 4 environments, dinov3-j: pass 41 85.600 (1712/2000, missing 0) [one training seed: a lead, not a finding]
+bridge dinov3-j: -0.100 against pass 41 on the L4 (85.700) [one training seed: a lead, not a finding]
+bridge, 8 layers on A100 80 GB, 4 environments, dinov3-f: pass 41 92.450 (1849/2000, missing 0) [one training seed: a lead, not a finding]
+bridge dinov3-f: -0.350 against pass 41 on the L4 (92.800) [one training seed: a lead, not a finding]
+BRIDGE: matches
+clean, 16 layers, none-j: pass 41 97.350 (1947/2000, missing 0), pass 42 96.800 (1936/2000, missing 0), pass 43 97.000 (1940/2000, missing 0); mean 97.050 [one training seed: a lead, not a finding]
+clean, 16 layers, none-f: pass 41 95.850 (1917/2000, missing 0), pass 42 94.550 (1891/2000, missing 0), pass 43 94.850 (1897/2000, missing 0); mean 95.083 [one training seed: a lead, not a finding]
+clean, 16 layers, dinov3-j: pass 41 96.000 (1920/2000, missing 0), pass 42 90.250 (1805/2000, missing 0), pass 43 94.350 (1887/2000, missing 0); mean 93.533 [one training seed: a lead, not a finding]
+clean, 16 layers, dinov3-f: pass 41 97.400 (1948/2000, missing 0), pass 42 94.850 (1897/2000, missing 0), pass 43 94.350 (1887/2000, missing 0); mean 95.533 [one training seed: a lead, not a finding]
+clean, 8 layers, none-j: pass 42 90.100 (1802/2000, missing 0), pass 43 94.100 (1882/2000, missing 0); mean 92.100 [one training seed: a lead, not a finding]
+clean, 8 layers, dinov3-j: pass 42 65.850 (1317/2000, missing 0), pass 43 80.250 (1605/2000, missing 0); mean 73.050 [one training seed: a lead, not a finding]
+GATE: S(none-j) = 97.050, S(none-f) = 95.083 against 90.0: passed [one training seed: a lead, not a finding]
+clean H: 16 layers 3.967 (2.900 / 6.850 / 2.150), 8 layers 15.117 (7.950 / 21.400 / 16.000) [one training seed: a lead, not a finding]
+clean G: 16 layers 3.517 (1.350 / 6.550 / 2.650), 8 layers 14.983 (6.850 / 24.250 / 13.850) [one training seed: a lead, not a finding]
+clean F: 16 layers -0.450 (-1.550 / -0.300 / 0.500), 8 layers -0.133 (-1.100 / 2.850 / -2.150) [one training seed: a lead, not a finding]
+clean U: 16 layers 1.967 (1.500 / 2.250 / 2.150), 8 layers 1.867 (0.850 / -0.750 / 5.500) [one training seed: a lead, not a finding]
+clean zone: "partly shrinks"; U at 16 layers: about the same, "passes disagree" (the check, not the reading)
+first clean report written: clean-report.json; commit it now
+NO CASE YET: LIBERO-Plus is not read in this stage

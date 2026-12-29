@@ -1,0 +1,468 @@
+{
+ "pins16": {
+  "none-j": "e390ff6db21fa64295a7d9e0a4bbdc8ebc5188ebf7e164e9a4d22e18203cecbd",
+  "dinov3-j": "a8b5dd779b20f1bbe6c0fece5416ca6bbf26525a73aeffac36ff8fca0527ca10",
+  "none-f": "a3537c48d885cc216100847beefdf4ad0a4f86f544a8e5768ad5e4e2712d1ab1",
+  "dinov3-f": "1e502b2fbe3247976bace90b569f3f19e10a28d320fa368e5bf97016ce4b3cbd"
+ },
+ "bridge": {
+  "cells": {
+   "none-j": {
+    "available": true,
+    "passes": {
+     "41": {
+      "evaluated": 2000,
+      "missing": 0,
+      "successes": 1853,
+      "rate": {
+       "value": 92.65,
+       "exact": "1853/20"
+      }
+     }
+    },
+    "why": null,
+    "raised_again": [],
+    "errors_read": [],
+    "setups": [
+     [
+      "A100 80 GB",
+      4
+     ]
+    ]
+   },
+   "none-f": {
+    "available": true,
+    "passes": {
+     "41": {
+      "evaluated": 2000,
+      "missing": 0,
+      "successes": 1828,
+      "rate": {
+       "value": 91.4,
+       "exact": "457/5"
+      }
+     }
+    },
+    "why": null,
+    "raised_again": [],
+    "errors_read": [],
+    "setups": [
+     [
+      "A100 80 GB",
+      4
+     ]
+    ]
+   },
+   "dinov3-j": {
+    "available": true,
+    "passes": {
+     "41": {
+      "evaluated": 2000,
+      "missing": 0,
+      "successes": 1712,
+      "rate": {
+       "value": 85.6,
+       "exact": "428/5"
+      }
+     }
+    },
+    "why": null,
+    "raised_again": [],
+    "errors_read": [],
+    "setups": [
+     [
+      "A100 80 GB",
+      4
+     ]
+    ]
+   },
+   "dinov3-f": {
+    "available": true,
+    "passes": {
+     "41": {
+      "evaluated": 2000,
+      "missing": 0,
+      "successes": 1849,
+      "rate": {
+       "value": 92.45,
+       "exact": "1849/20"
+      }
+     }
+    },
+    "why": null,
+    "raised_again": [],
+    "errors_read": [],
+    "setups": [
+     [
+      "A100 80 GB",
+      4
+     ]
+    ]
+   }
+  },
+  "difference": {
+   "none-j": {
+    "value": 0.1,
+    "exact": "1/10"
+   },
+   "none-f": {
+    "value": -0.3,
+    "exact": "-3/10"
+   },
+   "dinov3-j": {
+    "value": -0.1,
+    "exact": "-1/10"
+   },
+   "dinov3-f": {
+    "value": -0.35,
+    "exact": "-7/20"
+   }
+  },
+  "matches": true
+ },
+ "clean": {
+  "cells": {
+   "none-j": {
+    "available": true,
+    "passes": {
+     "41": {
+      "evaluated": 2000,
+      "missing": 0,
+      "successes": 1947,
+      "rate": {
+       "value": 97.35,
+       "exact": "1947/20"
+      }
+     },
+     "42": {
+      "evaluated": 2000,
+      "missing": 0,
+      "successes": 1936,
+      "rate": {
+       "value": 96.8,
+       "exact": "484/5"
+      }
+     },
+     "43": {
+      "evaluated": 2000,
+      "missing": 0,
+      "successes": 1940,
+      "rate": {
+       "value": 97.0,
+       "exact": "97/1"
+      }
+     }
+    },
+    "why": null,
+    "raised_again": [],
+    "errors_read": [],
+    "setups": [
+     [
+      "A100 80 GB",
+      4
+     ]
+    ]
+   },
+   "none-f": {
+    "available": true,
+    "passes": {
+     "41": {
+      "evaluated": 2000,
+      "missing": 0,
+      "successes": 1917,
+      "rate": {
+       "value": 95.85,
+       "exact": "1917/20"
+      }
+     },
+     "42": {
+      "evaluated": 2000,
+      "missing": 0,
+      "successes": 1891,
+      "rate": {
+       "value": 94.55,
+       "exact": "1891/20"
+      }
+     },
+     "43": {
+      "evaluated": 2000,
+      "missing": 0,
+      "successes": 1897,
+      "rate": {
+       "value": 94.85,
+       "exact": "1897/20"
+      }
+     }
+    },
+    "why": null,
+    "raised_again": [],
+    "errors_read": [],
+    "setups": [
+     [
+      "A100 80 GB",
+      4
+     ]
+    ]
+   },
+   "dinov3-j": {
+    "available": true,
+    "passes": {
+     "41": {
+      "evaluated": 2000,
+      "missing": 0,
+      "successes": 1920,
+      "rate": {
+       "value": 96.0,
+       "exact": "96/1"
+      }
+     },
+     "42": {
+      "evaluated": 2000,
+      "missing": 0,
+      "successes": 1805,
+      "rate": {
+       "value": 90.25,
+       "exact": "361/4"
+      }
+     },
+     "43": {
+      "evaluated": 2000,
+      "missing": 0,
+      "successes": 1887,
+      "rate": {
+       "value": 94.35,
+       "exact": "1887/20"
+      }
+     }
+    },
+    "why": null,
+    "raised_again": [],
+    "errors_read": [],
+    "setups": [
+     [
+      "A100 80 GB",
+      4
+     ]
+    ]
+   },
+   "dinov3-f": {
+    "available": true,
+    "passes": {
+     "41": {
+      "evaluated": 2000,
+      "missing": 0,
+      "successes": 1948,
+      "rate": {
+       "value": 97.4,
+       "exact": "487/5"
+      }
+     },
+     "42": {
+      "evaluated": 2000,
+      "missing": 0,
+      "successes": 1897,
+      "rate": {
+       "value": 94.85,
+       "exact": "1897/20"
+      }
+     },
+     "43": {
+      "evaluated": 2000,
+      "missing": 0,
+      "successes": 1887,
+      "rate": {
+       "value": 94.35,
+       "exact": "1887/20"
+      }
+     }
+    },
+    "why": null,
+    "raised_again": [],
+    "errors_read": [],
+    "setups": [
+     [
+      "A100 80 GB",
+      4
+     ]
+    ]
+   }
+  },
+  "gate": true,
+  "fallback": null,
+  "s16": {
+   "H": {
+    "mean": {
+     "value": 3.966666666666667,
+     "exact": "119/30"
+    },
+    "per_pass": {
+     "41": {
+      "value": 2.9,
+      "exact": "29/10"
+     },
+     "42": {
+      "value": 6.85,
+      "exact": "137/20"
+     },
+     "43": {
+      "value": 2.15,
+      "exact": "43/20"
+     }
+    }
+   },
+   "G": {
+    "mean": {
+     "value": 3.5166666666666666,
+     "exact": "211/60"
+    },
+    "per_pass": {
+     "41": {
+      "value": 1.35,
+      "exact": "27/20"
+     },
+     "42": {
+      "value": 6.55,
+      "exact": "131/20"
+     },
+     "43": {
+      "value": 2.65,
+      "exact": "53/20"
+     }
+    }
+   },
+   "F": {
+    "mean": {
+     "value": -0.45,
+     "exact": "-9/20"
+    },
+    "per_pass": {
+     "41": {
+      "value": -1.55,
+      "exact": "-31/20"
+     },
+     "42": {
+      "value": -0.3,
+      "exact": "-3/10"
+     },
+     "43": {
+      "value": 0.5,
+      "exact": "1/2"
+     }
+    }
+   },
+   "U": {
+    "mean": {
+     "value": 1.9666666666666666,
+     "exact": "59/30"
+    },
+    "per_pass": {
+     "41": {
+      "value": 1.5,
+      "exact": "3/2"
+     },
+     "42": {
+      "value": 2.25,
+      "exact": "9/4"
+     },
+     "43": {
+      "value": 2.15,
+      "exact": "43/20"
+     }
+    }
+   }
+  },
+  "s8": {
+   "H": {
+    "mean": {
+     "value": 15.116666666666667,
+     "exact": "907/60"
+    },
+    "per_pass": {
+     "41": {
+      "value": 7.95,
+      "exact": "159/20"
+     },
+     "42": {
+      "value": 21.4,
+      "exact": "107/5"
+     },
+     "43": {
+      "value": 16.0,
+      "exact": "16/1"
+     }
+    }
+   },
+   "G": {
+    "mean": {
+     "value": 14.983333333333333,
+     "exact": "899/60"
+    },
+    "per_pass": {
+     "41": {
+      "value": 6.85,
+      "exact": "137/20"
+     },
+     "42": {
+      "value": 24.25,
+      "exact": "97/4"
+     },
+     "43": {
+      "value": 13.85,
+      "exact": "277/20"
+     }
+    }
+   },
+   "F": {
+    "mean": {
+     "value": -0.13333333333333333,
+     "exact": "-2/15"
+    },
+    "per_pass": {
+     "41": {
+      "value": -1.1,
+      "exact": "-11/10"
+     },
+     "42": {
+      "value": 2.85,
+      "exact": "57/20"
+     },
+     "43": {
+      "value": -2.15,
+      "exact": "-43/20"
+     }
+    }
+   },
+   "U": {
+    "mean": {
+     "value": 1.8666666666666667,
+     "exact": "28/15"
+    },
+    "per_pass": {
+     "41": {
+      "value": 0.85,
+      "exact": "17/20"
+     },
+     "42": {
+      "value": -0.75,
+      "exact": "-3/4"
+     },
+     "43": {
+      "value": 5.5,
+      "exact": "11/2"
+     }
+    }
+   }
+  },
+  "reading": {
+   "zone": "partly shrinks",
+   "bands": {
+    "41": "middle",
+    "42": "middle",
+    "43": "middle"
+   },
+   "passes_disagree": false,
+   "u_label": "about the same",
+   "u_passes_disagree": true
+  }
+ }
+}
