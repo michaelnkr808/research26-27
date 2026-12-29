@@ -72,9 +72,9 @@ def put_stop(minutes: float) -> None:
 def fake_pass(argv, scene: str) -> int:
     import teacher_turns as TT
     import yaml
-    r = subprocess.run(["bash", str(HERE / "stope_run.sh"), *argv], capture_output=True, text=True)
-    if r.returncode != 1 or SD.LINUX not in r.stdout + r.stderr:
-        print("DRY FAILED: stope_run.sh did not accept its arguments: " + (r.stdout + r.stderr).strip()[-300:])
+    no = SD.refused_by_stope_run([str(HERE / "stope_run.sh"), *argv])
+    if no:
+        print("DRY FAILED: " + no)
         return 9
     config, ids_file, root = Path(opt(argv, "--config")), Path(opt(argv, "--ids")), Path(opt(argv, "--run-root"))
     if subprocess.run([sys.executable, str(HERE / "stope_analyze.py"), "--config", str(config), "check-config", "--ids", str(ids_file)]).returncode:
@@ -193,7 +193,7 @@ def fake_fits(argv, scene: str) -> int:
     return 0
 
 
-FAKES = {"pass": fake_pass, "trained": fake_trained, "targeted": fake_targeted, "blocks": fake_blocks, "scenes": fake_scenes, "fits": fake_fits}
+FAKES = {"hostcheck": lambda argv, scene: 0, "pass": fake_pass, "trained": fake_trained, "targeted": fake_targeted, "blocks": fake_blocks, "scenes": fake_scenes, "fits": fake_fits}
 
 
 def machine(base: Path, main: Path, parquet: Path, hours) -> Path:
@@ -236,7 +236,7 @@ def machine(base: Path, main: Path, parquet: Path, hours) -> Path:
 def shell(ws: Path, args: list, scene: str, parquet: Path, cache: Path) -> subprocess.CompletedProcess:
     env = {k: v for k, v in os.environ.items() if k not in ("TARGETED_DRY_CFG", "TRAIN_DRY_CFG", "WNM_OVERRIDES_FILE", "TRAIN_CFG_NAME", "FS1_CFG_NAME")}
     src = ws / "tr/repo/hear-lab/experiments" / SD.NAME / "src"
-    env.update(HOME=str(ws.parent / "home"), TRAIN_DRY="1", TRAIN_DRY_ROOT=str(ws), TRAIN_DRY_PY=sys.executable, DAGGER_DRY_FAKE=str(src / "dagger_dryrun.py"),
+    env.update(HOME=str(ws.parent / "home"), TRAIN_DRY="1", TRAIN_DRY_ROOT=str(ws), TRAIN_DRY_PY=sys.executable, LOOP_DRY_FAKE=str(src / "dagger_dryrun.py"),
                DAGGER_DRY_SCENE=scene, DAGGER_DRY_PARQUET=str(parquet), DAGGER_DRY_CACHE=str(cache), PYTHONDONTWRITEBYTECODE="1")
     return subprocess.run(["bash", str(src / args[0]), *map(str, args[1:])], cwd=ws, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, text=True, timeout=1800)

@@ -60,6 +60,12 @@ BAE_PINS="torch==2.4.0+cu124 torchvision==0.19.0+cu124 torchaudio==2.4.0+cu124 n
 BAE_CONDA_PYTHON="python=3.10.22=hd9cb797_1"      # stop D's and stop A's bae (their env/bae-conda-list.txt)
 BAE_CONDA_OPENSSL="openssl=3.6.5"
 PARQUET_SHA=dadaedec2255e8734fb87f8198f2eea7325c9a8353d0c06b676abfceed10259c
+GNM_SPLIT=${GNM_SPLIT:-train_seen}
+case $GNM_SPLIT in
+  train_seen) ;;
+  test_unseen) PARQUET_SHA=de4fd64a4e27ef552017eebf43aeb02992618b49c8800aa9bbc09dd30a0e1347 ;;
+  *) echo "no GN-Matrix split $GNM_SPLIT"; exit 2 ;;
+esac
 INTERIORGS_REV=334dfeea4e0241033b4e5de97c01bc7c9c080530
 SCENE_FILES="3dgs_compressed.ply labels.json structure.json occupancy.json occupancy.png"
 

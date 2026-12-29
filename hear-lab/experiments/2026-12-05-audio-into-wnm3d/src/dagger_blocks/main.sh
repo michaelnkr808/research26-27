@@ -19,6 +19,7 @@ script_of() {
     instr_pre|instr_post) echo $X/src/trainfs1_blocks/$1.sh ;;
     tdata) echo $TGB/data.sh ;;
     a0|a1) echo $B/rooms.sh $1 ;;
+    loopenv) echo $X/src/loop_blocks/loopenv.sh ;;
     collect_guard|train_guard) echo $B/guard.sh $1 ;;
     *) echo $B/$1.sh ;;
   esac

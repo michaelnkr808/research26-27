@@ -1534,3 +1534,21 @@ The parts add up to 201 minutes against 198 rented: the converter and the video 
 **Not kept:** 3 of the 173 files in the machine's manifest went with it: the overfit check's weights and the two intermediate saves at steps 1,920 and 2,080. The final weights and the other files are on the Mac and equal by hash.
 **Local only:** the weights (sha256 344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8), the losses, the manifest and the lists, in `results/train-side/` of the main checkout.
 **Next step.** The quote for the development driving test (`RUN-side-loop.md`), then the owner's own yes for it.
+
+## 2026-12-29 [agent, hear-experiment] (side-loop-v1: the development drive is built, dry-run and has its rules; nothing rented)
+**What.** The machine's chain for the development driving test: `src/side_loop_blocks/`, `src/side_loop_machine.py`, the parts shared with the earlier closed-loop machines in `src/loop_blocks/`, the filled `config-eval-side.yaml`, and `RUN-side-loop.md` as a full sheet. No model has driven from these starts. The rental's values stay `pending`; it needs its own quote and the owner's yes.
+
+**Fixed in the PLAN before any loop output** (amendment "2026-12-29: before the development drive", planning's decisions): on the 10 plumbing ids rules 1 to 3 end the run and early stops are only reported; the turn limits are those of the weights under test, 11.90 degrees left and 11.77 right, 13.40 and 13.27 with the margin (`verified`, from their saved statistics); any other weights are refused. A miss with fewer than 77 starts that reach 2 m in both conditions says so and goes to the owner instead of starting the test pass.
+
+**A gap found on the way.** The merged rule "underpowered below 120" counts the starts driven, so many early stops would have ended in a plain miss without a word. Hence the 77. If half of the walks reach 2 m, a true effect of 0.20 on the heading passes in 0.36 of the cases, against 0.79 at train-fs1's share of 0.775 (`speculative`, `heading_2m.guard`).
+
+**The starts** (`verified`): 180 of 180 are audible, in 131 rooms, 116 beside and 64 behind to one side.
+
+**Dry run on the Mac** (`results/side-loop-dryrun/machine-dryrun-mac.txt`, code 32917786): DRY RUN PASSED. It walks the whole chain once, each way it can end, a second start after an end (refused) and after a late upload (goes on). Saved episodes of another model and a made-up world stand in for every pass, so no number in it is a result. Not reachable there: the installs, the simulator, the renderer, the encoder, the model.
+
+**Tests:** all 47 test modules of `src/` ran; 46 passed at once and `test_closedloop_decode` after a missing import in a new test was added (`verified`). The dry runs of train-dagger and sampler-diag, whose blocks now share code with this one, passed again.
+
+**Review of #292** (fresh, read-only; findings at 2c7387ad), fixed: the telephone's recording would have come up after the block that checks it, which would have ended the run about 20 minutes in if the upload was slow; the sheet did not say that a stop under about 7.8 h refuses the drive after the set-up is paid. The five small points are fixed too. Its recheck at 32917786 found two gaps in the sheet's new lines on starting again (a file the host check does not overwrite, and a pointer to commands made for the training); both are fixed. It found no path that starts the test pass after a miss with few walks, and no way to run other weights, sound, starts or another cap.
+
+**Cost:** none. Nothing is rented.
+**Next step.** The quote for this drive, then the owner's own yes.

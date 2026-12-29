@@ -1,6 +1,6 @@
 #!/bin/bash
-# Section 4, block env_gn0: GN0 and its bae environment, the train_seen parquet and the InteriorGS scenes of the
-# 462 ids (stop D's setup, RUN-stopd.md section 3, "with an export"; its pins and checks), the downloads in
+# Section 4, block env_gn0: GN0 and its bae environment, the GN-Matrix parquet of GNM_SPLIT and the InteriorGS scenes of
+# the listed ids (stop D's setup, RUN-stopd.md section 3, "with an export"; its pins and checks), the downloads in
 # dl_gn0.sh. No audio environment. The install part is NOT re-runnable (Miniconda -b -p, git clone, conda create).
 BLOCK=env_gn0 KIND=SETUP; source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 step "4e Miniconda (pinned), GN0, bae"

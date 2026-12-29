@@ -147,3 +147,5 @@ side-data-v1/manifest.sha256
 !train-side/targeted/beside.json
 train-side/manifest.sha256
 train-side/targeted/summary.json
+!side-loop-dryrun/
+!side-loop-dryrun/machine-dryrun-mac.txt

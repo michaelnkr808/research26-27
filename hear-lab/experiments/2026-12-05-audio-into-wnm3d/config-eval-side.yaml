@@ -1,9 +1,10 @@
 plan_confirmed: pending
 episodes:
-  candidates_file: pending
-  candidates_sha256: pending
-  n: pending
-  candidates_first_n: pending
+  candidates_file: results/side-loop-inputs-v1/ids.txt
+  candidates_sha256: 772873f2fc57671ac99914bd9741277a37f0a03845381ad10db197378cf3aaa2
+  n: 180
+  recheck_n: 10
+  candidates_first_n: 180
   allowed_failure_text: ear clipping failed
 variants:
   order: [R, Z0, T]
@@ -45,23 +46,23 @@ upstream:
     GN0/gn0/remote/client.py: 02a56e1931f14a8d6d6223f8f7d17b3c9103c7fc3b7680ebbc0d99ea000bfef2
     GN0/scripts/evaluation/eval_remote.sh: 9e0213b92108df2940e37cb5fc3fefc3e679eae6cd469d749de89b10aefaf1f0
 server:
-  stopa_config: pending
-  stopa_config_sha256: pending
+  stopa_config: config-train-side.yaml
+  stopa_config_sha256: abfef8dca24f2201aa1e152d876e9000b8059820e7e78fd651ded976070f8295
   trained_weights:
-    file: pending
-    sha256: pending
+    file: results/train-side/runs/train/model.safetensors
+    sha256: 344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8
     metadata:
-      file: pending
-      sha256: pending
+      file: results/train-side/runs/train/experiment_cfg/metadata.json
+      sha256: b6d3a0ac441f6c34a18c79460b32bd752ef3544e49b12a746302f40daf37f6e1
     conf:
-      file: pending
-      sha256: pending
+      file: results/train-side/runs/train/experiment_cfg/conf.yaml
+      sha256: 09fd33ed47fa93ca98a32afb4fdbb376f9c10e46934e97ca6e9ed0c7ddfa2651
     model_config:
-      file: pending
-      sha256: pending
+      file: results/train-side/runs/train/config.json
+      sha256: c62a3fd4d1c78f20b5cb8f8fe158214f63bc167ce6435fc7825512ddf469d042
     record:
-      file: pending
-      sha256: pending
+      file: results/train-side/trained.json
+      sha256: 4d9f5061c0df33dba15fe407cdb847ea9ebf8d2a56e41e195538b75a307b1100
     accepted_paths:
     - file: conf
       key: transforms.10.tokenizer_path
@@ -147,5 +148,10 @@ rental:
   disk_gb: pending
   quote_usd: pending
   stop_after_create_h: pending
-  end_grace_min: 20
+  end_grace_min: 45
+  upload_wait_min: 90
   run_name: side-loop-v1
+schedule:
+  reserve_min: 30
+  budgets_min:
+    drive: 342

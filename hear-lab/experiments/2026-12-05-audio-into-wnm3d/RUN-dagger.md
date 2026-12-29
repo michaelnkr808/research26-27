@@ -93,7 +93,7 @@ One look a few minutes into each new kind of block (A0, the collection, the trai
 The training block checks the GPU's use itself.
 
 A download's 429 in `setup` is handled as RUN-train.md section 4 says; if it was the second token's download (`loopenv`), put `/dev/shm/hft2` back, remove `SETUP_FAILED` and start again with `main.sh loopenv` after removing `/workspace/tr/loop` and any environment it had made.
-Any failure deletes the second token too, so a start from `setup`, `setup_check` or `loopenv` needs it put back first (section 3a's token line). `dcheck` started again: first remove `$O/hostcheck` and `$O/hostcheck_ids.txt` (the host check runs once per folder).
+Any failure deletes the second token too, so a start from `setup`, `setup_check` or `loopenv` needs it put back first (section 3a's token line). `dcheck` started again: first remove `$O/hostcheck`, `$O/hostcheck_ids.txt` and `$O/host_check.json` (the host check runs once per folder).
 Any other failure: read the marker and the block's log. A block can be started again by name (`main.sh <block>`) after its marker and its half-written output are removed, inside the grace (45 min) with `touch $O/COPYING`. If the gate's measurement fails, `main.sh a1` can still read A1, which needs only the new weights.
 The training refuses to start unless the collection's check passed. The training cannot be resumed; a second start is the owner's decision.
 

@@ -1,15 +1,15 @@
 #!/bin/bash
-# Section 4a, the downloads of env_gn0: the train_seen parquet and the InteriorGS files of the scenes of the ids, with
+# Section 4a, the downloads of env_gn0: the GN-Matrix parquet of GNM_SPLIT (unset: train_seen) and the InteriorGS files of the scenes of the ids, with
 # their checks. Re-runnable: only missing scene files are fetched, hf download resumes; a failed call is tried again after a wait (hub, common.sh). Needs the token in tmpfs.
 BLOCK=dl_gn0 KIND=SETUP; source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 cact $GMC bae
 need_dir $GN0
 cd $GN0
-step "4f the parquet and the scenes of the $N_IDS ids"
+step "4f the $GNM_SPLIT parquet and the scenes of the ids in available_ids.txt"
 chk test -s $HFT
 fetch_parquet() {
-  hf download TeleEmbodied/GN-Matrix InteriorGS/InteriorGS_train_seen.parquet --repo-type dataset --revision $GNM_REV --local-dir data/datasets/GN_Matrix || return 1
-  sha256sum data/datasets/GN_Matrix/InteriorGS/InteriorGS_train_seen.parquet > $O/env/parquet.sha256 || return 1
+  hf download TeleEmbodied/GN-Matrix InteriorGS/InteriorGS_$GNM_SPLIT.parquet --repo-type dataset --revision $GNM_REV --local-dir data/datasets/GN_Matrix || return 1
+  sha256sum data/datasets/GN_Matrix/InteriorGS/InteriorGS_$GNM_SPLIT.parquet > $O/env/parquet.sha256 || return 1
   chk grep -q $PARQUET_SHA $O/env/parquet.sha256
 }
 hub fetch_parquet

@@ -75,6 +75,13 @@ hub() {
   done
   return 1
 }
+wait_upload() {
+  local began; began=$(date +%s)
+  until [ -f $TR/UPLOAD_DONE ]; do
+    if [ $1 != none ] && [ $(( $(date +%s) - began )) -ge $(( $1 * 60 )) ]; then step "the upload has not arrived within $1 min (upload_wait_min)"; return 1; fi
+    sleep ${UPLOAD_POLL_S:-30}
+  done
+}
 # a directory the machine's setup creates (dry: made empty so the block can cd into it)
 need_dir() { if [ "$DRY" = 1 ]; then mkdir -p "$1"; fi; }
 

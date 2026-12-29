@@ -1,0 +1,171 @@
+RUN-side-loop.md section 1, Mac dry run of the machine's chain (side_loop_machine_dryrun.py)
+time 2026-12-29T16:15:01Z; code 32917786c3ae227840ad217b59cd60c748d6a258 (clean)
+saved episodes of another model and a made-up world stand in for every pass: no number below is a result
+
+$ everything passes, early stops in the plumbing check: ran to finish (7 blocks), WORK_DONE; 19 python lines parsed, 0 refused; as expected
+  | inputs ok: 180 starts, 10 ids of the plumbing check; weights 344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8; trained turn limits 11.90 degrees left, 11.77 right, margin 1.5
+  | recheck RECHECK PASSED
+  | RULE 4: 9 of 10 premature; median share of the route driven at the model's own stops 0.25525461150528334; reported only
+  | plumbing PLUMBING PASS
+  | finish OUTCOME: read. intact against exchanged: passes: the side of the sound moves the heading. CLAIM: two-ear sound makes the robot head toward the source (beside or behind to one side)
+
+$ a token file left on the disk: ran to setup (1 blocks), stopped by ['SETUP_FAILED']; 2 python lines parsed, 0 refused; as expected
+  | setup FAILED (exit 1) at line 24: false
+  | main block setup failed (exit 1): see blocks/setup.log and the *_FAILED marker; chain stopped
+
+$ the uploads never arrive: ran to check (3 blocks), stopped by ['SETUP_FAILED']; 5 python lines parsed, 0 refused; as expected
+  | check the upload has not arrived within 0 min (upload_wait_min)
+  | check FAILED (exit 1) at line 6: return 1
+  | main block check failed (exit 1): see blocks/check.log and the *_FAILED marker; chain stopped
+
+$ the uploads never arrive, then they do and the chain is started again from check: ran to the end; as expected
+
+$ the uploads never arrive, started again: refused; as expected
+
+$ other weights than the trained ones: ran to check (3 blocks), stopped by ['SETUP_FAILED']; 7 python lines parsed, 0 refused; as expected
+  | REFUSED: the weights are not the trained ones
+  | check FAILED (exit 1) at line 40: "${TRAIN_DRY_PY:?}" "$@"
+  | check FAILED (exit 1) at line 40: "${TRAIN_DRY_PY:?}" "$@"
+  | check FAILED (exit 1) at line 8: tee -a $O/steps.log
+  | main block check failed (exit 1): see blocks/check.log and the *_FAILED marker; chain stopped
+
+$ a config that names other weights: ran to check (3 blocks), stopped by ['SETUP_FAILED']; 7 python lines parsed, 0 refused; as expected
+  | REFUSED: server.trained_weights: ['weights'] are not the files of the training run on record
+  | check FAILED (exit 1) at line 40: "${TRAIN_DRY_PY:?}" "$@"
+  | check FAILED (exit 1) at line 40: "${TRAIN_DRY_PY:?}" "$@"
+  | check FAILED (exit 1) at line 8: tee -a $O/steps.log
+  | main block check failed (exit 1): see blocks/check.log and the *_FAILED marker; chain stopped
+
+$ a list changed on the way: ran to check (3 blocks), stopped by ['SETUP_FAILED']; 7 python lines parsed, 0 refused; as expected
+  | REFUSED: the lists are not the ones on record: ['starts.jsonl']
+  | check FAILED (exit 1) at line 40: "${TRAIN_DRY_PY:?}" "$@"
+  | check FAILED (exit 1) at line 40: "${TRAIN_DRY_PY:?}" "$@"
+  | check FAILED (exit 1) at line 8: tee -a $O/steps.log
+  | main block check failed (exit 1): see blocks/check.log and the *_FAILED marker; chain stopped
+
+$ the release folder builds differently: ran to check (3 blocks), stopped by ['SETUP_FAILED']; 10 python lines parsed, 0 refused; as expected
+  | inputs ok: 180 starts, 10 ids of the plumbing check; weights 344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8; trained turn limits 11.90 degrees left, 11.77 right, margin 1.5
+  | check CHECKPOINT DIFFERS: the release folder builds differently from the trained run's files (env/checkpoint_compare.json)
+  | check FAILED (exit 1) at line 14: [ $rc -eq 0 ]
+  | main block check failed (exit 1): see blocks/check.log and the *_FAILED marker; chain stopped
+
+$ another host: ran to check (3 blocks), stopped by ['SETUP_FAILED']; 11 python lines parsed, 0 refused; as expected
+  | inputs ok: 180 starts, 10 ids of the plumbing check; weights 344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8; trained turn limits 11.90 degrees left, 11.77 right, margin 1.5
+  | check HOST MISMATCH: this host does not reproduce the reference render (host_check.json)
+  | check FAILED (exit 4) at line 18: return $hrc
+  | main block check failed (exit 4): see blocks/check.log and the *_FAILED marker; chain stopped
+
+$ a room that does not build: ran to check (3 blocks), stopped by ['SETUP_FAILED']; 14 python lines parsed, 0 refused; as expected
+  | inputs ok: 180 starts, 10 ids of the plumbing check; weights 344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8; trained turn limits 11.90 degrees left, 11.77 right, margin 1.5
+  | REFUSED: 190 of 190 routes checked, 1 do not build: ['made up']
+  | check FAILED (exit 1) at line 40: "${TRAIN_DRY_PY:?}" "$@"
+  | check FAILED (exit 1) at line 40: "${TRAIN_DRY_PY:?}" "$@"
+  | check FAILED (exit 1) at line 22: tee -a $O/steps.log
+  | main block check failed (exit 1): see blocks/check.log and the *_FAILED marker; chain stopped
+
+$ the recheck: our untrained parts change an episode: ran to recheck (4 blocks), stopped by ['RECHECK_FAILED']; 17 python lines parsed, 0 refused; as expected
+  | inputs ok: 180 starts, 10 ids of the plumbing check; weights 344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8; trained turn limits 11.90 degrees left, 11.77 right, margin 1.5
+  | recheck RECHECK FAILED: [proposed rule] fail: R2 equals R but Z0 differs on 1 episodes: the audio path changes the released computation
+  | recheck FAILED (exit 1) at line 12: false
+  | main block recheck failed (exit 1): see blocks/recheck.log and the *_FAILED marker; chain stopped
+
+$ the recheck: the host itself does not repeat: ran to recheck (4 blocks), stopped by ['RECHECK_FAILED']; 17 python lines parsed, 0 refused; as expected
+  | inputs ok: 180 starts, 10 ids of the plumbing check; weights 344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8; trained turn limits 11.90 degrees left, 11.77 right, margin 1.5
+  | recheck RECHECK FAILED: [proposed rule] void: R2 differs from R on 1 episodes: the host does not repeat the released model across loads
+  | recheck FAILED (exit 1) at line 12: false
+  | main block recheck failed (exit 1): see blocks/recheck.log and the *_FAILED marker; chain stopped
+
+$ the recheck: audio lost on the way: ran to recheck (4 blocks), stopped by ['RECHECK_FAILED']; 16 python lines parsed, 0 refused; as expected
+  | inputs ok: 180 starts, 10 ids of the plumbing check; weights 344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8; trained turn limits 11.90 degrees left, 11.77 right, margin 1.5
+  | recheck RECHECK FAILED: Z0's plumbing (see <scratch>/the-recheck-audio-lost-on-the-way/workspace/tr/out/side-loop-v1/recheck/report-1.log)
+  | recheck FAILED (exit 1) at line 12: false
+  | main block recheck failed (exit 1): see blocks/recheck.log and the *_FAILED marker; chain stopped
+
+$ the recheck's pass crashes: ran to recheck (4 blocks), stopped by ['RECHECK_FAILED']; 15 python lines parsed, 0 refused; as expected
+  | inputs ok: 180 starts, 10 ids of the plumbing check; weights 344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8; trained turn limits 11.90 degrees left, 11.77 right, margin 1.5
+  | recheck FAILED (exit 1) at line 8: "${TRAIN_DRY_PY:?}" "${LOOP_DRY_FAKE:?}" "$@"
+  | main block recheck failed (exit 1): see blocks/recheck.log and the *_FAILED marker; chain stopped
+
+$ the plumbing check: a turn beyond the trained limit: ran to finish (6 blocks), WORK_DONE; 17 python lines parsed, 0 refused; as expected
+  | inputs ok: 180 starts, 10 ids of the plumbing check; weights 344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8; trained turn limits 11.90 degrees left, 11.77 right, margin 1.5
+  | recheck RECHECK PASSED
+  | RULE 4: 9 of 10 premature; median share of the route driven at the model's own stops 0.25525461150528334; reported only
+  | plumbing PLUMBING FAIL: largest right turn 43.91 deg above 13.27 deg; no driving, the lead decides
+  | finish OUTCOME: no reading. PLUMBING FAIL: largest right turn 43.91 deg above 13.27 deg; no driving, the lead decides
+
+$ the plumbing check: a turn beyond the trained limit, started again: refused; as expected
+
+$ the plumbing check: decoded with other statistics: ran to finish (6 blocks), WORK_DONE; 17 python lines parsed, 0 refused; as expected
+  | inputs ok: 180 starts, 10 ids of the plumbing check; weights 344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8; trained turn limits 11.90 degrees left, 11.77 right, margin 1.5
+  | recheck RECHECK PASSED
+  | RULE 4: 9 of 10 premature; median share of the route driven at the model's own stops 0.25525461150528334; reported only
+  | plumbing PLUMBING FAIL: a read served a metadata.json other than the config's; no driving, the lead decides
+  | finish OUTCOME: no reading. PLUMBING FAIL: a read served a metadata.json other than the config's; no driving, the lead decides
+
+$ the plumbing check: decoded with other statistics, started again: refused; as expected
+
+$ the plumbing check: no stop of its own: ran to finish (6 blocks), WORK_DONE; 17 python lines parsed, 0 refused; as expected
+  | inputs ok: 180 starts, 10 ids of the plumbing check; weights 344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8; trained turn limits 11.90 degrees left, 11.77 right, margin 1.5
+  | recheck RECHECK PASSED
+  | RULE 4: 0 of 10 premature; median share of the route driven at the model's own stops None; reported only
+  | plumbing PLUMBING FAIL: 0 episodes end by ['chunk_low_translation', 'action_near_zero'], need at least 1; no driving, the lead decides
+  | finish OUTCOME: no reading. PLUMBING FAIL: 0 episodes end by ['chunk_low_translation', 'action_near_zero'], need at least 1; no driving, the lead decides
+
+$ the plumbing check: no stop of its own, started again: refused; as expected
+
+$ the plumbing pass dies: ran to finish (6 blocks), WORK_DONE; 17 python lines parsed, 0 refused; as expected
+  | inputs ok: 180 starts, 10 ids of the plumbing check; weights 344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8; trained turn limits 11.90 degrees left, 11.77 right, margin 1.5
+  | recheck RECHECK PASSED
+  | RULE 4: rule 4 has no reading: FileNotFoundError
+  | plumbing PLUMBING FAIL: stope_server_checkpoint.json: FileNotFoundError; stope_client_frames.jsonl: FileNotFoundError; rung1_episodes.jsonl: FileNotFoundError; no driving, the lead decides
+  | finish OUTCOME: no reading. PLUMBING FAIL: stope_server_checkpoint.json: FileNotFoundError; stope_client_frames.jsonl: FileNotFoundError; rung1_episodes.jsonl: FileNotFoundError; no driving, the lead decides
+
+$ the plumbing pass dies, started again: refused; as expected
+
+$ no time left for the drive: ran to finish (7 blocks), WORK_DONE; 19 python lines parsed, 0 refused; as expected
+  | inputs ok: 180 starts, 10 ids of the plumbing check; weights 344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8; trained turn limits 11.90 degrees left, 11.77 right, margin 1.5
+  | recheck RECHECK PASSED
+  | RULE 4: 9 of 10 premature; median share of the route driven at the model's own stops 0.25525461150528334; reported only
+  | plumbing PLUMBING PASS
+  | drive TIME: SKIP drive: 300 min to the stop, needs 342 + reserve 30
+  | finish OUTCOME: no reading. TIME: SKIP drive: 300 min to the stop, needs 342 + reserve 30
+
+$ no time left for the drive, started again: refused; as expected
+
+$ the first four starts do not run: ran to finish (7 blocks), WORK_DONE; 19 python lines parsed, 0 refused; as expected
+  | inputs ok: 180 starts, 10 ids of the plumbing check; weights 344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8; trained turn limits 11.90 degrees left, 11.77 right, margin 1.5
+  | recheck RECHECK PASSED
+  | RULE 4: 9 of 10 premature; median share of the route driven at the model's own stops 0.25525461150528334; reported only
+  | plumbing PLUMBING PASS
+  | drive THE DRIVE IS NOT READ (exit 5): ENDED: the first starts did not all run (exit 1)
+  | finish OUTCOME: no reading. THE DRIVE IS NOT READ (exit 5): ENDED: the first starts did not all run (exit 1)
+
+$ the first four starts do not run, started again: refused; as expected
+
+$ a pass that is not clean: ran to finish (7 blocks), WORK_DONE; 19 python lines parsed, 0 refused; as expected
+  | inputs ok: 180 starts, 10 ids of the plumbing check; weights 344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8; trained turn limits 11.90 degrees left, 11.77 right, margin 1.5
+  | recheck RECHECK PASSED
+  | RULE 4: 9 of 10 premature; median share of the route driven at the model's own stops 0.25525461150528334; reported only
+  | plumbing PLUMBING PASS
+  | drive THE DRIVE IS NOT READ (exit 6): ENDED: a pass is not clean, nothing is read
+  | finish OUTCOME: no reading. THE DRIVE IS NOT READ (exit 6): ENDED: a pass is not clean, nothing is read
+
+$ a pass that is not clean, started again: refused; as expected
+
+$ too slow for the other two passes: ran to finish (7 blocks), WORK_DONE; 19 python lines parsed, 0 refused; as expected
+  | inputs ok: 180 starts, 10 ids of the plumbing check; weights 344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8; trained turn limits 11.90 degrees left, 11.77 right, margin 1.5
+  | recheck RECHECK PASSED
+  | RULE 4: 9 of 10 premature; median share of the route driven at the model's own stops 0.25525461150528334; reported only
+  | plumbing PLUMBING PASS
+  | drive THE DRIVE IS NOT READ (exit 7): ENDED: no time: the passes left need 6017 min with the reserve, 590 are left before the stop
+  | finish OUTCOME: no reading. THE DRIVE IS NOT READ (exit 7): ENDED: no time: the passes left need 6017 min with the reserve, 590 are left before the stop
+
+$ too slow for the other two passes, started again: refused; as expected
+
+$ the stop time left pending: timer.sh: refused, so the instance is destroyed; as expected
+
+$ the config left pending: the chain: refused before any set-up; as expected
+
+not reachable on the Mac: the installs and downloads, the server, GN0 and its simulator, the renderer, the encoder, the GPU, the model
+the other early ends inside the drive (a start that fails twice, too many tries, a client that never begins, a later pass that is not clean) are walked by test_side_loop.py, Passes
+DRY RUN PASSED

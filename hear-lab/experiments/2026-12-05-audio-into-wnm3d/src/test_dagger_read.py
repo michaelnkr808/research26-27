@@ -189,13 +189,13 @@ class OpenLoop(Base):
 
 
 class RuleFour(Base):
-    def gate(self, kinds, n=10, first_three=True, routes=True):
+    def gate(self, kinds, n=10, first_three=True, routes=True, more=()):
         ids = self.ids[:n]
         (self.d / "i.txt").write_text("\n".join(ids))
         d = self.run_folder(kinds)
         buf, out = io.StringIO(), self.d / "p.json"
-        with mock.patch.object(P, "read", lambda *a: {"passed": first_three, "reasons": [] if first_three else ["rule 2"]}), contextlib.redirect_stdout(buf):
-            rc = P.main(["--config", str(CONFIG), "--run", str(d), "--ids", str(self.d / "i.txt"), "--out", str(out)] + (["--routes", "x"] if routes else []))
+        with mock.patch.object(P, "read", lambda *a: {"passed": first_three, "reasons": [] if first_three else ["rule 2"]}), mock.patch.object(P, "turn_limits", lambda *a: {}), contextlib.redirect_stdout(buf):
+            rc = P.main(["--config", str(CONFIG), "--run", str(d), "--ids", str(self.d / "i.txt"), "--out", str(out)] + (["--routes", "x"] if routes else []) + list(more))
         return rc, buf.getvalue().splitlines()[-1], json.loads(out.read_text())["rule_4"]
 
     def test_the_fourth_rule(self):
@@ -206,6 +206,16 @@ class RuleFour(Base):
         for rc, line, _ in (self.gate([(GOOD, 9)], n=9), self.gate([(GOOD, 9)])):
             self.assertEqual(rc, 5)
             self.assertIn("PLUMBING FAIL: rule 4", line)
+
+    def test_reported_only_it_decides_nothing(self):
+        only = dict(more=["--early-reported"])
+        for kinds, premature in (([(EARLY, 10)], 10), ([(GOOD, 10)], 0)):
+            rc, line, four = self.gate(kinds, **only)
+            self.assertEqual((rc, line, four["premature"], four["decides"]), (0, "PLUMBING PASS", premature, False))
+        self.assertEqual(self.gate([(GOOD, 9)], n=9, **only)[:2], (0, "PLUMBING PASS"))
+        self.assertEqual(self.gate([(EARLY, 10)], first_three=False, **only)[:2], (5, "PLUMBING FAIL: rule 2"))
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.gate([(EARLY, 10)], routes=False, **only)
 
 
 class Plan(unittest.TestCase):

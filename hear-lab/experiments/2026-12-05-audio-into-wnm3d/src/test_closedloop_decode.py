@@ -13,6 +13,7 @@ import copy
 import hashlib
 import importlib
 import json
+import math
 import os
 import subprocess
 import sys
@@ -598,7 +599,7 @@ class PlumbingReader(unittest.TestCase):
         (d / "stope_client_frames.jsonl").write_text("".join(json.dumps(r) + "\n" for r in frames), encoding="utf-8")
         (d / "rung1_episodes.jsonl").write_text("".join(json.dumps(r) + "\n" for r in ends), encoding="utf-8")
         cfg = {"server": {"trained_weights": {"metadata": {"sha256": self.SHA}}}}
-        return P.read(cfg, d, ids)
+        return P.read(cfg, d, ids, {"left": P.TRAINED_LEFT_DEG, "right": P.TRAINED_RIGHT_DEG})
 
     def test_a_decoded_pass_passes(self):
         rep = self.run_folder()
@@ -622,6 +623,16 @@ class PlumbingReader(unittest.TestCase):
             for over, ok in ((P.TURN_OVER_DEG - 0.05, True), (P.TURN_OVER_DEG + 0.05, False)):
                 rep = self.run_folder(left=only, turn=math.radians(lim[side] + over))
                 self.assertEqual(rep["passed"], ok, (side, over, rep["reasons"]))
+
+    def test_the_limits_are_those_of_the_weights_under_test(self):
+        import closedloop_plumbing as P
+        f = Folders()
+        cfg = {"server": {"trained_weights": f.entries()}}
+        self.assertEqual(P.turn_limits(cfg, Path("/")), {"left": P.TRAINED_LEFT_DEG, "right": P.TRAINED_RIGHT_DEG})
+        put(f.files["metadata"], json.dumps(metadata(dict(TRAINED, q99=[*TRAINED["q99"][:2], 0.4]))))
+        with self.assertRaises(RuntimeError):
+            P.turn_limits(cfg, Path("/"))
+        self.assertAlmostEqual(P.turn_limits({"server": {"trained_weights": f.entries()}}, Path("/"))["left"], math.degrees(0.4 / NAV_SCALE))
 
     def test_each_rule_fails_alone(self):
         import stope_ckpt as CK
