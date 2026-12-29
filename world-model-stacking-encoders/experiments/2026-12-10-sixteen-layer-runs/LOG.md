@@ -439,3 +439,8 @@
 - **Clean Jobs complete:** dinov3-f-s0-e41, dinov3-f-s0-e42, dinov3-j-s0-e41, dinov3-j-s0-e42, none-f-s0-e41, none-f-s0-e42, none-f-s0-e43, none-j-s0-e41, none-j-s0-e42, none-j-s0-e43.
 - **Submitted, test-set use logged before any outcome is read:** `stacking-encoders-l16-a100-lp-none-j-s0`, LIBERO-Plus, 10,030 episodes under evaluation seeds 41, 42 and 43, no `--t-d`, checkpoint e390ff6db21f, file sha256 db36e2bd1959, uid 1003b52f-4f10-4bbc-bb0b-2d456013caad, created 2026-12-29T03:49:51Z. Code check, preflight and server dry run passed. Go: the owner's words of 05:48Z.
 - **Count:** 7 GPUs, 3 unfinished Jobs, A100 7 of 4.
+
+## 2026-12-29T03:50Z [agent] LIBERO-Plus none-j waits behind the clean shards; L40 bridge none-j complete, not opened
+- **LIBERO-Plus none-j:** submitted when each remaining clean shard had its pod (dinov3-j e43 shard 2; dinov3-f e43 shards 1 and 3, all Pending), so it cannot take their places. The lead agreed to this start. "A100 7 of 4" in the entry above is demand, not use: the quota holds the namespace at 4, so the Job has one pod (shard 0, Pending) and its controller is refused the other three until clean shards end. File unchanged.
+- **L40 bridge `none-j` e41:** shard 2 ended (0.58 h, GPU 67.5%), so the Job is complete, 4 of 4. Structure only: exit 0, 500 of 500, sha256 equal, checkpoint b25e63e61d62, 8 layers, mask all, no error row. The four logs are in `results/eval/bridge/none-j/`; no outcome opened, and the A100 reading does not use it.
+- **Next:** at 12 of 12 clean, send the lead the paths first; `depth_reading.py clean` runs only after the lead's recount.
