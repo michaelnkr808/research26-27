@@ -475,3 +475,8 @@
 - **Shards ended (verified, structure only):** lp-none-j-s0-0 (PCIe, 4.16 h, GPU 79.6%); lp-none-j-s0-1 (PCIe, 6.12 h, GPU 61.6%). Each: exit 0, all declared records there and equal to the printed sha256, right checkpoint sha, 16 layers and the cell's mask in every row, no double key, no row with an error, env bundle key 9182f8131559; clean shards 500 of 500 at the Job's evaluation seed. GPU is the mean over the rollout phase.
 - **Clean Jobs complete:** dinov3-f-s0-e41, dinov3-f-s0-e42, dinov3-f-s0-e43, dinov3-j-s0-e41, dinov3-j-s0-e42, dinov3-j-s0-e43, none-f-s0-e41, none-f-s0-e42, none-f-s0-e43, none-j-s0-e41, none-j-s0-e42, none-j-s0-e43.
 - **Count:** 4 GPUs, 1 unfinished Jobs, A100 4 of 4.
+
+## 2026-12-29T23:53Z [agent] 16-layer scoring: 12 of 12 clean Jobs complete; no outcome opened
+- **Shards ended (verified, structure only):** lp-none-j-s0-2 (SXM4, 5.46 h, GPU 68.6%); lp-none-j-s0-4 (PCIe, 4.26 h, GPU 81.2%); lp-none-j-s0-5 (SXM4, 5.73 h, GPU 67.4%). Each: exit 0, all declared records there and equal to the printed sha256, right checkpoint sha, 16 layers and the cell's mask in every row, no double key, no row with an error, env bundle key 9182f8131559; clean shards 500 of 500 at the Job's evaluation seed. GPU is the mean over the rollout phase.
+- **Clean Jobs complete:** dinov3-f-s0-e41, dinov3-f-s0-e42, dinov3-f-s0-e43, dinov3-j-s0-e41, dinov3-j-s0-e42, dinov3-j-s0-e43, none-f-s0-e41, none-f-s0-e42, none-f-s0-e43, none-j-s0-e41, none-j-s0-e42, none-j-s0-e43.
+- **Count:** 4 GPUs, 1 unfinished Jobs, A100 4 of 4.
