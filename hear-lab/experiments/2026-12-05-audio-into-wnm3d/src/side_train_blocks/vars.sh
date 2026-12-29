@@ -1,11 +1,7 @@
 B=$X/src/side_train_blocks
 TCFG=$X/config-side-gate.yaml
 is_side_cfg() { [ "$(basename "$CFG")" = config-train-side.yaml ] && [ "$(basename "$INPUTS")" = side-data-v1 ] || { step "the blocks read $CFG and $INPUTS, not config-train-side.yaml and side-data-v1"; false; }; }
-nothing_pending() {
-  local rc=0
-  grep -nE "[:-] *[\"']?pending[\"']? *(#.*)?\$" "$@" >> $O/steps.log || rc=$?
-  [ $rc = 1 ] || { step "a value above is still pending, or a config cannot be read: not started"; return 1; }
-}
+source "$(dirname "${BASH_SOURCE[0]}")/../train_blocks/pending.sh"
 place_folder() {
   local from=$1 to=$2
   if [ -L "$to" ]; then

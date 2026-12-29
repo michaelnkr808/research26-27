@@ -2,35 +2,105 @@
 
 The closed loop of PLAN amendment "2026-12-26: the source beside or behind" (items 7 to 9), read by the bar of "2026-12-25: heading after 2 m": every start is driven with ears intact, ears exchanged and audio off, until the robot has walked 2 m or answered 8 queries. Code: `src/side_loop.py`, `src/walk_cap.py`, `src/side_loop_blocks/passes.sh`; values: `config-eval-side.yaml`; the services, the client and the server are eval-fs1's.
 
-**Not approved, and not ready to rent.** Missing: the new weights and the statistics saved with them, the sound of the starts (`RUN-side-probe.md`), a quote with its own yes. The `pending` values of `config-eval-side.yaml` hold these places, and `check-config` refuses the file while one is left. The hiss in both ears (PLAN amendment 2026-12-26) is built in: the render service adds it, and the encoder service refuses weights whose training config names another hiss or none.
+**Not approved.** The rental needs its own quote and the owner's own yes. Until then `plan_confirmed` and the four values of `rental` in `config-eval-side.yaml` stay `pending`, and `timer.sh` and the chain refuse to start. Rules: PLAN amendments of 2026-12-25, 2026-12-26 and "2026-12-29: before the development drive". This drive is a check, not the confirming reading; that is the test pass.
+
+On the Mac: `X=hear-lab/experiments`, `E=$X/2026-12-05-audio-into-wnm3d`, `S2=$X/2026-11-26-step2-audio-check`, `<MAIN>` the main checkout, `<COMMIT>` the merged commit, `<CODE>` a detached worktree at it, `<PY>` /opt/homebrew/bin/python3.11, `<ID>` `<host>` `<port>` the instance. On the machine: `O=/workspace/tr/out/side-loop-v1`, `R=/workspace/tr/repo/$E`. Set `X`, `E`, `S2`, `O` and `R` in the Mac's shell first. Indented lines are commands.
 
 ## 1. On the Mac, free
 
-    cd <CODE>/$E/src && <PY> -m unittest test_side_loop test_heading_2m test_stope test_eval_fs1
+    cd <CODE>/$E/src && <PY> -m unittest test_side_loop test_side_loop_machine test_heading_2m test_closedloop_decode test_dagger_read test_stope test_eval_fs1 test_train_blocks
     <PY> side_loop_dryrun.py run --results <MAIN>/$E/results --check3 <check3_full> --inputs <MAIN>/$E/results/side-probe-inputs --n 24 --work <new local folder> --out <transcript>
-    <PY> side_loop.py starts --inputs <MAIN>/$E/results/side-probe-inputs --windows <MAIN>/$E/results/side-probe-v1/<windows.jsonl> --gn-matrix <InteriorGS parquet of the set> --set development --out-dir <D>
+    <PY> side_loop.py starts --inputs <MAIN>/$E/results/side-probe-inputs --windows <MAIN>/$E/results/side-probe-v1/<windows.jsonl> --gn-matrix <InteriorGS parquet of the set> --set development --out-dir <MAIN>/$E/results/side-loop-v1-starts-development
+    <PY> side_loop_machine.py pack --config ../config-eval-side.yaml --starts <MAIN>/$E/results/side-loop-v1-starts-development --plumbing-ids <MAIN>/$E/results/eval-fs1-devset/dev_set_279.txt --out <MAIN>/$E/results/side-loop-inputs-v1
+    <PY> side_loop_machine_dryrun.py --main <MAIN> --out <transcript>
 
-The last one drops the starts that are not audible and writes `<D>/ids.txt` in the frozen order. **Its `counts.json` is written into PLAN before the loop,** with what "audible" means there: the first query's window and its newest second, both above the limit, as in the probe. `<D>` holds ids and stays local. The first two must end with OK and DRY RUN PASSED.
+The third and fourth are done (2026-12-29; counts in the PLAN) and refuse to overwrite. The folder holds ids and stays local. The first must end with OK, the two dry runs with DRY RUN PASSED. The last one walks the whole chain and every way it can end (`results/side-loop-dryrun/machine-dryrun-mac.txt`).
 
-## 2. On the machine
+After the owner's yes their date goes to `plan_confirmed`, and the machine, disk, price and stop to `rental`, by a small PR; that merge is `<COMMIT>`.
 
-Machine, stop timer, upload, set-up, R-E (a) and the plumbing check as `RUN-eval-fs1.md`, with `config-eval-side.yaml` and `<D>` beside the inputs. The scene files are those of the starts' rooms. Then, in the evaluation's environment:
+## 2. The machine, the timer, the upload
 
-    python side_loop.py exp-config --base <GN0>/<test_unseen.yaml> --parquet <D>/starts.parquet --out <D>/exp-config.yaml
-    nohup bash side_loop_blocks/passes.sh <ROOT> <D> ../config-eval-side.yaml <COMMIT> -- <the audio arguments of stope_run.sh, as in RUN-eval-fs1.md> > passes.log 2>&1 < /dev/null &
+One A100 SXM4 80 GB, at least 32 cores, reliability at least 0.99, CUDA 12.9 or newer, 250 GB disk, image `nvidia/cuda:12.9.1-devel-ubuntu22.04`. `vastai show user` must say HEAR Lab; the price is searched again right before the create. The first three lines must print a number of hours and 2700 before anything bills:
 
-`passes.sh` drives the first 4 starts, checks them, then all starts intact, exchanged and off, each checked when it ends, and reads the three together. All paths must be absolute. The client stops at a start that fails: that start is tried once more, and if it fails again it is set aside (`<ROOT>/<condition>.aside`), the rest is driven on, and it is left out of all three conditions. Each try is one more load of the server. More than 3 such starts or more than 10 further tries in one condition, or a client that does not begin twice in a row, end the run. A few minutes in, the GPU must be busy.
+    HOURS=$(<PY> <CODE>/$E/src/stopa_measure.py value --config <CODE>/$E/config-eval-side.yaml --key rental.stop_after_create_h)
+    GRACE_S=$(( $(<PY> <CODE>/$E/src/stopa_measure.py value --config <CODE>/$E/config-eval-side.yaml --key rental.end_grace_min) * 60 ))
+    echo $HOURS $GRACE_S
+    vastai create instance <OFFER> --image nvidia/cuda:12.9.1-devel-ubuntu22.04 --disk 250 --ssh --direct
+    CREATED=$(date +%s)
+    vastai attach ssh <ID> "$(cat ~/.ssh/id_ed25519.pub)"
+
+The stop timer goes first and must say "timer armed"; if it fails, destroy the instance at once:
+
+    ssh -p <port> root@<host> mkdir -p /workspace/tr/repo
+    git -C <CODE> archive <COMMIT> $E/src/train_blocks | ssh -p <port> root@<host> 'tar -x -C /workspace/tr/repo'
+    ssh -p <port> root@<host> bash $R/src/train_blocks/timer.sh side-loop-v1 $CREATED $HOURS $GRACE_S
+
+Then the code, the lists (the set-up needs them for the rooms), the token twice (in memory only; the two downloads delete one each) and the chain:
+
+    git -C <CODE> archive <COMMIT> hear-lab/src $E $S2 $X/2026-11-21-rung1-wnm3d-baseline $X/2026-12-03-encoder-check $X/2026-11-29-midasheng-spatial-bringup $X/2026-11-29-scene-generator $X/2026-12-01-scored-run-10s $X/2026-11-20-route-a-checks | ssh -p <port> root@<host> 'tar -x -C /workspace/tr/repo'
+    ssh -p <port> root@<host> "echo <COMMIT> > /workspace/tr/commit; mkdir -p /workspace/tr/inputs $R/results/train-side/runs/train/experiment_cfg"
+    rsync -av -e "ssh -p <port>" <MAIN>/$E/results/side-loop-inputs-v1 root@<host>:$R/results/
+    for t in hft hft2; do ssh -p <port> root@<host> "umask 077 && cat > /dev/shm/$t" < ~/.cache/huggingface/token; done
+    ssh -p <port> root@<host> "nohup bash $R/src/side_loop_blocks/main.sh >> $O/blocks/main.log 2>&1 < /dev/null &"
+
+While it sets itself up, the rest, about 1.3 GB, in one command:
+
+    rsync -a -e "ssh -p <port>" <MAIN>/$E/results/evalfs1-inputs root@<host>:$R/results/ && rsync -a -e "ssh -p <port>" <MAIN>/$S2/results/inputs/telephone.wav root@<host>:/workspace/tr/inputs/ && rsync -a --partial -e "ssh -p <port>" <MAIN>/$E/results/train-side/runs/train/model.safetensors <MAIN>/$E/results/train-side/runs/train/config.json root@<host>:$R/results/train-side/runs/train/ && rsync -a -e "ssh -p <port>" <MAIN>/$E/results/train-side/runs/train/experiment_cfg/metadata.json <MAIN>/$E/results/train-side/runs/train/experiment_cfg/conf.yaml root@<host>:$R/results/train-side/runs/train/experiment_cfg/ && ssh -p <port> root@<host> touch /workspace/tr/UPLOAD_DONE
+
+The training's record and the features' statistics are in the repo and come with the code. The chain waits for `UPLOAD_DONE` for 90 min after the set-up (`rental.upload_wait_min`).
+
+## 3. What happens, and where it can end
+
+| Block | What it does | A miss |
+|---|---|---|
+| start | no value pending in the config | `RUN_FAILED`, nothing begun |
+| `setup`, `loopenv` | the two environments, the checkpoints, the rooms of the 190 ids, the renderer and the encoder; the tokens deleted | `SETUP_FAILED` |
+| `check` | waits for the upload; lists by hash; weights, config and the training's record agree, trained turn limits printed; the instruction; the release folder builds as in the training (else `CHECKPOINT_DIFFERS`); unit tests; the host renders the reference sound (else `HOST_MISMATCH`); all rooms build | `SETUP_FAILED` |
+| `recheck` | the released model with and without our untrained audio parts on the 10 plumbing ids: every episode must be the same | `RECHECK_FAILED` |
+| `plumbing` | the trained model on the same 10 ids; rules 1 to 3. Rule 4, early stops, is only written down | `ENDED`, no driving |
+| `drive` | the time guard, then `passes.sh` | `ENDED`, nothing is read |
+| `finish` | `OUTCOME` in `steps.log`, the manifest, `WORK_DONE` | `RUN_FAILED` |
+
+After `ENDED` a second start of the chain is refused. The timer stops the machine 45 min after `WORK_DONE` or a failure, unless `COPYING` is there, and at the stop in any case.
+
+`passes.sh` drives the first 4 starts, checks them, then all starts intact, exchanged and off, each checked when it ends, and reads the three together. The client stops at a start that fails: that start is tried once more, and if it fails again it is set aside (`$O/drive/<condition>.aside`), the rest is driven on, and it is left out of all three conditions. Each try is one more load of the server.
 
 | Exit | Meaning | What then |
 |---|---|---|
-| 0 | read | `<ROOT>/read.json`: the difference, the claim allowed by item 7, and beside it, without a bar, the parts, the angles, the first block, how the walks ended |
-| 5 | the first 4 starts did not all end as written, more than 3 starts failed twice or more than 10 further tries were needed in a condition, or the client did not begin | copy off, destroy, back to hear-planning |
-| 6 | a check said no (`steps.log` names it), nothing is read | the same |
+| 0 | read | `$O/read.json`: the difference, the claim allowed by item 7, and beside it, without a bar, the parts, the angles, the first block, how the walks ended |
+| 5 | the first 4 starts did not all end as written, more than 3 starts failed twice or more than 10 further tries were needed in a condition, or the client did not begin twice in a row | copy off, destroy, back to hear-planning |
+| 6 | a check said no (`$O/drive/steps.log` names it), nothing is read | the same |
+| 7 | after a full pass the others no longer fit before the stop | the same; the passes driven are kept but not read |
 
-## 3. What a check refuses
+**What a check refuses:** a place or heading at the start other than the drawn one (0.05 m, 0.1 degrees); a first sound window that differs between the conditions before the ears are exchanged or the audio is switched off; a source on the other side; a mesh that is not the repaired one; a noise seed that is not 1140 or not logged; exchanged ears that gave the model the same as intact ones; audio that was on with "off" or off with the others; audio changed on its way to the server; frames or queries missing; an end that is not the cap's or one of the model's own.
 
-A place or heading at the start other than the drawn one (0.05 m, 0.1 degrees); a first sound window that differs between the conditions before the ears are exchanged or the audio is switched off; a source on the other side; a mesh that is not the repaired one; a noise seed that is not 1140 or not logged; exchanged ears that gave the model the same as intact ones; audio that was on with "off" or off with the others; audio changed on its way to the server; frames or queries missing; an end that is not the cap's or one of the model's own.
+**What the reading leads to** (PLAN 2026-12-25 item 6, 2026-12-29 point 3): a pass lets the test pass be asked for. A miss is the result and no test pass follows. "Bar reached, heading not shown" and a miss with "few walks reach 2 m" go to the owner first. A run without a reading goes back to hear-planning.
 
-## 4. Not covered on the Mac
+## 4. While it runs, copy off, destroy
 
-The real simulator, encoder, server and model; a blocked robot and GN0's backing up (only in the tests); the place of a start on the simulator's own map (the dry run fits the map to it; the review of #277 checked all 221 development starts against the maps logged in eval-fs1-r2). In the dry run they are made up (`side_loop_dryrun.py` says which parts are real), so it shows that the pieces fit and that the reader finds what was put in, and nothing about our model.
+One look a few minutes into the set-up, the first pass and the drive: `nvidia-smi` (the GPU must be busy), `$O/steps.log`, `$O/blocks/<block>.log`. At `WORK_DONE` or a failure's marker:
+
+    ssh -p <port> root@<host> "touch $O/COPYING; ls /dev/shm/hft /dev/shm/hft2 2>/dev/null && echo TOKEN STILL THERE; ls -d /workspace/tr/chain.lock"
+    rsync -av --exclude COPYING -e "ssh -p <port>" root@<host>:$O/ <MAIN>/$E/results/side-loop-v1/
+    <PY> <CODE>/$S2/src/make_manifest.py <MAIN>/$E/results/side-loop-v1 --check
+
+The lock must be gone before the copy (the chain writes the manifest as its last act and then removes it) and no token listed. The check must say "manifest OK", or name nothing but the timer's own log. Then, and not before:
+
+    echo y | vastai destroy instance <ID>
+    vastai show instances
+
+## 5. Time (`speculative` where no run is named)
+
+| Part | Hours | From |
+|---|---|---|
+| create to the environments done | 0.7 | train-dagger, 40 min |
+| the checks | 0.1 | train-dagger |
+| the recheck, R and Z0 | 0.6 | eval-fs1-r3, 34 min |
+| the plumbing pass | 0.2 | eval-fs1-r3, 12 min |
+| the drive, 3 x 180 starts | 4.0 to 5.7 | `side_sizing.py`: 9.2 s a query, 3.7 s an episode |
+| copy-off | 0.2 | |
+| **together** | **about 6 to 7.5** | |
+
+## 6. Not covered on the Mac
+
+The real simulator, encoder, server and model; the installs and downloads; a blocked robot and GN0's backing up (only in the tests); the place of a start on the simulator's own map (the dry run fits the map to it; the review of #277 checked all 221 development starts against the maps logged in eval-fs1-r2). In the dry runs they are made up or saved episodes of another model, so they show that the pieces fit and that the reader finds what was put in, and nothing about our model.

@@ -330,6 +330,7 @@ def cmd_read(a) -> int:
     rep.update(read(d, starts))
     written(a.out, rep)
     print(f"{rep['reading']}: {rep['read']} starts in {rep['scenes']} scenes, {rep['left_out_because_a_condition_did_not_run']} left out")
+    print("reached 2 m: " + ", ".join(f"{c} {rep['ends'][c]['reached_2_m']}" for c in CONDITIONS) + f"; intact and exchanged both {rep['primary']['reached']['both']} of {rep['read']}")
     print("intact against exchanged: " + rep["primary"]["sentence"])
     print("intact against off: " + rep["against_off"]["sentence"])
     print("CLAIM: " + rep["claim"])

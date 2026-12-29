@@ -111,14 +111,19 @@ def shim(argv) -> int:
     return rc
 
 
+def refused_by_stope_run(argv) -> str:
+    r = subprocess.run(["/bin/bash", *argv], capture_output=True, text=True)
+    text = (r.stdout + r.stderr).strip()
+    return "" if r.returncode == 1 and LINUX in text else "stope_run.sh did not accept its arguments: " + text[-300:]
+
+
 def stope_run(argv) -> int:
     """stope_run.sh on the scratch machine: the real script's own argument checks, then saved episodes as its output."""
     import sampler_arms as SA
-    r = subprocess.run(["/bin/bash", *argv], capture_output=True, text=True)
-    text = r.stdout + r.stderr
-    if r.returncode != 1 or LINUX not in text:
-        print(text)
-        record("FAILED", "stope_run.sh did not accept its arguments: " + text.strip()[-300:])
+    no = refused_by_stope_run(argv)
+    if no:
+        print(no)
+        record("FAILED", no)
         return 3
     variant, root = opt(argv, "--variant"), Path(opt(argv, "--run-root"))
     saved = Path(os.environ["DIAG_DRY_MAIN"]) / "results/eval-fs1-r3" / ("plumbing" if variant == "T" else "recheck") / "runs" / variant

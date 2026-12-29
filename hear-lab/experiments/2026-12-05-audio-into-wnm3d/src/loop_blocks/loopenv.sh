@@ -1,5 +1,5 @@
 #!/bin/bash
-BLOCK=loopenv KIND=SETUP; source "$(dirname "${BASH_SOURCE[0]}")/../train_blocks/common.sh"; source "$(dirname "${BASH_SOURCE[0]}")/../targeted_blocks/vars.sh"; source "$(dirname "${BASH_SOURCE[0]}")/../trainfs1_blocks/vars.sh"; source "$(dirname "${BASH_SOURCE[0]}")/vars.sh"; source "$(dirname "${BASH_SOURCE[0]}")/../train_blocks/encoder_env.sh"
+BLOCK=loopenv KIND=SETUP; source "$(dirname "${BASH_SOURCE[0]}")/../train_blocks/common.sh"; source "$(dirname "${BASH_SOURCE[0]}")/vars.sh"; source "$(dirname "${BASH_SOURCE[0]}")/../train_blocks/encoder_env.sh"
 trap 'rm -f $HFT $HFT2' EXIT
 step "4e the closed loop on the training machine's WNM-3D and GN0: a link gives the bae environment its second name"
 ext ln -sfn $GMC/envs/bae $MF/envs/bae

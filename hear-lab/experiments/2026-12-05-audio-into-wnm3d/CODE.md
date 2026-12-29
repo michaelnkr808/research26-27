@@ -722,7 +722,7 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 |---|---|
 | `src/side_data.py` | on the Mac `inputs` (what goes up; ids, local) and `look` (the ten walks with their sound, checked before the machine is destroyed), and `labels` (what the converter wrote for every walk and route, places and headings, against its own rule); on the machine `layout` (walks and routes in one folder as stop D's), `encoder` (this machine's tokens against stop D's), `fits` (is there time), `store`, `check` |
 | `src/side_data_blocks/` | `run.sh` (the routes' sound, and the order of the rest), `video.sh` (GN0, all videos, the converter), `encoder.sh` (MiDasheng's set-up), `features.sh` (features and store) |
-| `src/train_blocks/encoder_env.sh` | MiDasheng's environment and model, shared with the driving test's `dagger_blocks/loopenv.sh` |
+| `src/train_blocks/encoder_env.sh` | MiDasheng's environment and model, shared with the driving tests' `loop_blocks/loopenv.sh` |
 | `src/export_walks.py` | with `walks: all` and `--exp-config` every walk of every set; `read` finds each walk in one of several converted folders |
 | `src/train_data.py` | `write_store`, the store's writer, now shared |
 | `config-side-data.yaml` | stop D's audio and features with the hiss, the checks' limits, the ten walks |
@@ -742,10 +742,16 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 | `src/walk_cap.py` | ends an episode at the first frame 2 m along the walk or after the 8th query's actions; armed before the client's own hooks, so the last frame is still rendered and logged |
 | `src/side_loop.py` | `starts` (the audible starts as GN-Matrix rows: the donor route's row with our place and heading), `exp-config`, `check` (one condition), `read` (the bar, the claim, and what is reported beside them) |
 | `src/side_loop_blocks/passes.sh` | first 4 starts, then intact, exchanged, off, then the reading; a start that fails twice is set aside and the rest driven on |
-| `config-eval-side.yaml` | config-eval-fs1.yaml with the repaired mesh; weights, starts and rental still `pending` |
+| `config-eval-side.yaml` | config-eval-fs1.yaml with the repaired mesh, the train-side weights and the 180 development starts; the rental's values stay `pending` until the owner's yes |
 | `src/stope_run.sh --walk-cap` | arms the cap (T with `--exp-config` only). With `--subset-of` the starts keep their place in the whole list, so a resumed one hears the same sound |
 | `src/stope_server.py` | each query's row now holds the action head's noise seed |
-| `src/heading_2m.py` | `contrast` names the condition it compares with; the 2 m and the 8 queries now come from `walk_cap.py` |
+| `src/heading_2m.py` | `contrast` names the condition it compares with; the 2 m and the 8 queries now come from `walk_cap.py`; a miss with fewer than 77 starts that reach 2 m in both conditions says so (PLAN 2026-12-29) |
+| `src/side_loop_blocks/main.sh` and its blocks | the machine's chain: set-up, checks, recheck, plumbing check, drive, finish; built on `train_blocks/` (set-up, timer, chain) and `loop_blocks/` |
+| `src/loop_blocks/` | what the closed-loop machines share: the loop's environments, paths and audio arguments, the host check, and the recheck with its reading (`recheck.sh`, also used by `diag_blocks/`) |
+| `src/side_loop_machine.py` | `pack` (the lists the machine gets), `inputs` (lists by hash; weights, config and the training's record agree; the trained turn limits) |
+| `src/closedloop_plumbing.py` | the turn limits now come from the weights under test; `--early-reported`: rule 4 decides nothing |
+| `src/side_loop_machine_dryrun.py` | the Mac dry run of the whole chain and every way it can end; transcript `results/side-loop-dryrun/machine-dryrun-mac.txt` |
+| `src/test_side_loop_machine.py` | the tests of the machine's own steps |
 | `src/side_sizing.py` | for the training's quote: chance that the test pass reaches the bar, does so in both parts (beside, behind), and gains over silence too, and its driving hours, at one start per room, up to two, and 150 rooms, with rooms as the unit; writes `results/side-sizing-v1/sizing.json` (no ids) |
 | `src/test_side_sizing.py` | the tests |
 | `src/stall_recount.py` | the note "backing up is not walking": how many of train-fs1's walks reach 2 m without the metres of a stall recovery; writes `results/heading-2m-v1/recovery.json` (no ids) |

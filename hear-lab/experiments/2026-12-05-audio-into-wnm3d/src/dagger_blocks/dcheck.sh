@@ -21,11 +21,7 @@ cact $MF wnm_3d
 ( python -m unittest test_dagger.Check test_dagger.Draw test_sampler_diag.Arms ) > $O/env/unit-tests-dagger-data.txt 2>&1
 cdeact
 cact $MF step2audio
-step "H host check: Step 2 episode 0710_841546_440 with the run's settings (stop D's command). RULE: the reference render's sha256, else this host is not used"
-hrc=0; OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 python stopd_audio.py hostcheck --run $O --poses-dir $X/results/evalfs1-inputs/poses --scenes-root $LOOP/scenes-hc \
-  --rlr-root $RLR --hrtf $HRTF --sound $SOUND --workers 1 || hrc=$?
-if [ $hrc -eq 4 ]; then touch $O/HOST_MISMATCH; step "HOST MISMATCH: this host does not reproduce the reference render (host_check.json)"; fi
-[ $hrc -eq 0 ]
+host_check
 step "S the scene check. RULE: every one of the 377 training and 30 held-out routes' scenes must build Step 2's mesh"
 cat $LISTS/collect_ids.txt $LISTS/rooms_ids.txt > $O/env/loop_ids.txt
 python stope_audio_service.py --config $ROOMS check-scenes --ids $O/env/loop_ids.txt --scenes-root $SCENES --rlr-root $RLR --out $O/env/scenes_checked.json

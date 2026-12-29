@@ -11,6 +11,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import types
 import unittest
 from pathlib import Path
@@ -368,7 +369,7 @@ class Reading(Tmp):
 
 # ----------------------------------------------------------------------------- the passes and the launcher
 class Passes(Tmp):
-    def run_it(self, change=None, bad=(), once=(), dead=()):
+    def run_it(self, change=None, bad=(), once=(), dead=(), **env):
         """passes.sh with a stand-in in stope_run.sh's place: it drives the given ids in order from prepared logs and stops at a start that fails,
         always (bad) or the first time (once), as (condition, number); dead: the passes, by folder name, whose client does not begin."""
         ids = [start(f"s_{k}_{k}")["episode_id"] for k in range(12)]
@@ -407,7 +408,7 @@ raise SystemExit(0 if walks[e][2] else 1)
         (self.d / "c.yaml").write_text(yaml.safe_dump(cfg), encoding="utf-8")
         root = self.d / "R"
         r = subprocess.run(["bash", str(HERE / "side_loop_blocks/passes.sh"), str(root), str(D), str(self.d / "c.yaml"), "x", "--"], capture_output=True, text=True,
-                           env={**os.environ, "SIDE_PY": sys.executable, "SIDE_PASS": str(self.d / "pass.sh")})
+                           env={**os.environ, "SIDE_PY": sys.executable, "SIDE_PASS": str(self.d / "pass.sh"), **env})
         return r.returncode, r.stdout + r.stderr, root
 
     def reading(self, root):
@@ -473,6 +474,17 @@ raise SystemExit(0 if walks[e][2] else 1)
                 self.doCleanups()
                 self.setUp()
 
+    def test_passes_that_no_longer_fit_before_the_stop_are_not_begun(self):
+        rc, out, root = self.run_it(SIDE_STOP_AT=str(int(time.time()) + 1000))
+        self.assertEqual(rc, 7, out)
+        self.assertIn("ENDED: no time", out)
+        self.assertTrue((root / "intact.json").exists())
+        self.assertFalse((root / "swapped").exists() or (root / "read.json").exists())
+
+    def test_passes_that_fit_are_driven(self):
+        rc, out, root = self.run_it(SIDE_STOP_AT=str(int(time.time()) + 7200))
+        self.assertEqual((rc, self.reading(root)["read"]), (0, 12), out)
+
     def test_relative_paths_are_refused(self):
         r = subprocess.run(["bash", str(HERE / "side_loop_blocks/passes.sh"), "R", str(self.d), str(self.d / "c"), "x", "--"], capture_output=True, text=True)
         self.assertEqual((r.returncode, r.stdout), (2, "R is not an absolute path\n"))
@@ -495,7 +507,7 @@ raise SystemExit(0 if walks[e][2] else 1)
         self.assertEqual({k for k in a if a[k] != b[k]}, {"plan_confirmed", "episodes", "server", "rental"})
         self.assertEqual(b["server"]["trained_weights"]["accepted_paths"], a["server"]["trained_weights"]["accepted_paths"])
         import stopa_common as C
-        self.assertIn("server.trained_weights.sha256", C.pending_values(b))
+        self.assertLessEqual(set(C.pending_values(b)), {"plan_confirmed", *(f"rental.{k}" for k in ("machine", "disk_gb", "quote_usd", "stop_after_create_h"))})
 
 
 if __name__ == "__main__":

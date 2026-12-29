@@ -2170,3 +2170,38 @@ At 2 m walked, all 628 walks are on the source's side of the starting heading.
 
 - **The training** (`RUN-train-side.md`): one rental, one try, the stop 23 h after the create (`machine.stop_hours`), at most 31 USD with traffic. It covers no driving test: the development drive and the test pass are each a rental with its own quote and yes.
 - **The size of the test pass is fixed:** 262 starts, up to two per room, a room's second start taken from the other part (beside or behind). The room is the unit of the interval, not the start (`results/side-sizing-v1/sizing.json`). 262 is the count from geometry before the turn limit; if some drop out when the starts are drawn, the number left is what is driven, and it is reported.
+
+### 2026-12-29: before the development drive (written before any loop output of the train-side weights; approves no rental)
+
+Everything here is planning's decision (hear-planning, 2026-12-29), points 1 and 2 on hear-experiment's questions, point 3 on its proposal. The measure, the bar of 0.10, what a pass needs, the 2 m, the 8 queries and the three conditions do not move.
+
+**1. The plumbing check on the 10 ids: rules 1 to 3 end the run, rule 4 is reported and ends nothing.** Rule 4 (at most half of the walks stop early) was written on 2026-12-24 for the drive of the 279 ids after DAgger, whose walks were to go to the end of a route. Here a walk is cut at 2 m, and one that ends short is counted as not toward in every condition, so early stops are part of what is read. The "four rules" that stay in force since 2026-12-26 are (a) to (d) of item 7 there, not these. `closedloop_plumbing.py --early-reported`.
+
+**2. Rule 2's turn limits are those of the weights under test,** read from their own `metadata.json` and `conf.yaml` at the hashes the config names, and no longer train-fs1's, written into the code. The margin of 1.5 degrees and the limits on the steps stay. For the train-side weights (`verified`, computed from the saved statistics):
+
+| | trained limit | the check fails above |
+|---|---|---|
+| left | 11.90 degrees | 13.40 |
+| right | 11.77 degrees | 13.27 |
+
+The machine refuses to run with any weights but the trained ones, sha256 `344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8`: the file, the config and the training's committed record (`results/train-side/trained.json`) must agree.
+
+**3. What early stops can do to the reading.** Of train-fs1's 40 correctly decoded walks 31 reach 2 m within 8 queries (`verified`, amendment "backing up is not walking"); for the new weights the share is not known. The rule "underpowered below 120" counts the starts that were driven, all 180, so it does not see walks that end short: many early stops would end in a plain miss. The chance to pass at 180 starts (`heading_2m.guard`, 40,000 draws, both conditions reaching 2 m equally often and independently, `speculative`):
+
+| walks that reach 2 m | true effect on the heading 0.20 | 0.30 |
+|---|---|---|
+| 0.775 | 0.79 | 0.99 |
+| 0.60 | 0.53 | 0.91 |
+| 0.50 | 0.36 | 0.77 |
+| 0.40 | 0.20 | 0.53 |
+| 0.25 | 0.04 | 0.14 |
+
+So, in the development drive and in the test pass alike:
+- **A miss with fewer than 77 starts that reach 2 m in both intact and exchanged** gets the words "few walks reach 2 m: only n of N starts do in both, so a miss says little". 77 is 120 starts at the 0.8 the plan's power assumed, 120 x 0.8 x 0.8. At the expected 0.775 about 108 of 180 would do so.
+- **Such a miss does not start the test pass by default. It goes to the owner first,** like "bar reached, heading not shown", and whatever the number of usable starts: early stops would repeat in the test pass. This narrows "When it is run" of 2026-12-25, item 6. A miss without these words stays as written there.
+- **How many walks reach 2 m, per condition and in both, is printed for every outcome,** a pass included.
+- Many early stops do not end the run. The full price can be spent on a reading that says little, and the quote says so.
+
+**4. The starts** (`src/side_loop.py starts`, local files; `verified`): **180 of the 180 drawn development starts are audible,** in 131 rooms; 116 beside, 64 behind to one side; none is left out. Audible means that the clean sound of the first query's window, and of its newest second, is louder than the hiss (above -57.4 dBFS). The order is fixed (seed 20261226). `ids.txt` sha256 `772873f2fc57671ac99914bd9741277a37f0a03845381ad10db197378cf3aaa2`. None of the plumbing check's 10 ids is a start.
+
+**5. The time guards.** The drive begins only if 342 minutes (the upper end of the sizing, 5.7 h, `speculative`) and 30 of reserve are left before the stop. After the first full pass the other two must fit at the speed so far, with the same reserve, or the run ends there. One or two conditions alone are not read.

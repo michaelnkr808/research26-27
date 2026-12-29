@@ -53,21 +53,12 @@ python stope_analyze.py --config $CFG init-run $R/recheck
 head -n $NR $R/ids.txt > $R/recheck/ids.txt
 cdeact
 step "RECHECK. RULE (R-E (a), amendment 2026-12-07; stop E's rules 1 and 2, amendment 2026-12-06): R and Z0 on the first $NR picked ids, Z0 with both audio streams; the run goes on only if Z0 finished all with 0 audio problems and Z0 equals R on every episode and field ('pass'); R2 runs only to tell 'void' from 'fail'; else RECHECK_FAILED and neither part runs"
-bash stope_run.sh --variant R --run-root $R/recheck --ids $R/recheck/ids.txt --repo-commit $COMMIT --config $CFG
-bash stope_run.sh --variant Z0 --run-root $R/recheck --ids $R/recheck/ids.txt --repo-commit $COMMIT --config $CFG $AUD
+source $E/src/loop_blocks/recheck.sh
+run_pass() { bash stope_run.sh "$@"; }
 cact bae
-python stope_analyze.py --config $CFG report --run $R/recheck | tee $R/recheck/report-1.log
-REP=$R/recheck/report-1.log
-if grep -q "^\[proposed rule\] R2 needed" $REP; then
-  cdeact
-  bash stope_run.sh --variant R2 --run-root $R/recheck --ids $R/recheck/ids.txt --repo-commit $COMMIT --config $CFG
-  cact bae
-  python stope_analyze.py --config $CFG report --run $R/recheck | tee $R/recheck/report-2.log
-  REP=$R/recheck/report-2.log
-fi
+recheck_pass run_pass python $R/recheck $CFG $NR $COMMIT $AUD
 cdeact
-grep -q "^\[Z0\] finished $NR of $NR; queries [0-9]*, audio problems 0$" $REP || fail RECHECK_FAILED "RECHECK FAILED: Z0's plumbing (see $REP)"
-grep -q "^\[proposed rule\] pass:" $REP || fail RECHECK_FAILED "RECHECK FAILED: $(grep '^\[proposed rule\]' $REP)"
+[ -z "$RECHECK_SAYS" ] || fail RECHECK_FAILED "RECHECK FAILED: $RECHECK_SAYS"
 step "RECHECK PASSED"
 WS=$(yv server trained_weights sha256); WF=$E/$(yv server trained_weights file)
 t0=$(date +%s); until [ -f $W/inputs/WEIGHTS_DONE ]; do [ $(( $(date +%s) - t0 )) -lt 3600 ] || fail RUN_FAILED "the weights did not arrive within 60 min"; sleep 30; done

@@ -41,6 +41,19 @@ class Heading(unittest.TestCase):
         self.assertIn("below the bar", self.pair([1] * 80 + [0] * 70, [0] * 10 + [1] * 70 + [0] * 70)["sentence"])
         self.assertIn("underpowered, 80", self.pair([1, 0] * 40, [1, 0] * 40)["sentence"])
 
+    def test_a_miss_says_when_few_walks_reach_2_m(self):
+        words = "; few walks reach 2 m: only 76 of 180 starts do in both, so a miss says little"
+        for both, says in ((76, True), (77, False)):
+            v = [1, 0] * (both // 2) + [1] * (both % 2)
+            r = self.pair(v + [None] * (180 - both), v + [None] * (180 - both))
+            self.assertEqual((r["reached"]["both"], r["sentence"].startswith("does not pass"), r["sentence"].endswith(words)), (both, True, says))
+            self.assertNotIn("underpowered", r["sentence"])
+        r = self.pair([1] * 60 + [0] * 16 + [None] * 104, [0] * 60 + [1] * 16 + [None] * 104)
+        self.assertEqual((r["reached"]["both"], r["sentence"]), (76, "passes: the side of the sound moves the heading"))
+        r = self.pair([None] * 100 + [1] * 80, [None] * 180)
+        self.assertIn("heading not shown", r["sentence"])
+        self.assertIn("only 0 of 180", r["sentence"])
+
     def test_stops_alone_do_not_pass_as_a_heading(self):
         r = self.pair([1, 0] * 75, [None, None, None] * 20 + [1, 0] * 45)
         self.assertGreaterEqual(r["intact_minus_exchanged"]["mean"], 0.10)
