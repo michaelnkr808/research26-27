@@ -35,17 +35,18 @@ The stop timer goes first and must say "timer armed"; if it fails, destroy the i
     git -C <CODE> archive <COMMIT> $E/src/train_blocks | ssh -p <port> root@<host> 'tar -x -C /workspace/tr/repo'
     ssh -p <port> root@<host> bash $R/src/train_blocks/timer.sh side-loop-v1 $CREATED $HOURS $GRACE_S
 
-Then the code, the lists (the set-up needs them for the rooms), the token twice (in memory only; the two downloads delete one each) and the chain:
+Then the code, the lists (the set-up needs them for the rooms), the telephone's recording (`loopenv` checks it), the token twice (in memory only; the two downloads delete one each) and the chain:
 
     git -C <CODE> archive <COMMIT> hear-lab/src $E $S2 $X/2026-11-21-rung1-wnm3d-baseline $X/2026-12-03-encoder-check $X/2026-11-29-midasheng-spatial-bringup $X/2026-11-29-scene-generator $X/2026-12-01-scored-run-10s $X/2026-11-20-route-a-checks | ssh -p <port> root@<host> 'tar -x -C /workspace/tr/repo'
     ssh -p <port> root@<host> "echo <COMMIT> > /workspace/tr/commit; mkdir -p /workspace/tr/inputs $R/results/train-side/runs/train/experiment_cfg"
     rsync -av -e "ssh -p <port>" <MAIN>/$E/results/side-loop-inputs-v1 root@<host>:$R/results/
+    rsync -av -e "ssh -p <port>" <MAIN>/$S2/results/inputs/telephone.wav root@<host>:/workspace/tr/inputs/
     for t in hft hft2; do ssh -p <port> root@<host> "umask 077 && cat > /dev/shm/$t" < ~/.cache/huggingface/token; done
     ssh -p <port> root@<host> "nohup bash $R/src/side_loop_blocks/main.sh >> $O/blocks/main.log 2>&1 < /dev/null &"
 
 While it sets itself up, the rest, about 1.3 GB, in one command:
 
-    rsync -a -e "ssh -p <port>" <MAIN>/$E/results/evalfs1-inputs root@<host>:$R/results/ && rsync -a -e "ssh -p <port>" <MAIN>/$S2/results/inputs/telephone.wav root@<host>:/workspace/tr/inputs/ && rsync -a --partial -e "ssh -p <port>" <MAIN>/$E/results/train-side/runs/train/model.safetensors <MAIN>/$E/results/train-side/runs/train/config.json root@<host>:$R/results/train-side/runs/train/ && rsync -a -e "ssh -p <port>" <MAIN>/$E/results/train-side/runs/train/experiment_cfg/metadata.json <MAIN>/$E/results/train-side/runs/train/experiment_cfg/conf.yaml root@<host>:$R/results/train-side/runs/train/experiment_cfg/ && ssh -p <port> root@<host> touch /workspace/tr/UPLOAD_DONE
+    rsync -a -e "ssh -p <port>" <MAIN>/$E/results/evalfs1-inputs root@<host>:$R/results/ && rsync -a --partial -e "ssh -p <port>" <MAIN>/$E/results/train-side/runs/train/model.safetensors <MAIN>/$E/results/train-side/runs/train/config.json root@<host>:$R/results/train-side/runs/train/ && rsync -a -e "ssh -p <port>" <MAIN>/$E/results/train-side/runs/train/experiment_cfg/metadata.json <MAIN>/$E/results/train-side/runs/train/experiment_cfg/conf.yaml root@<host>:$R/results/train-side/runs/train/experiment_cfg/ && ssh -p <port> root@<host> touch /workspace/tr/UPLOAD_DONE
 
 The training's record and the features' statistics are in the repo and come with the code. The chain waits for `UPLOAD_DONE` for 90 min after the set-up (`rental.upload_wait_min`).
 
@@ -61,7 +62,9 @@ The training's record and the features' statistics are in the repo and come with
 | `drive` | the time guard, then `passes.sh` | `ENDED`, nothing is read |
 | `finish` | `OUTCOME` in `steps.log`, the manifest, `WORK_DONE` | `RUN_FAILED` |
 
-After `ENDED` a second start of the chain is refused. The timer stops the machine 45 min after `WORK_DONE` or a failure, unless `COPYING` is there, and at the stop in any case.
+**Starting again.** After `ENDED` a second start is refused. If only the upload was late, finish it with `COPYING` in `$O`, touch `UPLOAD_DONE`, remove `SETUP_FAILED` and `COPYING`, and start `main.sh check` with the start line above; if `check` had already come to the host check, also remove `$O/hostcheck`, `$O/hostcheck_ids.txt` and `$O/env/scenes_checked.json` first. A download the Hub refused: RUN-train.md section 4. Every other failure goes to hear-planning before anything is started again.
+
+ The timer stops the machine 45 min after `WORK_DONE` or a failure, unless `COPYING` is there, and at the stop in any case.
 
 `passes.sh` drives the first 4 starts, checks them, then all starts intact, exchanged and off, each checked when it ends, and reads the three together. The client stops at a start that fails: that start is tried once more, and if it fails again it is set aside (`$O/drive/<condition>.aside`), the rest is driven on, and it is left out of all three conditions. Each try is one more load of the server.
 
@@ -100,6 +103,8 @@ The lock must be gone before the copy (the chain writes the manifest as its last
 | the drive, 3 x 180 starts | 4.0 to 5.7 | `side_sizing.py`: 9.2 s a query, 3.7 s an episode |
 | copy-off | 0.2 | |
 | **together** | **about 6 to 7.5** | |
+
+**The stop must be later than that.** The drive is not begun unless 342 + 30 min are left (`schedule`), so with 1.6 h before it the stop must be at least 7.8 h after the create, and 9.3 h if the upload takes its whole 90 min. Plan 10 h.
 
 ## 6. Not covered on the Mac
 

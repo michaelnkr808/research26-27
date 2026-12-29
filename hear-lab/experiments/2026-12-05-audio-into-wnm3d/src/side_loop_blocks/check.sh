@@ -16,7 +16,7 @@ if [ $rc -eq 9 ]; then touch $O/CHECKPOINT_DIFFERS; step "CHECKPOINT DIFFERS: th
 cdeact
 cact $MF step2audio
 host_check
-step "S the scene check. RULE: the rooms of every start and of the plumbing check's ids must build the repaired mesh"
+step "S the scene check. RULE: the rooms of every start and of the plumbing check's ids must build"
 python stope_audio_service.py --config $CFG check-scenes --ids $D/available_ids.txt --scenes-root $SCENES --rlr-root $RLR --out $O/env/scenes_checked.json
 made scenes --out $O/env/scenes_checked.json --ids $D/available_ids.txt
 real dagger_machine.py scenes --checked $O/env/scenes_checked.json --ids $D/available_ids.txt 2>&1 | tee -a $O/steps.log

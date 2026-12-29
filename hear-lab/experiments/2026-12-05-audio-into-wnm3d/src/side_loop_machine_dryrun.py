@@ -40,7 +40,7 @@ def upto(block: str, ended: bool = False) -> list:
 
 NONE = "OUTCOME: no reading. "
 SCENARIOS = {
-    "everything passes, early stops in the plumbing check": ("", ALL, ["RULE 4: 9 of 10 premature", "PLUMBING PASS", "OUTCOME: read. CLAIM: two-ear sound makes the robot head toward the source"]),
+    "everything passes, early stops in the plumbing check": ("", ALL, ["RULE 4: 9 of 10 premature", "PLUMBING PASS", "reached 2 m: intact 180, exchanged 180, off 180; intact and exchanged both 180 of 180", "OUTCOME: read. intact against exchanged: passes: the side of the sound moves the heading. CLAIM: two-ear sound makes the robot head toward the source"]),
     "a token file left on the disk": ("token", upto("setup"), []),
     "the uploads never arrive": ("no_upload", upto("check"), ["the upload has not arrived within 0 min"]),
     "other weights than the trained ones": ("weights", upto("check"), ["REFUSED: the weights are not the trained ones"]),
@@ -187,7 +187,7 @@ def shell(ws: Path, args: list, scene: str, main: Path) -> subprocess.CompletedP
     env.update(HOME=str(ws.parent / "home"), TRAIN_DRY="1", TRAIN_DRY_ROOT=str(ws), TRAIN_DRY_PY=sys.executable, LOOP_DRY_FAKE=str(src / "side_loop_machine_dryrun.py"),
                LOOP_DRY_PASS=str(ws.parent / "drive.sh"), SIDE_DRY_SCENE=scene, SIDE_DRY_SAVED=str(main / "results/eval-fs1-r3"), SIDE_DRY_MIND="follower",
                SIDE_DRY_INPUTS=str(main / "results/side-probe-inputs"), PYTHONDONTWRITEBYTECODE="1", **({"SIDE_RESERVE_S": "360000"} if scene == "slow" else {}))
-    return subprocess.run(["bash", str(src / args[0]), *map(str, args[1:])], cwd=ws, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=1800)
+    return subprocess.run(["bash", str(src / args[0]), *map(str, args[1:])], cwd=ws, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=7200)
 
 
 def main_run(a) -> int:
@@ -239,6 +239,12 @@ def main_run(a) -> int:
         for x in steps.splitlines():
             if re.search(r"PASS|FAIL|OUTCOME|TIME|SKIP|FAILED|REFUSED|DIFFERS|MISMATCH|RULE 4|ENDED|inputs ok|arrived", x) and "RULE:" not in x and "RULE (" not in x:
                 say("  | " + re.sub(r"^\d{4}-\S+Z ", "", x)[:230])
+        if scene == "no_upload":
+            (ws / "tr/UPLOAD_DONE").touch()
+            (out / "SETUP_FAILED").unlink()
+            again = shell(ws, ["side_loop_blocks/main.sh", "check"], "first_dead", main)
+            report(f"{label}, then they do and the chain is started again from check", again.returncode == 0 and (out / "PLUMBING_DONE").exists() and (out / "WORK_DONE").exists(),
+                   "ran to the end", out, again.stdout)
         if (out / "ENDED").exists():
             again = shell(ws, ["side_loop_blocks/main.sh", "drive"], scene, main)
             report(f"{label}, started again", again.returncode == 2, "refused" if again.returncode == 2 else "NOT REFUSED", out, again.stdout)

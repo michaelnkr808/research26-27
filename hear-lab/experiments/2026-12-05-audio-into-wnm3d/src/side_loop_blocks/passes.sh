@@ -4,7 +4,6 @@
 # clean ends the run. The client stops at a start that fails; that start is tried once more, and if it fails again it is set aside, the rest is driven
 # on, and it is left out of all three conditions (PLAN amendment 2026-12-26, item 8). More than ASIDE starts set aside, or more
 # than TRIES further tries, in a condition end the run.
-# With SIDE_STOP_AT (the machine's stop, epoch): after the first long pass, the ones left must fit before it at the speed so far, with SIDE_RESERVE_S to spare.
 # exit 0 read, 5 a pass did not run, 6 a check said no, 7 no time for the passes left
 set -eEuo pipefail
 [ $# -ge 5 ] && [ "$5" = -- ] || { echo "usage: passes.sh ROOT STARTS_DIR CONFIG COMMIT -- AUDIO_ARGS"; exit 2; }
