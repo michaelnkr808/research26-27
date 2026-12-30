@@ -485,3 +485,8 @@
 - **Shards ended (verified, structure only):** lp-none-j-s0-10 (PCIe, 4.04 h, GPU 82.2%); lp-none-j-s0-3 (SXM4, 5.94 h, GPU 63%); lp-none-j-s0-6 (PCIe, 5.94 h, GPU 63.3%); lp-none-j-s0-7 (SXM4, 5.60 h, GPU 68.4%); lp-none-j-s0-8 (SXM4, 5.32 h, GPU 68.2%). Each: exit 0, all declared records there and equal to the printed sha256, right checkpoint sha, 16 layers and the cell's mask in every row, no double key, no row with an error, env bundle key 9182f8131559; clean shards 500 of 500 at the Job's evaluation seed. GPU is the mean over the rollout phase.
 - **Clean Jobs complete:** dinov3-f-s0-e41, dinov3-f-s0-e42, dinov3-f-s0-e43, dinov3-j-s0-e41, dinov3-j-s0-e42, dinov3-j-s0-e43, none-f-s0-e41, none-f-s0-e42, none-f-s0-e43, none-j-s0-e41, none-j-s0-e42, none-j-s0-e43.
 - **Count:** 4 GPUs, 1 unfinished Jobs, A100 4 of 4.
+
+## 2026-12-30T07:26Z [agent] LIBERO-Plus: the owner OKs an overlap at each run's tail
+- **Go:** asked "Is it OK to start each next LIBERO-Plus run on Nautilus while the last few pieces of the previous one are still finishing?", with the A100 count never over four; the owner typed "yes" in this session. This changes "one at a time" in the 05:48Z go for `dinov3-j`, `none-f` and `dinov3-f`; one OK per Job and all stops stay.
+- **How it is used:** the next Job goes in once every shard of the previous one has a pod, so it takes no place from it. The namespace quota (4 A100) caps the total.
+- **State:** `none-j` 10 of 16 shards complete, 2 running, 2 pending, 2 not made yet; A100 4 of 4, so nothing is submitted now.
