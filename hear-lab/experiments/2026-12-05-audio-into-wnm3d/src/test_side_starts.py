@@ -13,8 +13,10 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -59,6 +61,25 @@ class TheDraw(unittest.TestCase):
     def test_in_the_picture_or_off_the_source_side_after_2_m_is_not_used(self):
         self.assertFalse(S.usable(place("s", 1), (45,), 1))
         self.assertFalse(S.usable(place("s", 1, at_2_m=-10), (90,), 1))
+
+
+class TheTestSet(unittest.TestCase):
+    def test_a_scene_of_another_set_is_refused(self):
+        import side_floor as FL
+        import stopb_lib as sb
+        with tempfile.TemporaryDirectory() as t:
+            for s in ("a", "b"):
+                (Path(t) / "floor" / s).mkdir(parents=True)
+                (Path(t) / "floor" / s / "labels.json").write_text("", encoding="utf-8")
+            (Path(t) / "scenes.jsonl").write_text("", encoding="utf-8")
+            a = types.SimpleNamespace(floor=Path(t) / "floor", results=None, check3=Path(t))
+            for others, mirrored, split, ok in (({"c"}, {"d"}, "abc", True), ({"a"}, {"d"}, "abc", False), ({"c"}, {"b"}, "abc", False), ({"c"}, {"d"}, "ac", False)):
+                with mock.patch.object(W, "scenes_of", lambda res: {"heldout": ("train_seen", others)}), mock.patch.object(sb, "mirrored_scenes", lambda x: mirrored), \
+                        mock.patch.object(S, "rows_of", lambda res, name: dict.fromkeys(split)):
+                    if ok:
+                        self.assertEqual(W.test_scenes_of(a), {"test": ("test_unseen", {"a", "b"})})
+                    else:
+                        self.assertRaisesRegex(SystemExit, "REFUSED", W.test_scenes_of, a)
 
 
 class TheWalks(unittest.TestCase):

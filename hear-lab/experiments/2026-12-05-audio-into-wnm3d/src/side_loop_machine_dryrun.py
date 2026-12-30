@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""RUN-side-loop.md section 1: the Mac dry run of the development drive's machine chain. Ours.
+"""RUN-side-loop.md section 1: the Mac dry run of the driving test's machine chain. Ours.
 
   side_loop_machine_dryrun.py --main CHECKOUT --out F [--only LABEL]     every way the run can go, each on a scratch machine
 
 A scratch folder stands for /workspace and holds the commit's files and the uploads the sheet names. timer.sh and the whole of
 side_loop_blocks/main.sh run there in the training blocks' dry mode: what needs the machine is logged, every logged python line is parsed
 by the called script's own argparse, and our checks, guards and readers run for real. eval-fs1-r3's saved episodes stand in for the
-two passes before the drive, and side_loop_dryrun.py's made-up world for the drive. No number in it is a result."""
+two passes before the drive, made-up levels for the sound of the starts, and side_loop_dryrun.py's made-up world for the drive. No number in it is a result."""
 from __future__ import annotations
 
 import argparse
@@ -27,11 +27,12 @@ import dagger_dryrun as DD
 import sampler_dryrun as SD
 import stopa_common as C
 
-RUN, HOURS = "side-loop-v1", 10
-UPLOADS = ["evalfs1-inputs", "side-loop-inputs-v1", *(f"train-side/runs/train/{f}" for f in
+RUN, HOURS, INPUTS = "side-test-v1", 11, "side-test-inputs-v1"
+UPLOADS = ["evalfs1-inputs", INPUTS, *(f"train-side/runs/train/{f}" for f in
            ("model.safetensors", "config.json", "experiment_cfg/metadata.json", "experiment_cfg/conf.yaml"))]
-ALL = ["setup", "loopenv", "check", "recheck", "plumbing", "drive", "finish"]
-PENDING = {k: "pending" for k in ("plan_confirmed", "machine", "disk_gb", "quote_usd", "stop_after_create_h")}
+ALL = ["setup", "loopenv", "starts", "check", "recheck", "plumbing", "drive", "finish"]
+FILLED = {"plan_confirmed": "'2000-01-01'", "machine": "made up", "disk_gb": 0, "quote_usd": 0, "stop_after_create_h": HOURS}
+PENDING = dict.fromkeys(FILLED, "pending")
 
 
 def upto(block: str, ended: bool = False) -> list:
@@ -40,15 +41,17 @@ def upto(block: str, ended: bool = False) -> list:
 
 NONE = "OUTCOME: no reading. "
 SCENARIOS = {
-    "everything passes, early stops in the plumbing check": ("", ALL, ["RULE 4: 9 of 10 premature", "PLUMBING PASS", "reached 2 m: intact 180, exchanged 180, off 180; intact and exchanged both 180 of 180", "OUTCOME: read. intact against exchanged: passes: the side of the sound moves the heading. CLAIM: two-ear sound makes the robot head toward the source"]),
+    "everything passes, early stops in the plumbing check": ("", ALL, ["RULE 4: 9 of 10 premature", "PLUMBING PASS", "262 of 262 drawn starts are audible", "the starts are the frozen ones", "reached 2 m: intact 262, exchanged 262, off 262; intact and exchanged both 262 of 262", "OUTCOME: read. intact against exchanged: passes: the side of the sound moves the heading. CLAIM: two-ear sound makes the robot head toward the source"]),
     "a token file left on the disk": ("token", upto("setup"), []),
     "the uploads never arrive": ("no_upload", upto("check"), ["the upload has not arrived within 0 min"]),
     "other weights than the trained ones": ("weights", upto("check"), ["REFUSED: the weights are not the trained ones"]),
     "a config that names other weights": ("config_weights", upto("check"), ["are not the files of the training run on record"]),
-    "a list changed on the way": ("lists", upto("check"), ["REFUSED: the lists are not the ones on record"]),
+    "two starts that cannot be heard": ("two_silent", ALL, ["260 of 262 drawn starts are audible", "reached 2 m: intact 260, exchanged 260, off 260; intact and exchanged both 260 of 260"]),
+    "a broken render": ("silent", upto("starts", True), [NONE + "THE STARTS: 251 of 262 drawn starts are audible", "11 inaudible, more than 10"]),
+    "a list changed on the way": ("lists", upto("starts"), ["REFUSED: the lists are not the ones on record"]),
     "the release folder builds differently": ("release", upto("check"), ["CHECKPOINT DIFFERS"]),
-    "another host": ("host", upto("check"), ["HOST MISMATCH"]),
-    "a room that does not build": ("scene", upto("check"), ["1 do not build"]),
+    "another host": ("host", upto("starts"), ["HOST MISMATCH"]),
+    "a room that does not build": ("scene", upto("starts"), ["1 do not build"]),
     "the recheck: our untrained parts change an episode": ("recheck_fail", upto("recheck"), ["RECHECK FAILED: [proposed rule] fail"]),
     "the recheck: the host itself does not repeat": ("recheck_void", upto("recheck"), ["RECHECK FAILED: [proposed rule] void"]),
     "the recheck: audio lost on the way": ("recheck_audio", upto("recheck"), ["RECHECK FAILED: Z0's plumbing"]),
@@ -126,7 +129,15 @@ def fake_drive(argv, scene: str) -> int:
     return rc
 
 
-FAKES = {"pass": fake_pass, "drive": fake_drive, "scenes": DD.fake_scenes, "hostcheck": lambda argv, scene: 4 if scene == "host" else 0}
+def fake_starts(argv, scene: str) -> int:
+    ids, out = Path(DD.opt(argv, "--ids")).read_text(encoding="utf-8").split(), Path(DD.opt(argv, "--out"))
+    silent = {"two_silent": 2, "silent": 11}.get(scene, 0)
+    out.parent.mkdir(parents=True)
+    out.write_text("".join(json.dumps({"episode_id": e, "k": 0, "level_dbfs": -90.0 if i < silent else -30.0, "newest_dbfs": -30.0}) + "\n" for i, e in enumerate(ids)), encoding="utf-8")
+    return 0
+
+
+FAKES = {"starts": fake_starts, "pass": fake_pass, "drive": fake_drive, "scenes": DD.fake_scenes, "hostcheck": lambda argv, scene: 4 if scene == "host" else 0}
 
 
 def machine(base: Path, main: Path, changed: dict, scene: str = "") -> Path:
@@ -145,6 +156,8 @@ def machine(base: Path, main: Path, changed: dict, scene: str = "") -> Path:
     c = x / "config-eval-side.yaml"
     text = c.read_text(encoding="utf-8")
     for k, v in changed.items():
+        if changed is FILLED and not re.search(rf"(?m)^ *{k}: pending$", text):
+            continue
         text, n = re.subn(rf"(?m)^( *{k}: ).*$", lambda m, v=v: m.group(1) + str(v), text)
         assert n == 1, k
     w = x / "results/train-side/runs/train/model.safetensors"
@@ -156,7 +169,7 @@ def machine(base: Path, main: Path, changed: dict, scene: str = "") -> Path:
         w.write_text("other weights", encoding="utf-8")
         text = re.sub(r"(model\.safetensors\n    sha256: )\w+", lambda m: m.group(1) + C.sha256_file(w), text)
     if scene == "lists":
-        (x / "results/side-loop-inputs-v1/starts.jsonl").write_text("", encoding="utf-8")
+        (x / "results" / INPUTS / "starts.jsonl").write_text("", encoding="utf-8")
     if scene == "no_upload":
         text = re.sub(r"(upload_wait_min: )\d+", r"\g<1>0", text)
     c.write_text(text, encoding="utf-8")
@@ -186,7 +199,7 @@ def shell(ws: Path, args: list, scene: str, main: Path) -> subprocess.CompletedP
     src = ws / "tr/repo/hear-lab/experiments" / SD.NAME / "src"
     env.update(HOME=str(ws.parent / "home"), TRAIN_DRY="1", TRAIN_DRY_ROOT=str(ws), TRAIN_DRY_PY=sys.executable, LOOP_DRY_FAKE=str(src / "side_loop_machine_dryrun.py"),
                LOOP_DRY_PASS=str(ws.parent / "drive.sh"), SIDE_DRY_SCENE=scene, SIDE_DRY_SAVED=str(main / "results/eval-fs1-r3"), SIDE_DRY_MIND="follower",
-               SIDE_DRY_INPUTS=str(main / "results/side-probe-inputs"), PYTHONDONTWRITEBYTECODE="1", **({"SIDE_RESERVE_S": "360000"} if scene == "slow" else {}))
+               SIDE_DRY_INPUTS=str(main / "results" / INPUTS), PYTHONDONTWRITEBYTECODE="1", **({"SIDE_RESERVE_S": "360000"} if scene == "slow" else {}))
     return subprocess.run(["bash", str(src / args[0]), *map(str, args[1:])], cwd=ws, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=7200)
 
 
@@ -201,7 +214,7 @@ def main_run(a) -> int:
     say("saved episodes of another model and a made-up world stand in for every pass: no number below is a result")
     scratch = Path(tempfile.mkdtemp(prefix="side-loop-dryrun-"))
 
-    def start(label, scene, changed={}, hours=HOURS):
+    def start(label, scene, changed=FILLED, hours=HOURS):
         base = scratch / re.sub(r"\W+", "-", label)
         base.mkdir()
         ws = machine(base, main, changed, scene)
@@ -259,7 +272,7 @@ def main_run(a) -> int:
     say("the other early ends inside the drive (a start that fails twice, too many tries, a client that never begins, a later pass that is not clean) are walked by test_side_loop.py, Passes")
     say(f"DRY RUN {'PASSED' if not failures else 'FAILED: ' + '; '.join(failures)}")
     text = "\n".join(lines).replace(str(scratch), "<scratch>").replace(str(a.main), "<REPO>").replace(str(SD.REPO), "<WORKTREE>") + "\n"
-    ids = set((main / "results/side-loop-inputs-v1/available_ids.txt").read_text(encoding="utf-8").split()) - {SD.HOST_CHECK_ID}
+    ids = set((main / "results" / INPUTS / "available_ids.txt").read_text(encoding="utf-8").split()) - {SD.HOST_CHECK_ID}
     for i in sorted(ids | {"_".join(i.split("_")[:2]) for i in ids}, key=len, reverse=True):
         text = text.replace(i, "<id>")
     a.out.parent.mkdir(parents=True, exist_ok=True)

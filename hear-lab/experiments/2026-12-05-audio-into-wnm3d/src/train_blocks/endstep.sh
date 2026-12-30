@@ -5,12 +5,13 @@
 # scripts, so their failures cannot end it. Each stop call is retried until it succeeds.
 TR=$1; STOP=$2; GRACE=$3; O=$TR/out/$(cat $TR/run_name); CID=$(cat $TR/container_id)
 VASTAI=$TR/vastcli/bin/vastai
+source "$(dirname "${BASH_SOURCE[0]}")/markers.sh"
 [ "${TRAIN_DRY:-0}" = 1 ] && VASTAI="echo DRY vastai"
 echo "armed $(date -u +%FT%TZ) stop at $STOP (epoch) instance $CID grace $GRACE s"
 while :; do
   now=$(date +%s); why=""
   [ "$now" -ge "$STOP" ] && why=stop_time
-  for m in WORK_DONE RUN_FAILED SETUP_FAILED RECHECK_FAILED; do
+  for m in $END_MARKERS; do
     if [ -z "$why" ] && [ -f $O/$m ] && [ ! -f $O/COPYING ] && [ "$now" -ge $(( $(stat -c %Y $O/$m) + GRACE )) ]; then why=$m; fi
   done
   [ -n "$why" ] && break

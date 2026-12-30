@@ -62,6 +62,11 @@ class Floor:
         """Where the simulator puts the eye of a raster point, in the splat frame."""
         return [self.right - float(pixel[0]) * self.scale, self.bottom + float(pixel[1]) * self.scale]
 
+    def simulated(self, row: dict, world) -> list:
+        """Where the simulator puts the eye of a place in an episode with this GN-Matrix row (transform_from_world_to_GS)."""
+        m, (x, y) = S.simulator_map(row, *self.corner), np.asarray(world, dtype=np.float32).tolist()
+        return [self.corner[0] + self.right - (m[0] * x + m[1]), self.corner[1] + self.bottom - (m[2] * y + m[3])]
+
 
 def along(points: np.ndarray) -> np.ndarray:
     return np.r_[0, np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
@@ -87,6 +92,10 @@ def cause(v: dict) -> str | None:
 
 
 # ----------------------------------------------------------------------------- the scans
+def test_scenes(floor: Path) -> set:
+    return {p.name for p in floor.iterdir() if (p / "labels.json").exists()}
+
+
 def test_jobs(a) -> list:
     """The test scenes as jobs of side_starts.scan_scene: the map's corner stands in for the saved eyes."""
     mat = a.results / "evalfs1-scenecheck/rlr/RLRAudioPropagationPkg/data/mp3d_material_config.json"
@@ -172,8 +181,7 @@ def cmd_mark(a) -> int:
 # ----------------------------------------------------------------------------- counting
 def sets_of(a) -> dict:
     from side_walks import SETS, scenes_of
-    test = {p.name for p in a.floor.iterdir() if (p / "labels.json").exists()}
-    return {**{k: (split, scenes, SETS[k]) for k, (split, scenes) in scenes_of(a.results).items()}, "test": ("test_unseen", test, 1)}
+    return {**{k: (split, scenes, SETS[k]) for k, (split, scenes) in scenes_of(a.results).items()}, "test": ("test_unseen", test_scenes(a.floor), 1)}
 
 
 def cmd_count(a) -> int:

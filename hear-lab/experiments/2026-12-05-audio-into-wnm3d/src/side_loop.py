@@ -2,11 +2,12 @@
 """The capped loop from our own starts: its inputs, the check of a pass and the reading (PLAN.md amendments 2026-12-25 "heading after 2 m" and
 2026-12-26 "the source beside or behind", items 7 to 9). Ours.
 
-  side_loop.py starts     --inputs <side-probe-inputs> --windows <windows.jsonl of the renders> --gn-matrix <InteriorGS_*.parquet> --set development --out-dir D
+  side_loop.py starts     --inputs <folder of side_walks.py inputs> --windows <windows.jsonl of the renders> --gn-matrix <InteriorGS_*.parquet> --set test --out-dir D
                           (audible starts only: D/starts.parquet for GN-Bench, D/ids.txt in the frozen order, D/starts.jsonl, D/counts.json)
   side_loop.py exp-config --base <GN0's test_unseen.yaml> --parquet D/starts.parquet --out YAML
   side_loop.py check      --root R --condition intact --starts D/starts.jsonl [--ids FILE] --out J [--left FILE [--aside FILE]]
-                          (one condition; exit 0 clean, 6 not; left: the ids without an outcome, but for those set aside)
+                          (one condition, and what the model was given at the first query against the intact pass; exit 0 clean, 6 not; left: the ids
+                          without an outcome, but for those set aside)
   side_loop.py read       --root R --starts D/starts.jsonl --out J                                       (the three conditions; exit 0 read, 6 not read)
 
 A start is handed to GN-Bench as a GN-Matrix row: its donor route's row with our place, heading and number in it. The route itself stays, because the
@@ -77,19 +78,21 @@ def cmd_starts(a) -> int:
     first = {r["episode_id"]: r for r in ER.jsonl(a.windows) if r["k"] == 0 and r["episode_id"] in starts}
     if not starts or set(first) != set(starts):
         raise SystemExit(f"{len(starts)} starts in the set, {len(first)} of them rendered")
-    kept = round_the_scenes([e for e in starts if EN.audible(first[e])], ORDER_SEED)
+    order = round_the_scenes(list(starts), ORDER_SEED)
+    kept = [e for e in order if EN.audible(first[e])]
+    level = lambda e: min(first[e]["level_dbfs"], first[e]["newest_dbfs"]) + gain
     table = pq.read_table(a.gn_matrix)
     rows, out = [], []
     for e in kept:
         s, p = starts[e], json.loads((a.inputs / "poses" / "poses" / f"{e}.json").read_text(encoding="utf-8"))
         rows.append(bench_row(donor_row(table, s["donor"]), s, p))
-        out.append({**{k: s[k] for k in ("episode_id", "set", "scene", "part", "side", "azimuth", "distance_m")}, "level_dbfs": min(first[e]["level_dbfs"], first[e]["newest_dbfs"]) + gain,
+        out.append({**{k: s[k] for k in ("episode_id", "set", "scene", "part", "side", "azimuth", "distance_m")}, "level_dbfs": level(e),
                     "eye": p["frames"][0]["gs_eye"], "forward": p["frames"][0]["gs_forward"]})
     a.out_dir.mkdir(parents=True)
     pq.write_table(pa.Table.from_pylist(rows, schema=table.schema), a.out_dir / "starts.parquet")
     (a.out_dir / "ids.txt").write_text("".join(f"{e}\n" for e in kept), encoding="utf-8")
     (a.out_dir / "starts.jsonl").write_text("".join(json.dumps(r) + "\n" for r in out), encoding="utf-8")
-    counts = {"set": a.set, "starts": len(starts), "not_audible": len(starts) - len(kept), "driven": len(kept), "scenes": len({r["scene"] for r in out}),
+    counts = {"set": a.set, "starts": len(starts), "not_audible": len(starts) - len(kept), "driven": len(kept), "left_out": [{**{k: starts[e][k] for k in ("episode_id", "scene", "part", "side", "azimuth")}, "level_dbfs": level(e)} for e in order if e not in kept], "scenes": len({r["scene"] for r in out}),
               "parts": dict(collections.Counter(r["part"] for r in out)), "order_seed": ORDER_SEED, "audible_above_dbfs": round(EN.RAW_DBFS + gain, 1), "audible": "the clean sound of the first query's window and of its newest second is louder than the hiss"}
     (a.out_dir / "counts.json").write_text(json.dumps(counts, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(counts))
@@ -193,18 +196,18 @@ def check(root: Path, condition: str, starts: dict, ids: list) -> dict:
 
 
 def between(d: dict, ids: list) -> list:
-    """The three conditions must begin alike, with the same place, heading and sound before the ears are exchanged or the audio is switched off,
+    """The conditions in d, intact among them, must begin alike, with the same place, heading and sound before the ears are exchanged or the audio is switched off,
     and must then differ: other tokens and features with exchanged ears, none with the audio off."""
-    first = {c: {e: d[c]["episodes"][e] for e in ids} for c in CONDITIONS}
+    first = {c: {e: ep["episodes"][e] for e in ids} for c, ep in d.items()}
     out = []
-    for c in ("exchanged", "off"):
+    for c in (x for x in ("exchanged", "off") if x in d):
         moved = sum(first[c][e]["frames"][0][k] != first["intact"][e]["frames"][0][k] for e in ids for k in ("eye", "forward"))
         sound = sum(first[c][e]["queries"][0]["window_sha256"] != first["intact"][e]["queries"][0]["window_sha256"] for e in ids)
         out += [f"{c}: {moved} starts differ from intact"] if moved else []
         out += [f"{c}: {sound} starts with another sound than intact"] if sound else []
-    same = sum(all(first["exchanged"][e]["queries"][0][k] == first["intact"][e]["queries"][0][k] for k in ("tokens_sha256", "feats_sha256")) for e in ids)
+    same = sum(all(first["exchanged"][e]["queries"][0][k] == first["intact"][e]["queries"][0][k] for k in ("tokens_sha256", "feats_sha256")) for e in ids if "exchanged" in d)
     out += [f"exchanged: {same} starts where the model got the same as intact"] if same else []
-    for c in CONDITIONS:
+    for c in d:
         wrong = sum(any(int(q["present"]) != int(c != "off") for q in first[c][e]["queries"]) for e in ids)
         out += [f"{c}: {wrong} starts with the audio " + ("on" if c == "off" else "off")] if wrong else []
     return out
@@ -303,12 +306,15 @@ def cmd_check(a) -> int:
     starts = starts_of(a.starts)
     ids = a.ids.read_text(encoding="utf-8").split() if a.ids else list(starts)
     rep = check(a.root, CONDITIONS[a.condition], starts, ids)
+    if a.condition != "intact" and not rep["problems"]:
+        d = {c: load(a.root, CONDITIONS[c]) for c in ("intact", a.condition)}
+        rep["problems"] = between(d, [e for e in ids if all(e in x["episodes"] for x in d.values())])
     written(a.out, rep)
     if a.left:
         done = load(a.root, CONDITIONS[a.condition])["episodes"]
         aside = set(a.aside.read_text(encoding="utf-8").split()) if a.aside else set()
         a.left.write_text("".join(f"{e}\n" for e in ids if e not in done and e not in aside), encoding="utf-8")
-    print(f"[{a.condition}] {rep['finished']} of {rep['asked']} walks finished; ends {rep['ends']}")
+    print(f"[{a.condition}] {rep['finished']} of {rep['asked']} walks finished")
     print("PASS CLEAN" if not rep["problems"] else "PASS NOT CLEAN: " + "; ".join(rep["problems"]))
     return EXIT_NOT if rep["problems"] else 0
 

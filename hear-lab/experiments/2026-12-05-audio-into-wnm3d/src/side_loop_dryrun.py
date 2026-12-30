@@ -322,13 +322,15 @@ def cmd_run(a) -> int:
     fake.write_text(f'exec "{sys.executable}" "{HERE / "side_loop_dryrun.py"}" pass "$@"\n', encoding="utf-8")
     env = {"SIDE_PY": sys.executable, "SIDE_PASS": str(fake), "SIDE_DRY_INPUTS": str(a.inputs.resolve())}
     for mind, lose, want in (("follower", 0, "CLAIM: two-ear sound makes the robot head toward the source"), ("deaf", 3, "CLAIM: no claim"),
-                             ("halting", 0, "CLAIM: no claim"), ("slow", 0, "'cap_8_queries': " + str(a.n))):
+                             ("halting", 0, "CLAIM: no claim"), ("slow", 0, "CLAIM: no claim")):
         root = a.work / mind
         run(f"side_loop_blocks/passes.sh, the made-up model '{mind}'" + (f", the pass with exchanged ears crashes {lose} starts before its end" if lose else ""),
             ["bash", "side_loop_blocks/passes.sh", root, D, cfg, "dry-run", "--"],
             lambda rc, o: rc == 0 and want in o and "PASS NOT CLEAN" not in o and ("go on with them" in o) == bool(lose) and " 0 left out" in o, SIDE_DRY_MIND=mind, SIDE_DRY_LOSE=str(lose), **env)
         if (root / "read.json").exists():
             rep = json.loads((root / "read.json").read_text(encoding="utf-8"))
+            if mind == "slow" and [json.loads((root / f"{c}.json").read_text(encoding="utf-8"))["ends"] for c in ("intact", "exchanged", "off")] != [{W.QUERIED: a.n}] * 3:
+                failed.append("the walks of the slow model do not all end at the 8th query")
             say("  toward after 2 m: " + ", ".join(f"{c} {rep['toward_after_2_m'][c]['toward']} of {rep['read']}" for c in ("intact", "exchanged", "off"))
                 + f"; reached 2 m: " + ", ".join(f"{c} {rep['ends'][c]['reached_2_m']}" for c in ("intact", "exchanged", "off")))
     say("DRY RUN " + ("FAILED: " + "; ".join(failed) if failed else "PASSED"))

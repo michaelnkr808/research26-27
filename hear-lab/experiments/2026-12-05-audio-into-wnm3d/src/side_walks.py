@@ -4,6 +4,7 @@
   side_walks.py inputs --results <results> --check3 <check3_full> --starts <starts.jsonl> --out-dir <results/side-probe-inputs>
                       [--floor <results/side-scenes-v1>]     (needed with starts marked by side_floor.py: the smoothed walks are tested on the floor maps again)
   side_walks.py inputs ... --beside                                      (option (ii)'s gate sets: held-out and development starts beside only; starts.jsonl and counts.json)
+  side_walks.py inputs ... --floor ... --test                            (the test pass's starts, of the scenes in no other set; the folder of the machine's lists is made from it)
   side_walks.py perfect --results <results> --check3 <check3_full> --inputs <dir> --out <perfect.json>       (a video without any fault through the video check, all walks)
   side_walks.py render --inputs <dir> --run <dir> --rlr-root ... --hrtf ... --sound ... --workers N        (Linux only)
   side_walks.py host   --run <dir> --saved <results/mesh-check-v1> --out <host.json>
@@ -32,6 +33,7 @@ from side_floor import SPREAD_M  # noqa: E402
 
 STEP, LOOKAHEAD_M, WINDOW = 0.05, 0.5, 9
 SETS = {"train": 8, "heldout": 8, "development": 2}
+TEST = {"test": 2}
 TWO = ("beside", "behind to one side")
 HOST_N, VIDEO_WALKS = 60, 6
 TURN_MAX_DEG = 19.1
@@ -101,6 +103,17 @@ def scenes_of(res: Path) -> dict:
             "development": ("test_unseen", read("stopb-v1/dev_set_ids.txt"))}
 
 
+def test_scenes_of(a) -> dict:
+    import side_floor as FL
+    import stopb_lib as sb
+    mine = FL.test_scenes(a.floor)
+    others = {**{k: s for k, (_, s) in scenes_of(a.results).items()}, "mirrored": sb.mirrored_scenes((a.check3 / "scenes.jsonl").read_text(encoding="utf-8").splitlines())}
+    shared = {k: len(mine & s) for k, s in others.items() if mine & s}
+    if shared or not mine <= set(S.rows_of(a.results, "test_unseen")):
+        raise SystemExit(f"REFUSED: test scenes that are in another set or not in the test split: {shared}")
+    return {"test": ("test_unseen", mine)}
+
+
 def walk_of(tree, route: np.ndarray, row: dict, src_xy) -> tuple:
     """(heading at the start, the walk every 0.05 m, how far along it the route is joined) of one drawn start; the same arc as the scan's."""
     s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(route, axis=0), axis=1))]
@@ -118,14 +131,16 @@ def walk_of(tree, route: np.ndarray, row: dict, src_xy) -> tuple:
 def cmd_inputs(a) -> int:
     import geometry
     import repaired_detours as D
+    import evalfs1_read as ER
     import side_floor as FL
+    import step2lib as s2
     import teacher_turns as TT
     if a.out_dir.exists():
         raise SystemExit(f"{a.out_dir} exists; never overwritten")
     allrows = [json.loads(x) for x in a.starts.read_text(encoding="utf-8").splitlines()]
-    jobs = {(j[0], j[1]): j for j in S.scan_jobs(a.results, a.check3)}
+    jobs = {(j[0], j[1]): j for j in (FL.test_jobs(a) if a.test else S.scan_jobs(a.results, a.check3))}
     (a.out_dir / "poses" / "poses").mkdir(parents=True)
-    rows, dropped, off_floor, room = [], 0, 0, {}
+    rows, dropped, off_floor, not_beside, room = [], 0, 0, 0, {}
     narrow = {(split, scene, str(r["trajectory_id"])) for (split, scene), j in jobs.items() for r in j[4] if S.spread(r) < SPREAD_M}
     left_out = {k for k in ((r["split"], r["scene"], str(r["id"])) for r in allrows if "at_m" in r) if k in narrow}
     allrows = [r for r in allrows if "at_m" not in r or (r["split"], r["scene"], str(r["id"])) not in narrow]
@@ -137,7 +152,7 @@ def cmd_inputs(a) -> int:
             structure, labels = geometry.load_scene_files(Path(folder))
             room[split, sc] = {"folder": Path(folder), "A": A, "b": b, "tree": S.obstacles(folder, mat, structure, labels), "floor": a.floor and FL.Floor(a.floor / sc),
                                "box": {str(x.get("ins_id")): geometry.box_corners(x) for x in labels if "bounding_box" in x},
-                               "routes": {str(r["trajectory_id"]): np.c_[r["path_raster_world_x"], r["path_raster_world_y"]].astype(float) @ A.T + b for r in routes}}
+                               "rows": {str(r["trajectory_id"]): r for r in routes}, "routes": {str(r["trajectory_id"]): np.c_[r["path_raster_world_x"], r["path_raster_world_y"]].astype(float) @ A.T + b for r in routes}}
         return room[split, sc]
 
     def build(split, r):
@@ -154,10 +169,13 @@ def cmd_inputs(a) -> int:
             at = route[int(np.searchsorted(FL.along(route), r["at_m"]))]
             on_floor = FL.verdict(o["floor"], world, join, FL.arcs_of(at, h, r["azimuth"], to_world), r["side"], split == "test_unseen")["ok"]
         steps = np.concatenate([TT.nav_actions(TT.build_extrinsics(world[::3], yaw), i)[:8] for i in range(0, max(1, len(world[::3]) - 8), 8)])
-        return yaw, world, walk, route[-1], float(np.degrees(np.abs(steps[:, 2])).max()), float(np.linalg.norm(steps[:, :2], axis=1).max()), on_floor
+        d = s2.source_direction([*walk[0], S.EYE_M], [math.cos(h), math.sin(h), 0.0], o["box"][t].mean(0))
+        to_a_side = d["true_side"] == r["side"] and abs(d["lateral_deg"]) >= ER.MIN_LAT
+        return yaw, world, walk, route[-1], float(np.degrees(np.abs(steps[:, 2])).max()), float(np.linalg.norm(steps[:, :2], axis=1).max()), on_floor, to_a_side
 
-    parts, sets = (("beside",), {k: SETS[k] for k in ("heldout", "development")}) if a.beside else (TWO, SETS)
-    for name, (split, scenes) in scenes_of(a.results).items():
+    gaps = []
+    parts, sets = (("beside",), {k: SETS[k] for k in ("heldout", "development")}) if a.beside else (TWO, TEST if a.test else SETS)
+    for name, (split, scenes) in (test_scenes_of(a) if a.test else scenes_of(a.results)).items():
         if name not in sets:
             continue
         places, built = S.free_places(allrows, split, lambda s: s in scenes), {}
@@ -166,9 +184,11 @@ def cmd_inputs(a) -> int:
             for r in got:
                 key = (r["scene"], r["id"], r["at_m"], r["azimuth"])
                 built[key] = built.get(key) or build(split, r)
-                if built[key][4] > TURN_MAX_DEG or not built[key][6]:
+                turn, floor_ok, to_a_side = built[key][4], built[key][6], built[key][7] or not a.test
+                if turn > TURN_MAX_DEG or not floor_ok or not to_a_side:
                     bad += 1
-                    off_floor += built[key][4] <= TURN_MAX_DEG
+                    off_floor += turn <= TURN_MAX_DEG and not floor_ok
+                    not_beside += turn <= TURN_MAX_DEG and floor_ok
                     r["turned"][str(r["azimuth"])]["arc_clear_m"] = None
             dropped += bad
             if not bad:
@@ -180,25 +200,35 @@ def cmd_inputs(a) -> int:
                 to.mkdir(parents=True)
                 for f in ("structure.json", "labels.json"):
                     shutil.copyfile(o["folder"] / f, to / f)
-            yaw, world, walk, goal, turn, step, _ = built[r["scene"], r["id"], r["at_m"], r["azimuth"]]
+            yaw, world, walk, goal, turn, step, _, _ = built[r["scene"], r["id"], r["at_m"], r["azimuth"]]
             eid = f"{r['scene']}_{900001 + len(rows)}"
             p = pose_file(eid, r["scene"], t, goal, world, yaw, o["A"], o["b"])
             (a.out_dir / "poses" / "poses" / f"{eid}.json").write_text(json.dumps(p) + "\n", encoding="utf-8")
+            if a.test:
+                gaps.append(math.dist(o["floor"].simulated(o["rows"][str(r["id"])], world[0]), p["frames"][0]["gs_eye"][:2]))
             surface = D.box_surface(o["box"][t])
             seen = [i for i, f in enumerate(p["frames"]) if D.in_frame(surface, np.array(f["gs_eye"]), f["gs_forward"]).any()]
             rows.append({"episode_id": eid, "set": name, "scene": r["scene"], "donor": f"{r['scene']}_{r['id']}", "target": t, "at_m": r["at_m"], "part": r["part"],
                          "side": r["side"], "azimuth": r["azimuth"], "distance_m": r["distance_m"], "frames": len(walk), "in_picture_from": seen[0] if seen else None,
                          "clear_m": float(o["tree"].query(walk)[0].min()), "start_yaw_world_deg": yaw, "turn_max_deg": turn,
                          "step_max_m": step, "label_gap_m": float(np.linalg.norm(TT.resample_path(p["world_xy"], len(walk)) - np.array(p["world_xy"]), axis=1).max())})
-    out = {"what": "the walks from the new starts; geometry only", "walks_dropped_for_a_turn_above_the_teachers_largest": dropped - off_floor,
+    out = {"what": "the walks from the new starts; geometry only", "walks_dropped_for_a_turn_above_the_teachers_largest": dropped - off_floor - not_beside,
            **({"smoothed_walks_dropped_as_off_the_floor": off_floor} if a.floor else {}),
+           **({"starts_dropped_as_not_clearly_to_one_side": not_beside, "largest_gap_to_the_simulators_start_m": max(gaps)} if a.test else {}),
            "scanned_routes_left_out_as_too_narrow_for_the_simulators_map": len(left_out), **summary(rows)}
     (a.out_dir / "starts.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     (a.out_dir / "counts.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(out, indent=1))
     if a.beside:
         return 0
+    for f in ("inputs.json", "telephone.wav"):
+        shutil.copyfile(a.results / "mesh-check-inputs" / f, a.out_dir / f)
     ids = [r["episode_id"] for r in rows]
+    if a.test:
+        from dagger_windows import round_the_scenes
+        from side_loop import ORDER_SEED
+        (a.out_dir / "ids.txt").write_text("".join(f"{e}\n" for e in round_the_scenes(ids, ORDER_SEED)), encoding="utf-8")
+        return 0
     known = (a.results / "mesh-check-inputs" / "ids.txt").read_text(encoding="utf-8").split()[:HOST_N]
     for e in known:
         shutil.copyfile(a.results / "mesh-check-inputs/poses/poses" / f"{e}.json", a.out_dir / "poses/poses" / f"{e}.json")
@@ -206,8 +236,6 @@ def cmd_inputs(a) -> int:
         if not to.exists():
             shutil.copytree(a.results / "mesh-check-inputs/scenes" / to.name, to)
     (a.out_dir / "ids.txt").write_text("".join(f"{e}\n" for e in known + ids), encoding="utf-8")
-    for f in ("inputs.json", "telephone.wav"):
-        shutil.copyfile(a.results / "mesh-check-inputs" / f, a.out_dir / f)
     saved, there = a.results / "mesh-check-v1" / WINDOWS, a.out_dir / "saved" / WINDOWS
     there.parent.mkdir(parents=True)
     there.write_text("".join(x + "\n" for x in saved.read_text(encoding="utf-8").splitlines() if json.loads(x)["episode_id"] in known), encoding="utf-8")
@@ -268,7 +296,7 @@ def cmd_perfect(a) -> int:
 
 def summary(rows: list) -> dict:
     out = {}
-    for name in SETS:
+    for name in (*SETS, *TEST):
         x = [r for r in rows if r["set"] == name]
         if x:
             two = [r["in_picture_from"] is not None and r["in_picture_from"] <= 40 for r in x]
@@ -330,10 +358,14 @@ def main(argv=None) -> int:
             s.add_argument(f"--{k}", required=True, type=Path)
         s.add_argument("--workers", type=int, default=6)
         if c == "inputs":
-            s.add_argument("--beside", action="store_true")
+            which = s.add_mutually_exclusive_group()
+            which.add_argument("--beside", action="store_true")
+            which.add_argument("--test", action="store_true")
         if c in ("inputs", "perfect"):
             s.add_argument("--floor", type=Path)
     a = ap.parse_args(argv)
+    if a.cmd == "inputs" and a.test and not a.floor:
+        ap.error("--test needs --floor")
     return {"inputs": cmd_inputs, "perfect": cmd_perfect, "render": cmd_render, "host": cmd_host}[a.cmd](a)
 
 

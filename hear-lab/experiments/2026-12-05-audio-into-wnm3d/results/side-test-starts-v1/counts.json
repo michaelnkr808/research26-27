@@ -1,0 +1,23 @@
+{
+ "what": "the walks from the new starts; geometry only",
+ "walks_dropped_for_a_turn_above_the_teachers_largest": 68,
+ "smoothed_walks_dropped_as_off_the_floor": 1,
+ "starts_dropped_as_not_clearly_to_one_side": 3,
+ "largest_gap_to_the_simulators_start_m": 4.4163245579773846e-05,
+ "scanned_routes_left_out_as_too_narrow_for_the_simulators_map": 252,
+ "test": {
+  "starts": 262,
+  "scenes": 193,
+  "frames": 27002,
+  "windows": 7079,
+  "beside, left": 79,
+  "beside, right": 82,
+  "behind to one side, left": 50,
+  "behind to one side, right": 51,
+  "source_in_the_picture_within_2_m": 0.969,
+  "walks_closer_than_0.05_m": 29,
+  "largest_turn_per_step_deg": 19.0,
+  "largest_step_m": 0.151,
+  "largest_gap_to_the_converters_places_mm": 0.001
+ }
+}

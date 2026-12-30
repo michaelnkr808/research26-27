@@ -2213,3 +2213,34 @@ So, in the development drive and in the test pass alike:
 - **One rental** (`RUN-side-loop.md`): the stop 10 h after the create, at most 14.50 USD with traffic. The test pass is a rental with its own quote and yes.
 - **The machine:** the quoted offer (machine 152337) is gone from the search of 2026-12-29T21:25Z. The same provider's machine 152249 in Poland is offered with the same card and 32 cores, reliability 0.998, at 1.294 USD/h with 250 GB. It is the one the training ran on.
 - Nothing in the measure, the bar or the rules moves.
+
+### 2026-12-30: the starts of the test pass are drawn (written before any model or any sound on a test start; approves no rental)
+
+**In short:** 262 starts in 193 test rooms, drawn from geometry alone and fixed by hash. Three points were open; points 1 and 2 are hear-planning's decisions of 2026-12-30 on hear-experiment's questions, point 3 follows from a rule the reader already has. The measure, the bar of 0.10, what a pass needs, the 2 m, the 8 queries, the three conditions, the weights and the wording rules do not move.
+
+**1. A correction: a room's second start is not always from the other part.** The amendment of 2026-12-28 fixed "262 starts" and "a room's second start taken from the other part". The two do not go together: 262 was counted with the draw that development used, which balances the four combinations of part and side over the whole set and asks nothing of the two starts of one room. Both draws were made (`verified`, after the turn limit and the floor maps):
+
+| draw | starts | rooms | rooms with two | of them one beside and one behind | beside | behind to one side |
+|---|---|---|---|---|---|---|
+| as in development | **262** | 193 | 69 | 19 | 161 | 101 |
+| second start only from the other part | 234 | 193 | 41 | 41 | 155 | 79 |
+
+**The first is in force,** because 262 is the number the owner was shown and approved; the sentence is what is corrected. The choice does not rest on the simulated power, which hardly differs (true difference 0.20: the bar 0.76 to 0.88 against 0.77 to 0.86, `speculative`). The simulation in `results/side-sizing-v1/sizing.json` took every second start from the other part, so its line for "both parts" does not describe this draw. The room stays the unit of the interval. The bar in both parts has no claim of its own beyond what is already written (the printed claim names a part that is not shown).
+
+**2. Which starts are audible is decided on the test machine, before any model runs on a test start.** The walks' sound is rendered there first, with the code and settings of side-probe-v1 (repaired mesh, 500 rays, draw 1), and the rule of 2026-12-26 is applied unchanged: the clean sound of the first query's window, and of its newest second, is louder than the hiss. A start that is not audible is not driven; the others keep the order and the places they have in the drawn list (seed 20261226); how many are left out, and their parts and rooms, is written down. The final list is frozen by hash and checked again right before the drive. **More than 10 inaudible starts end the run before any model runs:** development had 0 of 180, so that many would mean a broken render. This is a guard, not a scientific limit; the sound and the levels are then copied off and it goes to hear-planning.
+
+**3. A start the reader would refuse is not drawn.** The reader asks that the source is clearly to one side: at least 20 degrees off the plane between the ears, counted in three dimensions. A source high above the robot and far behind can fail that although its bearing is right. In the first draw two starts did (3.7 and 6.2 m above the ears, 150 degrees behind), and a pass that holds one is "not clean" and ends the run unread. The draw now drops such a start and draws the next, as it does for the turn limit. Development and training are not touched: the smallest angle of a development start is 28.0 degrees.
+
+**The draw** (`results/side-test-starts-v1/counts.json`, `verified`): beside 79 left and 82 right, behind to one side 50 and 51. In 0.969 of the drawn walks the source comes into the picture within 2 m, so the test reading, like development's, is not a measure of hearing alone. No test room is in training, held out, development or the 39 mirrored scenes; the code refuses otherwise. The place where the simulator will put each start, computed from its own map, is at most 0.05 mm from the drawn one; for the 180 development starts the same computation gives the places the drive logged within 0.001 mm.
+
+| file (local, holds ids) | sha256 |
+|---|---|
+| `ids.txt`, the drawn list in its fixed order | `3693daebe213776f5c68b8518c4bbf8cb50dde5059bab493dd9ce142f7bdbb18` |
+| `starts.jsonl`, the places and angles | `af5958401a6b0a35500a61154cda5f4bf82f1cc739741817c1cea8f9724465fc` |
+| the manifest of the folder the machine gets | `c88f8460504729f9a5914cf2ffa7789e24745036010aa50c4499648300ae8b30` |
+
+**4. The checks between the passes see no result.** At the end of the exchanged pass, and of the one without audio, the first query's inputs are compared with the intact pass: the same place, heading and sound, other tokens and features with exchanged ears, no audio with "off". A miss ends the run there, before the next pass is paid. In development this was checked only after all three. These checks print whether a pass is clean and how many walks finished, nothing about headings, stops or distances; nothing about the reading is looked at before all three passes have ended.
+
+**5. The time guard:** the drive begins only if 430 minutes and 30 of reserve are left before the stop. 430 is the development drive's real time, 275 minutes for 180 starts, taken to 262 starts (400) and rounded up. After the first full pass the other two must fit at the speed so far, as before.
+
+**The Mac's dry run** uses the drawn starts' places with a made-up robot in a made-up world. It shows that the pieces fit and says nothing about our model.

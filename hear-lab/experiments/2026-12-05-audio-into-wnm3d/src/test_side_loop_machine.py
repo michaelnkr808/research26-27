@@ -1,4 +1,4 @@
-"""Tests of the development drive's machine chain (side_loop_machine.py, side_loop_blocks, loop_blocks). Every way the chain can go is
+"""Tests of the driving test's machine chain (side_loop_machine.py, side_loop_blocks, loop_blocks). Every way the chain can go is
 side_loop_machine_dryrun.py, which needs the local results. Run from this folder:
 /opt/homebrew/bin/python3.11 -m unittest test_side_loop_machine"""
 from __future__ import annotations
@@ -38,7 +38,7 @@ class Config(unittest.TestCase):
 
     def test_the_size_is_the_plans(self):
         e = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))["episodes"]
-        self.assertEqual((e["n"], e["recheck_n"], e["candidates_first_n"]), (180, 10, 180))
+        self.assertEqual((e["n"], e["recheck_n"], e["candidates_first_n"], e["inaudible_max"]), (262, 10, 262, 10))
 
 
 class Lists(unittest.TestCase):
@@ -49,7 +49,8 @@ class Lists(unittest.TestCase):
         starts = self.d / "starts"
         starts.mkdir()
         (starts / "ids.txt").write_text("a_1_1\nb_1_1\nc_1_1\n", encoding="utf-8")
-        for f in ("starts.jsonl", "starts.parquet", "counts.json"):
+        for f in ("starts.jsonl", "counts.json", "inputs.json", "telephone.wav", *(f"poses/poses/{i}_1_1.json" for i in "abc"), *(f"scenes/{i}_1/labels.json" for i in "abc")):
+            (starts / f).parent.mkdir(parents=True, exist_ok=True)
             (starts / f).write_text(f, encoding="utf-8")
         (self.d / "ten.txt").write_text("x_1_1\ny_1_1\nz_1_1\n", encoding="utf-8")
         run = self.d / "run"
@@ -65,7 +66,7 @@ class Lists(unittest.TestCase):
         (self.d / "stats.json").write_text("{}", encoding="utf-8")
         (self.d / "train.yaml").write_text(yaml.safe_dump({"plan_confirmed": "2026-12-26", "audio": {"features": {"standardize": {
             "stats_file": str(self.d / "stats.json"), "stats_sha256": C.sha256_file(self.d / "stats.json")}}}}), encoding="utf-8")
-        self.cfg = {"plan_confirmed": "2026-12-29", "rental": {"run_name": "r"}, "episodes": {"n": 3, "recheck_n": 2, "candidates_sha256": C.sha256_file(starts / "ids.txt")},
+        self.cfg = {"plan_confirmed": "2026-12-29", "rental": {"run_name": "r"}, "episodes": {"n": 3, "recheck_n": 2, "inaudible_max": 1, "candidates_sha256": C.sha256_file(starts / "ids.txt")},
                     "server": {"stopa_config": str(self.d / "train.yaml"), "trained_weights": {**entry("weights"), **{k: entry(k) for k in ("metadata", "conf", "model_config", "record")}}}}
         self.save()
 
@@ -78,7 +79,19 @@ class Lists(unittest.TestCase):
         return out.getvalue().strip()
 
     def pack(self, ten="ten.txt"):
-        return self.call("pack", "--config", self.d / "c.yaml", "--starts", self.d / "starts", "--plumbing-ids", self.d / ten, "--out", self.d / "in")
+        says = self.call("pack", "--config", self.d / "c.yaml", "--starts", self.d / "starts", "--plumbing-ids", self.d / ten, "--out", self.d / "in")
+        self.cfg["episodes"]["folder_manifest_sha256"] = C.sha256_file(self.d / "in/manifest.sha256")
+        self.save()
+        return says
+
+    def driven(self, ids):
+        s = self.d / "driven"
+        s.mkdir(exist_ok=True)
+        for f in M.DRIVEN:
+            (s / f).write_text(f, encoding="utf-8")
+        (s / "ids.txt").write_text("".join(f"{i}\n" for i in ids), encoding="utf-8")
+        (s / "frozen.json").unlink(missing_ok=True)
+        return self.call("freeze", "--config", self.d / "c.yaml", "--inputs", self.d / "in", "--starts", s)
 
     def inputs(self, run="r"):
         return self.call("inputs", "--config", self.d / "c.yaml", "--inputs", self.d / "in", "--run-name", run, "--out", self.d / "o.json")
@@ -94,6 +107,37 @@ class Lists(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("trained turn limits 11.46 degrees left, 5.73 right", self.inputs())
         self.refused("never overwritten", self.pack)
+
+    def test_the_folder_is_checked_before_the_weights_are_there(self):
+        self.pack()
+        (self.d / "run/weights").unlink()
+        lists = lambda: self.call("lists", "--config", self.d / "c.yaml", "--inputs", self.d / "in", "--run-name", "r")
+        self.assertEqual(lists(), "lists ok: 3 starts, 2 ids of the plumbing check")
+        p = self.d / "in/poses/poses/a_1_1.json"
+        p.write_text("other", encoding="utf-8")
+        self.refused("poses/poses/a_1_1.json", lists)
+        m = self.d / "in/manifest.sha256"
+        m.write_text("".join(x + "\n" for x in m.read_text(encoding="utf-8").splitlines() if "poses" not in x), encoding="utf-8")
+        self.refused("not the packed one", lists)
+
+    def test_half_a_folder_is_not_packed(self):
+        (self.d / "starts/poses/poses/b_1_1.json").unlink()
+        self.refused("not a whole folder", self.pack)
+
+    def test_the_audible_starts_are_frozen(self):
+        self.pack()
+        self.assertIn("3 of 3 drawn starts are audible", self.driven(["a_1_1", "b_1_1", "c_1_1"]))
+        self.assertIn("2 of 3 drawn starts are audible", self.driven(["a_1_1", "c_1_1"]))
+        frozen = lambda: self.call("frozen", "--starts", self.d / "driven")
+        self.assertIn("the starts are the frozen ones", frozen())
+        self.refused("frozen already", lambda: self.call("freeze", "--config", self.d / "c.yaml", "--inputs", self.d / "in", "--starts", self.d / "driven"))
+        (self.d / "driven/starts.jsonl").write_text("x", encoding="utf-8")
+        self.refused("starts.jsonl", frozen)
+        for ids in (["c_1_1", "a_1_1"], ["a_1_1", "x_1_1"], []):
+            self.refused("not drawn ones in the drawn order", lambda ids=ids: self.driven(ids))
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as end:
+            self.driven(["b_1_1"])
+        self.assertEqual(end.exception.code, M.TOO_MANY)
 
     def test_a_start_cannot_be_a_plumbing_id(self):
         (self.d / "ten.txt").write_text("a_1_1\ny_1_1\n", encoding="utf-8")
@@ -114,8 +158,8 @@ class Lists(unittest.TestCase):
         self.refused("statistics")
         (self.d / "stats.json").write_text("{}", encoding="utf-8")
         self.assertIn("inputs ok", self.inputs())
-        (self.d / "in/starts.parquet").write_text("x", encoding="utf-8")
-        self.refused("starts.parquet")
+        (self.d / "in/starts.jsonl").write_text("x", encoding="utf-8")
+        self.refused("starts.jsonl")
 
     def test_other_weights_are_refused_even_if_the_config_names_them(self):
         self.pack()
@@ -172,7 +216,7 @@ class Shared(unittest.TestCase):
         self.assertNotIn("SAYS", out)
 
     def test_the_scripts_parse_and_hold_no_comments(self):
-        for f in [*(HERE / "loop_blocks").glob("*.sh"), HERE / "train_blocks/pending.sh", *(p for p in (HERE / "side_loop_blocks").glob("*.sh") if p.name != "passes.sh")]:
+        for f in [*(HERE / "loop_blocks").glob("*.sh"), HERE / "train_blocks/pending.sh", HERE / "train_blocks/markers.sh", *(p for p in (HERE / "side_loop_blocks").glob("*.sh") if p.name != "passes.sh")]:
             r = subprocess.run(["bash", "-n", str(f)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
@@ -181,6 +225,31 @@ class Shared(unittest.TestCase):
     def test_every_budget_the_blocks_name_is_in_the_config(self):
         text = (HERE / "side_loop_blocks/drive.sh").read_text(encoding="utf-8")
         self.assertEqual(set(re.findall(r"--step (\w+)", text)), set(yaml.safe_load(CONFIG.read_text(encoding="utf-8"))["schedule"]["budgets_min"]))
+
+    def test_the_wait_ends_at_any_marker_once_the_lock_is_gone(self):
+        with tempfile.TemporaryDirectory() as t:
+            tr, o = Path(t), Path(t) / "out/r"
+            o.mkdir(parents=True)
+            (tr / "run_name").write_text("r\n", encoding="utf-8")
+            (o / "steps.log").write_text("the last line\n", encoding="utf-8")
+            wait = lambda limit: subprocess.run(["bash", str(HERE / "train_blocks/wait_end.sh"), str(tr), str(limit)], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin", "WAIT_POLL_S": "0.1"})
+            r = wait(1)
+            self.assertEqual(r.returncode, 3, r.stderr)
+            self.assertIn("marker: none, lock: gone): the last line", r.stdout)
+            for m in ("WORK_DONE", "RUN_FAILED", "SETUP_FAILED", "RECHECK_FAILED"):
+                (o / m).touch()
+                (tr / "chain.lock").mkdir()
+                r = wait(1)
+                self.assertEqual((r.returncode, f"marker: {m}, lock: there" in r.stdout), (3, True), r.stdout)
+                (tr / "chain.lock").rmdir()
+                r = wait(1)
+                self.assertEqual((r.returncode, r.stdout.split()[0]), (0, m))
+                (o / m).unlink()
+
+    def test_the_sound_comes_before_any_model(self):
+        text = (HERE / "side_loop_blocks/main.sh").read_text(encoding="utf-8")
+        blocks = re.search(r'BLOCKS="([^"]+)"', text).group(1).split()
+        self.assertLess(blocks.index("starts"), blocks.index("recheck"))
 
     def test_the_plumbing_pass_decides_by_rules_1_to_3(self):
         self.assertIn("--early-reported", (HERE / "side_loop_blocks/plumbing.sh").read_text(encoding="utf-8"))
