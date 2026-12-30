@@ -497,3 +497,8 @@
 - **Submitted, test-set use logged before any outcome is read:** `stacking-encoders-l16-a100-lp-dinov3-j-s0`, LIBERO-Plus, 10,030 episodes under evaluation seeds 41, 42 and 43, no `--t-d`, checkpoint a8b5dd779b20, file sha256 877f5f5e447c, uid 73769ea3-da1c-4bc2-99d5-5556f9b25430, created 2026-12-30T11:06:30Z. Code check, preflight and server dry run passed. Go: the owner's words of 05:48Z.
 - **Count:** 8 GPUs, 2 unfinished Jobs, A100 8 of 4.
 - **Overlap note:** go for `dinov3-j` is the owner's words of 05:48Z on 2026-12-27 together with the owner's "yes" of 2026-12-30 07:2xZ to the overlap. `none-j` has a pod for each of its 16 shards (12 complete, 4 running) and holds all four places; `dinov3-j` gets its first pod when one ends. The count above adds up what the two Jobs may ask for (4 + 4); the namespace quota keeps the A100s in use at 4 at most.
+
+## 2026-12-30T15:02Z [agent] 16-layer scoring: 12 of 12 clean Jobs complete; no outcome opened
+- **Shards ended (verified, structure only):** lp-none-j-s0-13 (SXM4, 6.15 h, GPU 63.3%); lp-none-j-s0-14 (SXM4, 5.74 h, GPU 62.8%); lp-none-j-s0-15 (PCIe, 4.16 h, GPU 83.3%); lp-none-j-s0-9 (SXM4, 6.13 h, GPU 62.8%). Each: exit 0, all declared records there and equal to the printed sha256, right checkpoint sha, 16 layers and the cell's mask in every row, no double key, no row with an error, env bundle key 9182f8131559; clean shards 500 of 500 at the Job's evaluation seed. GPU is the mean over the rollout phase.
+- **Clean Jobs complete:** dinov3-f-s0-e41, dinov3-f-s0-e42, dinov3-f-s0-e43, dinov3-j-s0-e41, dinov3-j-s0-e42, dinov3-j-s0-e43, none-f-s0-e41, none-f-s0-e42, none-f-s0-e43, none-j-s0-e41, none-j-s0-e42, none-j-s0-e43.
+- **Count:** 4 GPUs, 1 unfinished Jobs, A100 4 of 4.
