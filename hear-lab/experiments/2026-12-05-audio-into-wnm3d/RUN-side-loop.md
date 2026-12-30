@@ -50,7 +50,7 @@ While it sets itself up, the rest, about 1.3 GB, in one command:
 
     rsync -a --partial -e "ssh -p <port>" <MAIN>/$E/results/train-side/runs/train/model.safetensors <MAIN>/$E/results/train-side/runs/train/config.json root@<host>:$R/results/train-side/runs/train/ && rsync -a -e "ssh -p <port>" <MAIN>/$E/results/train-side/runs/train/experiment_cfg/metadata.json <MAIN>/$E/results/train-side/runs/train/experiment_cfg/conf.yaml root@<host>:$R/results/train-side/runs/train/experiment_cfg/ && ssh -p <port> root@<host> touch /workspace/tr/UPLOAD_DONE
 
-The training's record and the features' statistics are in the repo and come with the code. The chain waits for `UPLOAD_DONE` for 90 min after the set-up (`rental.upload_wait_min`).
+The training's record and the features' statistics are in the repo and come with the code. The chain waits for `UPLOAD_DONE` for 90 min after the set-up (`rental.upload_wait_min`). Start this upload at once: if it used all of the 90 minutes, the 11 h stop would leave only about 5 minutes more than the time guard needs.
 
 ## 3. What happens, and where it can end
 
@@ -84,7 +84,7 @@ The timer stops the machine 45 min after `WORK_DONE` or a failure, unless `COPYI
 
 ## 4. While it runs, copy off, destroy
 
-One look a few minutes into the set-up, the first pass and the drive: `nvidia-smi` (the GPU must be busy), `$O/steps.log`, `$O/blocks/<block>.log`. **The wait for the end** is started right after the chain and runs until the end, on the Mac:
+One look a few minutes into the set-up, the first pass and the drive: `nvidia-smi` (the GPU must be busy), `$O/steps.log`, `$O/blocks/<block>.log`; not `$O/drive/<condition>.json`, which counts how the walks ended, before the third pass is over. **The wait for the end** is started right after the chain and runs until the end, on the Mac:
 
     while :; do ssh -o ServerAliveInterval=30 -p <port> root@<host> bash $R/src/train_blocks/wait_end.sh /workspace/tr 540; RC=$?; [ $RC = 3 ] || break; done; echo "ended with $RC"
 
@@ -111,7 +111,7 @@ If the timer has already stopped the machine, the same folder comes off the stop
 | the recheck, R and Z0 | 0.6 | side-loop-v1, 36 min |
 | the plumbing pass | 0.3 | side-loop-v1, 17 min |
 | the drive, 4 starts, then 3 x 262 | 6.6 | side-loop-v1: 6 min, then 95, 88 and 86 min for 180 starts |
-| copy-off | 0.25 | |
+| copy-off | 0.25 | about 2 GB more than side-loop-v1: the clips of the starts' sound (computed) |
 | **together** | **about 8.6** | |
 
 **The stop must be later than that.** The drive is not begun unless 430 + 30 min are left (`schedule`), so with 1.75 h before it the stop must be at least 9.4 h after the create. Plan 11 h.
