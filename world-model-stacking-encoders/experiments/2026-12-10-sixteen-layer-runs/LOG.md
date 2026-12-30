@@ -490,3 +490,9 @@
 - **Go:** asked "Is it OK to start each next LIBERO-Plus run on Nautilus while the last few pieces of the previous one are still finishing?", with the A100 count never over four; the owner typed "yes" in this session. This changes "one at a time" in the 05:48Z go for `dinov3-j`, `none-f` and `dinov3-f`; one OK per Job and all stops stay.
 - **How it is used:** the next Job goes in once every shard of the previous one has a pod, so it takes no place from it. The namespace quota (4 A100) caps the total.
 - **State:** `none-j` 10 of 16 shards complete, 2 running, 2 pending, 2 not made yet; A100 4 of 4, so nothing is submitted now.
+
+## 2026-12-30T11:06Z [agent] 16-layer scoring: 12 of 12 clean Jobs complete; next submitted; no outcome opened
+- **Shards ended (verified, structure only):** lp-none-j-s0-11 (PCIe, 4.14 h, GPU 81.9%); lp-none-j-s0-12 (SXM4, 5.38 h, GPU 66.9%). Each: exit 0, all declared records there and equal to the printed sha256, right checkpoint sha, 16 layers and the cell's mask in every row, no double key, no row with an error, env bundle key 9182f8131559; clean shards 500 of 500 at the Job's evaluation seed. GPU is the mean over the rollout phase.
+- **Clean Jobs complete:** dinov3-f-s0-e41, dinov3-f-s0-e42, dinov3-f-s0-e43, dinov3-j-s0-e41, dinov3-j-s0-e42, dinov3-j-s0-e43, none-f-s0-e41, none-f-s0-e42, none-f-s0-e43, none-j-s0-e41, none-j-s0-e42, none-j-s0-e43.
+- **Submitted, test-set use logged before any outcome is read:** `stacking-encoders-l16-a100-lp-dinov3-j-s0`, LIBERO-Plus, 10,030 episodes under evaluation seeds 41, 42 and 43, no `--t-d`, checkpoint a8b5dd779b20, file sha256 877f5f5e447c, uid 73769ea3-da1c-4bc2-99d5-5556f9b25430, created 2026-12-30T11:06:30Z. Code check, preflight and server dry run passed. Go: the owner's words of 05:48Z.
+- **Count:** 8 GPUs, 2 unfinished Jobs, A100 8 of 4.
