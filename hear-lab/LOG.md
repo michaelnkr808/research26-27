@@ -2319,3 +2319,14 @@ For the design amendment: angle bins fixed before any reading, near straight beh
 - **Files:** `results/train-side/` in the main checkout. The final weights match the manifest by hash; the overfit check's weights and two intermediate saves were not copied off.
 
 **Next step:** hear-experiment records the run by reviewed pull request and prepares the development drive's quote; planning brings it to the lead, who decides.
+
+**Fiftieth addendum, 2026-12-30T06:53Z [agent, lead, planning].** The model drove for the first time on the smaller question, and the development reading passes. Nothing is rented; credit 44.30 USD.
+
+- **Approval.** The lead typed in the hear-experiment window (its report): "Yes, rent one A100 for the practice driving test, in Poland at about $1.29 an hour, or a matching machine at no more than $1.30 if that one is gone. Stop after 10 hours, spend at most $14.50." That yes is used up.
+- **The run (`side-loop-v1`, PR #293, run commit 59a24306):** Vast 68839829, 180 starts in 131 development rooms, each driven with the ears as they are, exchanged, and audio off; all 540 walks finished; copied off, then destroyed. About 10.29 USD of credit (the settled figure goes in the experiment's `LOG.md`).
+- **The reading** (`verified`: planning recounted it from the raw frames with a script of its own, and it matches). On the source's side of the starting heading after 2 m: 122, 30 and 85 of 180. Intact minus exchanged 0.511, 95 % interval over rooms [0.436, 0.583], bar 0.10; on the 98 pairs that reach 2 m in both 0.551 [0.447, 0.653]. Intact minus audio off 0.206 [0.124, 0.287]; on 122 pairs 0.197 [0.111, 0.286]. By the rule written before: the bar and the full sentence, "two-ear sound makes the robot head toward the source", are both reached. With the ears exchanged, 88 of the 118 walks that reach 2 m go to the other side.
+- **What else was checked:** same start, same raw sound window and same noise seed in all three conditions at every first query; the exchanged features differ in all 180; the side convention holds from geometry; every copied file matches the manifest except the timer's own log.
+- **What it does not say.** It is a check, in the rooms the gate used; the test pass is the confirming reading. One training run, one sound, open view, the first 2 m. The robot follows the side, not the angle: its first turn is about 64 degrees wherever the source is, so nothing is claimed about finding it, facing it or stopping at it. The gain over audio off is large for sources behind (0.375) and small for sources beside (0.112 [0.017, 0.209]) (post hoc, no bar). 37 of the 180 intact walks stop before 2 m.
+- **Files:** `results/side-loop-v1/` in the main checkout (local).
+
+**Next step:** hear-experiment records the run by reviewed pull request and prepares the test pass at up to 262 starts; planning brings its quote to the lead, whose yes for it is separate.
