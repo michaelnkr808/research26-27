@@ -1552,3 +1552,48 @@ The parts add up to 201 minutes against 198 rented: the converter and the video 
 
 **Cost:** none. Nothing is rented.
 **Next step.** The quote for this drive, then the owner's own yes.
+
+## 2026-12-30 [agent, hear-experiment] (side-loop-v1: the development driving test; the pre-written reading: PASSES)
+**Result.** The three passes ran and the pre-written reading printed "passes: the side of the sound moves the heading", with the claim its rule allows: "two-ear sound makes the robot head toward the source (beside or behind to one side)" (`verified`, `results/side-loop-v1/read.json`). Development reading (a check, not the confirming one): the bar and the full sentence are both reached. It holds for one training run, one noise draw, one sound, open view and the first 2 m, in the gate's rooms. By the rule the test pass (262 starts) may now be asked for; it needs its own quote and the owner's yes, and nothing is started for it. No instance exists.
+
+**The reading** (PLAN 2026-12-25 and 2026-12-26; 180 starts in 131 rooms, none left out; toward = the robot is on the source's side of its starting heading after 2 m, a walk that ends short counts as not toward; 95 % interval over rooms; `verified`):
+
+| | Toward, of 180 | Reached 2 m |
+|---|---|---|
+| ears intact | 122 (0.678) | 143 |
+| ears exchanged | 30 (0.167) | 118 |
+| audio off | 85 (0.472) | 143 |
+
+| Difference | Mean | Interval | Bar |
+|---|---|---|---|
+| intact minus exchanged | 0.511 | [0.437, 0.583] | at least 0.10, lower bound above 0 |
+| the same on the 98 starts that reach 2 m in both | 0.551 | [0.449, 0.650] | above 0 |
+| intact minus off | 0.206 | [0.123, 0.288] | above 0, for the claim's sentence |
+| the same on the 122 starts that reach 2 m in both | 0.197 | [0.110, 0.285] | above 0, for the claim's sentence |
+
+- **Not carried by the early stops.** Fewer walks reach 2 m with the ears exchanged, but among those that do 88 of 118 go away from the source, against 21 of 143 with the ears intact; the walks that end early lean the same way (30 of 37 toward with intact ears, 9 of 59 with exchanged; 3 more with exchanged ears end before 0.5 m and have no side).
+- **The secondary reading, the side after the first block** (chosen from the start's picture and the sound alone; no bar, no claim): toward in 155 intact, 35 exchanged and 98 off of 180; intact minus exchanged 0.667 [0.598, 0.733], intact minus off 0.317 [0.245, 0.389].
+- **Both parts:** beside 0.483 [0.388, 0.578], behind to one side 0.563 [0.446, 0.677]. Against audio off the gain is small beside, 0.112 [0.017, 0.209], and large behind, 0.375 [0.246, 0.508] (by part, no bar). That comes from the walks without audio: intact is about the same in both parts (0.664 and 0.703), off falls from 0.552 to 0.328, below one half. Over both parts off is 0.472 [0.401, 0.543].
+- **Described, no bar:** the median turn in the first block is 61 to 65 degrees toward the source in each of the four angle groups (60, 75 to 105, 120 to 135, 150 degrees; by single angle 55 to 67). The robot follows the side, not the angle, so a source far behind is often not faced (in 15 of the 37 intact walks from 135 and 150 degrees it ends within 43 degrees of straight ahead, the review's count).
+- **What it does not show:** that the robot finds the source, stops at it or faces it; anything about sources in view or behind walls, other sounds than the one telephone ring, or test rooms. The source usually comes into the picture within the 2 m, so the heading after 2 m is not a measure of hearing alone (PLAN 2026-12-26, item 9). The starts are the gate's, so the gate and this drive are not two results, and because the drive only happens after a passed gate its difference tends to come out too large (PLAN 2026-12-26).
+
+**The checks before it** (`verified`): the host rendered the reference sound; the released model with and without our untrained audio parts agreed on all 10 plumbing ids; the trained model passed plumbing rules 1 to 3 (largest turns 12.38 degrees left and 12.61 right, the check fails above 13.40 and 13.27). Rule 4, reported only: 5 of 10 full routes ended early, none succeeded. The first 4 starts were clean. They ran with intact ears only: that the exchange changed the model's input and that the audio was off is checked only when the three passes are read together, not in the first 4 starts as the quote said and not at the end of each pass as hear-experiment told the owner during the run. Both hold in all 180. Every pass: 180 of 180 finished, PASS CLEAN, no start tried twice.
+
+**Rental:** the owner's yes of 2026-12-29 (PLAN). Instance 68839829, offer 67119903, machine 152337, Poland, A100 SXM4 80 GB, 1.2937 USD/h with 250 GB. It is the machine of the quote, back in the search before the create; the sister 152249 that PLAN names was gone. Run commit 59a24306 (#293). Created 2026-12-29T22:11:38Z, stopped by its own timer 2026-12-30T04:55:09Z, destroyed 06:49:13Z. **Cost 10.294 USD** of at most 14.50 (invoice read 06:49Z: GPU 7.878 for 6.72 h, disk 1.037 for 8.61 h, download 1.347 for 101.0 GB, upload 0.032 for 2.4 GB; equal to the credit's change, 54.597 to 44.303).
+
+| Part | Minutes |
+|---|---|
+| create to the chain's start | 2 |
+| set-up | 26 |
+| the checks | 2 |
+| the recheck, two passes | 36 |
+| the plumbing pass | 17 |
+| the first 4 starts | 6 |
+| intact, exchanged, off | 95, 88, 86 |
+| finished and waiting, then stopped by the timer | 45 |
+
+**The recount.** hear-planning counted again from the raw frames with its own code: 122, 30 and 85 toward, 143, 118 and 143 reaching 2 m, 0.511 [0.436, 0.583] and on the pairs 0.551 [0.447, 0.653], intact minus off 0.206 [0.124, 0.287]. The review of #294 did so too, with a third script and the same counts. Both find the same start pose, first sound window and noise seed in the three conditions in 180 of 180, and the source's side right from geometry; the review finds the effect for sources on the left (55 against 12 of 87) and on the right (67 against 18 of 93).
+
+**What went wrong: the end was seen two and a half hours late.** The wait on the Mac asked `ls` for all the end markers at once, and `ls` fails when any of them is missing, so WORK_DONE at 04:09:57Z never ended it. The machine stopped itself 45 minutes later, as built. That cost about 1.20 USD of idle time and disk. Nothing was lost: the folder was copied from the stopped disk with `vastai copy`, without a restart. 865 of the 866 files in the manifest match; the other is the timer's own log, which goes on after it. The reading made again on the Mac from the copy is the same file, byte for byte. The sheet's section 4 now says how to wait and how to copy from a stopped machine.
+**Local only:** all walks, logs and lists, in `results/side-loop-v1/` of the main checkout.
+**Next step.** Nothing of the test pass is prepared or quoted yet. Next it is to be prepared on the Mac, dry-run and quoted; the rental then needs the owner's own yes.

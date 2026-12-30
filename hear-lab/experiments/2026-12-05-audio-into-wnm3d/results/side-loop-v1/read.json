@@ -1,0 +1,582 @@
+{
+ "what": "heading after 2 m from our own starts, PLAN amendments 2026-12-25 and 2026-12-26",
+ "set": "development",
+ "reading": "the development reading",
+ "problems": [],
+ "starts": 180,
+ "read": 180,
+ "left_out_because_a_condition_did_not_run": 0,
+ "not_finished": {
+  "intact": 0,
+  "exchanged": 0,
+  "off": 0
+ },
+ "scenes": 131,
+ "primary": {
+  "n": 180,
+  "reached": {
+   "intact": 143,
+   "exchanged": 118,
+   "both": 98
+  },
+  "intact_minus_exchanged": {
+   "mean": 0.5111111111111111,
+   "lo": 0.43677367117546206,
+   "hi": 0.5828571428571429,
+   "n": 180,
+   "n_scenes": 131
+  },
+  "on_pairs_that_reach": {
+   "mean": 0.5510204081632653,
+   "lo": 0.4489530187074832,
+   "hi": 0.6494974226804122,
+   "n": 98,
+   "n_scenes": 80
+  },
+  "sentence": "passes: the side of the sound moves the heading"
+ },
+ "primary_reaches_0.15": true,
+ "against_off": {
+  "n": 180,
+  "reached": {
+   "intact": 143,
+   "off": 143,
+   "both": 122
+  },
+  "intact_minus_off": {
+   "mean": 0.20555555555555555,
+   "lo": 0.12299241179458073,
+   "hi": 0.2880457811348563,
+   "n": 180,
+   "n_scenes": 131
+  },
+  "on_pairs_that_reach": {
+   "mean": 0.19672131147540983,
+   "lo": 0.11023622047244094,
+   "hi": 0.2845528455284553,
+   "n": 122,
+   "n_scenes": 100
+  },
+  "sentence": "with sound the walk heads to the source's side more often than without"
+ },
+ "claim": "two-ear sound makes the robot head toward the source (beside or behind to one side)",
+ "beside_with_recovery_metres_counted": {
+  "note": "the measure as first merged; no bar",
+  "n": 180,
+  "reached": {
+   "intact": 144,
+   "exchanged": 118,
+   "both": 98
+  },
+  "intact_minus_exchanged": {
+   "mean": 0.5222222222222223,
+   "lo": 0.44808743169398907,
+   "hi": 0.5934065934065934,
+   "n": 180,
+   "n_scenes": 131
+  },
+  "on_pairs_that_reach": {
+   "mean": 0.5612244897959183,
+   "lo": 0.45918367346938777,
+   "hi": 0.6597938144329897,
+   "n": 98,
+   "n_scenes": 80
+  },
+  "sentence": "passes: the side of the sound moves the heading"
+ },
+ "toward_after_2_m": {
+  "starts": 180,
+  "intact": {
+   "n": 180,
+   "n_scenes": 131,
+   "toward": 122,
+   "share": 0.6777777777777778,
+   "interval": {
+    "lo": 0.6179775280898876,
+    "hi": 0.7362637362637363
+   }
+  },
+  "exchanged": {
+   "n": 180,
+   "n_scenes": 131,
+   "toward": 30,
+   "share": 0.16666666666666666,
+   "interval": {
+    "lo": 0.11602209944751381,
+    "hi": 0.22162162162162163
+   }
+  },
+  "off": {
+   "n": 180,
+   "n_scenes": 131,
+   "toward": 85,
+   "share": 0.4722222222222222,
+   "interval": {
+    "lo": 0.4010989010989011,
+    "hi": 0.5434877955758961
+   }
+  },
+  "intact_minus_exchanged": {
+   "mean": 0.5111111111111111,
+   "lo": 0.43677367117546206,
+   "hi": 0.5828571428571429,
+   "n": 180,
+   "n_scenes": 131
+  },
+  "intact_minus_off": {
+   "mean": 0.20555555555555555,
+   "lo": 0.12299241179458073,
+   "hi": 0.2880457811348563,
+   "n": 180,
+   "n_scenes": 131
+  }
+ },
+ "by_part": {
+  "beside": {
+   "starts": 116,
+   "intact": {
+    "n": 116,
+    "n_scenes": 97,
+    "toward": 77,
+    "share": 0.6637931034482759,
+    "interval": {
+     "lo": 0.5862068965517241,
+     "hi": 0.7407407407407407
+    }
+   },
+   "exchanged": {
+    "n": 116,
+    "n_scenes": 97,
+    "toward": 21,
+    "share": 0.1810344827586207,
+    "interval": {
+     "lo": 0.11504424778761062,
+     "hi": 0.25210084033613445
+    }
+   },
+   "off": {
+    "n": 116,
+    "n_scenes": 97,
+    "toward": 64,
+    "share": 0.5517241379310345,
+    "interval": {
+     "lo": 0.4649122807017544,
+     "hi": 0.635593220338983
+    }
+   },
+   "intact_minus_exchanged": {
+    "mean": 0.4827586206896552,
+    "lo": 0.3884297520661157,
+    "hi": 0.5779816513761468,
+    "n": 116,
+    "n_scenes": 97
+   },
+   "intact_minus_off": {
+    "mean": 0.11206896551724138,
+    "lo": 0.017241379310344827,
+    "hi": 0.20869565217391303,
+    "n": 116,
+    "n_scenes": 97
+   }
+  },
+  "behind to one side": {
+   "starts": 64,
+   "intact": {
+    "n": 64,
+    "n_scenes": 47,
+    "toward": 45,
+    "share": 0.703125,
+    "interval": {
+     "lo": 0.5967741935483871,
+     "hi": 0.8064516129032258
+    }
+   },
+   "exchanged": {
+    "n": 64,
+    "n_scenes": 47,
+    "toward": 9,
+    "share": 0.140625,
+    "interval": {
+     "lo": 0.0625,
+     "hi": 0.23076923076923078
+    }
+   },
+   "off": {
+    "n": 64,
+    "n_scenes": 47,
+    "toward": 21,
+    "share": 0.328125,
+    "interval": {
+     "lo": 0.2153571428571431,
+     "hi": 0.45
+    }
+   },
+   "intact_minus_exchanged": {
+    "mean": 0.5625,
+    "lo": 0.44642857142857145,
+    "hi": 0.676923076923077,
+    "n": 64,
+    "n_scenes": 47
+   },
+   "intact_minus_off": {
+    "mean": 0.375,
+    "lo": 0.24615384615384617,
+    "hi": 0.5079365079365079,
+    "n": 64,
+    "n_scenes": 47
+   }
+  }
+ },
+ "by_angle": {
+  "60": {
+   "starts": 59,
+   "intact": {
+    "n": 59,
+    "n_scenes": 54,
+    "toward": 40,
+    "share": 0.6779661016949152,
+    "interval": {
+     "lo": 0.5645161290322581,
+     "hi": 0.7894736842105263
+    }
+   },
+   "exchanged": {
+    "n": 59,
+    "n_scenes": 54,
+    "toward": 11,
+    "share": 0.1864406779661017,
+    "interval": {
+     "lo": 0.08928571428571429,
+     "hi": 0.288135593220339
+    }
+   },
+   "off": {
+    "n": 59,
+    "n_scenes": 54,
+    "toward": 35,
+    "share": 0.5932203389830508,
+    "interval": {
+     "lo": 0.47368421052631576,
+     "hi": 0.7096774193548387
+    }
+   },
+   "intact_minus_exchanged": {
+    "mean": 0.4915254237288136,
+    "lo": 0.35182748538011716,
+    "hi": 0.631578947368421,
+    "n": 59,
+    "n_scenes": 54
+   },
+   "intact_minus_off": {
+    "mean": 0.0847457627118644,
+    "lo": -0.05172413793103448,
+    "hi": 0.22033898305084745,
+    "n": 59,
+    "n_scenes": 54
+   }
+  },
+  "75 to 105": {
+   "starts": 57,
+   "intact": {
+    "n": 57,
+    "n_scenes": 52,
+    "toward": 37,
+    "share": 0.6491228070175439,
+    "interval": {
+     "lo": 0.5272727272727272,
+     "hi": 0.7636363636363637
+    }
+   },
+   "exchanged": {
+    "n": 57,
+    "n_scenes": 52,
+    "toward": 10,
+    "share": 0.17543859649122806,
+    "interval": {
+     "lo": 0.0847457627118644,
+     "hi": 0.2807017543859649
+    }
+   },
+   "off": {
+    "n": 57,
+    "n_scenes": 52,
+    "toward": 29,
+    "share": 0.5087719298245614,
+    "interval": {
+     "lo": 0.3793103448275862,
+     "hi": 0.6428571428571429
+    }
+   },
+   "intact_minus_exchanged": {
+    "mean": 0.47368421052631576,
+    "lo": 0.3275862068965517,
+    "hi": 0.6111111111111112,
+    "n": 57,
+    "n_scenes": 52
+   },
+   "intact_minus_off": {
+    "mean": 0.14035087719298245,
+    "lo": 0.0,
+    "hi": 0.2787388553350582,
+    "n": 57,
+    "n_scenes": 52
+   }
+  },
+  "120 to 135": {
+   "starts": 48,
+   "intact": {
+    "n": 48,
+    "n_scenes": 40,
+    "toward": 33,
+    "share": 0.6875,
+    "interval": {
+     "lo": 0.5510204081632653,
+     "hi": 0.8163265306122449
+    }
+   },
+   "exchanged": {
+    "n": 48,
+    "n_scenes": 40,
+    "toward": 5,
+    "share": 0.10416666666666667,
+    "interval": {
+     "lo": 0.02126551418439726,
+     "hi": 0.20454545454545456
+    }
+   },
+   "off": {
+    "n": 48,
+    "n_scenes": 40,
+    "toward": 13,
+    "share": 0.2708333333333333,
+    "interval": {
+     "lo": 0.14893617021276595,
+     "hi": 0.40425531914893614
+    }
+   },
+   "intact_minus_exchanged": {
+    "mean": 0.5833333333333334,
+    "lo": 0.44680851063829785,
+    "hi": 0.723404255319149,
+    "n": 48,
+    "n_scenes": 40
+   },
+   "intact_minus_off": {
+    "mean": 0.4166666666666667,
+    "lo": 0.2708333333333333,
+    "hi": 0.5690270935960583,
+    "n": 48,
+    "n_scenes": 40
+   }
+  },
+  "150": {
+   "starts": 16,
+   "intact": {
+    "n": 16,
+    "n_scenes": 14,
+    "toward": 12,
+    "share": 0.75,
+    "interval": {
+     "lo": 0.5333333333333333,
+     "hi": 0.9375
+    }
+   },
+   "exchanged": {
+    "n": 16,
+    "n_scenes": 14,
+    "toward": 4,
+    "share": 0.25,
+    "interval": {
+     "lo": 0.058823529411764705,
+     "hi": 0.5
+    }
+   },
+   "off": {
+    "n": 16,
+    "n_scenes": 14,
+    "toward": 8,
+    "share": 0.5,
+    "interval": {
+     "lo": 0.25,
+     "hi": 0.7333333333333333
+    }
+   },
+   "intact_minus_exchanged": {
+    "mean": 0.5,
+    "lo": 0.25,
+    "hi": 0.7333333333333333,
+    "n": 16,
+    "n_scenes": 14
+   },
+   "intact_minus_off": {
+    "mean": 0.25,
+    "lo": 0.058823529411764705,
+    "hi": 0.5,
+    "n": 16,
+    "n_scenes": 14
+   }
+  }
+ },
+ "secondary_side_after_the_first_block": {
+  "note": "no bar, and no claim rests on it",
+  "starts": 180,
+  "intact": {
+   "n": 180,
+   "n_scenes": 131,
+   "toward": 155,
+   "share": 0.8611111111111112,
+   "interval": {
+    "lo": 0.8111111111111111,
+    "hi": 0.9085714285714286
+   }
+  },
+  "exchanged": {
+   "n": 180,
+   "n_scenes": 131,
+   "toward": 35,
+   "share": 0.19444444444444445,
+   "interval": {
+    "lo": 0.13953488372093023,
+    "hi": 0.25287356321839083
+   }
+  },
+  "off": {
+   "n": 180,
+   "n_scenes": 131,
+   "toward": 98,
+   "share": 0.5444444444444444,
+   "interval": {
+    "lo": 0.47802197802197804,
+    "hi": 0.6114285714285714
+   }
+  },
+  "intact_minus_exchanged": {
+   "mean": 0.6666666666666666,
+   "lo": 0.5977011494252874,
+   "hi": 0.7333333333333333,
+   "n": 180,
+   "n_scenes": 131
+  },
+  "intact_minus_off": {
+   "mean": 0.31666666666666665,
+   "lo": 0.24549104915169676,
+   "hi": 0.38857142857142857,
+   "n": 180,
+   "n_scenes": 131
+  }
+ },
+ "ends": {
+  "note": "a difference between conditions that only walks ending short of 2 m carry is not a difference of heading",
+  "intact": {
+   "reached_2_m": 143,
+   "not_reached": {
+    "predicted stop": 37
+   },
+   "reached_by_the_side_walked": {
+    "toward the source": [
+     122,
+     152
+    ],
+    "away from it": [
+     21,
+     28
+    ]
+   },
+   "ended_before_0.5_m": 0,
+   "walks_with_a_stall_recovery": 8
+  },
+  "exchanged": {
+   "reached_2_m": 118,
+   "not_reached": {
+    "predicted stop": 62
+   },
+   "reached_by_the_side_walked": {
+    "toward the source": [
+     30,
+     39
+    ],
+    "away from it": [
+     88,
+     138
+    ]
+   },
+   "ended_before_0.5_m": 3,
+   "walks_with_a_stall_recovery": 11
+  },
+  "off": {
+   "reached_2_m": 143,
+   "not_reached": {
+    "predicted stop": 37
+   },
+   "reached_by_the_side_walked": {
+    "toward the source": [
+     85,
+     101
+    ],
+    "away from it": [
+     58,
+     78
+    ]
+   },
+   "ended_before_0.5_m": 1,
+   "walks_with_a_stall_recovery": 11
+  }
+ },
+ "side_at_the_end_of_walks_that_ended_early": {
+  "intact": {
+   "n": 37,
+   "n_scenes": 37,
+   "toward": 30,
+   "share": 0.8108108108108109,
+   "interval": {
+    "lo": 0.6756756756756757,
+    "hi": 0.918918918918919
+   }
+  },
+  "exchanged": {
+   "n": 59,
+   "n_scenes": 53,
+   "toward": 9,
+   "share": 0.15254237288135594,
+   "interval": {
+    "lo": 0.06896551724137931,
+    "hi": 0.2459016393442623
+   }
+  },
+  "off": {
+   "n": 36,
+   "n_scenes": 34,
+   "toward": 16,
+   "share": 0.4444444444444444,
+   "interval": {
+    "lo": 0.2857142857142857,
+    "hi": 0.6111111111111112
+   }
+  }
+ },
+ "median_turn_toward_the_source_in_the_first_block_deg": {
+  "intact": {
+   "60": 63.90625189962984,
+   "75 to 105": 64.8211968773266,
+   "120 to 135": 64.96141111028032,
+   "150": 60.919492212894454
+  },
+  "exchanged": {
+   "60": -44.73971119022326,
+   "75 to 105": -66.4379440046122,
+   "120 to 135": -68.34357961733946,
+   "150": -57.138384556814145
+  },
+  "off": {
+   "60": 21.30449342143521,
+   "75 to 105": 3.889473140231132,
+   "120 to 135": -19.0443524019405,
+   "150": 0.19945116406429975
+  }
+ },
+ "mean_queries": {
+  "intact": 2.522222222222222,
+  "exchanged": 2.5833333333333335,
+  "off": 2.4722222222222223
+ }
+}

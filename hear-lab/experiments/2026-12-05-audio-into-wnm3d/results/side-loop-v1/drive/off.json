@@ -1,0 +1,12 @@
+{
+ "condition": "off",
+ "asked": 180,
+ "finished": 180,
+ "not_finished": 0,
+ "ends": {
+  "cap_walked_2_m": 143,
+  "action_near_zero": 17,
+  "chunk_low_translation": 20
+ },
+ "problems": []
+}
