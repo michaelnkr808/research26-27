@@ -2,7 +2,7 @@
 
 The closed loop of PLAN amendment "2026-12-26: the source beside or behind" (items 7 to 9), read by the bar of "2026-12-25: heading after 2 m": every start is driven with ears intact, ears exchanged and audio off, until the robot has walked 2 m or answered 8 queries. Code: `src/side_loop.py`, `src/walk_cap.py`, `src/side_loop_blocks/passes.sh`; values: `config-eval-side.yaml`; the services, the client and the server are eval-fs1's.
 
-**Approved by the owner on 2026-12-29 for one rental** (their words: PLAN "2026-12-29: the development drive is approved"): one A100 in Poland at about 1.29 USD/h, or a matching one at no more than 1.30 if that one is gone, both with the 250 GB disk, the stop 10 h after the create, at most 14.50 USD. Ten hours at 1.294 and about 1.40 of traffic make about 14.35, and nothing in the code holds the 14.50: read the offer's download price before the create, copy off and destroy before the stop, and after a stop start nothing again if it would pass 14.50. Going past it is the owner's word alone: ask them at once and tell hear-planning, because the stopped disk with the files on it bills about 0.12 USD/h too. A second rental, and the test pass, need their own quote and yes. `timer.sh` and the chain refuse to start while a value in `config-eval-side.yaml` is `pending`. Rules: PLAN amendments of 2026-12-25, 2026-12-26 and "2026-12-29: before the development drive". This drive is a check, not the confirming reading; that is the test pass.
+**Done, the one rental is used up** (2026-12-30: 10.294 USD, reading "passes"; LOG 2026-12-30 side-loop-v1). **It was approved by the owner on 2026-12-29 for one rental** (their words: PLAN "2026-12-29: the development drive is approved"): one A100 in Poland at about 1.29 USD/h, or a matching one at no more than 1.30 if that one is gone, both with the 250 GB disk, the stop 10 h after the create, at most 14.50 USD. Ten hours at 1.294 and about 1.40 of traffic make about 14.35, and nothing in the code holds the 14.50: read the offer's download price before the create, copy off and destroy before the stop, and after a stop start nothing again if it would pass 14.50. Going past it is the owner's word alone: ask them at once and tell hear-planning, because the stopped disk with the files on it bills about 0.12 USD/h too. A second rental, and the test pass, need their own quote and yes. `timer.sh` and the chain refuse to start while a value in `config-eval-side.yaml` is `pending`. Rules: PLAN amendments of 2026-12-25, 2026-12-26 and "2026-12-29: before the development drive". This drive is a check, not the confirming reading; that is the test pass.
 
 On the Mac: `X=hear-lab/experiments`, `E=$X/2026-12-05-audio-into-wnm3d`, `S2=$X/2026-11-26-step2-audio-check`, `<MAIN>` the main checkout, `<COMMIT>` the merged commit, `<CODE>` a detached worktree at it, `<PY>` /opt/homebrew/bin/python3.11, `<ID>` `<host>` `<port>` the instance. On the machine: `O=/workspace/tr/out/side-loop-v1`, `R=/workspace/tr/repo/$E`. Set `X`, `E`, `S2`, `O` and `R` in the Mac's shell first. Indented lines are commands.
 
@@ -81,11 +81,13 @@ The timer stops the machine 45 min after `WORK_DONE` or a failure, unless `COPYI
 
 ## 4. While it runs, copy off, destroy
 
-One look a few minutes into the set-up, the first pass and the drive: `nvidia-smi` (the GPU must be busy), `$O/steps.log`, `$O/blocks/<block>.log`. At `WORK_DONE` or a failure's marker:
+One look a few minutes into the set-up, the first pass and the drive: `nvidia-smi` (the GPU must be busy), `$O/steps.log`, `$O/blocks/<block>.log`. A wait for the end asks for each marker by itself (`[ -e $O/WORK_DONE ] || [ -e $O/RUN_FAILED ] || ...`): one `ls` over all of them fails while any is missing. At `WORK_DONE` or a failure's marker:
 
     ssh -p <port> root@<host> "touch $O/COPYING; ls /dev/shm/hft /dev/shm/hft2 2>/dev/null && echo TOKEN STILL THERE; ls -d /workspace/tr/chain.lock"
     rsync -av --exclude COPYING -e "ssh -p <port>" root@<host>:$O/ <MAIN>/$E/results/side-loop-v1/
     <PY> <CODE>/$S2/src/make_manifest.py <MAIN>/$E/results/side-loop-v1 --check
+
+If the timer has already stopped the machine, the same folder comes off the stopped disk, without a restart: `vastai copy C.<ID>:$O/ local:<MAIN>/$E/results/side-loop-v1/ -i ~/.ssh/id_ed25519`. Never with `--explain`, which prints the account's key.
 
 The lock must be gone before the copy (the chain writes the manifest as its last act and then removes it) and no token listed. The check must say "manifest OK", or name nothing but the timer's own log. Then, and not before:
 

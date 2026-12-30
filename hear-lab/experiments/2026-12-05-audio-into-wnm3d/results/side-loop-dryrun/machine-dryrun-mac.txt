@@ -1,5 +1,5 @@
 RUN-side-loop.md section 1, Mac dry run of the machine's chain (side_loop_machine_dryrun.py)
-time 2026-12-29T16:15:01Z; code 32917786c3ae227840ad217b59cd60c748d6a258 (clean)
+time 2026-12-29T21:48:12Z; code 24c1e143ce5ec95ec48ab78d6e8edd48cba982a2 (clean)
 saved episodes of another model and a made-up world stand in for every pass: no number below is a result
 
 $ everything passes, early stops in the plumbing check: ran to finish (7 blocks), WORK_DONE; 19 python lines parsed, 0 refused; as expected
@@ -157,8 +157,8 @@ $ too slow for the other two passes: ran to finish (7 blocks), WORK_DONE; 19 pyt
   | recheck RECHECK PASSED
   | RULE 4: 9 of 10 premature; median share of the route driven at the model's own stops 0.25525461150528334; reported only
   | plumbing PLUMBING PASS
-  | drive THE DRIVE IS NOT READ (exit 7): ENDED: no time: the passes left need 6017 min with the reserve, 590 are left before the stop
-  | finish OUTCOME: no reading. THE DRIVE IS NOT READ (exit 7): ENDED: no time: the passes left need 6017 min with the reserve, 590 are left before the stop
+  | drive THE DRIVE IS NOT READ (exit 7): ENDED: no time: the passes left need 6020 min with the reserve, 589 are left before the stop
+  | finish OUTCOME: no reading. THE DRIVE IS NOT READ (exit 7): ENDED: no time: the passes left need 6020 min with the reserve, 589 are left before the stop
 
 $ too slow for the other two passes, started again: refused; as expected
 

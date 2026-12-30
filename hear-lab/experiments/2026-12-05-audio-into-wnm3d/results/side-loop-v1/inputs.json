@@ -1,0 +1,10 @@
+{
+  "starts": 180,
+  "plumbing_ids": 10,
+  "weights_sha256": "344c389b956ed66efb4a7373f63705c40e1f50d0926d0bffd0fc2915bf8258b8",
+  "trained_turn_limits_deg": {
+    "left": 11.89968193049586,
+    "right": 11.774043162034415
+  },
+  "turn_margin_deg": 1.5
+}

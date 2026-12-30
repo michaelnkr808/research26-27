@@ -149,3 +149,12 @@ train-side/manifest.sha256
 train-side/targeted/summary.json
 !side-loop-dryrun/
 !side-loop-dryrun/machine-dryrun-mac.txt
+!side-loop-v1/
+!side-loop-v1/read.json
+!side-loop-v1/plumbing.json
+!side-loop-v1/inputs.json
+!side-loop-v1/drive_guard.txt
+!side-loop-v1/drive/
+!side-loop-v1/drive/intact.json
+!side-loop-v1/drive/exchanged.json
+!side-loop-v1/drive/off.json
