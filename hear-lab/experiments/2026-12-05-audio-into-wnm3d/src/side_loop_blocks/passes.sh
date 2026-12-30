@@ -4,15 +4,18 @@
 # clean ends the run. The client stops at a start that fails; that start is tried once more, and if it fails again it is set aside, the rest is driven
 # on, and it is left out of all three conditions (PLAN amendment 2026-12-26, item 8). More than ASIDE starts set aside, or more
 # than TRIES further tries, in a condition end the run.
+# SIDE_DRAWN: the whole list the starts were taken from, if some were left out as inaudible: every start keeps its place in it, and with it its sound's start.
 # exit 0 read, 5 a pass did not run, 6 a check said no, 7 no time for the passes left
 set -eEuo pipefail
 [ $# -ge 5 ] && [ "$5" = -- ] || { echo "usage: passes.sh ROOT STARTS_DIR CONFIG COMMIT -- AUDIO_ARGS"; exit 2; }
 ROOT=$1; D=$2; CFG=$3; COMMIT=$4; shift 5
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PY=${SIDE_PY:-python}; PASS=${SIDE_PASS:-$HERE/stope_run.sh}; FIRST=${SIDE_FIRST:-4}; ASIDE=${SIDE_ASIDE:-3}; TRIES=${SIDE_TRIES:-10}; STOP_AT=${SIDE_STOP_AT:-}; RESERVE=${SIDE_RESERVE_S:-1800}
-for p in "$ROOT" "$D" "$CFG"; do [ "${p:0:1}" = / ] || { echo "$p is not an absolute path"; exit 2; }; done
+PY=${SIDE_PY:-python}; PASS=${SIDE_PASS:-$HERE/stope_run.sh}; FIRST=${SIDE_FIRST:-4}; ASIDE=${SIDE_ASIDE:-3}; TRIES=${SIDE_TRIES:-10}; STOP_AT=${SIDE_STOP_AT:-}; RESERVE=${SIDE_RESERVE_S:-1800}; DRAWN=${SIDE_DRAWN:-$D/ids.txt}
+for p in "$ROOT" "$D" "$CFG" "$DRAWN"; do [ "${p:0:1}" = / ] || { echo "$p is not an absolute path"; exit 2; }; done
 [ ! -e "$ROOT" ] || { echo "$ROOT exists; never overwritten"; exit 2; }
 for f in starts.parquet ids.txt starts.jsonl exp-config.yaml; do [ -s "$D/$f" ] || { echo "no $D/$f"; exit 2; }; done
+[ -s "$DRAWN" ] || { echo "no $DRAWN"; exit 2; }
+WHOLE=(); cmp -s "$DRAWN" "$D/ids.txt" || WHOLE=(--subset-of "$DRAWN")
 mkdir -p "$ROOT"
 cd "$HERE"
 step() { echo "$(date -u +%FT%TZ) $*" | tee -a "$ROOT/steps.log"; }
@@ -31,7 +34,7 @@ check() {
 step "the first $FIRST starts, intact: does a pass begin and end as written"
 mkdir -p "$ROOT/first/intact"
 head -n "$FIRST" "$D/ids.txt" > "$ROOT/first/intact/ids.txt"
-drive "$ROOT/first/intact" intact --subset-of "$D/ids.txt" "$@"
+drive "$ROOT/first/intact" intact --subset-of "$DRAWN" "$@"
 check --root "$ROOT/first" --condition intact --ids "$ROOT/first/intact/ids.txt" --out "$ROOT/first.json" --left "$ROOT/first.left"
 if [ $RC -ne 0 ] || [ -s "$ROOT/first.left" ]; then step "ENDED: the first starts did not all run (exit $RC)"; exit 5; fi
 LONG=0; BEGAN=$(date +%s)
@@ -42,7 +45,7 @@ for C in intact exchanged off; do
   fi
   LONG=$((LONG + 1))
   S=$C; [ $C != exchanged ] || S=swapped
-  LEFT="$ROOT/$C.left"; GONE="$ROOT/$C.aside"; NOW="$ROOT/$S"; SUBSET=(); N=0; LAST=""; DEAD=0
+  LEFT="$ROOT/$C.left"; GONE="$ROOT/$C.aside"; NOW="$ROOT/$S"; SUBSET=(${WHOLE[@]+"${WHOLE[@]}"}); N=0; LAST=""; DEAD=0
   : > "$GONE"
   cp "$D/ids.txt" "$ROOT/$C.next"
   step "all starts, $C"
@@ -73,7 +76,7 @@ for C in intact exchanged off; do
       LAST=$HEAD
     fi
     [ $N -lt "$TRIES" ] || { step "ENDED: $C: $TRIES further tries were not enough"; exit 5; }
-    N=$((N + 1)); NOW="$ROOT/$S-resume$N"; SUBSET=(--subset-of "$D/ids.txt")
+    N=$((N + 1)); NOW="$ROOT/$S-resume$N"; SUBSET=(--subset-of "$DRAWN")
     step "$C: $(count "$LEFT") starts without an outcome, go on with them"
     cp "$LEFT" "$ROOT/$C.next"
   done

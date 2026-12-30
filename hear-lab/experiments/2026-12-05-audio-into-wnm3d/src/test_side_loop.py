@@ -182,6 +182,7 @@ class Starts(Tmp):
         self.assertEqual(self.call(*argv)[0], 0)
         c = json.loads((self.d / "out/counts.json").read_text(encoding="utf-8"))
         self.assertEqual((c["starts"], c["not_audible"], c["driven"]), (3, 1, 2))
+        self.assertEqual([(x["episode_id"], x["part"], round(x["level_dbfs"], 1)) for x in c["left_out"]], [("s_1_900002", "beside", -103.4)])
         rows = pq.read_table(self.d / "out/starts.parquet").to_pylist()
         self.assertEqual([f"{r['scene']}_{r['trajectory_id']}" for r in rows], (self.d / "out/ids.txt").read_text(encoding="utf-8").split())
         self.assertEqual({r["trajectory_id"] for r in rows}, {900001, 900003})
@@ -198,6 +199,14 @@ class Starts(Tmp):
             self.call(*argv)
         with self.assertRaises(SystemExit):
             SL.bench_row(self.ROW, {"target": "45", "start_yaw_world_deg": 0.0, "episode_id": "s_1_9"}, {"world_xy": [[0, 0]]})
+
+    def test_the_order_does_not_depend_on_which_starts_are_audible(self):
+        self.call(*self.inputs([-30.0] * 6))
+        whole = (self.d / "out/ids.txt").read_text(encoding="utf-8").split()
+        self.doCleanups()
+        self.setUp()
+        self.call(*self.inputs([-30.0, -90.0, -30.0, -30.0, -90.0, -30.0]))
+        self.assertEqual((self.d / "out/ids.txt").read_text(encoding="utf-8").split(), [e for e in whole if e not in ("s_1_900002", "s_1_900005")])
 
     def test_only_the_file_and_the_order_change_in_gn_benchs_settings(self):
         base = {"EVAL": {"STALL_PATIENCE": 16}, "TASK_CONFIG": {"DATASET": {"DATA_PATH": "a", "TYPE": "GN_Matrix"}, "ENVIRONMENT": {"ITERATOR_OPTIONS": {"SHUFFLE": True}}}}
@@ -419,6 +428,25 @@ raise SystemExit(0 if walks[e][2] else 1)
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.reading(root)["read"], 12)
         self.assertNotIn("go on with them", out)
+
+    def test_ears_that_were_not_exchanged_end_the_run_before_the_third_pass(self):
+        rc, out, root = self.run_it(lambda text: text.replace("T.files(root, condition, walks)", 'T.files(root, condition, walks, heard="intact" if condition == "swapped" else None)'))
+        self.assertEqual(rc, 6, out)
+        self.assertIn("exchanged: 12 starts where the model got the same as intact", out)
+        self.assertFalse((root / "off").exists() or (root / "read.json").exists())
+        self.assertNotIn(W.WALKED, out)
+
+    def test_a_list_without_the_inaudible_starts_keeps_the_places_in_the_whole_one(self):
+        for once in ((), [("off", 5)]):
+            whole = self.d / "drawn.txt"
+            whole.write_text("".join(f"s_{k}_{k}\n" for k in range(13)), encoding="utf-8")
+            note = lambda text: text.replace("root, condition =", f'open({str(self.d / "asked")!r}, "a").write(a[a.index("--subset-of") + 1] + "\\n")\nroot, condition =')
+            rc, out, root = self.run_it(note, once=once, SIDE_DRAWN=str(whole))
+            self.assertEqual((rc, self.reading(root)["read"]), (0, 12), out)
+            asked = (self.d / "asked").read_text(encoding="utf-8").split()
+            self.assertEqual((set(asked), len(asked)), ({str(whole)}, 4 + len(once)))
+            self.doCleanups()
+            self.setUp()
 
     def test_a_start_that_fails_once_is_driven_again(self):
         rc, out, root = self.run_it(once=[("off", 5)])

@@ -54,6 +54,13 @@ class TheMap(unittest.TestCase):
         x, y = f.cells(world)
         self.assertEqual([simulators_pixel(a, b, o, 90, 70) for a, b in world], list(zip(x.tolist(), y.tolist())))
 
+    def test_a_place_is_put_where_its_raster_point_is(self):
+        f, _ = self.floor(np.full((70, 90), 255))
+        px, py = np.arange(5, 45), np.arange(60, 20, -1)
+        row = {"path_raster_world_x": (-(f.right - px * 0.05)).tolist(), "path_raster_world_y": (-(f.bottom + py * 0.05)).tolist(), "path_raster_pixel_x": px.tolist(), "path_raster_pixel_y": py.tolist()}
+        for k in (0, 17, 39):
+            self.assertLess(math.dist(f.simulated(row, (row["path_raster_world_x"][k], row["path_raster_world_y"][k])), f.eye_of((px[k], py[k]))), 1e-4)
+
     def test_a_map_without_an_obstacle_is_free(self):
         f, _ = self.floor(np.full((20, 20), 255))
         self.assertTrue(f.free(np.zeros((1, 2))).all())

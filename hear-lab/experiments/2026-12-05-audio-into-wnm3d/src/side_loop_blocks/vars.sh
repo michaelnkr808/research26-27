@@ -5,4 +5,5 @@ B=$X/src/side_loop_blocks
 D=$INPUTS
 ROUTES=$GN0/data/datasets/GN_Matrix/InteriorGS/InteriorGS_test_unseen.parquet
 DRIVE=$O/drive
-is_loop_cfg() { [ "$(basename "$CFG")" = config-eval-side.yaml ] && [ "$(basename "$INPUTS")" = side-loop-inputs-v1 ] || { step "the blocks read $CFG and $INPUTS, not config-eval-side.yaml and side-loop-inputs-v1"; false; }; }
+STARTS=$O/starts
+is_loop_cfg() { [ "$(basename "$CFG")" = config-eval-side.yaml ] && [ "$(basename "$INPUTS")" = side-test-inputs-v1 ] || { step "the blocks read $CFG and $INPUTS, not config-eval-side.yaml and side-test-inputs-v1"; false; }; }

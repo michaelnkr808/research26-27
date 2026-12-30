@@ -1,10 +1,12 @@
-plan_confirmed: '2026-12-29'
+plan_confirmed: pending
 episodes:
-  candidates_file: results/side-loop-inputs-v1/ids.txt
-  candidates_sha256: 772873f2fc57671ac99914bd9741277a37f0a03845381ad10db197378cf3aaa2
-  n: 180
+  candidates_file: results/side-test-inputs-v1/ids.txt
+  candidates_sha256: 3693daebe213776f5c68b8518c4bbf8cb50dde5059bab493dd9ce142f7bdbb18
+  folder_manifest_sha256: c88f8460504729f9a5914cf2ffa7789e24745036010aa50c4499648300ae8b30
+  n: 262
+  inaudible_max: 10
   recheck_n: 10
-  candidates_first_n: 180
+  candidates_first_n: 262
   allowed_failure_text: ear clipping failed
 variants:
   order: [R, Z0, T]
@@ -144,14 +146,15 @@ timing:
   host_check_h: [0.05, 0.1]
   copy_off_h: [0.2, 0.3]
 rental:
-  machine: "A100 SXM4 80 GB, Poland, 32 cores (machine 152249), or a matching one at no more than 1.30 USD/h with the 250 GB disk if that one is gone"
-  disk_gb: 250
-  quote_usd: 14.5
-  stop_after_create_h: 10
+  machine: pending
+  disk_gb: pending
+  quote_usd: pending
+  stop_after_create_h: pending
   end_grace_min: 45
   upload_wait_min: 90
-  run_name: side-loop-v1
+  render_workers: 28
+  run_name: side-test-v1
 schedule:
   reserve_min: 30
   budgets_min:
-    drive: 342
+    drive: 430
