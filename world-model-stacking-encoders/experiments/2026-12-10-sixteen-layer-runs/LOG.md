@@ -505,3 +505,8 @@
 - **LIBERO-Plus `none-j` complete (verified, structure only):** Job completed 2026-12-30T15:01:26Z. Over the 16 logs together: 30,090 records, no key twice, 10,030 per evaluation seed (41, 42, 43), the same episodes under each. No pod failed. Logs in `results/eval-a100/lp/none-j/`, `SHA256SUMS` sha256 7add6e211ce2. No outcome opened; the lead recounts first. TTL deletes the Job on 2027-01-06T15:01Z, logs saved.
 - **`dinov3-j`:** four shards made, all waiting for a card.
 - **LIBERO-Plus `none-j` read after the lead's recount (verified; description only, no zone, no case, no part of H):** 6,705 / 6,494 / 6,740 of 10,030 under evaluation seeds 41 / 42 / 43 = 66.849 / 64.746 / 67.198, mean 66.265 (pooled 19,939 of 30,090). My count from the 16 raw logs equals the lead's count in every pass; the lead wrote the mean as 66.264, a rounding of the same counts. The 8-layer `none` J reference: 50.229 / 48.136 / 54.128, mean 50.831. One training seed at each depth.
+
+## 2026-12-31T05:02Z [agent] 16-layer scoring: 12 of 12 clean Jobs complete; no outcome opened
+- **Shards ended (verified, structure only):** lp-dinov3-j-s0-2 (SXM4, 6.24 h, GPU 70%); lp-dinov3-j-s0-3 (SXM4, 7.24 h, GPU 64.9%). Each: exit 0, all declared records there and equal to the printed sha256, right checkpoint sha, 16 layers and the cell's mask in every row, no double key, no row with an error, env bundle key 9182f8131559; clean shards 500 of 500 at the Job's evaluation seed. GPU is the mean over the rollout phase.
+- **Clean Jobs complete:** dinov3-f-s0-e41, dinov3-f-s0-e42, dinov3-f-s0-e43, dinov3-j-s0-e41, dinov3-j-s0-e42, dinov3-j-s0-e43, none-f-s0-e41, none-f-s0-e42, none-f-s0-e43, none-j-s0-e41, none-j-s0-e42, none-j-s0-e43.
+- **Count:** 4 GPUs, 1 unfinished Jobs, A100 4 of 4.
