@@ -2244,3 +2244,13 @@ So, in the development drive and in the test pass alike:
 **5. The time guard:** the drive begins only if 430 minutes and 30 of reserve are left before the stop. 430 is the development drive's real time, 275 minutes for 180 starts, taken to 262 starts (400) and rounded up. After the first full pass the other two must fit at the speed so far, as before.
 
 **The Mac's dry run** uses the drawn starts' places with a made-up robot in a made-up world. It shows that the pieces fit and says nothing about our model.
+
+### 2026-12-31: the test pass is approved (the owner's words in the experiment window; written before the rental)
+
+**The owner:** "Yes, rent one A100 for the final driving test, in Poland at about $1.29 an hour, or a matching machine at no more than $1.30. If none is free now, rent the first one that opens up. Stop after 11 hours, spend at most $16."
+
+- **One rental** (`RUN-side-loop.md`), at most 16 USD with traffic. The yes ends with it.
+- **The machine:** neither machine in Poland (152337, 152249) is on offer in the search of 2026-12-31T19:43Z. A matching one is: machine 144644 in Czechia, A100 SXM4 80 GB, 32 cores (EPYC 7513), reliability 0.998, CUDA 13.2, 1.203 USD/h with the 250 GB disk (`verified`, as offered).
+- **The stop is set to 10.5 h, not 11:** traffic costs at least twice as much there (26.67 USD/TB down, 40 up). Counted: 104.7 GB down (side-loop-v1's billed 101.0, `verified`, with the image, the checkpoints and the weights in it, and 3.6 for 68 more rooms and the inputs) and 5.4 GB up (its 2.4 taken from 180 to 262 starts, and 1.9 for the clips of the starts' sound), so 2.79 and 0.22, 3.01 USD in all. With 10.5 h at 1.2033 (12.64) the most is 15.65; 11 h would come to 16.25 (the forecast and what follows from it `speculative`). The 0.35 left covers no second download of the checkpoints. The drive must begin by 2.8 h after the create; about 1.75 h are expected (`speculative`).
+- **The host:** our models have not run on this machine (by the rental ledger, `verified`). The host check and the recheck of the released model decide on it before the drive, as written.
+- Nothing in the starts, the measure, the bar or the rules moves.
