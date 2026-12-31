@@ -742,7 +742,7 @@ Check B's list (local, `results/dagger-inputs-v1/openloop_starts.jsonl`, sha256 
 | `src/walk_cap.py` | ends an episode at the first frame 2 m along the walk or after the 8th query's actions; armed before the client's own hooks, so the last frame is still rendered and logged |
 | `src/side_loop.py` | `starts` (the audible starts, in the order of the whole drawn list, as GN-Matrix rows: the donor route's row with our place and heading), `exp-config`, `check` (one condition, and its first inputs against the intact pass), `read` (the bar, the claim, and what is reported beside them) |
 | `src/side_loop_blocks/passes.sh` | first 4 starts, then intact, exchanged, off, then the reading; a start that fails twice is set aside and the rest driven on; `SIDE_DRAWN`: the whole drawn list, when some of it was inaudible |
-| `config-eval-side.yaml` | config-eval-fs1.yaml with the repaired mesh, the train-side weights and the 262 test starts (the 180 development starts at 59a24306); the rental's values are pending until the owner's yes |
+| `config-eval-side.yaml` | config-eval-fs1.yaml with the repaired mesh, the train-side weights and the 262 test starts (the 180 development starts at 59a24306); the rental's values are the owner's of 2026-12-31 |
 | `src/stope_run.sh --walk-cap` | arms the cap (T with `--exp-config` only). With `--subset-of` the starts keep their place in the whole list, so a resumed one hears the same sound |
 | `src/stope_server.py` | each query's row now holds the action head's noise seed |
 | `src/heading_2m.py` | `contrast` names the condition it compares with; the 2 m and the 8 queries now come from `walk_cap.py`; a miss with fewer than 77 starts that reach 2 m in both conditions says so (PLAN 2026-12-29) |

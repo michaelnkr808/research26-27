@@ -2,7 +2,7 @@
 
 The closed loop of PLAN amendment "2026-12-26: the source beside or behind" (items 7 to 9), read by the bar of "2026-12-25: heading after 2 m": every start is driven with ears intact, ears exchanged and audio off, until the robot has walked 2 m or answered 8 queries. Code: `src/side_loop.py`, `src/walk_cap.py`, `src/side_loop_blocks/passes.sh`; values: `config-eval-side.yaml`; the services, the client and the server are eval-fs1's.
 
-**This sheet is now the test pass's, the confirming reading, touched once** (PLAN "2026-12-30: the starts of the test pass are drawn"). **No rental is approved:** `plan_confirmed` and the machine, disk, price and stop in `config-eval-side.yaml` are `pending`, and `timer.sh` and the chain refuse to start while they are. They are filled in from the owner's own words, by a pull request. One yes is one rental. Nothing in the code holds the cap in dollars: read the offer's download price before the create, copy off and destroy before the stop, and after a stop start nothing again if it would pass the cap. Going past it is the owner's word alone: ask them at once and tell hear-planning, because a stopped disk with the files on it still bills. Until all three passes have ended nobody looks at headings, stops or distances of any of them; hear-planning recounts the reading before the owner hears it.
+**This sheet is now the test pass's, the confirming reading, touched once** (PLAN "2026-12-30: the starts of the test pass are drawn"). **Approved by the owner on 2026-12-31 for one rental** (their words: PLAN "2026-12-31: the test pass is approved"): one A100 at no more than 1.30 USD/h with the 250 GB disk, at most 16 USD with traffic. The stop is 10.5 h after the create, under the 11 h they allowed, because the machine on offer has dearer traffic. A second rental needs its own quote and yes. `timer.sh` and the chain refuse to start while a value in `config-eval-side.yaml` is `pending`. Nothing in the code holds the cap in dollars: read the offer's download price before the create, copy off and destroy before the stop, and after a stop start nothing again if it would pass the cap. Going past it is the owner's word alone: ask them at once and tell hear-planning, because a stopped disk with the files on it still bills. Until all three passes have ended nobody looks at headings, stops or distances of any of them; hear-planning recounts the reading before the owner hears it.
 
 The development drive ran with this sheet, these blocks and this config as they were at 59a24306 (#293): side-loop-v1, 10.299 USD, reading "passes" (LOG 2026-12-30). What has changed since: the starts and their number, the sound of the starts on the machine (block `starts`), the look at the inputs after each pass, the wait for the end, the time guard.
 
@@ -18,7 +18,7 @@ On the Mac: `X=hear-lab/experiments`, `E=$X/2026-12-05-audio-into-wnm3d`, `S2=$X
 
 The third and fourth are done (2026-12-30; counts and hashes in the PLAN) and refuse to overwrite. The folder holds ids and stays local; the config names its manifest by hash. The first must end with OK, the two dry runs with DRY RUN PASSED. The last one walks the whole chain and every way it can end (`results/side-loop-dryrun/machine-dryrun-mac.txt`).
 
-After the yes: the owner's date goes into `plan_confirmed`, the machine, disk, price and stop into `rental`; the merge that puts them there is `<COMMIT>`.
+The owner's date stands in `plan_confirmed`, and the machine, disk, price and stop in `rental`; the merge that put them there is `<COMMIT>`.
 
 ## 2. The machine, the timer, the upload
 
@@ -50,7 +50,7 @@ While it sets itself up, the rest, about 1.3 GB, in one command:
 
     rsync -a --partial -e "ssh -p <port>" <MAIN>/$E/results/train-side/runs/train/model.safetensors <MAIN>/$E/results/train-side/runs/train/config.json root@<host>:$R/results/train-side/runs/train/ && rsync -a -e "ssh -p <port>" <MAIN>/$E/results/train-side/runs/train/experiment_cfg/metadata.json <MAIN>/$E/results/train-side/runs/train/experiment_cfg/conf.yaml root@<host>:$R/results/train-side/runs/train/experiment_cfg/ && ssh -p <port> root@<host> touch /workspace/tr/UPLOAD_DONE
 
-The training's record and the features' statistics are in the repo and come with the code. The chain waits for `UPLOAD_DONE` for 90 min after the set-up (`rental.upload_wait_min`). Start this upload at once: if it used all of the 90 minutes, the 11 h stop would leave only about 5 minutes more than the time guard needs.
+The training's record and the features' statistics are in the repo and come with the code. The chain waits for `UPLOAD_DONE` for 90 min after the set-up (`rental.upload_wait_min`). Start this upload at once: with the stop at 10.5 h the time guard has about an hour to spare in all, so an upload that used all of the 90 minutes would cost the drive.
 
 ## 3. What happens, and where it can end
 
@@ -65,7 +65,7 @@ The training's record and the features' statistics are in the repo and come with
 | `drive` | the time guard, the frozen list unchanged, then `passes.sh` | `ENDED`, nothing is read |
 | `finish` | `OUTCOME` in `steps.log`, the manifest, `WORK_DONE` | `RUN_FAILED` |
 
-**Starting again.** After `ENDED` a second start is refused. Only a late upload is started again without asking: put `COPYING` in `$O`, finish the upload, touch `UPLOAD_DONE`, remove `SETUP_FAILED` and `COPYING`, and start `main.sh check` with the start line above. With a stop of 11 h, `check` must be running again by 2.4 h after the create, or the time guard refuses the drive after the recheck and the plumbing pass are paid. After `ENDED` by `starts`, copy off `$O/starts-sound` and `$O/starts` with the rest, destroy, and go to hear-planning. Every other failure, a download the Hub still refuses after its 12 tries included, goes to hear-planning before anything is started again.
+**Starting again.** After `ENDED` a second start is refused. Only a late upload is started again without asking: put `COPYING` in `$O`, finish the upload, touch `UPLOAD_DONE`, remove `SETUP_FAILED` and `COPYING`, and start `main.sh check` with the start line above. With the stop at 10.5 h, `check` must be running again by 1.9 h after the create, or the time guard refuses the drive after the recheck and the plumbing pass are paid. After `ENDED` by `starts`, copy off `$O/starts-sound` and `$O/starts` with the rest, destroy, and go to hear-planning. Every other failure, a download the Hub still refuses after its 12 tries included, goes to hear-planning before anything is started again.
 
 The timer stops the machine 45 min after `WORK_DONE` or a failure, unless `COPYING` is there, and at the stop in any case.
 
@@ -91,8 +91,11 @@ One look a few minutes into the set-up, the first pass and the drive: `nvidia-sm
 `wait_end.sh` looks for each of the four end markers by itself, prints the one it finds once the chain has written its manifest and removed its lock, and exits 0; it exits 3 after 540 s without one. Any other exit is a lost connection or a stopped machine: look at once, and start the wait again if the machine runs. A 0 means copy off now:
 
     ssh -p <port> root@<host> "touch $O/COPYING; ls /dev/shm/hft /dev/shm/hft2 2>/dev/null && echo TOKEN STILL THERE; ls -d /workspace/tr/chain.lock"
+    rsync -av --exclude COPYING --exclude starts-sound -e "ssh -p <port>" root@<host>:$O/ <MAIN>/$E/results/side-test-v1/
     rsync -av --exclude COPYING -e "ssh -p <port>" root@<host>:$O/ <MAIN>/$E/results/side-test-v1/
     <PY> <CODE>/$S2/src/make_manifest.py <MAIN>/$E/results/side-test-v1 --check
+
+The first copy brings the walks and the reading, so hear-planning's recount can begin; the second adds the clips of the starts' sound (about 2 GB). The manifest covers both.
 
 If the timer has already stopped the machine, the same folder comes off the stopped disk, without a restart: `vastai copy C.<ID>:$O/ local:<MAIN>/$E/results/side-test-v1/ -i ~/.ssh/id_ed25519`. Never with `--explain`, which prints the account's key.
 
@@ -114,7 +117,7 @@ If the timer has already stopped the machine, the same folder comes off the stop
 | copy-off | 0.25 | about 2 GB more than side-loop-v1: the clips of the starts' sound (computed) |
 | **together** | **about 8.6** | |
 
-**The stop must be later than that.** The drive is not begun unless 430 + 30 min are left (`schedule`), so with 1.75 h before it the stop must be at least 9.4 h after the create. Plan 11 h.
+**The stop must be later than that.** The drive is not begun unless 430 + 30 min are left (`schedule`), so with 1.75 h before it the stop must be at least 9.4 h after the create. It is 10.5 h.
 
 ## 6. Not covered on the Mac
 

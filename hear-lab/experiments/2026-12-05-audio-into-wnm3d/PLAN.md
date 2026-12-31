@@ -2244,3 +2244,13 @@ So, in the development drive and in the test pass alike:
 **5. The time guard:** the drive begins only if 430 minutes and 30 of reserve are left before the stop. 430 is the development drive's real time, 275 minutes for 180 starts, taken to 262 starts (400) and rounded up. After the first full pass the other two must fit at the speed so far, as before.
 
 **The Mac's dry run** uses the drawn starts' places with a made-up robot in a made-up world. It shows that the pieces fit and says nothing about our model.
+
+### 2026-12-31: the test pass is approved (the owner's words in the experiment window; written before the rental)
+
+**The owner:** "Yes, rent one A100 for the final driving test, in Poland at about $1.29 an hour, or a matching machine at no more than $1.30. If none is free now, rent the first one that opens up. Stop after 11 hours, spend at most $16."
+
+- **One rental** (`RUN-side-loop.md`), at most 16 USD with traffic. The yes ends with it.
+- **The machine:** neither machine in Poland (152337, 152249) is on offer in the search of 2026-12-31T19:43Z. A matching one is: machine 144644 in Czechia, A100 SXM4 80 GB, 32 cores (EPYC 7513), reliability 0.998, CUDA 13.2, 1.203 USD/h with the 250 GB disk.
+- **The stop is set to 10.5 h, not 11:** traffic costs twice as much there (0.027 USD/GB down, 0.040 up), about 3 USD, so 11 h would come to about 16.20. With 10.5 h the most is about 15.60. The drive must then begin by 2.8 h after the create; about 1.75 h are expected.
+- **The host:** our models have not run on this machine. The host check and the recheck of the released model decide on it before the drive, as written.
+- Nothing in the starts, the measure, the bar or the rules moves.

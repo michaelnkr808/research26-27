@@ -1,4 +1,4 @@
-plan_confirmed: pending
+plan_confirmed: '2026-12-31'
 episodes:
   candidates_file: results/side-test-inputs-v1/ids.txt
   candidates_sha256: 3693daebe213776f5c68b8518c4bbf8cb50dde5059bab493dd9ce142f7bdbb18
@@ -146,10 +146,10 @@ timing:
   host_check_h: [0.05, 0.1]
   copy_off_h: [0.2, 0.3]
 rental:
-  machine: pending
-  disk_gb: pending
-  quote_usd: pending
-  stop_after_create_h: pending
+  machine: "A100 SXM4 80 GB, Czechia, 32 cores (machine 144644), or a matching one at no more than 1.30 USD/h with the 250 GB disk if that one is gone"
+  disk_gb: 250
+  quote_usd: 16.0
+  stop_after_create_h: 10.5
   end_grace_min: 45
   upload_wait_min: 90
   render_workers: 28
