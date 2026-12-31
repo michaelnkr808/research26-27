@@ -22,7 +22,7 @@ The owner's date stands in `plan_confirmed`, and the machine, disk, price and st
 
 ## 2. The machine, the timer, the upload
 
-One A100 SXM4 80 GB, at least 32 cores, reliability at least 0.99, CUDA 12.9 or newer, 250 GB disk, image `nvidia/cuda:12.9.1-devel-ubuntu22.04`. `vastai show user` must say HEAR Lab; the price is searched again right before the create. The first three lines must print a number of hours and 2700 before anything bills:
+One A100 SXM4 80 GB, at least 32 cores, reliability at least 0.99, CUDA 12.9 or newer, 250 GB disk, image `nvidia/cuda:12.9.1-devel-ubuntu22.04`. `vastai show user` must say HEAR Lab; the price is searched again right before the create. If the machine named in the config is gone, another one is taken only if 10.5 x its hourly price with the disk + 104.7 GB x its download price + 5.4 GB x its upload price is at most 16 USD; else another offer, or a shorter stop by a new commit, never under 9.4 h. The first three lines must print a number of hours and 2700 before anything bills:
 
     HOURS=$(<PY> <CODE>/$E/src/stopa_measure.py value --config <CODE>/$E/config-eval-side.yaml --key rental.stop_after_create_h)
     GRACE_S=$(( $(<PY> <CODE>/$E/src/stopa_measure.py value --config <CODE>/$E/config-eval-side.yaml --key rental.end_grace_min) * 60 ))
@@ -65,7 +65,7 @@ The training's record and the features' statistics are in the repo and come with
 | `drive` | the time guard, the frozen list unchanged, then `passes.sh` | `ENDED`, nothing is read |
 | `finish` | `OUTCOME` in `steps.log`, the manifest, `WORK_DONE` | `RUN_FAILED` |
 
-**Starting again.** After `ENDED` a second start is refused. Only a late upload is started again without asking: put `COPYING` in `$O`, finish the upload, touch `UPLOAD_DONE`, remove `SETUP_FAILED` and `COPYING`, and start `main.sh check` with the start line above. With the stop at 10.5 h, `check` must be running again by 1.9 h after the create, or the time guard refuses the drive after the recheck and the plumbing pass are paid. After `ENDED` by `starts`, copy off `$O/starts-sound` and `$O/starts` with the rest, destroy, and go to hear-planning. Every other failure, a download the Hub still refuses after its 12 tries included, goes to hear-planning before anything is started again.
+**Starting again.** After `ENDED` a second start is refused. Only a late upload is started again without asking: put `COPYING` in `$O`, finish the upload, touch `UPLOAD_DONE`, remove `SETUP_FAILED` and `COPYING`, and start `main.sh check` with the start line above. With the stop at 10.5 h, `check` must be running again by 1.8 h after the create, or the time guard refuses the drive after the recheck and the plumbing pass are paid. After `ENDED` by `starts`, copy off `$O/starts-sound` and `$O/starts` with the rest, destroy, and go to hear-planning. Every other failure, a download the Hub still refuses after its 12 tries included, goes to hear-planning before anything is started again.
 
 The timer stops the machine 45 min after `WORK_DONE` or a failure, unless `COPYING` is there, and at the stop in any case.
 
@@ -95,7 +95,7 @@ One look a few minutes into the set-up, the first pass and the drive: `nvidia-sm
     rsync -av --exclude COPYING -e "ssh -p <port>" root@<host>:$O/ <MAIN>/$E/results/side-test-v1/
     <PY> <CODE>/$S2/src/make_manifest.py <MAIN>/$E/results/side-test-v1 --check
 
-The first copy brings the walks and the reading, so hear-planning's recount can begin; the second adds the clips of the starts' sound (about 2 GB). The manifest covers both.
+The first copy brings the walks and the reading, so hear-planning's recount can begin, writing outside this folder until the manifest check has passed; the second adds the clips of the starts' sound (about 2 GB). The manifest covers both.
 
 If the timer has already stopped the machine, the same folder comes off the stopped disk, without a restart: `vastai copy C.<ID>:$O/ local:<MAIN>/$E/results/side-test-v1/ -i ~/.ssh/id_ed25519`. Never with `--explain`, which prints the account's key.
 
