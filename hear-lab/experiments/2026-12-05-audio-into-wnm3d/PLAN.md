@@ -2251,6 +2251,6 @@ So, in the development drive and in the test pass alike:
 
 - **One rental** (`RUN-side-loop.md`), at most 16 USD with traffic. The yes ends with it.
 - **The machine:** neither machine in Poland (152337, 152249) is on offer in the search of 2026-12-31T19:43Z. A matching one is: machine 144644 in Czechia, A100 SXM4 80 GB, 32 cores (EPYC 7513), reliability 0.998, CUDA 13.2, 1.203 USD/h with the 250 GB disk.
-- **The stop is set to 10.5 h, not 11:** traffic costs twice as much there (0.027 USD/GB down, 0.040 up), about 3 USD, so 11 h would come to about 16.20. With 10.5 h the most is about 15.60. The drive must then begin by 2.8 h after the create; about 1.75 h are expected.
+- **The stop is set to 10.5 h, not 11:** traffic costs at least twice as much there (26.67 USD/TB down, 40 up). Counted: 104.7 GB down (side-loop-v1's billed 101.0, with the image, the checkpoints and the weights in it, and 3.6 for 68 more rooms and the inputs) and 5.4 GB up (its 2.4 taken from 180 to 262 starts, and 1.9 for the clips of the starts' sound), so 2.79 and 0.22, 3.01 USD in all. With 10.5 h at 1.2033 (12.64) the most is 15.65; 11 h would come to 16.25. The 0.35 left covers no second download of the checkpoints. The drive must begin by 2.8 h after the create; about 1.75 h are expected.
 - **The host:** our models have not run on this machine. The host check and the recheck of the released model decide on it before the drive, as written.
 - Nothing in the starts, the measure, the bar or the rules moves.
