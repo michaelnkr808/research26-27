@@ -1,0 +1,48 @@
+{
+ "n_ids": 10,
+ "episodes_with_first_step": 10,
+ "frame_steps": 504,
+ "first_step_m_median": 0.14317953952559742,
+ "first_step_range_m": [
+  0.07141546595586201,
+  0.21424639786758604
+ ],
+ "largest_step_m": 0.15789784384255354,
+ "largest_left_deg": 12.379348728077016,
+ "largest_right_deg": 12.610667585306151,
+ "left_share": 0.4166666666666667,
+ "left_share_of_turns_above_1_deg": 0.43529411764705883,
+ "episodes_with_outcome": 10,
+ "self_stops": 10,
+ "passed": true,
+ "reasons": [],
+ "rule": {
+  "teacher_step_m": 0.14283093191172402,
+  "first_step_range": [
+   0.5,
+   1.5
+  ],
+  "step_max_m": 0.25,
+  "turn_max_deg": {
+   "left": 13.39968193049586,
+   "right": 13.274043162034415
+  },
+  "self_stops": [
+   "chunk_low_translation",
+   "action_near_zero"
+  ],
+  "min_self_stops": 1
+ },
+ "rule_4": {
+  "episodes": 10,
+  "own_stops": 10,
+  "premature": 5,
+  "successes": 0,
+  "came_within_3_m": 1,
+  "came_within_3_m_and_own_stop_success": 0,
+  "route_share_driven_at_own_stops_median": 0.4870255863875934,
+  "passed": false,
+  "at_most": 3,
+  "decides": false
+ }
+}

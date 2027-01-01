@@ -2254,3 +2254,5 @@ So, in the development drive and in the test pass alike:
 - **The stop is set to 10.5 h, not 11:** traffic costs at least twice as much there (26.67 USD/TB down, 40 up). Counted: 104.7 GB down (side-loop-v1's billed 101.0, `verified`, with the image, the checkpoints and the weights in it, and 3.6 for 68 more rooms and the inputs) and 5.4 GB up (its 2.4 taken from 180 to 262 starts, and 1.9 for the clips of the starts' sound), so 2.79 and 0.22, 3.01 USD in all. With 10.5 h at 1.2033 (12.64) the most is 15.65; 11 h would come to 16.25 (the forecast and what follows from it `speculative`). The 0.35 left covers no second download of the checkpoints. The drive must begin by 2.8 h after the create; about 1.75 h are expected (`speculative`).
 - **The host:** our models have not run on this machine (by the rental ledger, `verified`). The host check and the recheck of the released model decide on it before the drive, as written.
 - Nothing in the starts, the measure, the bar or the rules moves.
+
+**Done (2027-01-01):** the test pass ran once and passes, bar and full sentence (LOG 2027-01-01 side-test-v1; `results/side-test-v1/read.json`). The rental is used up.
