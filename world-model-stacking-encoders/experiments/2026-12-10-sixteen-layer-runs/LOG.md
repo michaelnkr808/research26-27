@@ -535,3 +535,8 @@
 - **Shards ended (verified, structure only):** lp-dinov3-j-s0-11 (SXM4, 6.72 h, GPU 68.7%); lp-dinov3-j-s0-12 (PCIe, 5.01 h, GPU 79.6%); lp-dinov3-j-s0-7 (SXM4, 6.40 h, GPU 68.1%). Each: exit 0, all declared records there and equal to the printed sha256, right checkpoint sha, 16 layers and the cell's mask in every row, no double key, no row with an error, env bundle key 9182f8131559; clean shards 500 of 500 at the Job's evaluation seed. GPU is the mean over the rollout phase.
 - **Clean Jobs complete:** dinov3-f-s0-e41, dinov3-f-s0-e42, dinov3-f-s0-e43, dinov3-j-s0-e41, dinov3-j-s0-e42, dinov3-j-s0-e43, none-f-s0-e41, none-f-s0-e42, none-f-s0-e43, none-j-s0-e41, none-j-s0-e42, none-j-s0-e43.
 - **Count:** 4 GPUs, 1 unfinished Jobs, A100 4 of 4.
+
+## 2027-01-01T16:05Z [agent] 16-layer scoring: 12 of 12 clean Jobs complete; next submitted; no outcome opened
+- **Clean Jobs complete:** dinov3-f-s0-e41, dinov3-f-s0-e42, dinov3-f-s0-e43, dinov3-j-s0-e41, dinov3-j-s0-e42, dinov3-j-s0-e43, none-f-s0-e41, none-f-s0-e42, none-f-s0-e43, none-j-s0-e41, none-j-s0-e42, none-j-s0-e43.
+- **Submitted, test-set use logged before any outcome is read:** `stacking-encoders-l16-a100-lp-none-f-s0`, LIBERO-Plus, 10,030 episodes under evaluation seeds 41, 42 and 43, no `--t-d`, checkpoint a3537c48d885, file sha256 b4546f7083ac, uid d1ce69f9-5251-4087-aebf-f22f0eb90444, created 2027-01-01T16:05:38Z. Code check, preflight and server dry run passed. Go: the owner's words of 05:48Z.
+- **Count:** 8 GPUs, 2 unfinished Jobs, A100 8 of 4.
