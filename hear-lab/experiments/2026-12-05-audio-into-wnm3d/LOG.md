@@ -1612,3 +1612,53 @@ The parts add up to 201 minutes against 198 rented: the converter and the video 
 **Corrected:** the settled cost of side-loop-v1 is 10.299 USD, not 10.294 (credit 44.297).
 **Cost:** none. No instance exists.
 **Next step.** The review, the quote to hear-planning, then the owner's own yes for this one rental.
+
+## 2027-01-01 [agent, hear-experiment] (side-test-v1: the test pass, the confirming reading: PASSES)
+**Result.** The three passes ran once over the 262 drawn starts and the pre-written reading printed "passes: the side of the sound moves the heading", with the claim its rule allows: "two-ear sound makes the robot head toward the source (beside or behind to one side)" (`verified`, `results/side-test-v1/read.json`). The bar and the full sentence are both reached, in 193 rooms that are in no training, held-out or development set. The test starts are not driven again. No instance exists.
+
+**The reading** (PLAN 2026-12-25, 2026-12-26 and 2026-12-30; 262 starts in 193 rooms, none left out; toward = the robot is on the source's side of its starting heading after 2 m, a walk that ends short counts as not toward; 95 % interval over rooms; `verified`):
+
+| | Toward, of 262 | Reached 2 m |
+|---|---|---|
+| ears intact | 181 (0.691) | 209 |
+| ears exchanged | 38 (0.145) | 189 |
+| audio off | 103 (0.393) | 197 |
+
+| Difference | Mean | Interval | Bar |
+|---|---|---|---|
+| intact minus exchanged | 0.546 | [0.479, 0.611] | at least 0.10, lower bound above 0 |
+| the same on the 156 starts that reach 2 m in both | 0.635 | [0.556, 0.709] | above 0 |
+| intact minus off | 0.298 | [0.226, 0.369] | above 0, for the claim's sentence |
+| the same on the 161 starts that reach 2 m in both | 0.292 | [0.213, 0.369] | above 0, for the claim's sentence |
+
+- **Beside development** (180 starts; the same weights, measure and bar): intact minus exchanged was 0.511 there, intact minus off 0.206.
+- **Both parts:** intact minus exchanged is 0.509 [0.423, 0.594] beside and 0.604 [0.505, 0.697] behind to one side; intact minus off 0.236 [0.145, 0.329] and 0.396 [0.289, 0.500]. By part there is no bar. As in development the larger gain over silence behind comes from the walks without audio (toward in 0.429 beside and 0.337 behind) as well as from intact (0.665 and 0.733).
+- **Not carried by the early stops.** Of the walks that reach 2 m, 181 of 209 go toward the source with the ears intact and 38 of 189 with the ears exchanged; without audio 103 of 197. The walks that end early lean the same way (44 of 53 toward intact, 15 of 72 exchanged, 32 of 64 without audio; one more with exchanged ears and one without audio end before 0.5 m and have no side). Every early end is the model's own stop.
+- **The secondary reading, the side after the first block** (no bar, no claim): toward in 224 intact, 53 exchanged and 140 off of 262; intact minus exchanged 0.653 [0.590, 0.713], intact minus off 0.321 [0.258, 0.382].
+- **Described, no bar:** the median turn toward the source in the first block with the ears intact is 63, 67 and 68 degrees for sources at 60, 75 to 105 and 120 to 135 degrees, and 29 at 150 degrees. The robot follows the side, not the angle.
+- **What it does not show:** that the robot finds the source, stops at it or faces it; anything about sources in view or behind walls, or other sounds than the one telephone ring. The source comes into the picture within 2 m in almost all of the drawn walks (0.969), so the heading after 2 m is not a measure of hearing alone. One training run, one sound, open view, the first 2 m.
+
+**The checks before it** (`verified`): the host rendered the reference sound; all rooms built; 262 of 262 drawn starts are audible, so the drawn list was driven as it is (`ids.txt` 3693daeb...); the released model with and without our untrained audio parts agreed on all 10 plumbing ids; the trained model passed plumbing rules 1 to 3 (largest turns 12.38 degrees left and 12.61 right, limits 13.40 and 13.27). Rule 4, reported only: 5 of 10 full routes ended early, none succeeded. After the exchanged and the audio-off pass the inputs were compared with the intact pass and agreed with the rule in all 262. Every pass: 262 of 262 finished, PASS CLEAN, no start tried twice. hear-experiment opened no count of how the walks ended, and no heading, before the third pass was over.
+
+**The recount.** hear-planning counted again from the raw frames with its own code before the owner heard a reading: 181, 38 and 103 toward, 209, 189 and 197 reaching 2 m, 0.546 [0.479, 0.611] and on the pairs 0.635 [0.557, 0.712], intact minus off 0.298 [0.225, 0.369]. It finds the same start, first sound window and noise seed in the three conditions, other tokens with the ears exchanged, and the source's side right from geometry, in 262 of 262. The reading made again on the Mac from the copy is the same file, byte for byte.
+
+**Rental:** the owner's yes of 2026-12-31 (PLAN). Instance 69247159, offer 46608733, machine 144644, Czechia, A100 SXM4 80 GB, 1.2033 USD/h with 250 GB. Run commit 89815145 (#296). Created 2026-12-31T19:52:22Z, WORK_DONE 2027-01-01T03:49:21Z, copied off, manifest OK over all files, destroyed 03:53:49Z (8.02 h). **Cost 12.349 USD** of at most 16 (credit from 44.297 to 31.948; the invoice agrees: GPU 8.756 for 7.82 h, disk 0.668 for 8.02 h, download 2.734 for 105.0 GB, upload 0.191 for 4.9 GB).
+
+| Part | Minutes |
+|---|---|
+| create to the chain's start | 13 |
+| set-up, both environments and the downloads | 62 |
+| the closed loop's environments | 8 |
+| the host check, the rooms, the sound of the starts | 3 |
+| the checks | 1 |
+| the recheck, two passes | 31 |
+| the plumbing pass | 15 |
+| the first 4 starts | 5 |
+| intact, exchanged, off | 109, 117, 111 |
+| finished, copied off, checked, destroyed | 5 |
+
+**What did not go as written.**
+- **The machine came up stopped.** Vast.ai loaded the image and left the instance stopped; `vastai start instance` brought it up 12 minutes after the create. The stop was counted from the create all the same.
+- **The Hub broke off the rooms' download 8 times,** mostly with the connection reset. The chain waits 330 s after each and gives up after 12. With 20 of the 203 rooms missing and the time guard's limit coming near, hear-experiment fetched the rest beside the chain with a loop of its own: the same command, files, repository, revision and token, a 10 s wait instead of 330 s unless the Hub says 429 (`blocks/rooms-by-hand.log`, local). It took a minute. The chain then found no file missing and went on by itself. Nothing in the model, the starts or the rules was touched. The drive began 2.2 h after the create, 37 minutes before the guard would have refused it.
+**Local only:** all walks, logs, sound clips and lists, in `results/side-test-v1/` of the main checkout.
+**Next step.** None for this question on the machine: the confirming reading is made. What follows from it is hear-planning's and the owner's.

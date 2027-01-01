@@ -1,0 +1,12 @@
+{
+ "condition": "swapped",
+ "asked": 262,
+ "finished": 262,
+ "not_finished": 0,
+ "ends": {
+  "chunk_low_translation": 49,
+  "cap_walked_2_m": 189,
+  "action_near_zero": 24
+ },
+ "problems": []
+}

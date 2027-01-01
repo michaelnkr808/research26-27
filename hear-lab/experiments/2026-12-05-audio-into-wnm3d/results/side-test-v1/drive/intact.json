@@ -1,0 +1,12 @@
+{
+ "condition": "intact",
+ "asked": 262,
+ "finished": 262,
+ "not_finished": 0,
+ "ends": {
+  "cap_walked_2_m": 209,
+  "chunk_low_translation": 35,
+  "action_near_zero": 18
+ },
+ "problems": []
+}
