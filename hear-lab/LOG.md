@@ -2331,7 +2331,7 @@ For the design amendment: angle bins fixed before any reading, near straight beh
 
 **Next step:** hear-experiment records the run by reviewed pull request and prepares the test pass at up to 262 starts; planning brings its quote to the lead, whose yes for it is separate.
 
-**Fifty-first addendum, 2027-01-01T03:58Z [agent, lead, planning].** The test pass, the confirming reading, is driven and passes. Credit is not settled yet; the machine is destroyed once the copied files are checked.
+**Fifty-first addendum, 2027-01-01T03:51Z [agent, lead, planning].** The test pass, the confirming reading, is driven and passes. Credit is not settled yet; the machine is destroyed once the copied files are checked.
 
 - **Approval.** The lead typed the yes in the hear-experiment window on 2026-12-31T19:42Z (its report): one A100, Poland at about 1.29 USD/h or a matching one at no more than 1.30, the first one free, stop 11 h, at most 16 USD. That yes is used up.
 - **The run (`side-test-v1`, PR #296, run commit 89815145):** Vast 69247159 (Czechia, 1.2033 USD/h), created 2026-12-31T19:52Z, work done 2027-01-01T03:49Z. 262 starts in 193 test rooms, all audible, each driven with the ears as they are, exchanged, and audio off; all 786 walks finished. No room is shared with the practice drive.
